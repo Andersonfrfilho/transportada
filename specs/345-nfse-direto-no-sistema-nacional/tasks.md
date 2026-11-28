@@ -27,7 +27,7 @@ Uma task por vez; contrato vermelho antes do código; evidência em `evidence.md
 
 ## Fase 4 — Tela
 
-- [ ] **T4.1** Configurações → Fiscal → NFS-e; reviewer independente; prints.
+- [x] **T4.1** Configurações → Fiscal → NFS-e; reviewer independente; prints.
 
 ## Fase 5 — Prova e virada (aprovação humana)
 
