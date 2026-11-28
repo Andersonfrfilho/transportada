@@ -23,6 +23,11 @@ import {
   type NotaRpV2Config,
 } from './nota-rp-v2.client.js'
 import { toIssRatePercentage } from './nfse-iss-rate-percentage.js'
+import {
+  createNfseNacionalResolver,
+  type NfseNacionalDependencies,
+  type NfseNacionalResolver,
+} from './nfse-nacional.resolver.js'
 import { createNfseV3ClientResolver, type NfseV3ClientResolver } from './nfse-v3-client.resolver.js'
 import { asRecord } from './nota-rp-v3-envelope.js'
 import type { NotaRpV3Client, NotaRpV3Config } from './nota-rp-v3.types.js'
@@ -114,6 +119,8 @@ export type NfseCredentialAccess = {
   readonly fiscalEnvironment: NfseFiscalEnvironment
   /** Vai no `X-AUTH-IM`. Não é segredo — o segredo é o token, e ele continua selado. */
   readonly municipalRegistration: string
+  /** `opSimpNac` da DPS nacional, derivado do regime da empresa; só o certificado o carrega. */
+  readonly simplesOption?: '1' | '2' | '3'
   /** CNPJ em claro (`X-Auth-CNPJ` da v3). Não é segredo — o segredo é o token. */
   readonly taxId: string
 }
@@ -164,6 +171,8 @@ export function createNfseFiscalGateway(dependencies: {
   readonly createClient?: (input: { readonly config: NotaRpV2Config }) => NotaRpV2Client
   readonly createV3Client?: (input: { readonly config: NotaRpV3Config }) => NotaRpV3Client
   readonly fetch: NotaRpFetch
+  /** Provedor nacional (spec 345). Ausente: tentativa nacional não é transmitida. */
+  readonly nacional?: NfseNacionalDependencies
   readonly secretService: NfseCredentialSecretService
   /** O fetch com o limitador compartilhado; só a v3 o usa. Sem ele, cai no `fetch` cru. */
   readonly v3Fetch?: NotaRpFetch
@@ -183,6 +192,11 @@ export function createNfseFiscalGateway(dependencies: {
     secretService,
     timeoutMilliseconds: config.timeoutMilliseconds,
   })
+
+  const nacionalResolver =
+    dependencies.nacional === undefined
+      ? undefined
+      : createNfseNacionalResolver(dependencies.nacional)
 
   async function resolveClient(
     credential: NfseCredentialAccess,
@@ -214,6 +228,13 @@ export function createNfseFiscalGateway(dependencies: {
 
   return {
     cancel: async ({ cancellationMotive, credential, providerApiVersion, providerDocumentId }) => {
+      if (providerApiVersion === 'nacional') {
+        return runOnNacional({
+          credential,
+          resolver: nacionalResolver,
+          run: (client) => client.cancel({ cancellationMotive, providerDocumentId }),
+        })
+      }
       if (providerApiVersion === 'v3') {
         return runOnV3({
           credential,
@@ -231,6 +252,13 @@ export function createNfseFiscalGateway(dependencies: {
     },
 
     fetchDocument: async ({ credential, kind, providerApiVersion, providerDocumentId }) => {
+      if (providerApiVersion === 'nacional') {
+        return runOnNacional({
+          credential,
+          resolver: nacionalResolver,
+          run: (client) => client.fetchDocument({ kind, providerDocumentId }),
+        })
+      }
       if (providerApiVersion === 'v3') {
         return runOnV3({
           credential,
@@ -248,6 +276,13 @@ export function createNfseFiscalGateway(dependencies: {
     },
 
     fetchStatus: async ({ credential, providerApiVersion, providerDocumentId }) => {
+      if (providerApiVersion === 'nacional') {
+        return runOnNacional({
+          credential,
+          resolver: nacionalResolver,
+          run: (client) => client.fetchStatus({ providerDocumentId }),
+        })
+      }
       if (providerApiVersion === 'v3') {
         return runOnV3({
           credential,
@@ -266,6 +301,17 @@ export function createNfseFiscalGateway(dependencies: {
 
     issue: async (input) => {
       const { credential, payload } = input
+      if (input.providerApiVersion === 'nacional') {
+        return runOnNacional({
+          credential,
+          resolver: nacionalResolver,
+          run: (client) =>
+            client.issue({
+              payload: asRecord(payload) ?? {},
+              providerRequestKey: input.providerRequestKey,
+            }),
+        })
+      }
       if (input.providerApiVersion === 'v3') {
         return issueOnV3({ config, input, resolver: v3Resolver })
       }
@@ -295,6 +341,22 @@ export function createNfseFiscalGateway(dependencies: {
         return { cause: 'transport_failure', status: 'error' }
       }
     },
+  }
+}
+
+/** Sem configuração nacional não há a quem transmitir — e o certificado continua selado. */
+async function runOnNacional<TOutcome>(input: {
+  readonly credential: NfseCredentialAccess
+  readonly resolver: NfseNacionalResolver | undefined
+  readonly run: (client: NotaRpV3Client) => Promise<TOutcome>
+}): Promise<TOutcome | { readonly cause: NfseGatewayCause; readonly status: 'error' }> {
+  if (input.resolver === undefined) return { cause: 'provider_not_configured', status: 'error' }
+  const resolved = await input.resolver.resolve(input.credential)
+  if (typeof resolved === 'string') return { cause: resolved, status: 'error' }
+  try {
+    return await input.run(resolved)
+  } catch {
+    return { cause: 'transport_failure', status: 'error' }
   }
 }
 

@@ -13,6 +13,10 @@
  */
 import type { NfseCredentialSecretService } from '../../nfse-issuance/application/nfse-credential-secret.service.js'
 import {
+  createNfseNacionalResolver,
+  type NfseNacionalDependencies,
+} from '../../nfse-issuance/infrastructure/nfse-nacional.resolver.js'
+import {
   createNfseV3ClientResolver,
   type NfseV3ClientResolver,
 } from '../../nfse-issuance/infrastructure/nfse-v3-client.resolver.js'
@@ -73,6 +77,8 @@ export function createNfseFiscalStatusGateway(dependencies: {
   readonly createClient?: (input: { readonly config: NotaRpV2Config }) => NotaRpV2Client
   readonly createV3Client?: (input: { readonly config: NotaRpV3Config }) => NotaRpV3Client
   readonly fetch: NotaRpFetch
+  /** Provedor nacional (spec 345). Ausente: a consulta nacional fica `provider_not_configured`. */
+  readonly nacional?: NfseNacionalDependencies
   readonly secretService: NfseCredentialSecretService
   /** O fetch com o limitador compartilhado; só a v3 o usa. Sem ele, cai no `fetch` cru. */
   readonly v3Fetch?: NotaRpFetch
@@ -92,12 +98,21 @@ export function createNfseFiscalStatusGateway(dependencies: {
     timeoutMilliseconds: config.timeoutMilliseconds,
   })
 
+  const nacionalResolver =
+    dependencies.nacional === undefined
+      ? undefined
+      : createNfseNacionalResolver(dependencies.nacional)
+
   async function resolveClient(input: {
     readonly credential: NfseCredentialAccess
     readonly providerApiVersion: NfseProviderApiVersion
     readonly resolver: NfseV3ClientResolver
   }): Promise<NotaRpClient | 'credential_unreadable' | 'provider_not_configured'> {
     const { credential } = input
+    if (input.providerApiVersion === 'nacional') {
+      if (nacionalResolver === undefined) return 'provider_not_configured'
+      return nacionalResolver.resolve(credential)
+    }
     if (input.providerApiVersion === 'v3') return input.resolver.resolve(credential)
     const { baseUrl } = config
     /** Sem endereço não há a quem pedir — e o segredo continua selado. */

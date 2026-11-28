@@ -149,6 +149,8 @@ const workerEnvironmentSchema = z
     NFSE_CALLBACK_BASE_URL: optionalTrustedUrl('NFSE_CALLBACK_BASE_URL'),
     // Um endereço só: a Nota RP publica um servidor, e é o de produção (ADR-0035).
     NFSE_PROVIDER_BASE_URL: optionalUrl(),
+    // Sistema Nacional (spec 345): `production` aqui E credencial de produção no certificado — trava dupla.
+    NFSE_NACIONAL_ENVIRONMENT: z.enum(['homologation', 'production']).default('homologation'),
     NFSE_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(15_000),
     // Spec 145 D9/D13: o primeiro degrau do orçamento da planta de carga; cada nova tentativa dobra.
     CARGO_LAYOUT_TIME_BUDGET_MS: z.coerce.number().int().min(1_000).max(600_000).default(120_000),
@@ -447,6 +449,7 @@ export function parseWorkerEnvironment(
     nfseProvider: {
       baseUrl: result.data.NFSE_PROVIDER_BASE_URL,
       callbackBaseUrl: result.data.NFSE_CALLBACK_BASE_URL,
+      nacionalEnvironment: result.data.NFSE_NACIONAL_ENVIRONMENT,
       timeoutMilliseconds: result.data.NFSE_PROVIDER_TIMEOUT_MS,
     },
     whatsapp: {

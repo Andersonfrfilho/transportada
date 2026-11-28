@@ -25,6 +25,7 @@ import {
   type NfseServiceInvoiceStatus,
 } from '../../database/nfse-issuance-execution.schema.js'
 import type { WorkerLogger } from '../../shared/worker.types.js'
+import { listNationalCertificateCredentials } from '../../nfse-issuance/infrastructure/drizzle-nfse-nacional-credential.reader.js'
 import { listIssuanceAttemptHistory } from '../../nfse-issuance/infrastructure/drizzle-nfse-issuance-history.reader.js'
 import {
   resolveLatestExternalLinkServiceAmount,
@@ -85,7 +86,7 @@ export function createDrizzleNfseReconciliationSource(dependencies: {
 
       if (invoices.length === 0) return []
 
-      const [attempts, credentials, issuanceHistory] = await Promise.all([
+      const [attempts, credentials, nationalCertificates, issuanceHistory] = await Promise.all([
         listLatestAttempts({
           companyIds: invoices.map((invoice) => invoice.companyId),
           db: dependencies.db,
@@ -95,6 +96,11 @@ export function createDrizzleNfseReconciliationSource(dependencies: {
           companyIds: invoices.map((invoice) => invoice.companyId),
           db: dependencies.db,
           environment,
+        }),
+        listNationalCertificateCredentials({
+          companyIds: invoices.map((invoice) => invoice.companyId),
+          db: dependencies.db,
+          fiscalEnvironment: environment,
         }),
         listIssuanceAttemptHistory({
           companyIds: invoices.map((invoice) => invoice.companyId),
@@ -108,24 +114,40 @@ export function createDrizzleNfseReconciliationSource(dependencies: {
         evaluatedCount: invoices.length,
       })
 
-      return invoices.map((invoice) =>
-        toCandidate({
+      return invoices.map((invoice) => {
+        const providerApiVersion = resolveLatestIssuanceApiVersion(
+          issuanceHistory.get(invoice.invoiceId) ?? [],
+        )
+        /** Nota emitida direto no Sistema Nacional se consulta com o certificado, não com a credencial da Nota RP. */
+        const national = nationalCertificates.get(invoice.companyId)
+        const credential: NfseReconciliationCredential | undefined =
+          providerApiVersion === 'nacional'
+            ? national === undefined
+              ? undefined
+              : {
+                  credentialId: national.credentialId,
+                  envelope: national.envelope,
+                  fiscalEnvironment: national.fiscalEnvironment,
+                  municipalRegistration: '',
+                  status: 'active',
+                  taxId: national.taxId,
+                }
+            : credentials.get(invoice.companyId)
+        return toCandidate({
           attemptId: attempts.get(
             buildAttemptKey({
               attemptKind: resolveAttemptKind(invoice.status),
               invoiceId: invoice.invoiceId,
             }),
           ),
-          credential: credentials.get(invoice.companyId),
+          credential,
           invoice,
-          providerApiVersion: resolveLatestIssuanceApiVersion(
-            issuanceHistory.get(invoice.invoiceId) ?? [],
-          ),
+          providerApiVersion,
           externalLinkServiceAmount: resolveLatestExternalLinkServiceAmount(
             issuanceHistory.get(invoice.invoiceId) ?? [],
           ),
-        }),
-      )
+        })
+      })
     },
   }
 }

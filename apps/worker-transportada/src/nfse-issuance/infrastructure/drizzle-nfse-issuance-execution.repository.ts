@@ -22,6 +22,7 @@ import {
   type NfseProviderApiVersion,
 } from '../domain/nfse-provider-api-version.policy.js'
 import { listIssuanceAttemptHistory } from './drizzle-nfse-issuance-history.reader.js'
+import { listNationalCertificateCredentials } from './drizzle-nfse-nacional-credential.reader.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -80,7 +81,8 @@ export class DrizzleNfseIssuanceExecutionRepository implements NfseIssuanceExecu
           eq(nfseIssuancePayloads.attemptId, nfseIssuanceAttempts.id),
         ),
       )
-      .innerJoin(
+      /** `leftJoin`: a emissão nacional não tem credencial da Nota RP — a do certificado vem depois. */
+      .leftJoin(
         nfseProviderCredentials,
         and(
           eq(nfseProviderCredentials.companyId, nfseIssuanceAttempts.companyId),
@@ -119,16 +121,16 @@ export class DrizzleNfseIssuanceExecutionRepository implements NfseIssuanceExecu
       row.providerDocumentId !== null &&
       canReuseProviderDocumentId({ attemptNumber: row.attemptNumber, history })
 
+    const credential = await this.#loadCredential({
+      companyId: input.companyId,
+      providerApiVersion,
+      row,
+    })
+    if (credential === undefined) return undefined
+
     return {
       providerApiVersion,
-      credential: {
-        companyId: input.companyId,
-        credentialId: row.credentialId,
-        envelope: row.envelope,
-        fiscalEnvironment: row.fiscalEnvironment,
-        municipalRegistration: row.municipalRegistration,
-        taxId: row.taxId,
-      },
+      credential,
       ...(row.providerRequestKey === null ? {} : { providerRequestKey: row.providerRequestKey }),
       ...(canReuseDocument && row.providerDocumentId !== null
         ? { reissueProviderDocumentId: row.providerDocumentId }
@@ -136,6 +138,53 @@ export class DrizzleNfseIssuanceExecutionRepository implements NfseIssuanceExecu
       ...(row.payload === null ? {} : { payload: row.payload }),
       ...(row.cancellationMotive === null ? {} : { cancellationMotive: row.cancellationMotive }),
       ...(row.providerDocumentId === null ? {} : { providerDocumentId: row.providerDocumentId }),
+    }
+  }
+
+  /**
+   * A tentativa nacional assina com o certificado A1 ativo da empresa. Sem ele a credencial volta com
+   * envelope nulo: o gateway a recusa como `credential_unreadable` e a falha fica registrada — devolver
+   * `undefined` aqui confirmaria a mensagem sem transmitir nada, e a nota ficaria parada sem rastro.
+   */
+  async #loadCredential(input: {
+    readonly companyId: string
+    readonly providerApiVersion: NfseProviderApiVersion
+    readonly row: {
+      readonly credentialId: string | null
+      readonly envelope: unknown
+      readonly fiscalEnvironment: (typeof nfseIssuanceAttempts.$inferSelect)['fiscalEnvironment']
+      readonly municipalRegistration: string | null
+      readonly taxId: string | null
+    }
+  }): Promise<NfseIssuanceExecutionInput['credential'] | undefined> {
+    const { row } = input
+    if (input.providerApiVersion === 'nacional') {
+      const certificates = await listNationalCertificateCredentials({
+        companyIds: [input.companyId],
+        db: this.#database,
+        fiscalEnvironment: row.fiscalEnvironment,
+      })
+      return (
+        certificates.get(input.companyId) ?? {
+          companyId: input.companyId,
+          credentialId: '',
+          envelope: null,
+          fiscalEnvironment: row.fiscalEnvironment,
+          municipalRegistration: '',
+          taxId: '',
+        }
+      )
+    }
+    if (row.credentialId === null || row.municipalRegistration === null || row.taxId === null) {
+      return undefined
+    }
+    return {
+      companyId: input.companyId,
+      credentialId: row.credentialId,
+      envelope: row.envelope,
+      fiscalEnvironment: row.fiscalEnvironment,
+      municipalRegistration: row.municipalRegistration,
+      taxId: row.taxId,
     }
   }
 }

@@ -18,6 +18,8 @@ export type NfseCredentialAccess = {
   readonly fiscalEnvironment: NfseFiscalEnvironment
   /** Vai no `X-AUTH-IM`. Não é segredo — o segredo é o token, e ele continua selado. */
   readonly municipalRegistration: string
+  /** `opSimpNac` da DPS nacional; só a credencial do certificado o carrega. */
+  readonly simplesOption?: '1' | '2' | '3'
   /** CNPJ em claro (`X-Auth-CNPJ` da v3). Não é segredo — o segredo é o token. */
   readonly taxId: string
 }

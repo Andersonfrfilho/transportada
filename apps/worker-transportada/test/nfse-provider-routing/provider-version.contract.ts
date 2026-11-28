@@ -18,6 +18,7 @@ function entry(attemptNumber: bigint, providerConfig: unknown): NfseIssuanceAtte
 describe('NFS-e provider API version — leitura da tentativa', () => {
   test.each<[unknown, NfseProviderApiVersion]>([
     [{ providerApiVersion: 'v3' }, 'v3'],
+    [{ providerApiVersion: 'nacional' }, 'nacional'],
     [{ providerApiVersion: 'v2' }, 'v2'],
     [{}, 'v2'],
     [null, 'v2'],
