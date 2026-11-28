@@ -18,6 +18,10 @@ fi
 SIG="${SIG_ALGO:-sha256}"; [[ "$SIG" =~ ^(sha1|sha256)$ ]] || { echo "SIG_ALGO invalido" >&2; exit 1; }
 VAL="${VALOR:-1.00}"; [[ "$VAL" =~ ^[0-9]+\.[0-9]{2}$ ]] || { echo "VALOR invalido (use 1.00)" >&2; exit 1; }
 MODE="${MODE:-emitir}"; [[ "$MODE" =~ ^(emitir|cancel|consulta)$ ]] || { echo "MODE invalido" >&2; exit 1; }
+# Sem CHAVE: usa a da nota de teste, lida do ultimo evento_id gravado em saidas/ (PRE<chave>101101).
+if [ -z "${CHAVE:-}" ] && [ "${MODE}" != emitir ]; then
+  CHAVE="$(grep -hao 'evento_id=PRE[0-9]\{50\}101101' "$BASE"/saidas/nfse-nacional-teste-restrita-*.txt 2>/dev/null | tail -n1 | sed 's/^evento_id=PRE//; s/101101$//')"
+fi
 CHAVE="${CHAVE:-}"; if [ "$MODE" != emitir ] && ! [[ "$CHAVE" =~ ^[0-9]{50}$ ]]; then echo "MODE=cancel|consulta exige CHAVE=<50 digitos>" >&2; exit 1; fi
 DRY="${DRY_RUN:-0}"; [[ "$DRY" =~ ^[01]$ ]] || { echo "DRY_RUN invalido" >&2; exit 1; }
 
