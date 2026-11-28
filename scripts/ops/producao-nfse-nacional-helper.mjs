@@ -160,6 +160,112 @@ export async function run({ pfxBase64, password, post }) {
   return last
 }
 
+// Cancela uma NFS-e de TESTE (evento e101101) na produção restrita. Uso: MODE=cancel CHAVE=<50 dígitos>
+function buildCancelEvent({ chave, now }) {
+  const id = `PRE${chave}101101`
+  const dh = `${new Date(now.getTime() - 3 * 3600_000).toISOString().slice(0, 19)}-03:00`
+  const xml =
+    `<pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infPedReg Id="${id}">` +
+    `<tpAmb>2</tpAmb><verAplic>TransportAdA-teste</verAplic><dhEvento>${dh}</dhEvento>` +
+    `<CNPJAutor>${PRESTADOR_CNPJ}</CNPJAutor><chNFSe>${chave}</chNFSe>` +
+    `<e101101><xDesc>Cancelamento de NFS-e</xDesc><cMotivo>1</cMotivo><xMotivo>Cancelamento de nota de teste da homologacao</xMotivo></e101101>` +
+    `</infPedReg></pedRegEvento>`
+  return { id, xml }
+}
+
+export async function runCancel({ pfxBase64, password, post }) {
+  const chave = process.env.CHAVE ?? ''
+  if (!/^\d{50}$/.test(chave)) {
+    out('erro', 'chave_invalida')
+    return
+  }
+  const { keyPem, certPem } = extractPem(pfxBase64, password)
+  const event = buildCancelEvent({ chave, now: new Date() })
+  const signed = `<?xml version="1.0" encoding="UTF-8"?>${signNfseXml(event.xml, 'infPedReg', keyPem, certPem)}`
+  out('evento_id', event.id)
+  if (process.env.DRY_RUN === '1') {
+    out('dry_run', 'sim (nada enviado)')
+    return
+  }
+  const body = JSON.stringify({
+    pedidoRegistroEventoXmlGZipB64: gzipSync(Buffer.from(signed, 'utf8')).toString('base64'),
+  })
+  const res = await post({ url: `${SEFIN_RESTRITA}/nfse/${chave}/eventos`, body, keyPem, certPem })
+  out('cancelamento_http', res.status)
+  out(
+    'cancelamento_resposta',
+    trim(res.text.replace(/"eventoXmlGZipB64":"[^"]*"/, '"eventoXmlGZipB64":"..."'), 3000),
+  )
+}
+
+// Consulta a NFS-e (GET /nfse/{chave}) e tenta o DANFSe no ADN. Uso: MODE=consulta CHAVE=<50 digitos>
+export async function runConsulta({ pfxBase64, password, post }) {
+  const chave = process.env.CHAVE ?? ''
+  if (!/^\d{50}$/.test(chave)) {
+    out('erro', 'chave_invalida')
+    return
+  }
+  const { keyPem, certPem } = extractPem(pfxBase64, password)
+  const targets = [
+    ['nfse', `${SEFIN_RESTRITA}/nfse/${chave}`],
+    ['danfse', `https://adn.producaorestrita.nfse.gov.br/danfse/${chave}`],
+    ['eventos', `${SEFIN_RESTRITA}/nfse/${chave}/eventos`],
+  ]
+  for (const [name, url] of targets) {
+    try {
+      const res = await post({ url, method: 'GET', keyPem, certPem })
+      out(`${name}_http`, res.status)
+      out(`${name}_tipo`, res.contentType ?? '')
+      const text = res.text ?? ''
+      let json
+      try {
+        json = JSON.parse(text)
+      } catch {
+        out(`${name}_corpo`, trim(text.slice(0, 200)))
+        continue
+      }
+      const chaves = Object.keys(json)
+      out(`${name}_campos`, chaves.join(','))
+      for (const k of chaves) {
+        if (/XmlGZipB64$/.test(k) && typeof json[k] === 'string') {
+          out(
+            `${name}_${k}_xml`,
+            trim(gunzipSync(Buffer.from(json[k], 'base64')).toString('utf8'), 4000),
+          )
+        } else if (typeof json[k] !== 'object') out(`${name}_${k}`, trim(String(json[k]), 300))
+      }
+    } catch (error) {
+      out(
+        `${name}_lancou`,
+        String(error?.message ?? error)
+          .replace(/\s+/g, ' ')
+          .slice(0, 200),
+      )
+    }
+  }
+}
+
+function signNfseXml(xml, referenceTag, keyPem, certPem) {
+  const sig = new SignedXml({
+    privateKey: keyPem,
+    publicCert: certPem,
+    canonicalizationAlgorithm: 'http://www.w3.org/TR/2001/REC-xml-c14n-20010315',
+    signatureAlgorithm: 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
+  })
+  sig.addReference({
+    xpath: `//*[local-name(.)='${referenceTag}']`,
+    transforms: [
+      'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
+      'http://www.w3.org/TR/2001/REC-xml-c14n-20010315',
+    ],
+    digestAlgorithm: 'http://www.w3.org/2001/04/xmlenc#sha256',
+  })
+  sig.computeSignature(xml, {
+    location: { reference: `//*[local-name(.)='${referenceTag}']`, action: 'after' },
+  })
+  return sig.getSignedXml()
+}
+
 // ---------- execucao real ----------
 if (process.env.NFSE_SELFTEST !== '1') {
   // O container so tem dist/main.js empacotado: sem imports de dist/*, SQL cru e chaveiro lido do ambiente.
@@ -228,16 +334,26 @@ if (process.env.NFSE_SELFTEST !== '1') {
     const secret = JSON.parse(new TextDecoder().decode(plaintext))
     plaintext.fill(0)
 
-    const post = async ({ url, body, keyPem, certPem }) => {
+    const post = async ({ url, body, method = 'POST', keyPem, certPem }) => {
       const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body,
+        method,
+        headers: { 'content-type': 'application/json', accept: '*/*' },
+        ...(body === undefined ? {} : { body }),
         tls: { key: keyPem, cert: certPem },
       })
-      return { status: r.status, text: await r.text() }
+      const contentType = r.headers.get('content-type') ?? ''
+      const text = contentType.includes('pdf')
+        ? `[pdf ${(await r.arrayBuffer()).byteLength} bytes]`
+        : await r.text()
+      return { status: r.status, text, contentType }
     }
-    await run({ pfxBase64: secret.certificateBase64, password: secret.password, post })
+    const runner =
+      process.env.MODE === 'cancel'
+        ? runCancel
+        : process.env.MODE === 'consulta'
+          ? runConsulta
+          : run
+    await runner({ pfxBase64: secret.certificateBase64, password: secret.password, post })
   } catch (error) {
     out(
       'lancou',
