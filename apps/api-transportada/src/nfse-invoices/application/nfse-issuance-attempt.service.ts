@@ -14,6 +14,7 @@ import type {
 import type { NfseProviderApiVersion } from '../../shared/nfse-provider-api-version.constant.js'
 import type { NfseInvoiceCorrectionInput } from '../domain/nfse-issuance-correction.policy.js'
 import {
+  NfseCertificateMissingError,
   NfseCredentialMissingError,
   NfseFiscalSettingsMissingError,
   NfseIdempotencyKeyReusedError,
@@ -131,8 +132,10 @@ export async function loadNfseCredential(
   if (fiscalEnvironment === null) throw new NfseFiscalSettingsMissingError()
 
   const credential = await reader.findActiveCredential({ companyId, fiscalEnvironment })
-  if (credential === null) throw new NfseCredentialMissingError()
-  return credential
+  if (credential !== null) return credential
+
+  const provider = await reader.findIssuanceProvider({ companyId })
+  throw provider === 'nacional' ? new NfseCertificateMissingError() : new NfseCredentialMissingError()
 }
 
 export async function findReplaySummary(params: {

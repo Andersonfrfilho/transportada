@@ -31,6 +31,7 @@ import { RNTRC_INPUT_PATTERN } from '../shared/rntrc.service.js'
 import { companies } from './identity.schema.js'
 import { CONTACT_CHANNELS, type ContactChannel } from './identity-user-profile.schema.js'
 import type { MdfeInsuranceResponsibility } from './mdfe.schema.js'
+import { DEFAULT_NFSE_ISSUANCE_PROVIDER, type NfseIssuanceProvider } from './nfse.schema.js'
 
 export const FISCAL_ENVIRONMENTS = ['homologation', 'production'] as const
 export type FiscalEnvironment = (typeof FISCAL_ENVIRONMENTS)[number]
@@ -137,6 +138,14 @@ export const companyFiscalProfiles = pgTable(
       .array()
       .notNull()
       .default([...NFSE_RETRY_DEFAULT_BACKOFF_SECONDS]),
+    /**
+     * Quem emite a NFS-e da empresa (spec 345, ADR 0117). `nacional` assina com o certificado A1 e fala
+     * direto com o Sistema Nacional; `nota_rp` usa o intermediário. O padrão é `nacional`.
+     */
+    nfseProvider: text('nfse_provider')
+      .$type<NfseIssuanceProvider>()
+      .notNull()
+      .default(DEFAULT_NFSE_ISSUANCE_PROVIDER),
     version: bigint({ mode: 'bigint' }).notNull().default(1n),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -173,6 +182,10 @@ export const companyFiscalProfiles = pgTable(
     check(
       'company_fiscal_profiles_cte_retry_max_attempts_check',
       sql`${table.cteRetryMaxAttempts} between 1 and ${sql.raw(String(CTE_RETRY_MAX_ATTEMPTS_LIMIT))}`,
+    ),
+    check(
+      'company_fiscal_profiles_nfse_provider_check',
+      sql`${table.nfseProvider} in ('nacional', 'nota_rp')`,
     ),
     check(
       'company_fiscal_profiles_nfse_retry_backoff_check',

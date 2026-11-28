@@ -11,7 +11,8 @@ import type {
   NfseIssuanceEvent,
   NfseIssuanceOutboxEventType,
   NfseIssuanceStatus,
-  NfseProvider,
+  NfseInvoiceProvider,
+  NfseIssuanceProvider,
   NfseServiceInvoiceStatus,
   NfseTaker,
 } from '../../database/nfse.schema.js'
@@ -80,7 +81,7 @@ export type NfseInvoiceCredential = {
   readonly credentialId: string
   readonly fiscalEnvironment: NfseFiscalEnvironment
   readonly municipalRegistration: string
-  readonly provider: NfseProvider
+  readonly provider: NfseInvoiceProvider
   readonly taxId: string
 }
 
@@ -370,6 +371,8 @@ export type NfseInvoiceReaderPort = {
   findFiscalEnvironment(input: {
     readonly companyId: string
   }): Promise<NfseFiscalEnvironment | null>
+  /** Quem emite a NFS-e da empresa; sem perfil fiscal devolve `null`. */
+  findIssuanceProvider(input: { readonly companyId: string }): Promise<NfseIssuanceProvider | null>
   findFiscalDocumentLocation(input: {
     readonly companyId: string
     readonly invoiceId: string

@@ -4,11 +4,12 @@
 import { randomUUID } from 'node:crypto'
 
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, desc, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, sql } from 'drizzle-orm'
 
 import { auditLogs } from '../../database/fiscal-operation.schema.js'
 import { cteBatchItemDocuments, cteBatches } from '../../database/cte-batch.schema.js'
 import { companyFiscalProfiles } from '../../database/company-fiscal-profile.schema.js'
+import { digitalCertificates } from '../../database/digital-certificate.schema.js'
 import { freightRuleVersions } from '../../database/freight.schema.js'
 import { nfeDocuments } from '../../database/nfe.schema.js'
 import {
@@ -23,7 +24,11 @@ import {
   nfseServiceInvoiceDocuments,
   nfseServiceInvoices,
 } from '../../database/nfse.schema.js'
-import type { NfseFiscalEnvironment, NfseServiceInvoiceStatus } from '../../database/nfse.schema.js'
+import type {
+  NfseFiscalEnvironment,
+  NfseIssuanceProvider,
+  NfseServiceInvoiceStatus,
+} from '../../database/nfse.schema.js'
 import { violatedUniqueConstraint } from '../../database/postgres-error.support.js'
 import { storedObjects } from '../../database/storage.schema.js'
 import {
@@ -147,6 +152,12 @@ export class DrizzleNfseInvoiceRepository implements NfseInvoiceRepositoryPort {
     return findFiscalEnvironment(this.database, input)
   }
 
+  public findIssuanceProvider(input: {
+    readonly companyId: string
+  }): Promise<NfseIssuanceProvider | null> {
+    return findIssuanceProvider(this.database, input)
+  }
+
   public findInvoiceDetail(input: {
     readonly companyId: string
     readonly invoiceId: string
@@ -229,6 +240,9 @@ function createScopedTransaction(
     },
     async findActiveCteBatchLinks(query) {
       return findActiveCteBatchLinks(transaction, query)
+    },
+    async findIssuanceProvider(input) {
+      return findIssuanceProvider(transaction, input)
     },
     async findActiveCredential(input) {
       return findActiveCredential(transaction, input)
@@ -866,10 +880,58 @@ async function findFiscalEnvironment(
   return record?.environment ?? null
 }
 
+async function findIssuanceProvider(
+  queryable: NfseQueryable,
+  input: { readonly companyId: string },
+): Promise<NfseIssuanceProvider | null> {
+  const [record] = await queryable
+    .select({ provider: companyFiscalProfiles.nfseProvider })
+    .from(companyFiscalProfiles)
+    .where(eq(companyFiscalProfiles.companyId, input.companyId))
+    .limit(1)
+  return record?.provider ?? null
+}
+
+/**
+ * Empresa no provedor nacional: a credencial é o certificado A1 `cte` ativo e dentro da validade — o
+ * mesmo que assina o CT-e. O CNPJ é o já validado no cadastro do certificado. Sem inscrição municipal:
+ * o Sistema Nacional não a exige na DPS.
+ */
+async function findActiveNationalCertificate(
+  queryable: NfseQueryable,
+  input: { readonly companyId: string; readonly fiscalEnvironment: NfseFiscalEnvironment },
+): Promise<NfseInvoiceCredential | null> {
+  const [record] = await queryable
+    .select({ id: digitalCertificates.id, taxId: digitalCertificates.validatedCnpj })
+    .from(digitalCertificates)
+    .where(
+      and(
+        eq(digitalCertificates.companyId, input.companyId),
+        eq(digitalCertificates.purpose, 'cte'),
+        eq(digitalCertificates.status, 'active'),
+        gt(digitalCertificates.expiresAt, sql`now()`),
+      ),
+    )
+    .limit(1)
+  if (record === undefined) return null
+
+  return {
+    credentialId: record.id,
+    fiscalEnvironment: input.fiscalEnvironment,
+    municipalRegistration: '',
+    provider: 'nacional',
+    taxId: record.taxId,
+  }
+}
+
 async function findActiveCredential(
   queryable: NfseQueryable,
   input: { readonly companyId: string; readonly fiscalEnvironment: NfseFiscalEnvironment },
 ): Promise<NfseInvoiceCredential | null> {
+  if ((await findIssuanceProvider(queryable, input)) === 'nacional') {
+    return findActiveNationalCertificate(queryable, input)
+  }
+
   const [record] = await queryable
     .select({
       fiscalEnvironment: nfseProviderCredentials.fiscalEnvironment,

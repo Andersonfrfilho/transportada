@@ -209,7 +209,10 @@ export async function runConsulta({ pfxBase64, password, post }) {
   const targets = [
     ['nfse', `${SEFIN_RESTRITA}/nfse/${chave}`],
     ['danfse', `https://adn.producaorestrita.nfse.gov.br/danfse/${chave}`],
-    ['eventos', `${SEFIN_RESTRITA}/nfse/${chave}/eventos`],
+    ['danfse_contrib', `https://adn.producaorestrita.nfse.gov.br/contribuintes/danfse/${chave}`],
+    ['danfse_sefin', `${SEFIN_RESTRITA}/danfse/${chave}`],
+    ['evento_cancel', `${SEFIN_RESTRITA}/nfse/${chave}/eventos/101101/1`],
+    ['adn_eventos', `https://adn.producaorestrita.nfse.gov.br/contribuintes/nfse/${chave}/eventos`],
   ]
   for (const [name, url] of targets) {
     try {
