@@ -243,3 +243,12 @@ Detalhe: `docs/ai-context/worker-transportada.md` § "O logo embutido e o remete
 A escada do e-mail tem `read` (`occurrence-conversation/domain/message-status.policy.ts`, como a API). `References` e
 `In-Reply-To` saem dos `rfc_message_id` de entrada e de saída da thread (últimos 20, sem encaminhamentos, sem `Message-ID`
 próprio). Detalhe: `docs/ai-context/worker-transportada.md` § "O chat da contratante envia por e-mail (spec 274)".
+
+## A NFS-e direta no Sistema Nacional (spec 345, ADR-0117)
+
+- **Roteamento é por tentativa.** `providerConfig.providerApiVersion` = `nacional` manda emissão, cancelamento, status e documentos para `nfse-nacional.client.ts`; `v2`/`v3` seguem na Nota RP. Nota emitida por um provedor continua com ele depois da virada (o rollback só vale para notas novas).
+- **O protocolo vive no SDK** (`@adatechnology/fiscal-provider` ≥ 0.6.0): montar e assinar a DPS, emitir, cancelar (101101), `consult`, `deriveNfseNacionalDpsNumber`, `isAmbiguousNfseNacionalFailure`. O worker só faz a cola: validar o payload congelado, mapear para os outcomes da Nota RP, abrir o certificado (`nfse-nacional.resolver.ts`) e carregar a credencial (`drizzle-nfse-nacional-credential.reader.ts`). **Não reimplemente HTTP, XML ou classificação de falha aqui** — vá ao SDK.
+- **Credencial é o certificado A1 `cte` ativo e válido**, não `nfse_provider_credentials`. Sem ele a tentativa falha de forma visível (`credential_unreadable`), nunca é confirmada em silêncio.
+- **Produção é trava dupla:** `NFSE_NACIONAL_ENVIRONMENT=production` na instalação **e** `fiscalEnvironment='production'` na credencial; senão vai à produção restrita (`tpAmb` 2, sem valor fiscal).
+- **Publicar em etapas (ADR-0081 §9):** o worker vai antes da API e da migration, porque um worker antigo leria `nacional` como `v2`.
+- **Sem PDF da DANFSe** ainda (sem endpoint provado); o status pull tolera o erro e guarda só o XML.
