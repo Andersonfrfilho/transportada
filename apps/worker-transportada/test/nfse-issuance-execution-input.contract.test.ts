@@ -118,13 +118,13 @@ describe('NFS-e issuance execution input contract', () => {
     expect(joins).toContainEqual({ kind: 'left', table: PAYLOAD_TABLE })
   })
 
-  test('a nota e a credencial continuam obrigatórias: sem elas não há o que transmitir', async () => {
+  test('a nota é obrigatória e a credencial da Nota RP é opcional na junção: a nacional usa o certificado', async () => {
     const { database, joins } = createDatabaseStub(createRow())
 
     await load({ database })
 
     expect(joins).toContainEqual({ kind: 'inner', table: 'nfse_service_invoices' })
-    expect(joins).toContainEqual({ kind: 'inner', table: 'nfse_provider_credentials' })
+    expect(joins).toContainEqual({ kind: 'left', table: 'nfse_provider_credentials' })
   })
 
   /**

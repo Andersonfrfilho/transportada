@@ -27,7 +27,7 @@ describe('worker environment contract', () => {
       readonly dependencies?: Readonly<Record<string, string>>
     }
 
-    expect(packageManifest.dependencies?.['@adatechnology/fiscal-provider']).toBe('0.4.0')
+    expect(packageManifest.dependencies?.['@adatechnology/fiscal-provider']).toBe('0.5.0')
     expect(packageManifest.dependencies?.['@adatechnology/object-storage-provider']).toBe(
       '0.2.0-rc.0',
     )
@@ -61,6 +61,7 @@ describe('worker environment contract', () => {
       nfseProvider: {
         baseUrl: undefined,
         callbackBaseUrl: undefined,
+        nacionalEnvironment: 'homologation',
         timeoutMilliseconds: 15_000,
       },
       port: 53_002,
@@ -241,6 +242,7 @@ describe('worker environment contract', () => {
     expect(parsed.nfseProvider).toEqual({
       baseUrl: 'https://www.notarp.com.br/api/v2',
       callbackBaseUrl: undefined,
+      nacionalEnvironment: 'homologation',
       timeoutMilliseconds: 20_000,
     })
   })

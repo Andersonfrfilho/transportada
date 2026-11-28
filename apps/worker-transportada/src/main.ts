@@ -1208,6 +1208,11 @@ export async function startWorkerRuntime(
           secretService: createNfseCredentialSecretService({
             envelopeProvider: createSecretEnvelopeProvider(cryptography.envelopeKeyRing),
           }),
+          nacional: {
+            certificateSecretService: digitalCertificateSecretService,
+            environment: config.nfseProvider.nacionalEnvironment,
+            timeoutMilliseconds: config.nfseProvider.timeoutMilliseconds,
+          },
           v3Fetch: nfseProviderV3Fetch,
         }),
         logger,
@@ -2033,6 +2038,11 @@ export async function startWorkerRuntime(
                 secretService: createNfseStatusCredentialSecretService({
                   envelopeProvider: createSecretEnvelopeProvider(cryptography.envelopeKeyRing),
                 }),
+                nacional: {
+                  certificateSecretService: digitalCertificateSecretService,
+                  environment: config.nfseProvider.nacionalEnvironment,
+                  timeoutMilliseconds: config.nfseProvider.timeoutMilliseconds,
+                },
                 v3Fetch: nfseProviderV3Fetch,
               }),
               writeBack: createDrizzleNfseReconciliationWriteBack({
