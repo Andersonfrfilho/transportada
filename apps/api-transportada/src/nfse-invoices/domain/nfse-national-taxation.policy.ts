@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import {
+  NFSE_DIRECT_NATIONAL_API_VERSION,
   NFSE_NATIONAL_PROVIDER_API_VERSION,
   type NfseProviderApiVersion,
 } from '../../shared/nfse-provider-api-version.constant.js'
@@ -15,7 +16,21 @@ export type NfseNationalTaxation = {
 export function requiresNationalTaxation(
   providerApiVersion: NfseProviderApiVersion | undefined,
 ): boolean {
-  return providerApiVersion === NFSE_NATIONAL_PROVIDER_API_VERSION
+  return (
+    providerApiVersion === NFSE_NATIONAL_PROVIDER_API_VERSION ||
+    providerApiVersion === NFSE_DIRECT_NATIONAL_API_VERSION
+  )
+}
+
+/**
+ * A versão com que a tentativa nasce. A empresa no provedor nacional emite nacional e a variável de
+ * ambiente nem é lida; as demais seguem a versão configurada da Nota RP (ADR 0098).
+ */
+export function resolveIssuanceApiVersion(
+  credential: { readonly provider: string },
+  configured: NfseProviderApiVersion | undefined,
+): NfseProviderApiVersion | undefined {
+  return credential.provider === 'nacional' ? NFSE_DIRECT_NATIONAL_API_VERSION : configured
 }
 
 /** Ausente ou em branco é o mesmo que ausente: a prefeitura recusa a nota sem os dois. */
