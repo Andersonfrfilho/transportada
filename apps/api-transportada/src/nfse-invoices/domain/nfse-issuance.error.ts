@@ -144,7 +144,8 @@ export class NfseCertificateMissingError extends ApiError {
   public constructor() {
     super({
       code: 'NFSE_CERTIFICATE_MISSING',
-      message: 'There is no active digital certificate to issue NFS-e directly on the national system.',
+      message:
+        'There is no active digital certificate to issue NFS-e directly on the national system.',
       status: UNPROCESSABLE_STATUS,
     })
   }
