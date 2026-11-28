@@ -52,12 +52,18 @@ export function NfseProviderPanel({ canManage }: NfseProviderPanelProps): JSX.El
   const query = useNfseProviderQuery({ enabled: canManage })
   const mutation = useSaveNfseProviderMutation()
   const [target, setTarget] = useState<NfseProvider | null>(null)
+  const [switchedTo, setSwitchedTo] = useState<NfseProvider | null>(null)
   const settings = query.data
   const language = i18n.resolvedLanguage ?? 'pt-BR'
 
   function confirm(): void {
     if (target === null || mutation.isPending) return
-    mutation.mutate(target, { onSuccess: () => setTarget(null) })
+    mutation.mutate(target, {
+      onSuccess: () => {
+        setSwitchedTo(target)
+        setTarget(null)
+      },
+    })
   }
 
   function close(): void {
@@ -77,7 +83,7 @@ export function NfseProviderPanel({ canManage }: NfseProviderPanelProps): JSX.El
         </SkeletonGroup>
       ) : null}
       {query.isError ? (
-        <div className={styles.settingsPanel}>
+        <div>
           <p className={styles.formStatusError} role="alert">
             {t(`provider.error.${failureOf(query.error)}`)}
           </p>
@@ -95,7 +101,10 @@ export function NfseProviderPanel({ canManage }: NfseProviderPanelProps): JSX.El
             <Select
               ariaLabel={t('provider.selectLabel')}
               onChange={(value) => {
-                if (value !== settings.provider) setTarget(value as NfseProvider)
+                if (value === settings.provider) return
+                setSwitchedTo(null)
+                mutation.reset()
+                setTarget(value as NfseProvider)
               }}
               options={NFSE_PROVIDERS.map((provider) => ({
                 label: t(`provider.names.${provider}`),
@@ -105,7 +114,14 @@ export function NfseProviderPanel({ canManage }: NfseProviderPanelProps): JSX.El
             />
           </label>
           <Readiness language={language} settings={settings} />
-          <p className={styles.fieldHint}>{t('provider.rollback')}</p>
+          {settings.provider === 'nacional' ? (
+            <p className={styles.fieldHint}>{t('provider.rollback')}</p>
+          ) : null}
+          {switchedTo === null ? null : (
+            <p className={styles.formStatusSuccess} role="status">
+              {t('provider.switched', { name: t(`provider.names.${switchedTo}`) })}
+            </p>
+          )}
           {settings.updatedAt === null ? null : (
             <p className={styles.fieldHint}>
               {t('provider.lastChange', { when: formatMoment(settings.updatedAt, language) })}
@@ -165,7 +181,7 @@ function Readiness({
             : t('provider.readiness.profilesReady', { count: settings.profiles.active })}
       </li>
       <li data-ready>
-        <Icon name="check" />
+        <Icon name="info" />
         {t(`provider.readiness.environment.${settings.fiscalEnvironment}`)}
       </li>
     </ul>
@@ -188,22 +204,25 @@ function ConfirmDialog({
   target: NfseProvider
 }>): JSX.Element {
   const { t } = useTranslation('nfseInvoice')
+  const titleId = useId()
+  const effectId = useId()
   const { dialogRef, handleKeyDown } = useModalDialog({ isOpen: true, onClose: onCancel })
-  const blocked =
-    target === 'nacional' && resolveNfseProviderBlockers(settings).includes('certificateMissing')
+  const blockers = target === 'nacional' ? resolveNfseProviderBlockers(settings) : []
+  const blocked = blockers.includes('certificateMissing')
 
   return createPortal(
     <div className={dialogStyles.emissionOverlay} onKeyDown={handleKeyDown} role="presentation">
       <div
-        aria-labelledby="nfse-provider-confirm-title"
+        aria-describedby={effectId}
+        aria-labelledby={titleId}
         aria-modal="true"
-        className={dialogStyles.emissionDialog}
+        className={`${dialogStyles.emissionDialog} ${styles.confirmDialog}`}
         ref={dialogRef}
         role="dialog"
         tabIndex={-1}
       >
         <header className={dialogStyles.emissionHeader}>
-          <h2 id="nfse-provider-confirm-title">
+          <h2 id={titleId}>
             {t('provider.confirm.title', { name: t(`provider.names.${target}`) })}
           </h2>
           <button
@@ -215,18 +234,22 @@ function ConfirmDialog({
             <Icon name="close" />
           </button>
         </header>
-        <p className={dialogStyles.emissionHint}>{t(`provider.confirm.effect.${target}`)}</p>
-        <p className={dialogStyles.emissionHint}>{t('provider.confirm.existingNotes')}</p>
-        {blocked ? (
-          <p className={dialogStyles.emissionHint} role="alert">
-            {t('provider.error.certificateMissing')}
+        <div className={styles.confirmBody}>
+          <p className={dialogStyles.emissionHint} id={effectId}>
+            {t(`provider.confirm.effect.${target}`)}
           </p>
-        ) : null}
-        {errorCode === null ? null : (
-          <p className={dialogStyles.emissionHint} role="alert">
-            {t(`provider.error.${errorCode}`)}
-          </p>
-        )}
+          <p className={dialogStyles.emissionHint}>{t('provider.confirm.existingNotes')}</p>
+          {blockers.map((blocker) => (
+            <p className={styles.formStatusError} key={blocker} role="alert">
+              <Icon name="alert" /> {t(`provider.confirm.blockers.${blocker}`)}
+            </p>
+          ))}
+          {errorCode === null ? null : (
+            <p className={styles.formStatusError} role="alert">
+              <Icon name="alert" /> {t(`provider.error.${errorCode}`)}
+            </p>
+          )}
+        </div>
         <footer className={dialogStyles.emissionFooter}>
           <button className={dialogStyles.ghostAction} onClick={onCancel} type="button">
             <Icon name="close" />

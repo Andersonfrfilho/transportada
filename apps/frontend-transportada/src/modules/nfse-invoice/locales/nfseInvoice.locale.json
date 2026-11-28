@@ -494,7 +494,12 @@
       "existingNotes": "As notas já emitidas continuam com o provedor que as emitiu: consulta e cancelamento seguem por ele.",
       "effect": {
         "nacional": "As próximas notas serão emitidas direto no Sistema Nacional, com o certificado A1 da empresa.",
-        "nota_rp": "As próximas notas voltam a ser emitidas pela Nota RP, com a credencial cadastrada nesta tela."
+        "nota_rp": "As próximas notas voltam a ser emitidas pela Nota RP, com a credencial da prefeitura cadastrada nesta tela. Sem credencial no ambiente fiscal da empresa, a emissão é recusada."
+      },
+      "blockers": {
+        "certificateMissing": "Sem certificado A1 ativo e válido, o Sistema Nacional não emite. Cadastre o certificado antes de trocar.",
+        "noActiveProfile": "Nenhum perfil de emissão ativo: a emissão pelo Sistema Nacional será recusada até haver um.",
+        "profilesWithoutNationalCode": "Há perfis ativos sem o código de tributação nacional: a emissão por eles será recusada até preenchê-lo."
       }
     },
     "error": {
@@ -504,6 +509,7 @@
       "unauthenticated": "Sua sessão expirou. Entre de novo.",
       "profileMissing": "Cadastre o perfil fiscal da empresa antes de escolher o provedor.",
       "certificateMissing": "Sem certificado A1 ativo e válido, o Sistema Nacional não emite. Cadastre o certificado e tente de novo."
-    }
+    },
+    "switched": "Provedor trocado para {{name}}."
   }
 }

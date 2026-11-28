@@ -494,7 +494,12 @@
       "existingNotes": "Invoices already issued stay with the provider that issued them: lookup and cancellation keep going through it.",
       "effect": {
         "nacional": "The next invoices are issued straight on the National System, with the company's A1 certificate.",
-        "nota_rp": "The next invoices go back to Nota RP, with the credential registered on this screen."
+        "nota_rp": "The next invoices go back to Nota RP, with the city credential registered on this screen. Without a credential in the company's fiscal environment, issuance is refused."
+      },
+      "blockers": {
+        "certificateMissing": "Without an active, valid A1 certificate the National System cannot issue. Register the certificate before switching.",
+        "noActiveProfile": "No active issuance profile: issuing through the National System will be refused until there is one.",
+        "profilesWithoutNationalCode": "Some active profiles have no national taxation code: issuing through them will be refused until it is filled in."
       }
     },
     "error": {
@@ -504,6 +509,7 @@
       "unauthenticated": "Your session expired. Sign in again.",
       "profileMissing": "Register the company's fiscal profile before choosing the provider.",
       "certificateMissing": "Without an active, valid A1 certificate the National System cannot issue. Register the certificate and try again."
-    }
+    },
+    "switched": "Provider switched to {{name}}."
   }
 }

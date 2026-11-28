@@ -186,3 +186,14 @@
 .readinessList li[data-ready='false'] {
   color: var(--color-copper);
 }
+
+.confirmBody {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+/* O corpo cresce e o rodapé fica no fundo: sem isto o grid do diálogo reparte a altura entre as três linhas. */
+.confirmDialog {
+  grid-template-rows: auto 1fr auto;
+}
