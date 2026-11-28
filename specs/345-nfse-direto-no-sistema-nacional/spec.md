@@ -50,9 +50,10 @@ com cTribNac), e troca com confirmação.
 - **RF1** Escolha do provedor **por empresa**, em `company_fiscal_profiles.nfse_provider`
   (`nacional` | `nota_rp`), lida pela API a cada emissão e gravada na tentativa
   (`providerConfig.provider`/`providerApiVersion = 'nacional'`). O worker roteia pela tentativa.
-- **RF2** O padrão do código e das instalações novas é `nacional`. **Empresas existentes são
-  preenchidas com `nota_rp` pela migration**, para que o deploy não vire a chave sozinho; virar é
-  um ato explícito (tela ou SQL aprovado).
+- **RF2** O padrão do código, das instalações novas **e das empresas existentes** é `nacional`
+  (decisão do dono em 28/11/2026): a coluna nasce com default `nacional` e o deploy em produção **é**
+  a virada. Por isso a promoção de `staging` para `main` só acontece depois da T5.1 (CBS) e da T5.2
+  (nota real de valor mínimo), com aprovação humana. A Nota RP segue escolhível por tela.
 - **RF3** A credencial do nacional é o certificado A1 `cte` ativo da empresa
   (`digital_certificates`), aberto só em memória no worker. Não exige credencial da Nota RP.
 - **RF4** Emissão síncrona: o `201` traz `chaveAcesso`, `idDps` e o XML da NFS-e. O gateway devolve
@@ -95,8 +96,6 @@ com cTribNac), e troca com confirmação.
 
 ## Dúvidas
 
-- [NEEDS CLARIFICATION: Anderson — confirma que a migration preenche `nota_rp` nas empresas
-  existentes (deploy não vira a chave), com o padrão `nacional` valendo só para instalações novas
-  e para a troca explícita? Recomendado: sim.]
+- Fechada em 28/11/2026: empresas existentes também nascem no `nacional` (RF2).
 - [NEEDS CLARIFICATION: endpoint de consulta (`GET /nfse/{chave}`) e do DANFSe (ADN) — provar na
   restrita (T0.2) antes de fechar a T3.x.]

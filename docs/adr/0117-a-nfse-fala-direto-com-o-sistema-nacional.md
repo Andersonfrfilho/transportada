@@ -15,8 +15,9 @@ intermediário pago.
 1. **O provedor é escolha da empresa**, em `company_fiscal_profiles.nfse_provider`
    (`nacional` | `nota_rp`), e **vale por tentativa**: a API grava o provedor na tentativa e o
    worker roteia por ela. Voltar à Nota RP afeta só as próximas emissões.
-2. **Padrão `nacional`**; a migration preenche `nota_rp` nas empresas existentes para que o deploy
-   não vire a chave. A virada é ato explícito.
+2. **Padrão `nacional`, inclusive nas empresas existentes** (decisão do dono, 28/11/2026): o
+   deploy em produção é a virada, então a promoção a `main` espera a prova da CBS e uma nota real de
+   valor mínimo, com aprovação humana. A Nota RP é a opção temporária, trocada por tela.
 3. **O cliente nacional é adaptador do worker** atrás de `NfseFiscalGateway`, usando o provedor do
    SDK. A credencial é o certificado `cte` ativo, aberto em memória (mesmo envelope e AAD).
 4. **Emissão síncrona mapeada ao desenho assíncrono**: `accepted` com `providerDocumentId` = chave
@@ -34,4 +35,4 @@ intermediário pago.
 ## Alternativas rejeitadas
 
 - Só flag de ambiente: sem tela, e troca exige deploy.
-- Ligar `nacional` para todas no deploy: vira a chave sem a prova da CBS.
+- Preencher `nota_rp` nas empresas existentes: o dono preferiu o nacional como padrão geral.

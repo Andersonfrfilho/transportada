@@ -14,7 +14,7 @@ Uma task por vez; contrato vermelho antes do código; evidência em `evidence.md
 
 ## Fase 2 — Banco e API
 
-- [ ] **T2.1** Contrato: coluna, backfill, default, tabela espelhada de provedores API↔worker.
+- [ ] **T2.1** Contrato: coluna com default `nacional` (sem backfill), tabela espelhada de provedores API↔worker.
 - [ ] **T2.2** Migration + `rollback.sql` (`make migration-test`).
 - [ ] **T2.3** API resolve provedor por empresa, credencial = certificado, grava a tentativa.
 - [ ] **T2.4** Rotas `nfse-provider-settings` + auditoria.

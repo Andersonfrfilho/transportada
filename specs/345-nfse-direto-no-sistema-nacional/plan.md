@@ -2,8 +2,8 @@
 
 1. **SDK** (feito): `NfseNacionalProvider`, DPS v1.01, assinatura XMLDSig, evento de cancelamento
    — `@adatechnology/fiscal-provider` 0.5.0.
-2. **Banco**: `company_fiscal_profiles.nfse_provider` (aditiva, `rollback.sql`), backfill `nota_rp`
-   para linhas existentes, default `nacional`.
+2. **Banco**: `company_fiscal_profiles.nfse_provider` (aditiva, `rollback.sql`), default `nacional` (sem backfill:
+   o deploy é a virada).
 3. **API**: resolve o provedor da empresa por emissão; credencial do nacional = certificado `cte`;
    grava `providerApiVersion = 'nacional'`; rota `GET/PUT /nfse-provider-settings` (`settings.manage`).
 4. **Worker**: `nfse-nacional.client.ts` atrás de `NfseFiscalGateway` (issue/cancel/status/documents),
