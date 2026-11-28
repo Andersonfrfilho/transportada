@@ -6,7 +6,7 @@
  * instalação (`NFSE_NACIONAL_ENVIRONMENT`) e a credencial da empresa (ambiente fiscal `production`) —
  * qualquer uma sozinha fala com a produção restrita, sem valor fiscal (ADR 0035, ADR 0117).
  */
-import { NfseNacionalProvider, loadNfseNacionalCertificate } from '@adatechnology/fiscal-provider'
+import { NfseNacionalProvider } from '@adatechnology/fiscal-provider'
 import type { NfseNacionalTransport } from '@adatechnology/fiscal-provider'
 
 import type { NfseFiscalEnvironment } from '../../database/nfse-issuance-execution.schema.js'
@@ -84,9 +84,7 @@ function createDefaultClient(config: NfseNacionalClientConfig): NotaRpV3Client {
   const transport = createMtlsTransport()
   return createNfseNacionalClient({
     config,
-    loadCertificate: loadNfseNacionalCertificate,
     provider: new NfseNacionalProvider({ transport }),
-    transport,
   })
 }
 

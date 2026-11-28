@@ -2,7 +2,6 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import { describe, expect, test } from 'bun:test'
-import { gzipSync } from 'node:zlib'
 
 import {
   createNfseNacionalClient,
@@ -27,32 +26,35 @@ const NFSE_XML =
   '<NFSe versao="1.01"><infNFSe><nNFSe>7</nNFSe><dhProc>2026-11-28T13:58:42-03:00</dhProc>' +
   '<valores><vLiq>1234.50</vLiq></valores><cStat>100</cStat></infNFSe></NFSe>'
 
-function gz(text: string): string {
-  return gzipSync(Buffer.from(text, 'utf8')).toString('base64')
-}
+type Consult = Awaited<ReturnType<NfseNacionalClientProvider['consult']>>
 
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    headers: { 'content-type': 'application/json' },
-    status,
-  })
+const AUTHORIZED: Consult = {
+  autorizadaEm: '2026-11-28T16:58:42.000Z',
+  chaveAcesso: CHAVE,
+  numeroDocumento: '7',
+  status: 'authorized',
+  valorServico: '1234.50',
+  xmlAutorizado: NFSE_XML,
 }
-
-type Recorded = { readonly method: string; readonly url: string }
 
 function setup(
   options: {
+    readonly consult?: Consult | (() => Promise<Consult>)
     readonly provider?: Partial<NfseNacionalClientProvider>
-    readonly responses?: Record<string, Response | (() => Response)>
   } = {},
 ) {
-  const calls: Recorded[] = []
   const emitted: unknown[] = []
   const cancelled: unknown[] = []
+  const consulted: unknown[] = []
   const provider: NfseNacionalClientProvider = {
     cancel: async (params) => {
       cancelled.push(params)
       return { rawResponse: null, success: true }
+    },
+    consult: async (params) => {
+      consulted.push(params)
+      const consult = options.consult ?? AUTHORIZED
+      return typeof consult === 'function' ? consult() : consult
     },
     emit: async (params) => {
       emitted.push(params)
@@ -70,26 +72,10 @@ function setup(
       taxId: '61156864000191',
       timeoutMilliseconds: 1000,
     },
-    loadCertificate: () => ({
-      certificatePem: 'CERT',
-      commonName: 'AFR 61156864000191',
-      privateKeyPem: 'KEY',
-      validFrom: new Date('2020-01-01'),
-      validTo: new Date('2030-01-01'),
-    }),
     provider,
-    transport: async (url, init) => {
-      calls.push({ method: init.method, url })
-      const response = options.responses?.[url]
-      if (response === undefined) return json(404, {})
-      return typeof response === 'function' ? response() : response
-    },
   })
-  return { calls, cancelled, client, emitted }
+  return { cancelled, client, consulted, emitted }
 }
-
-const NFSE_URL = `https://sefin.example/SefinNacional/nfse/${CHAVE}`
-const EVENT_URL = `${NFSE_URL}/eventos/101101/1`
 
 describe('cliente da NFS-e nacional — emissão', () => {
   test('emite e devolve aceita com a chave de acesso como id do provedor', async () => {
@@ -249,12 +235,7 @@ describe('cliente da NFS-e nacional — emissão', () => {
 
 describe('cliente da NFS-e nacional — consulta', () => {
   test('nota autorizada traz número, data, valor e a chave como código de verificação', async () => {
-    const { client } = setup({
-      responses: {
-        [EVENT_URL]: json(404, {}),
-        [NFSE_URL]: json(200, { chaveAcesso: CHAVE, nfseXmlGZipB64: gz(NFSE_XML) }),
-      },
-    })
+    const { client, consulted } = setup()
 
     const outcome = await client.fetchStatus({ providerDocumentId: CHAVE })
 
@@ -268,57 +249,58 @@ describe('cliente da NFS-e nacional — consulta', () => {
       },
       status: 'authorized',
     })
+    expect(consulted[0]).toMatchObject({
+      chaveAcesso: CHAVE,
+      config: { codigoMunicipioEmissor: '3543402', model: 'nfse-nacional' },
+    })
   })
 
-  test('nota com evento de cancelamento registrado está cancelada', async () => {
-    const { client } = setup({
-      responses: {
-        [EVENT_URL]: json(200, { eventos: [{ tipoEvento: '101101' }] }),
-        [NFSE_URL]: json(200, { chaveAcesso: CHAVE, nfseXmlGZipB64: gz(NFSE_XML) }),
-      },
-    })
+  test('nota cancelada pelo SDK está cancelada', async () => {
+    const { client } = setup({ consult: { ...AUTHORIZED, status: 'cancelled' } })
 
     expect(await client.fetchStatus({ providerDocumentId: CHAVE })).toEqual({
       status: 'cancelled',
     })
   })
 
-  test('nota inexistente é not_found (adia, nunca recusa)', async () => {
-    const { client } = setup({ responses: { [NFSE_URL]: json(404, {}) } })
+  test.each([
+    [{ status: 'not_found' }, 'not_found'],
+    [{ httpStatus: 503, status: 'error' }, 'unexpected_status'],
+    [{ status: 'malformed' }, 'malformed_response'],
+    [{ status: 'invalid_key' }, 'malformed_response'],
+  ] as const)('consulta %j vira erro %s, nunca autorizada', async (consult, cause) => {
+    const { client } = setup({ consult })
 
     expect(await client.fetchStatus({ providerDocumentId: CHAVE })).toEqual({
-      cause: 'not_found',
+      cause,
       status: 'error',
     })
   })
 
-  test('falha ao consultar o evento não afirma autorizada', async () => {
-    const { client } = setup({
-      responses: {
-        [EVENT_URL]: json(503, {}),
-        [NFSE_URL]: json(200, { chaveAcesso: CHAVE, nfseXmlGZipB64: gz(NFSE_XML) }),
+  test('falha de rede e timeout na consulta viram erro tipado', async () => {
+    const network = setup({
+      consult: async () => {
+        throw new Error('ECONNRESET')
+      },
+    })
+    const timeout = setup({
+      consult: async () => {
+        throw Object.assign(new Error('t'), { name: 'FiscalTimeoutError' })
       },
     })
 
-    expect(await client.fetchStatus({ providerDocumentId: CHAVE })).toEqual({
-      cause: 'unexpected_status',
+    expect(await network.client.fetchStatus({ providerDocumentId: CHAVE })).toEqual({
+      cause: 'transport_failure',
       status: 'error',
     })
-  })
-
-  test('resposta sem XML legível é malformed_response', async () => {
-    const { client } = setup({ responses: { [NFSE_URL]: json(200, { chaveAcesso: CHAVE }) } })
-
-    expect(await client.fetchStatus({ providerDocumentId: CHAVE })).toEqual({
-      cause: 'malformed_response',
+    expect(await timeout.client.fetchStatus({ providerDocumentId: CHAVE })).toEqual({
+      cause: 'timeout',
       status: 'error',
     })
   })
 
   test('o XML da nota sai como documento; o PDF ainda não existe no nacional', async () => {
-    const { client } = setup({
-      responses: { [NFSE_URL]: json(200, { chaveAcesso: CHAVE, nfseXmlGZipB64: gz(NFSE_XML) }) },
-    })
+    const { client } = setup()
 
     const xml = await client.fetchDocument({ kind: 'xml', providerDocumentId: CHAVE })
     const pdf = await client.fetchDocument({ kind: 'pdf', providerDocumentId: CHAVE })
