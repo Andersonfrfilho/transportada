@@ -100,3 +100,10 @@ function findPostgresError(error: unknown, depth = 0): PostgresErrorDetails | nu
   if (causedBy !== null) return causedBy
   return typeof candidate.code === 'string' ? { code: candidate.code, constraint: undefined } : null
 }
+
+export async function acquireNfseProviderLock(
+  transaction: CompanySettingsTransaction,
+  companyId: string,
+): Promise<void> {
+  await acquireAdvisoryLock(transaction, ['nfse-provider', companyId])
+}

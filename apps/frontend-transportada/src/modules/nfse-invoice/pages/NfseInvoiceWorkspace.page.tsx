@@ -9,6 +9,7 @@ import { useAuthMeQuery } from '@/modules/identity/queries/useAuthMe.query'
 import { isWorkspaceForbidden } from '@/modules/shared/workspaceWall.service'
 
 import { NfseCredentialPanel } from '../components/NfseCredentialPanel.component'
+import { NfseProviderPanel } from '../components/NfseProviderPanel.component'
 import { NfseEmissionProfilePanel } from '../components/NfseEmissionProfilePanel.component'
 import { NfseInvoiceBulkCancelDialog } from '../components/NfseInvoiceBulkCancelDialog.component'
 import { NfseInvoiceBulkDiscardDialog } from '../components/NfseInvoiceBulkDiscardDialog.component'
@@ -83,6 +84,7 @@ export function NfseInvoiceWorkspacePage({
     label: t('tabs.settings'),
     panel: (
       <div className={settingsStyles.settingsDeck}>
+        <NfseProviderPanel canManage={canManageSettings} />
         <NfseCredentialPanel
           // O rascunho lê o resumo na montagem. Sem a chave que muda quando a consulta responde, o
           // painel monta vazio e o operador regrava por cima do que já estava selado.

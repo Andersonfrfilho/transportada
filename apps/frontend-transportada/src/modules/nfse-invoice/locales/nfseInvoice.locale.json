@@ -458,5 +458,58 @@
   "tabs": {
     "invoices": "Notas",
     "settings": "Configuração"
+  },
+  "provider": {
+    "title": "Provedor da NFS-e",
+    "loading": "Carregando o provedor da NFS-e",
+    "retry": "Tentar de novo",
+    "description": "Quem emite as notas de serviço desta empresa. O Sistema Nacional é gratuito e fala direto com o governo, usando o certificado A1; a Nota RP fica como provedor temporário, caso algo dê errado.",
+    "selectLabel": "Provedor de emissão",
+    "names": {
+      "nacional": "Sistema Nacional (gratuito)",
+      "nota_rp": "Nota RP (temporário)"
+    },
+    "rollback": "Para voltar à Nota RP, é só trocar o provedor de novo aqui. A troca vale para as notas novas.",
+    "lastChange": "Última troca em {{when}}.",
+    "readiness": {
+      "title": "Prontidão para emitir pelo Sistema Nacional",
+      "certificateReady": "Certificado A1 ativo, válido até {{date}}.",
+      "certificateMissing": "Sem certificado A1 ativo e válido. Cadastre um em Configurações → Certificados.",
+      "noActiveProfile": "Nenhum perfil de emissão ativo.",
+      "profilesReady_one": "{{count}} perfil de emissão ativo, com o código nacional.",
+      "profilesReady_other": "{{count}} perfis de emissão ativos, com o código nacional.",
+      "profilesWithoutNationalCode_one": "{{count}} perfil ativo sem o código de tributação nacional: a emissão por ele será recusada.",
+      "profilesWithoutNationalCode_other": "{{count}} perfis ativos sem o código de tributação nacional: a emissão por eles será recusada.",
+      "environment": {
+        "homologation": "Ambiente do perfil fiscal: homologação. As notas saem na produção restrita, sem valor fiscal.",
+        "production": "Ambiente do perfil fiscal: produção. A nota só vale de verdade se a instalação também estiver em produção."
+      }
+    },
+    "confirm": {
+      "title": "Trocar para {{name}}?",
+      "close": "Fechar",
+      "back": "Voltar",
+      "confirm": "Trocar o provedor",
+      "saving": "Trocando…",
+      "existingNotes": "As notas já emitidas continuam com o provedor que as emitiu: consulta e cancelamento seguem por ele.",
+      "effect": {
+        "nacional": "As próximas notas serão emitidas direto no Sistema Nacional, com o certificado A1 da empresa.",
+        "nota_rp": "As próximas notas voltam a ser emitidas pela Nota RP, com a credencial da prefeitura cadastrada nesta tela. Sem credencial no ambiente fiscal da empresa, a emissão é recusada."
+      },
+      "blockers": {
+        "certificateMissing": "Sem certificado A1 ativo e válido, o Sistema Nacional não emite. Cadastre o certificado antes de trocar.",
+        "noActiveProfile": "Nenhum perfil de emissão ativo: a emissão pelo Sistema Nacional será recusada até haver um.",
+        "profilesWithoutNationalCode": "Há perfis ativos sem o código de tributação nacional: a emissão por eles será recusada até preenchê-lo."
+      }
+    },
+    "error": {
+      "failed": "Não foi possível ler ou trocar o provedor. Tente de novo em instantes.",
+      "forbidden": "Você não tem permissão para trocar o provedor da NFS-e.",
+      "invalid": "A troca foi recusada por dado inválido.",
+      "unauthenticated": "Sua sessão expirou. Entre de novo.",
+      "profileMissing": "Cadastre o perfil fiscal da empresa antes de escolher o provedor.",
+      "certificateMissing": "Sem certificado A1 ativo e válido, o Sistema Nacional não emite. Cadastre o certificado e tente de novo."
+    },
+    "switched": "Provedor trocado para {{name}}."
   }
 }

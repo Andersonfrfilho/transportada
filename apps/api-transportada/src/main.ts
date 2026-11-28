@@ -167,6 +167,12 @@ import { createDriverOccurrenceEmailSettingsRoutes } from './companies/presentat
 import { DrizzleAudioTranscriptionSettingsRepository } from './companies/infrastructure/drizzle-audio-transcription-settings.repository.js'
 import { createAudioTranscriptionSettingsRoutes } from './companies/presentation/audio-transcription-settings.routes.js'
 import {
+  createGetNfseProviderSettingsUseCase,
+  createSaveNfseProviderSettingsUseCase,
+} from './companies/application/nfse-provider-settings.use-case.js'
+import { DrizzleNfseProviderSettingsRepository } from './companies/infrastructure/drizzle-nfse-provider-settings.repository.js'
+import { createNfseProviderSettingsRoutes } from './companies/presentation/nfse-provider-settings.routes.js'
+import {
   createCreateContractorAutomationUseCase,
   createListContractorAutomationsUseCase,
   createUpdateContractorAutomationUseCase,
@@ -3868,6 +3874,9 @@ function createApplicationRoutes({
     maxDurationMs: audioTranscriptionMaxDurationMs,
     settings: new DrizzleAudioTranscriptionSettingsRepository(database),
   }
+  const nfseProviderDependencies = {
+    settings: new DrizzleNfseProviderSettingsRepository(database),
+  }
   const driverOccurrenceEmailDependencies = {
     settings: new DrizzleDriverOccurrenceEmailSettingsRepository(database),
   }
@@ -5109,6 +5118,11 @@ function createApplicationRoutes({
       get: createGetAudioTranscriptionSettingsUseCase(audioTranscriptionDependencies),
       resolveClientIp,
       save: createSaveAudioTranscriptionSettingsUseCase(audioTranscriptionDependencies),
+    }),
+    ...createNfseProviderSettingsRoutes({
+      get: createGetNfseProviderSettingsUseCase(nfseProviderDependencies),
+      resolveClientIp,
+      save: createSaveNfseProviderSettingsUseCase(nfseProviderDependencies),
     }),
     ...createDriverOccurrenceEmailSettingsRoutes({
       get: createGetDriverOccurrenceEmailSettingsUseCase(driverOccurrenceEmailDependencies),

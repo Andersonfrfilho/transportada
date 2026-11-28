@@ -17,7 +17,7 @@ Uma task por vez; contrato vermelho antes do código; evidência em `evidence.md
 - [ ] **T2.1** Contrato: coluna com default `nacional` (sem backfill), tabela espelhada de provedores API↔worker.
 - [ ] **T2.2** Migration + `rollback.sql` (`make migration-test`).
 - [ ] **T2.3** API resolve provedor por empresa, credencial = certificado, grava a tentativa.
-- [ ] **T2.4** Rotas `nfse-provider-settings` + auditoria.
+- [x] **T2.4** Rotas `nfse-provider-settings` + auditoria.
 
 ## Fase 3 — Worker
 
@@ -27,7 +27,7 @@ Uma task por vez; contrato vermelho antes do código; evidência em `evidence.md
 
 ## Fase 4 — Tela
 
-- [ ] **T4.1** Configurações → Fiscal → NFS-e; reviewer independente; prints.
+- [x] **T4.1** Configurações → Fiscal → NFS-e; reviewer independente; prints.
 
 ## Fase 5 — Prova e virada (aprovação humana)
 
