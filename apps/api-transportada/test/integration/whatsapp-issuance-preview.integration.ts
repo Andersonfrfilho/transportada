@@ -449,6 +449,8 @@ async function seedNfseCredential(db: Database, companyId: string): Promise<void
     street: 'Rua da Transportadora',
     taxRegime: '1',
     tradeName: 'Transportadora AC3',
+    // A emissão cai no nacional por padrão (spec 345); estes cenários exercem a credencial da Nota RP.
+    nfseProvider: 'nota_rp',
   })
   await db.insert(nfseProviderCredentials).values({
     callbackTokenSha256: crypto.randomUUID().replaceAll('-', '').repeat(2),
