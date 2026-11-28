@@ -569,6 +569,8 @@ async function seedFiscalProfileAndCredential(db: Database, companyId: string): 
     street: 'Rua da Transportadora',
     taxRegime: '1',
     tradeName: 'Transportadora T013',
+    // A emissão cai no nacional por padrão (spec 345); estes cenários exercem a credencial da Nota RP.
+    nfseProvider: 'nota_rp',
   })
   // Sem sequência de CT-e o `issue` recusa com CTE_ISSUANCE_FISCAL_SEQUENCE_MISSING, antes de reservar.
   await db.insert(fiscalSequences).values({

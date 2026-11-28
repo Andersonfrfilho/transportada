@@ -135,7 +135,9 @@ export async function loadNfseCredential(
   if (credential !== null) return credential
 
   const provider = await reader.findIssuanceProvider({ companyId })
-  throw provider === 'nacional' ? new NfseCertificateMissingError() : new NfseCredentialMissingError()
+  throw provider === 'nacional'
+    ? new NfseCertificateMissingError()
+    : new NfseCredentialMissingError()
 }
 
 export async function findReplaySummary(params: {

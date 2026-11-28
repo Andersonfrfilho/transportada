@@ -1711,3 +1711,17 @@ Opções: `DRY_RUN=1` (assina e não envia), `SIG_ALGO=sha1`, `VALOR=1.00`, `COM
 - `Id` = `DPS` + `cLocEmi`(7) + tipo de inscrição `2` + CNPJ(14) + série(5) + nDPS(15); série 1 foi aceita.
 
 **Pendente (decisão do Anderson):** integrar a emissão ao sistema (gateway no worker no lugar da Nota RP) e emitir a primeira nota real. A produção restrita calculou alíquotas de IBS/CBS diferentes das da nota 7 (CBS 11,20% contra 0,90%); confirmar o cálculo em produção antes de confiar nele.
+
+## 5.53 NFS-e direta no Sistema Nacional: provedor por empresa e rollback (28/11/2026, spec 345)
+
+**O que mudou:** a emissão de NFS-e fala direto com o Sistema Nacional (sem Nota RP), com o certificado A1 `cte` ativo da empresa. O provedor é por empresa em `company_fiscal_profiles.nfse_provider` (`nacional` | `nota_rp`, padrão `nacional`). Aplicar a migration `20261128213234_nfse_provider_per_company` **é a virada**: as empresas existentes também passam a `nacional`.
+
+**Ordem de publicação:** worker primeiro, depois API e migration (um worker antigo leria `nacional` como `v2`). Em produção só depois da prova da CBS (restrita 11,20% vs nota 7 em produção 0,90%) e de uma nota real de valor mínimo, com aprovação.
+
+**Trava de ambiente:** o worker só fala com a produção real se `NFSE_NACIONAL_ENVIRONMENT=production` **e** a credencial (certificado) estiver como `production`. Fora disso usa a produção restrita.
+
+**Rollback para a Nota RP** (as credenciais e a integração continuam no código): `update company_fiscal_profiles set nfse_provider = 'nota_rp' where company_id = '<uuid>'`. Vale só para notas **novas**; as já emitidas pelo nacional seguem consultadas e canceladas pelo nacional (a versão fica gravada na tentativa). Não precisa redeploy.
+
+**Sintomas:** `NFSE_CERTIFICATE_MISSING` (422) na API = empresa sem certificado `cte` ativo e válido; no worker, tentativa `credential_unreadable` = envelope não abriu. Duplicidade da DPS vira erro ambíguo e é reconciliada pelo status pull, não recusa.
+
+**Ainda aberto:** DANFSe em PDF (sem endpoint provado) e código IBGE do tomador na DPS (hoje omitido; o endereço é opcional no leiaute nacional).
