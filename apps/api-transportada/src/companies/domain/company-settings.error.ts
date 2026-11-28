@@ -52,3 +52,14 @@ export class CompanyProfileCertificateCnpjMismatchError extends ApiError {
     })
   }
 }
+
+/** Sem perfil fiscal não há onde guardar o provedor da NFS-e (spec 345). */
+export class CompanyFiscalProfileMissingError extends ApiError {
+  public constructor() {
+    super({
+      code: 'COMPANY_FISCAL_PROFILE_MISSING',
+      message: 'Company fiscal profile is required before choosing the NFS-e provider',
+      status: 409,
+    })
+  }
+}
