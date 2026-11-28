@@ -6,7 +6,7 @@
 # Opcoes (env): DRY_RUN=1 (assina e nao envia) · SIG_ALGO=sha1 (padrao sha256) · VALOR=1.00 · COMPANY_ID=<uuid>
 set -euo pipefail
 BASE="${OPS_DIR:-/home/miyazaki/Documents/personal/transportada/tmp/ops}"
-HELPER="$BASE/producao-nfse-nacional-helper.mjs"
+HELPER="$BASE/nfse-nacional-helper.mjs"
 SAIDAS="$BASE/saidas"
 [ -f "$HELPER" ] || { echo "helper ausente: $HELPER" >&2; exit 1; }
 command -v railway >/dev/null || { echo "railway CLI nao encontrado" >&2; exit 1; }
@@ -17,6 +17,8 @@ if [ -n "$COMPANY" ] && ! [[ "$COMPANY" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-
 fi
 SIG="${SIG_ALGO:-sha256}"; [[ "$SIG" =~ ^(sha1|sha256)$ ]] || { echo "SIG_ALGO invalido" >&2; exit 1; }
 VAL="${VALOR:-1.00}"; [[ "$VAL" =~ ^[0-9]+\.[0-9]{2}$ ]] || { echo "VALOR invalido (use 1.00)" >&2; exit 1; }
+MODE="${MODE:-emitir}"; [[ "$MODE" =~ ^(emitir|cancel|consulta)$ ]] || { echo "MODE invalido" >&2; exit 1; }
+CHAVE="${CHAVE:-}"; if [ "$MODE" != emitir ] && ! [[ "$CHAVE" =~ ^[0-9]{50}$ ]]; then echo "MODE=cancel|consulta exige CHAVE=<50 digitos>" >&2; exit 1; fi
 DRY="${DRY_RUN:-0}"; [[ "$DRY" =~ ^[01]$ ]] || { echo "DRY_RUN invalido" >&2; exit 1; }
 
 echo "Teste de NFS-e no ambiente de PRODUCAO RESTRITA do Sistema Nacional (nao vale como nota real)."
@@ -38,7 +40,7 @@ fi
 OUT="$SAIDAS/nfse-nacional-teste-restrita-$(date +%Y%m%d-%H%M%S).txt"
 ENCODED="$(sed 's/^export //' "$HELPER" | base64 -w0)"
 railway ssh -p 62de4c69-216a-4335-93a0-4942c6a95c54 -s worker -e production -- \
-  sh -c "cd /app/apps/worker-transportada && COMPANY_ID='$COMPANY' SIG_ALGO=$SIG VALOR=$VAL DRY_RUN=$DRY bun -e \"\$(echo $ENCODED | base64 -d)\"" \
+  sh -c "cd /app/apps/worker-transportada && COMPANY_ID='$COMPANY' SIG_ALGO=$SIG VALOR=$VAL DRY_RUN=$DRY MODE=$MODE CHAVE=$CHAVE bun -e \"\$(echo $ENCODED | base64 -d)\"" \
   > "$OUT.raw" 2>&1 || true
 grep '^__RESULT__' "$OUT.raw" > "$OUT" || true
 if [ ! -s "$OUT" ]; then
