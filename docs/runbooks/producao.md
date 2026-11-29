@@ -1724,4 +1724,6 @@ Opções: `DRY_RUN=1` (assina e não envia), `SIG_ALGO=sha1`, `VALOR=1.00`, `COM
 
 **Sintomas:** `NFSE_CERTIFICATE_MISSING` (422) na API = empresa sem certificado `cte` ativo e válido; no worker, tentativa `credential_unreadable` = envelope não abriu. Duplicidade da DPS vira erro ambíguo e é reconciliada pelo status pull, não recusa.
 
+**Resultado (29/11/2026):** `staging` → `main` pelo PR #982 (merge ffdd0b24), deploy de produção verde (api com a migration, worker, cron, frontends). Todas as empresas passaram a `nacional` (decisão do dono: nenhuma nota sai mais pela Nota RP; ela fica só como retorno por empresa). Antes da primeira emissão real conferir `NFSE_NACIONAL_ENVIRONMENT=production` no worker de produção (sem ela emite na produção restrita) e certificado A1 `cte` ativo em cada empresa.
+
 **Ainda aberto:** DANFSe em PDF (sem endpoint provado) e código IBGE do tomador na DPS (hoje omitido; o endereço é opcional no leiaute nacional).
