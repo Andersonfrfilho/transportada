@@ -7,6 +7,7 @@ import type { NfseProviderApiVersion } from '../../shared/nfse-provider-api-vers
 import { NfseInvoiceCreateSpansMultipleTakersError } from '../domain/nfse-issuance.error.js'
 import {
   requiresNationalTaxation,
+  resolveIssuanceApiVersion,
   resolveNationalTaxation,
 } from '../domain/nfse-national-taxation.policy.js'
 import {
@@ -88,8 +89,9 @@ export function createNfseInvoiceUseCase(dependencies: {
         if (replay !== null) return replay
 
         const profile = assertProfileIsActive(await loadProfile(transaction, input))
-        if (requiresNationalTaxation(providerApiVersion)) resolveNationalTaxation(profile)
         const credential = await loadNfseCredential(transaction, input.context.companyId)
+        const issuanceVersion = resolveIssuanceApiVersion(credential, providerApiVersion)
+        if (requiresNationalTaxation(issuanceVersion)) resolveNationalTaxation(profile)
         const resolved = await resolveSingleInvoice({ input, profile, reader: transaction })
 
         return persistInvoice({
@@ -97,7 +99,7 @@ export function createNfseInvoiceUseCase(dependencies: {
           input,
           now,
           profile,
-          providerApiVersion,
+          providerApiVersion: issuanceVersion,
           requestFingerprint,
           transaction,
           ...resolved,

@@ -44,6 +44,17 @@ export type NfseIssExigibility = (typeof NFSE_ISS_EXIGIBILITIES)[number]
 export const NFSE_PROVIDERS = ['notarp'] as const
 export type NfseProvider = (typeof NFSE_PROVIDERS)[number]
 
+/**
+ * Quem emite a NFS-e da empresa (spec 345). `nacional` é o Sistema Nacional direto, com o certificado
+ * A1 da empresa; `nota_rp` é o intermediário, com a credencial da tabela `nfse_provider_credentials`.
+ */
+export const NFSE_ISSUANCE_PROVIDERS = ['nacional', 'nota_rp'] as const
+export type NfseIssuanceProvider = (typeof NFSE_ISSUANCE_PROVIDERS)[number]
+export const DEFAULT_NFSE_ISSUANCE_PROVIDER: NfseIssuanceProvider = 'nacional'
+
+/** O que a credencial de uma emissão pode ser: a da Nota RP, ou o certificado do nacional. */
+export type NfseInvoiceProvider = NfseProvider | 'nacional'
+
 export const NFSE_FISCAL_ENVIRONMENTS = ['homologation', 'production'] as const
 export type NfseFiscalEnvironment = (typeof NFSE_FISCAL_ENVIRONMENTS)[number]
 

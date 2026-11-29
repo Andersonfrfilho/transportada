@@ -458,5 +458,58 @@
   "tabs": {
     "invoices": "Invoices",
     "settings": "Settings"
+  },
+  "provider": {
+    "title": "NFS-e provider",
+    "loading": "Loading the NFS-e provider",
+    "retry": "Try again",
+    "description": "Who issues this company's service invoices. The National System is free and talks straight to the government with the A1 certificate; Nota RP stays as a temporary provider in case something goes wrong.",
+    "selectLabel": "Issuing provider",
+    "names": {
+      "nacional": "National System (free)",
+      "nota_rp": "Nota RP (temporary)"
+    },
+    "rollback": "To go back to Nota RP, just switch the provider again here. The switch applies to new invoices.",
+    "lastChange": "Last switched on {{when}}.",
+    "readiness": {
+      "title": "Readiness to issue through the National System",
+      "certificateReady": "Active A1 certificate, valid until {{date}}.",
+      "certificateMissing": "No active, valid A1 certificate. Register one in Settings → Certificates.",
+      "noActiveProfile": "No active issuance profile.",
+      "profilesReady_one": "{{count}} active issuance profile, with the national code.",
+      "profilesReady_other": "{{count}} active issuance profiles, with the national code.",
+      "profilesWithoutNationalCode_one": "{{count}} active profile without the national taxation code: issuing through it will be refused.",
+      "profilesWithoutNationalCode_other": "{{count}} active profiles without the national taxation code: issuing through them will be refused.",
+      "environment": {
+        "homologation": "Fiscal profile environment: homologation. Invoices go to restricted production, with no fiscal value.",
+        "production": "Fiscal profile environment: production. An invoice only counts if the installation is also in production."
+      }
+    },
+    "confirm": {
+      "title": "Switch to {{name}}?",
+      "close": "Close",
+      "back": "Back",
+      "confirm": "Switch provider",
+      "saving": "Switching…",
+      "existingNotes": "Invoices already issued stay with the provider that issued them: lookup and cancellation keep going through it.",
+      "effect": {
+        "nacional": "The next invoices are issued straight on the National System, with the company's A1 certificate.",
+        "nota_rp": "The next invoices go back to Nota RP, with the city credential registered on this screen. Without a credential in the company's fiscal environment, issuance is refused."
+      },
+      "blockers": {
+        "certificateMissing": "Without an active, valid A1 certificate the National System cannot issue. Register the certificate before switching.",
+        "noActiveProfile": "No active issuance profile: issuing through the National System will be refused until there is one.",
+        "profilesWithoutNationalCode": "Some active profiles have no national taxation code: issuing through them will be refused until it is filled in."
+      }
+    },
+    "error": {
+      "failed": "Could not read or switch the provider. Try again in a moment.",
+      "forbidden": "You do not have permission to switch the NFS-e provider.",
+      "invalid": "The switch was refused for invalid data.",
+      "unauthenticated": "Your session expired. Sign in again.",
+      "profileMissing": "Register the company's fiscal profile before choosing the provider.",
+      "certificateMissing": "Without an active, valid A1 certificate the National System cannot issue. Register the certificate and try again."
+    },
+    "switched": "Provider switched to {{name}}."
   }
 }

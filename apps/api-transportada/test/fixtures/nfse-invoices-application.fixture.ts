@@ -261,6 +261,7 @@ export type NfseRepositoryState = {
   readonly invoiceLinks: readonly NfseInvoiceDocumentLink[]
   readonly invoicePage: NfseInvoicePage
   readonly invoiceStatus: NfseServiceInvoiceStatus
+  readonly issuanceProvider: 'nacional' | 'nota_rp'
   readonly latestIssueAttempt: NfseIssuanceAttemptHistory | null
   readonly linkedDocumentIds: readonly string[]
   readonly linkedProviderDocumentIds: readonly string[]
@@ -305,6 +306,7 @@ export function createNfseRepositoryFixture(overrides: Partial<NfseRepositorySta
     invoiceLinks: [],
     invoicePage: { items: [INVOICE_DETAIL], nextCursor: null },
     invoiceStatus: 'authorized',
+    issuanceProvider: 'nota_rp',
     latestIssueAttempt: null,
     linkedDocumentIds: [DOCUMENT_ID],
     linkedProviderDocumentIds: [],
@@ -348,6 +350,9 @@ export function createNfseRepositoryFixture(overrides: Partial<NfseRepositorySta
     },
     async findFiscalEnvironment() {
       return state.fiscalEnvironment
+    },
+    async findIssuanceProvider() {
+      return state.issuanceProvider
     },
     async findFreightRuleVersion() {
       return state.ruleVersion

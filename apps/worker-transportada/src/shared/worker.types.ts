@@ -34,6 +34,8 @@ export type NfseProviderEnvironment = {
   readonly baseUrl: string | undefined
   /** Origem pública desta instalação: é dela que sai a `CallbackUrl` obrigatória do `/emitir`. */
   readonly callbackBaseUrl: string | undefined
+  /** Ambiente do Sistema Nacional; produção só com a credencial também de produção (trava dupla). */
+  readonly nacionalEnvironment: 'homologation' | 'production'
   readonly timeoutMilliseconds: number
 }
 

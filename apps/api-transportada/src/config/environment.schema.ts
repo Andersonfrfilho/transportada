@@ -15,7 +15,7 @@ import type { ApiEnvironment } from '../shared/api.types'
 import { AUDIO_TRANSCRIPTION_DEFAULT_MAX_DURATION_MS } from '../shared/conversation-audio-transcription.constant'
 import {
   DEFAULT_NFSE_PROVIDER_API_VERSION,
-  NFSE_PROVIDER_API_VERSIONS,
+  NFSE_NOTA_RP_API_VERSIONS,
 } from '../shared/nfse-provider-api-version.constant'
 import { parseCryptographicConfiguration } from './cryptographic-configuration.schema'
 
@@ -220,7 +220,7 @@ const environmentSchema = z.object({
   // esta variável não faz a v2 consultar `id_nota` da v3. Em branco vale v2.
   NFSE_PROVIDER_API_VERSION: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z.enum(NFSE_PROVIDER_API_VERSIONS).default(DEFAULT_NFSE_PROVIDER_API_VERSION),
+    z.enum(NFSE_NOTA_RP_API_VERSIONS).default(DEFAULT_NFSE_PROVIDER_API_VERSION),
   ),
   // Trava de uma viagem por vez no pedido de prorrogação do motorista. Desligada por padrão; ligar é
   // `true` e reiniciar a API. O corte é a nota do motorista (0-100): abaixo dele (ou sem nota), só a

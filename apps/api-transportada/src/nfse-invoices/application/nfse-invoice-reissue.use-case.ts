@@ -11,6 +11,7 @@ import { applyNfseIssuanceCorrection } from '../domain/nfse-issuance-correction.
 import type { NfseInvoiceCorrectionInput } from '../domain/nfse-issuance-correction.policy.js'
 import {
   requiresNationalTaxation,
+  resolveIssuanceApiVersion,
   resolveNationalTaxation,
 } from '../domain/nfse-national-taxation.policy.js'
 import { resolveInheritedProviderRequestKey } from '../domain/nfse-provider-request-key.policy.js'
@@ -102,7 +103,7 @@ export function createNfseInvoiceReissueUseCase(dependencies: {
           invoice,
           nextStatus,
           now,
-          providerApiVersion,
+          providerApiVersion: resolveIssuanceApiVersion(credential, providerApiVersion),
           requestFingerprint,
           transaction,
         })

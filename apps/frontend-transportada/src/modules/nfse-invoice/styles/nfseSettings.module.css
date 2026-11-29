@@ -168,3 +168,32 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.readinessList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readinessList li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.readinessList li[data-ready='false'] {
+  color: var(--color-copper);
+}
+
+.confirmBody {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+/* O corpo cresce e o rodapé fica no fundo: sem isto o grid do diálogo reparte a altura entre as três linhas. */
+.confirmDialog {
+  grid-template-rows: auto 1fr auto;
+}

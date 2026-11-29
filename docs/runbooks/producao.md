@@ -1681,3 +1681,47 @@ O #939 foi mergeado em 22/11/2026 (merge `66cb191`), com os checks do PR verdes.
 - **Para a nota entrar:** cadastrar o emitente como contratante (painel) e reprocessar a recusada (§ "Entrada de XML por e-mail e WhatsApp": botão "Reprocessar" ou `producao-reprocessa-recusadas.sh`), ou reenviar o XML.
 - **Diagnóstico (somente leitura):** `scripts/ops/producao-xml-rejeitado-diagnostico.sh` — recibos, importações, itens com `error.code`, nota cadastrada e contratantes das últimas 24 h. Saída em `tmp/ops/saidas/`.
 - **Armadilhas do script:** `interval` não aceita parâmetro no `Bun.SQL` (use literal); aspas simples dentro de `bun -e '…'` quebram o shell — passar o JS em base64 (padrão da § 2). O `limit 10` dos itens cortou os itens do WhatsApp; filtre por `import_id` dos recibos se houver muitas importações.
+
+## 5.52 Teste de NFS-e no Sistema Nacional, produção restrita (28/11/2026) — certificado de produção, nota sem valor fiscal
+
+**O que foi feito:** emitida **uma** NFS-e de teste (R$ 1,00) no ambiente de **produção restrita** do Sistema Nacional
+(`https://sefin.producaorestrita.nfse.gov.br/SefinNacional/nfse`, `tpAmb=2`), com o certificado A1 do prestador
+(AFR Fernandes, CNPJ 61.156.864/0001-91) que o portal já guarda. Resultado: **HTTP 201**, `cStat 100`, sem alertas.
+Nada foi emitido no ambiente de produção real. Ribeirão Preto já está no padrão nacional (nota 7, 25/11/2026).
+
+**Como:** `scripts/ops/producao-nfse-nacional-teste-restrita.sh` (copiar com o helper para `tmp/ops/`). Entra no worker por
+`railway ssh`, lê `company_fiscal_profiles` e `digital_certificates` (purpose `cte`, ativo) por SQL cru, decifra o envelope
+**só em memória** (AAD `transportada:certificate:v1:<companyId>:<certId>:cte`), extrai chave e certificado do PFX
+(`node-forge`, resolvido a partir do `@adatechnology/fiscal-provider`), assina a DPS (XMLDSig, `xml-crypto`) e envia por mTLS.
+Imprime só linhas `__RESULT__`; nunca certificado, senha ou chave. Também baixa os XSDs oficiais para `tmp/ops/saidas/xsd-producao-restrita/`.
+Opções: `DRY_RUN=1` (assina e não envia), `SIG_ALGO=sha1`, `VALOR=1.00`, `COMPANY_ID=<uuid>`.
+
+**Armadilhas medidas:**
+
+- O container do worker só tem `dist/main.js` empacotado: nada de `import` de `dist/*`; use SQL cru e leia o chaveiro de `ENCRYPTION_KEYRING_JSON`.
+- `node-forge` e `xml-crypto` não estão no topo do `node_modules` do worker: resolver a partir de `@adatechnology/fiscal-provider`.
+- `device_commit_files` logo depois de editar pode gravar a versão **antiga**; confira o tamanho/`grep` do arquivo na máquina antes de pedir a rodada.
+
+**Leiaute da DPS v1.01 que a API aceitou** (validado contra `DPS_v1.01.xsd`; XML sem prefixo `ds:`, declaração `<?xml version="1.0" encoding="UTF-8"?>`, `versao="1.01"`, senão `E0854`/`E1229`):
+
+- `infDPS`: `tpAmb`, `dhEmi`, `verAplic`, `serie`, `nDPS`, `dCompet`, `tpEmit`, **`finNFSe`**, `cLocEmi`, `prest`, `toma`, **`indDest`**, `serv`, `valores`, `IBSCBS`.
+- `serv/cServ`: `cTribNac`, **`cNBS`**, `xDescServ` (a descrição vem **por último**).
+- `prest/regTrib`: `opSimpNac` 3, `regApTribSN` 1, `regEspTrib` 0. `valores/trib`: `tribMun` (`tribISSQN` 1, `tpRetISSQN` 1) e `totTrib/pTotTribSN` 4.50.
+- `IBSCBS`: `indFinal`, `cIndOp` (070101), `valores/trib/{CST, cClassTrib}` — **sem** o grupo `gIBSCBS` e **sem** `finNFSe` aqui.
+- `Id` = `DPS` + `cLocEmi`(7) + tipo de inscrição `2` + CNPJ(14) + série(5) + nDPS(15); série 1 foi aceita.
+
+**Pendente (decisão do Anderson):** integrar a emissão ao sistema (gateway no worker no lugar da Nota RP) e emitir a primeira nota real. A produção restrita calculou alíquotas de IBS/CBS diferentes das da nota 7 (CBS 11,20% contra 0,90%); confirmar o cálculo em produção antes de confiar nele.
+
+## 5.53 NFS-e direta no Sistema Nacional: provedor por empresa e rollback (28/11/2026, spec 345)
+
+**O que mudou:** a emissão de NFS-e fala direto com o Sistema Nacional (sem Nota RP), com o certificado A1 `cte` ativo da empresa. O provedor é por empresa em `company_fiscal_profiles.nfse_provider` (`nacional` | `nota_rp`, padrão `nacional`). Aplicar a migration `20261128213234_nfse_provider_per_company` **é a virada**: as empresas existentes também passam a `nacional`.
+
+**Ordem de publicação:** worker primeiro, depois API e migration (um worker antigo leria `nacional` como `v2`). Em produção só depois da prova da CBS (restrita 11,20% vs nota 7 em produção 0,90%) e de uma nota real de valor mínimo, com aprovação.
+
+**Trava de ambiente:** o worker só fala com a produção real se `NFSE_NACIONAL_ENVIRONMENT=production` **e** a credencial (certificado) estiver como `production`. Fora disso usa a produção restrita.
+
+**Rollback para a Nota RP** (as credenciais e a integração continuam no código): `update company_fiscal_profiles set nfse_provider = 'nota_rp' where company_id = '<uuid>'`. Vale só para notas **novas**; as já emitidas pelo nacional seguem consultadas e canceladas pelo nacional (a versão fica gravada na tentativa). Não precisa redeploy.
+
+**Sintomas:** `NFSE_CERTIFICATE_MISSING` (422) na API = empresa sem certificado `cte` ativo e válido; no worker, tentativa `credential_unreadable` = envelope não abriu. Duplicidade da DPS vira erro ambíguo e é reconciliada pelo status pull, não recusa.
+
+**Ainda aberto:** DANFSe em PDF (sem endpoint provado) e código IBGE do tomador na DPS (hoje omitido; o endereço é opcional no leiaute nacional).

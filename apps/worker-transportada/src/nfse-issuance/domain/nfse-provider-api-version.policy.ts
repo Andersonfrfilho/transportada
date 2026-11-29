@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
-export type NfseProviderApiVersion = 'v2' | 'v3'
+export type NfseProviderApiVersion = 'v2' | 'v3' | 'nacional'
 
 const DEFAULT_PROVIDER_API_VERSION: NfseProviderApiVersion = 'v2'
 const PROVIDER_API_VERSION_FIELD = 'providerApiVersion'
@@ -19,7 +19,7 @@ export function parseProviderApiVersion(providerConfig: unknown): NfseProviderAp
     return DEFAULT_PROVIDER_API_VERSION
   }
   const version = (providerConfig as Record<string, unknown>)[PROVIDER_API_VERSION_FIELD]
-  return version === 'v3' ? 'v3' : DEFAULT_PROVIDER_API_VERSION
+  return version === 'v3' || version === 'nacional' ? version : DEFAULT_PROVIDER_API_VERSION
 }
 
 /** Consulta, cancelamento e documentos seguem a versão da última emissão da nota. */

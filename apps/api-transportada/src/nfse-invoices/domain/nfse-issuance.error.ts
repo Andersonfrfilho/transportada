@@ -137,6 +137,21 @@ export class NfseCredentialMissingError extends ApiError {
 }
 
 /**
+ * Empresa no provedor nacional sem certificado A1 ativo: a emissão direta assina a DPS com ele e
+ * não tem outra credencial. Nomeado à parte da credencial da Nota RP para a tela dizer o que fazer.
+ */
+export class NfseCertificateMissingError extends ApiError {
+  public constructor() {
+    super({
+      code: 'NFSE_CERTIFICATE_MISSING',
+      message:
+        'There is no active digital certificate to issue NFS-e directly on the national system.',
+      status: UNPROCESSABLE_STATUS,
+    })
+  }
+}
+
+/**
  * Reemitir reaproveita o RPS congelado da última tentativa. Sem ele não há o que retransmitir — e
  * remontar a nota aqui produziria um documento diferente do que a empresa aprovou na prévia.
  */
