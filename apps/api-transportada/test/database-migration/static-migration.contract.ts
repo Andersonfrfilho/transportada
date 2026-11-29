@@ -479,6 +479,7 @@ describe('Drizzle migrations', () => {
       '20261124034805_trip_dispatch_requests',
       '20261126230047_trip_crew_paid_amount',
       '20261128213234_nfse_provider_per_company',
+      '20261129001142_nfse_provider_existing_on_nota_rp',
     ])
 
     const baselineSql = await readMigrationFile(directories[0] ?? '', 'migration.sql')

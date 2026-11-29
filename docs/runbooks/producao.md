@@ -1714,7 +1714,7 @@ Opções: `DRY_RUN=1` (assina e não envia), `SIG_ALGO=sha1`, `VALOR=1.00`, `COM
 
 ## 5.53 NFS-e direta no Sistema Nacional: provedor por empresa e rollback (28/11/2026, spec 345)
 
-**O que mudou:** a emissão de NFS-e fala direto com o Sistema Nacional (sem Nota RP), com o certificado A1 `cte` ativo da empresa. O provedor é por empresa em `company_fiscal_profiles.nfse_provider` (`nacional` | `nota_rp`, padrão `nacional`). Aplicar a migration `20261128213234_nfse_provider_per_company` **é a virada**: as empresas existentes também passam a `nacional`.
+**O que mudou:** a emissão de NFS-e fala direto com o Sistema Nacional (sem Nota RP), com o certificado A1 `cte` ativo da empresa. O provedor é por empresa em `company_fiscal_profiles.nfse_provider` (`nacional` | `nota_rp`, padrão `nacional`). A migration `20261128213234_nfse_provider_per_company` cria a coluna com padrão `nacional`, e a seguinte, `20261129001142_nfse_provider_existing_on_nota_rp`, devolve **todas as empresas que já existem** à `nota_rp`. Resultado da promoção: nada muda para quem já emite; só a empresa criada depois nasce no Sistema Nacional. **A virada de uma empresa é um ato separado**, pela tela de configurações (ou `update company_fiscal_profiles set nfse_provider = 'nacional' where company_id = '<uuid>'`), só depois da prova da CBS e da primeira nota real de valor mínimo, com a confirmação do Anderson.
 
 **Ordem de publicação:** worker primeiro, depois API e migration (um worker antigo leria `nacional` como `v2`). Em produção só depois da prova da CBS (restrita 11,20% vs nota 7 em produção 0,90%) e de uma nota real de valor mínimo, com aprovação.
 
