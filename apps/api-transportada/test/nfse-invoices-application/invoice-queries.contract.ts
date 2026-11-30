@@ -274,7 +274,9 @@ describe('nfse pdf gerado a partir do XML autorizado', () => {
     })
 
     expect(download).toEqual({ expiresAt: EXPIRES_AT, url: DOWNLOAD_URL })
-    expect(generated).toEqual([{ xmlLocation: { bucket: 'fiscal', key: 'nfse/x.xml' } }])
+    expect(generated).toEqual([
+      { companyId: COMPANY_ID, xmlLocation: { bucket: 'fiscal', key: 'nfse/x.xml' } },
+    ])
     expect(signed).toEqual([{ key: GENERATED.key }])
   })
 

@@ -141,7 +141,10 @@ async function generateFromXml(input: {
     kind: 'xml',
   })
   if (xml === null) return null
-  return input.generatedPdf.generate({ xmlLocation: { bucket: xml.bucket, key: xml.key } })
+  return input.generatedPdf.generate({
+    companyId: input.companyId,
+    xmlLocation: { bucket: xml.bucket, key: xml.key },
+  })
 }
 
 async function loadDetail(
