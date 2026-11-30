@@ -76,7 +76,7 @@ import { parseTripOccurrenceRoute } from '@/modules/trip/shared/tripOccurrenceRo
 import { parseTripRoute } from '@/modules/trip/shared/tripRoute.service'
 import '@/styles/index.css'
 
-initErrorTracking()
+void initErrorTracking()
 
 const queryClient = new QueryClient({ defaultOptions: QUERY_CLIENT_DEFAULT_OPTIONS })
 

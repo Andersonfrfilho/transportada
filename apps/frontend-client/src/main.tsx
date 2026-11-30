@@ -23,7 +23,7 @@ import { createPortalClient } from '@/modules/shared/portalClient.service'
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
 
-initErrorTracking()
+void initErrorTracking()
 
 /**
  * `retry: false` e `staleTime` de 30s, como no painel: entrega é estado que muda, e repetir sozinho

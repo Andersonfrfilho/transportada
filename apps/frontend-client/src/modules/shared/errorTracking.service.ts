@@ -13,9 +13,10 @@
  * pedido tudo menos método e caminho; o `beforeBreadcrumb` descarta console, digitação e clique (que
  * carregam texto da tela) e tira a query string das URLs; e o texto do evento passa por um
  * redator de e-mail, telefone, CPF/CNPJ e chave de acesso. Sem tracing e sem replay.
+ *
+ * O SDK entra por `import()`: fica fora do bundle de entrada (e, no motorista, fora do precache, que
+ * tem orçamento) e só é baixado quando há DSN. Erro anterior ao carregamento do chunk não é capturado.
  */
-import * as Sentry from '@sentry/react'
-
 export type ErrorTrackingConfig = {
   readonly dsn: string
   readonly environment: string
@@ -118,11 +119,13 @@ declare global {
   }
 }
 
-export function initErrorTracking(
+export async function initErrorTracking(
   source: unknown = typeof window === 'undefined' ? undefined : window.__RUNTIME_CONFIG__,
-): boolean {
+): Promise<boolean> {
   const config = readErrorTrackingConfig(source)
   if (config === undefined) return false
+
+  const Sentry = await import('@sentry/react')
 
   Sentry.init({
     beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb) as typeof breadcrumb | null,

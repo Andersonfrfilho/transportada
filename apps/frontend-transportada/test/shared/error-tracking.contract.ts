@@ -22,11 +22,11 @@ async function readAppFile(path: string): Promise<string> {
 }
 
 describe('rastreio de erro do navegador — configuração em tempo de execução', () => {
-  test('sem DSN, ou com valor inválido, não liga e não lança', () => {
+  test('sem DSN, ou com valor inválido, não liga e não lança', async () => {
     for (const source of [undefined, null, {}, { sentryDsn: '' }, { sentryDsn: 'nao-e-url' }])
       expect(readErrorTrackingConfig(source)).toBeUndefined()
     expect(readErrorTrackingConfig({ sentryDsn: 'http://public@host/1' })).toBeUndefined()
-    expect(initErrorTracking({})).toBe(false)
+    expect(await initErrorTracking({})).toBe(false)
   })
 
   test('com DSN lê o ambiente que o servidor entregou', () => {

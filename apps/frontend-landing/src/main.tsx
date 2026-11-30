@@ -10,7 +10,7 @@ import { getDeploymentEnvironment } from '@/modules/shared/deploymentEnvironment
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
 
-initErrorTracking()
+void initErrorTracking()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
