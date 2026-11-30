@@ -1028,6 +1028,9 @@
     "missing_proof": "Foto obrigatória não chegou"
   },
   "penaltyPoints": "−{{points}} pontos",
+  "penaltyCount_one": "{{count}} nota",
+  "penaltyCount_other": "{{count}} notas",
+  "penaltyShowAll": "Ver todos os {{count}} dias",
   "penaltyMeta": "Nota fiscal {{documentNumber}} · entregue em {{deliveredAt}} · expira em {{expiresAt}}",
   "grantAccess": "Dar acesso",
   "grantAccessSending": "Enviando…",

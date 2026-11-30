@@ -157,7 +157,9 @@ for (const theme of THEMES) {
 
     await carlos.getByRole('button', { name: 'Editar' }).click()
     const scoreSection = page.locator('fieldset', { hasText: 'Penalidades vigentes' })
-    await expect(scoreSection.getByText('900150')).toBeVisible()
+    await expect(scoreSection.getByText('Foto obrigatória não chegou · 1 nota')).toBeVisible()
+    await scoreSection.locator('summary').first().click()
+    await expect(scoreSection.getByText('900177')).toBeVisible()
     await scoreSection.scrollIntoViewIfNeeded()
     await page.screenshot({ path: printPath('escritorio-ficha-com-penalidades', theme) })
 
