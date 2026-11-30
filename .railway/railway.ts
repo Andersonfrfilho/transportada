@@ -143,6 +143,7 @@ export default defineRailway((ctx) => {
       ROUTING_MATRIX_URL: preserve(),
       SCHEDULED_DISTRIBUTION_CRON: preserve(),
       SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
       /** Segredo do Turnstile do formulário público; a API lê (environment.schema.ts). Sem a declaração o plano de produção apagava a variável. */
       TURNSTILE_SECRET_KEY: preserve(),
       /** Spec 281 T4b: o Evolution do ambiente; com os dois a API cria a instância da empresa. */
@@ -236,6 +237,7 @@ export default defineRailway((ctx) => {
       RESEND_API_KEY: preserve(),
       ROUTING_MATRIX_URL: preserve(),
       SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
       SMTP_URL: preserve(),
       /** Nomes dos templates aprovados na Meta (convite e recuperação de senha) e o idioma. */
       WHATSAPP_CODE_TEMPLATE_LANGUAGE: preserve(),
@@ -403,6 +405,7 @@ export default defineRailway((ctx) => {
       RABBITMQ_URL: preserve(),
       RAILWAY_DOCKERFILE_PATH: preserve(),
       SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 

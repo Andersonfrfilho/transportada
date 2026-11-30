@@ -1739,3 +1739,20 @@ Usado na fatura 19 (tomador 05868574001090, 274 CT-es), depois do defeito de pro
 - Resultado da 19: 274 itens, 274 CT-es distintos, todos `authorized` em `production`, nenhum em outra fatura ativa, soma 22722.85 igual ao total, um único lote, eventos `invoice_created` e `document_generated`.
 - Limite: o `snapshot` dos itens guarda só `totalAmount`, `freightRuleVersion` e `freightCalculationId`, sem o tomador. Para provar o tomador item a item é preciso juntar o CT-e à nota (não feito aqui).
 - A listagem "recentes" ordena `invoice_number` como texto (a 9 vem antes da 19); ordene pelo número, não pelo texto.
+
+## 5.55 Sentry ligado em staging e produção (30/11/2026)
+
+**O que foi feito:** projetos `transportada-api` (bun) e `transportada-web` (javascript-react) criados na organização `ada-tech`
+(time `andersonfrfilho`). Variáveis na Railway, projeto `transportada` (nomes e valores em `docs/ops/sentry.md`; o DSN nunca vai
+a documento):
+
+- `api`: `SENTRY_DSN` (valor) e `SENTRY_ENVIRONMENT` (`staging` ou `production`);
+- `worker` e `cron`: as mesmas duas por referência (`${{api.SENTRY_DSN}}`, `${{api.SENTRY_ENVIRONMENT}}`).
+
+**Staging:** gravadas em 30/11/2026 (o `set-variables` redeploya os três serviços). **Produção:** só com o OK explícito do Anderson.
+
+**Conferir:** `bash scripts/ops/sentry-erro-de-teste.sh <staging|production> api` (copiar para `tmp/ops/`); o script imprime o caminho da
+saída em `tmp/ops/saidas/`. No Sentry, o evento "Erro de teste do Sentry (nao e defeito)" deve aparecer em `transportada-api` com o
+`environment` do ambiente testado. Resolver o issue depois.
+
+**Desfazer:** apagar `SENTRY_DSN` do `api` (o worker e o cron, por referência, ficam sem DSN e voltam a no-op).
