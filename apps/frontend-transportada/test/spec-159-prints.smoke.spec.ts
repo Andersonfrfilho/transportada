@@ -156,8 +156,11 @@ for (const theme of THEMES) {
     await page.screenshot({ path: printPath('escritorio-lista-motoristas', theme) })
 
     await carlos.getByRole('button', { name: 'Editar' }).click()
+    await page.getByRole('tab', { name: 'Nota' }).click()
     const scoreSection = page.locator('fieldset', { hasText: 'Penalidades vigentes' })
-    await expect(scoreSection.getByText('Foto obrigatória não chegou · 1 nota')).toBeVisible()
+    await expect(
+      scoreSection.getByText('Foto obrigatória não chegou · 1 nota', { exact: true }),
+    ).toBeVisible()
     await scoreSection.locator('summary').first().click()
     await expect(scoreSection.getByText('900177')).toBeVisible()
     await scoreSection.scrollIntoViewIfNeeded()
@@ -167,6 +170,7 @@ for (const theme of THEMES) {
       .getByRole('row', { name: /Bruno Sem Histórico/u })
       .getByRole('button', { name: 'Editar' })
       .click()
+    await page.getByRole('tab', { name: 'Nota' }).click()
     await expect(scoreSection.getByText('Nenhuma penalidade vigente.')).toBeVisible()
     await scoreSection.scrollIntoViewIfNeeded()
     await page.screenshot({ path: printPath('escritorio-ficha-sem-nota', theme) })

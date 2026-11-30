@@ -75,6 +75,8 @@ for (const theme of ['dark', 'light'] as const) {
         .getByRole('row', { name: /Carlos Atrasado/u })
         .getByRole('button', { name: 'Editar' })
         .click()
+      await page.screenshot({ path: resolve(PRINTS_DIRECTORY, `aba-dados-${device}-${theme}.png`) })
+      await page.getByRole('tab', { name: 'Nota' }).click()
       const section = page.locator('fieldset', { hasText: 'Penalidades vigentes' })
       await expect(
         section.getByText(/Foto fora do prazo ou longe do local · 34 notas/u),
@@ -82,6 +84,7 @@ for (const theme of ['dark', 'light'] as const) {
       await section.locator('summary').first().click()
       await section.scrollIntoViewIfNeeded()
       await section.screenshot({ path: resolve(PRINTS_DIRECTORY, `nota-${device}-${theme}.png`) })
+      await page.screenshot({ path: resolve(PRINTS_DIRECTORY, `aba-nota-${device}-${theme}.png`) })
     })
   }
 }

@@ -906,6 +906,9 @@
   },
   "driverScoreColumn": "Score",
   "driverScoreSectionTitle": "Driver score",
+  "driverTabsLabel": "Driver record sections",
+  "driverTabData": "Details",
+  "driverTabScore": "Score",
   "driverAttachments": {
     "title": "Driver documents",
     "hint": "License, ID and proof of address attached to the record. The list shows that a document exists; opening the file needs its own permission.",

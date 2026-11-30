@@ -258,7 +258,7 @@ describe('o ajudante não vê texto de motorista nem de agregado (spec 243 T5 A7
 describe('as duas fichas montam o mesmo controle (spec 235 T9)', () => {
   /** A aba esconde também a diária de motorista (A2); o diálogo rápido não a tem. */
   const FORMS = [
-    ['src/modules/fleet/components/DriverForm.component.tsx', 5],
+    ['src/modules/fleet/components/DriverForm.component.tsx', 6],
     ['src/modules/fleet/components/DriverQuickCreateDialog.component.tsx', 3],
   ] as const
 
@@ -349,16 +349,16 @@ describe('a ficha do ajudante puro fala dele e não traz o que é de motorista (
     const helperOnly = renderForm(driverDetail({ canDrive: false, canActAsHelper: true }))
     const driving = renderForm(driverDetail({ canDrive: true }))
 
-    expect(helperOnly).not.toContain(ptLocale.driverScoreSectionTitle)
+    expect(helperOnly).not.toContain(`>${ptLocale.driverTabScore}<`)
     expect(helperOnly).not.toContain(ptLocale.driverCoverage.legend)
-    expect(driving).toContain(ptLocale.driverScoreSectionTitle)
+    expect(driving).toContain(`>${ptLocale.driverTabScore}<`)
     expect(driving).toContain(ptLocale.driverCoverage.legend)
   })
 
   it('o motorista que também ajuda mantém a nota e as regiões', () => {
     const html = renderForm(driverDetail({ canDrive: true, canActAsHelper: true }))
 
-    expect(html).toContain(ptLocale.driverScoreSectionTitle)
+    expect(html).toContain(`>${ptLocale.driverTabScore}<`)
     expect(html).toContain(ptLocale.driverCoverage.legend)
   })
 })
