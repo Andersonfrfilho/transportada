@@ -1729,3 +1729,13 @@ Opções: `DRY_RUN=1` (assina e não envia), `SIG_ALGO=sha1`, `VALOR=1.00`, `COM
 **Incidente (30/11/2026): a primeira nota real saiu sem valor fiscal.** A variável `NFSE_NACIONAL_ENVIRONMENT` não existia no worker de produção e o padrão era `homologation`: a nota nº 2 da AFR Fernandes saiu com `ambGer`/`tpAmb` 2 e a faixa "PRODUÇÃO RESTRITA - SEM VALOR FISCAL" no PDF. Correção às 14:48 (horário de Brasília), por ordem do dono: `NFSE_NACIONAL_ENVIRONMENT=production` no worker de produção (Railway, `set-variables`, redeploy do worker). O código agora deriva o ambiente de `APP_ENV` quando a variável falta (`production` → produção; a variável explícita vence). **A segunda trava segue manual:** conferir na configuração fiscal de cada empresa que a credencial está como produção. **Como conferir uma nota:** baixar o XML; `ambGer` 1 e `tpAmb` 1 = produção real, 2 = sem valor fiscal. Nota emitida em ambiente errado não se reaproveita: reemitir. No Simples Nacional o XML não traz base de cálculo, alíquota nem ISS (só `vLiq` e a carga aproximada `pTotTribSN`), nem IM nem protocolo.
 
 **Ainda aberto:** DANFSe em PDF (sem endpoint provado) e código IBGE do tomador na DPS (hoje omitido; o endereço é opcional no leiaute nacional).
+
+## 5.54 Conferir uma fatura emitida (30/11/2026) — somente leitura em produção
+
+Usado na fatura 19 (tomador 05868574001090, 274 CT-es), depois do defeito de progresso "0% — 274 de 0" no modal Gerar fatura (PR #990, só tela: a fatura estava certa).
+
+- Script: `tmp/ops/producao-fatura-19-confere.sh` (Arch Linux; `railway ssh -s api -e production`, transação `read only`, SQL em base64). Grava a saída em `tmp/ops/saidas/producao-fatura-19-confere-<data>.txt` e imprime só o caminho. Para outra fatura, troque `invoice_number = 19`.
+- O que confere: itens ativos e distintos, soma dos itens contra o total da fatura, status e ambiente dos CT-es (`cte_fiscal_documents`), CT-e em outra fatura ativa e CT-e não autorizado ou cancelado.
+- Resultado da 19: 274 itens, 274 CT-es distintos, todos `authorized` em `production`, nenhum em outra fatura ativa, soma 22722.85 igual ao total, um único lote, eventos `invoice_created` e `document_generated`.
+- Limite: o `snapshot` dos itens guarda só `totalAmount`, `freightRuleVersion` e `freightCalculationId`, sem o tomador. Para provar o tomador item a item é preciso juntar o CT-e à nota (não feito aqui).
+- A listagem "recentes" ordena `invoice_number` como texto (a 9 vem antes da 19); ordene pelo número, não pelo texto.
