@@ -222,6 +222,14 @@ export function NfseInvoiceTable({ table }: NfseInvoiceTableProps): JSX.Element 
         </SkeletonGroup>
       ) : (
         <div className={styles.tableScroll}>
+          <div className={styles.mobileSelectAll}>
+            <Checkbox
+              checked={isPageSelected}
+              indeterminate={!isPageSelected && table.selectedIds.length > 0}
+              label={t('table.selectAll')}
+              onChange={() => table.toggleAllSelection()}
+            />
+          </div>
           <table className={styles.dataTable}>
             <thead>{renderColumnHeaders()}</thead>
             <tbody>

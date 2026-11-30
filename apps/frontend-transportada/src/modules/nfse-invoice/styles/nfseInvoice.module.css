@@ -364,6 +364,15 @@
   cursor: pointer;
 }
 
+/* Dedo, não largura: o alvo de toque chega a 44px sem inchar o mouse (responsive.md). */
+@media (pointer: coarse) {
+  .iconAction,
+  .iconActionActive {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
 .iconAction:disabled,
 .iconActionActive:disabled {
   color: color-mix(in srgb, var(--color-slate) 70%, transparent);
@@ -524,6 +533,17 @@
 .dataTable {
   width: 100%;
   font-size: 0.88rem;
+}
+
+/* No celular o cabeçalho some; "selecionar todas" volta como linha própria acima dos cartões. */
+.mobileSelectAll {
+  padding: var(--space-2) 0;
+}
+
+@media (width >= 40rem) {
+  .mobileSelectAll {
+    display: none;
+  }
 }
 
 .dataTable thead {
