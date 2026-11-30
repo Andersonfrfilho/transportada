@@ -102,6 +102,8 @@ describe('authorization contract', () => {
       'expenses.manage',
       // O resultado da empresa inteira é só do company-admin; trip.financials (finance, operator) não basta
       'financial-results.read',
+      // Reconectar o WhatsApp sem `settings.manage`: estado da sessão e QR, concedível por grupo
+      'whatsapp.connect',
     ])
     expect(COMPANY_ROLE_PERMISSIONS).toEqual({
       'company-admin': [
@@ -142,6 +144,7 @@ describe('authorization contract', () => {
         'expenses.read',
         'expenses.manage',
         'financial-results.read',
+        'whatsapp.connect',
       ],
       finance: [
         'cte.read',
@@ -206,6 +209,7 @@ describe('authorization contract', () => {
         'cargo.measure',
         'pickup.manage',
         'occurrences.resolve',
+        'whatsapp.connect',
       ],
       viewer: [
         'invoices.read',
@@ -285,6 +289,33 @@ describe('authorization contract', () => {
    * Spec 325 RF7 (dúvida 4): as contas da empresa (aluguel, salário, pagamento de motorista/agregado) ficam só com o
    * `company-admin`. O `finance` tem `trip.financials` e `billing.*`, e nem por isso vê a folha. Concedível por grupo.
    */
+  /**
+   * Reconectar o WhatsApp não exige `settings.manage`: o operador e o administrador têm `whatsapp.connect`, os demais
+   * papéis não, e ela é concedível por grupo a quem não tem papel de escritório.
+   */
+  test('grants whatsapp.connect to the company-admin and operator only, and keeps it grantable by group', () => {
+    for (const role of ['company-admin', 'operator'] as const) {
+      expect(resolveCompanyPermissions([role]).has('whatsapp.connect')).toBe(true)
+    }
+    for (const role of [
+      'finance',
+      'fiscal',
+      'viewer',
+      'driver',
+      'aggregate',
+      'separator',
+      'helper',
+      'contractor',
+      'automation',
+    ] as const) {
+      expect(resolveCompanyPermissions([role]).has('whatsapp.connect')).toBe(false)
+    }
+    expect(resolveCompanyPermissions(['operator']).has('settings.manage')).toBe(false)
+    expect(isCompanyPermission('whatsapp.connect')).toBe(true)
+    expect(isGrantablePermission('whatsapp.connect')).toBe(true)
+    expect(SERVICE_ONLY_PERMISSIONS).not.toContain('whatsapp.connect')
+  })
+
   test('grants expenses.read and expenses.manage only to the company-admin, and keeps them grantable by group', () => {
     for (const permission of ['expenses.read', 'expenses.manage'] as const) {
       expect(resolveCompanyPermissions(['company-admin']).has(permission)).toBe(true)

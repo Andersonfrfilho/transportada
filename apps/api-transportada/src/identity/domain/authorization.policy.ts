@@ -163,6 +163,13 @@ export const TRANSPORTADA_PERMISSIONS = Object.freeze([
    * viagem, mas o resultado da empresa inteira não sai de carona com ela. Só o `company-admin` recebe; concedível por grupo.
    */
   'financial-results.read',
+  /**
+   * Conectar o WhatsApp (ver o estado da sessão, gerar o QR e reconectar) é permissão própria: o pessoal da
+   * operação reconecta a sessão sem receber `settings.manage`, que leva junto frete, combustível e credenciais.
+   * Desconectar, trocar credencial e provisionar seguem em `settings.manage`. Não cobre o vínculo de grupos
+   * (`fleet.manage` no motorista, `settings.manage` na contratante). Concedível por grupo.
+   */
+  'whatsapp.connect',
 ] as const)
 
 export type TransportadaPermission = (typeof TRANSPORTADA_PERMISSIONS)[number]
@@ -210,6 +217,7 @@ export const COMPANY_ROLE_PERMISSIONS = Object.freeze({
     'expenses.read',
     'expenses.manage',
     'financial-results.read',
+    'whatsapp.connect',
   ]),
   finance: Object.freeze([
     'cte.read',
@@ -285,6 +293,7 @@ export const COMPANY_ROLE_PERMISSIONS = Object.freeze({
     'cargo.measure',
     'pickup.manage',
     'occurrences.resolve',
+    'whatsapp.connect',
   ]),
   viewer: Object.freeze([
     'invoices.read',

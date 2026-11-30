@@ -113,6 +113,8 @@ export const COMPANY_PERMISSIONS = [
   'expenses.manage',
   /** O resultado da empresa inteira é só do `company-admin` (não sai de carona com `trip.financials`). */
   'financial-results.read',
+  /** Reconectar o WhatsApp (estado da sessão e QR) sem `settings.manage`. */
+  'whatsapp.connect',
 ] as const
 
 const FISCAL_ENVIRONMENTS = ['homologation', 'production'] as const

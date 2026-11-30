@@ -33,6 +33,8 @@ import type {
 } from '../application/whatsapp-evolution.use-case.js'
 
 const SETTINGS_MANAGE_POLICY = { permission: 'settings.manage', scope: 'company' } as const
+/** Ver o estado da sessão e gerar o QR: quem reconecta não precisa administrar a empresa. */
+const WHATSAPP_CONNECT_POLICY = { permission: 'whatsapp.connect', scope: 'company' } as const
 
 const saveSchema = z
   .object({
@@ -158,7 +160,7 @@ export function createWhatsAppEvolutionRoutes(
       method: 'GET',
       parse: ({ correlationId }) => ({ correlationId }),
       pathname: API_WHATSAPP_EVOLUTION_CONNECTION_PATH,
-      policy: SETTINGS_MANAGE_POLICY,
+      policy: WHATSAPP_CONNECT_POLICY,
     }),
     defineRoute<ActorInput & { readonly acknowledgeRisk: boolean }>({
       async handle({ context, input }): Promise<Response> {
@@ -204,7 +206,7 @@ export function createWhatsAppEvolutionRoutes(
       method: 'POST',
       parse: ({ correlationId }) => ({ correlationId }),
       pathname: API_WHATSAPP_EVOLUTION_QR_PATH,
-      policy: SETTINGS_MANAGE_POLICY,
+      policy: WHATSAPP_CONNECT_POLICY,
     }),
   ]
 }
