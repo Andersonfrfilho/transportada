@@ -5,8 +5,21 @@ import { createHash } from 'node:crypto'
 
 import type { NfseGeneratedPdfPort } from '../application/nfse-invoice.port.js'
 
-import type { DanfsePdfGateway } from './danfse-pdf.gateway.js'
+import type { CompanyLogoRepositoryPort } from '../../companies/application/company-logo.port.js'
+import { NfseDanfseXmlInvalidError } from '../domain/nfse-export.error.js'
 
+/** O desenho do PDF mora no SDK fiscal; aqui só entram o XML autorizado e o logo da empresa. */
+export type NfseDanfseRenderer = (input: {
+  readonly logo: Buffer | null
+  readonly notice: string
+  readonly xml: string
+}) => Promise<{ readonly bytes: Buffer }>
+
+export const NFSE_GENERATED_PDF_NOTICE =
+  'PDF gerado pelo sistema a partir do XML autorizado pelo Sistema Nacional da NFS-e.'
+
+/** O SDK recusa o XML com esta mensagem; o prefixo é o contrato, o nome da classe não atravessa bundle. */
+const SDK_INVALID_XML_PREFIX = 'NFSE_DANFSE_XML_INVALID: '
 const GENERATED_SUFFIX = '.danfse.pdf'
 
 type Location = { readonly bucket: string; readonly key: string }
@@ -29,15 +42,25 @@ type ObjectStorage = {
  * PDF oficial, se o ADN voltar a servir, continua sendo o que o banco registra.
  */
 export function createNfseGeneratedPdfGateway(input: {
-  readonly renderer: DanfsePdfGateway
+  readonly logos: CompanyLogoRepositoryPort
+  readonly renderer: NfseDanfseRenderer
   readonly storage: ObjectStorage
 }): NfseGeneratedPdfPort {
   return {
-    async generate({ xmlLocation }) {
+    async generate({ companyId, xmlLocation }) {
       const xml = new TextDecoder().decode(
         await readAll(await input.storage.getObjectStream(xmlLocation)),
       )
-      const document = await input.renderer.render({ xml })
+      const logo = await input.logos.find({ companyId })
+      const document = await input
+        .renderer({ logo: logo?.bytes ?? null, notice: NFSE_GENERATED_PDF_NOTICE, xml })
+        .catch((error: unknown) => {
+          // Só o motivo estrutural sai: conteúdo de XML fiscal nunca vai na resposta.
+          if (error instanceof Error && error.message.startsWith(SDK_INVALID_XML_PREFIX)) {
+            throw new NfseDanfseXmlInvalidError(error.message.slice(SDK_INVALID_XML_PREFIX.length))
+          }
+          throw error
+        })
       const target = { bucket: xmlLocation.bucket, key: `${xmlLocation.key}${GENERATED_SUFFIX}` }
       await input.storage.storeObject({
         ...target,
