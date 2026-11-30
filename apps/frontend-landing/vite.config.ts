@@ -90,7 +90,12 @@ export default defineConfig({
         // Sem esta exclusão o service worker os baixa no precache de **todo** visitante da página
         // pública — inclusive de quem vai preencher o cadastro digitando, que é a maioria. O
         // `import()` sozinho tira o pdf.js do primeiro render, não da conta de dados de quem passa.
-        globIgnores: ['**/pdf-*.js', '**/pdf.worker.min-*.{js,mjs}'],
+        globIgnores: [
+          '**/pdf-*.js',
+          '**/pdf.worker.min-*.{js,mjs}',
+          // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
+          '**/runtime-config.js',
+        ],
         navigateFallback: '/index.html',
         runtimeCaching: [
           {

@@ -80,6 +80,8 @@ export default defineConfig({
        * porque recarregar sozinho no meio de uma assinatura ou de uma foto perde a captura.
        */
       strategies: 'injectManifest',
+      // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
+      injectManifest: { globIgnores: ['**/runtime-config.js'] },
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'prompt',

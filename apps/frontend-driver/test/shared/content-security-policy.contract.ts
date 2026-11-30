@@ -25,12 +25,12 @@ describe('a CSP da app do motorista (ADR-0075 §4)', () => {
    * O motorista fala com a própria origem, a API e o Keycloak — e mais ninguém. O sino também sai
    * pela API, então não abre origem nova. Terceiro que entrasse aqui saberia por onde a carga anda.
    */
-  test('connect-src tem só a própria origem, a API e o Keycloak', () => {
+  test('connect-src tem só a própria origem, a API, o Keycloak e a ingestão do Sentry', () => {
     const policy = buildContentSecurityPolicy({ ...ORIGINS, allowsInlineScript: false })
 
     expect(EXTERNAL_CONNECT_ORIGIN).toEqual([])
     expect(readDirective(policy, 'connect-src')).toBe(
-      "connect-src 'self' https://api.exemplo.test https://auth.exemplo.test",
+      "connect-src 'self' https://*.ingest.us.sentry.io https://api.exemplo.test https://auth.exemplo.test",
     )
   })
 
@@ -60,7 +60,7 @@ describe('a CSP da app do motorista (ADR-0075 §4)', () => {
     })
 
     expect(readDirective(policy, 'connect-src')).toBe(
-      "connect-src 'self' https://api.exemplo.test https://auth.exemplo.test https://bucket.exemplo.test",
+      "connect-src 'self' https://*.ingest.us.sentry.io https://api.exemplo.test https://auth.exemplo.test https://bucket.exemplo.test",
     )
     expect(readDirective(policy, 'img-src')).toBe(
       "img-src 'self' blob: https://api.exemplo.test https://bucket.exemplo.test",
@@ -105,7 +105,7 @@ describe('a CSP da app do motorista (ADR-0075 §4)', () => {
     expect(withoutMedia).toEqual([
       "default-src 'self'",
       "base-uri 'self'",
-      "connect-src 'self' https://api.exemplo.test https://auth.exemplo.test https://bucket.exemplo.test",
+      "connect-src 'self' https://*.ingest.us.sentry.io https://api.exemplo.test https://auth.exemplo.test https://bucket.exemplo.test",
       "font-src 'self' data:",
       "form-action 'self'",
       "frame-ancestors 'none'",
@@ -146,7 +146,9 @@ describe('a CSP da app do motorista (ADR-0075 §4)', () => {
       keycloakUrl: undefined,
     })
 
-    expect(readDirective(policy, 'connect-src')).toBe("connect-src 'self'")
+    expect(readDirective(policy, 'connect-src')).toBe(
+      "connect-src 'self' https://*.ingest.us.sentry.io",
+    )
     expect(readDirective(policy, 'img-src')).toBe("img-src 'self' blob:")
   })
 

@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { registerSW } from 'virtual:pwa-register'
 
+import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import { COPY_FEEDBACK_MILLISECONDS } from '@/modules/shared/clipboard.constant'
 import { parseBillingInvoiceRoute } from '@/modules/billing/shared/billingInvoiceRoute.service'
 import { Button } from '@/components/ui/button'
@@ -74,6 +75,8 @@ import {
 import { parseTripOccurrenceRoute } from '@/modules/trip/shared/tripOccurrenceRoute.service'
 import { parseTripRoute } from '@/modules/trip/shared/tripRoute.service'
 import '@/styles/index.css'
+
+initErrorTracking()
 
 const queryClient = new QueryClient({ defaultOptions: QUERY_CLIENT_DEFAULT_OPTIONS })
 
