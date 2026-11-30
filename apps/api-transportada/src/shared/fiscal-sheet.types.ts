@@ -36,6 +36,8 @@ export type FiscalSheet = Readonly<{
   /** A linha de identificação do documento: modal, série, número, emissão. */
   metaLine: string
   protocol?: string
+  /** Rótulo do campo ao lado da chave quando não é o protocolo de autorização (NFS-e usa o número nacional). */
+  protocolLabel?: string
   qrCodeValue?: string
   sections: readonly FiscalSheetSection[]
   /** Sigla impressa em corpo grande: `DACTE`, `DAMDFE`. */
