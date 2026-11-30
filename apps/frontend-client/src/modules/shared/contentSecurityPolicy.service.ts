@@ -25,6 +25,14 @@ export const CONTENT_SECURITY_POLICY_FILE_NAME = 'content-security-policy.txt'
  */
 export const EXTERNAL_CONNECT_ORIGIN: readonly string[] = []
 
+/**
+ * Sentry (`transportada-web`): recebe só erro já limpo pelo `beforeSend` (`errorTracking.service.ts`),
+ * que apaga usuário, pedido e todo número longo (CPF, CNPJ, telefone, chave de acesso). Emenda da
+ * ADR-0050 (30/11/2026). Fica fora de `EXTERNAL_CONNECT_ORIGIN`, que segue vazia: o DSN é entregue em
+ * tempo de execução e o bundle nunca nomeia esta origem.
+ */
+export const ERROR_TRACKING_CONNECT_ORIGIN = ['https://*.ingest.us.sentry.io'] as const
+
 /** Origem que o bundle nomeia sem nunca buscar — o link do rodapé é navegação, não `fetch`. */
 export const NON_FETCH_ORIGIN = ['https://adatechnology.com.br'] as const
 
@@ -67,7 +75,10 @@ export function buildContentSecurityPolicy({
    */
   const connectSource = [
     SELF,
-    ...[...new Set([...configured, ...EXTERNAL_CONNECT_ORIGIN]), ...storage].sort(),
+    ...[
+      ...new Set([...configured, ...EXTERNAL_CONNECT_ORIGIN, ...ERROR_TRACKING_CONNECT_ORIGIN]),
+      ...storage,
+    ].sort(),
   ].join(' ')
   const imageSource = [SELF, ...storage].join(' ')
   /** O áudio do anexo toca por `<audio>`, que é `media-src` (spec 183 T702b/T705). */

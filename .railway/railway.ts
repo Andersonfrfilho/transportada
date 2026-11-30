@@ -787,6 +787,9 @@ export default defineRailway((ctx) => {
        * vazia, a foto some e o anexo não sobe, sem erro de rede nenhum.
        */
       VITE_STORAGE_URL: preserve(),
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 

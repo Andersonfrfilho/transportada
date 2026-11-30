@@ -20,7 +20,7 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
    * nenhum**. Toda origem que entrasse seria um terceiro sabendo que uma carga daquele cliente está
    * em trânsito.
    */
-  test('não declara destino externo', () => {
+  test('não declara destino externo (o Sentry é à parte, só com erro já limpo)', () => {
     expect(EXTERNAL_CONNECT_ORIGIN).toEqual([])
 
     const policy = buildContentSecurityPolicy({ ...ORIGINS, allowsInlineScript: false })
@@ -29,7 +29,7 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
       .find((directive) => directive.startsWith('connect-src '))
 
     expect(connectSource).toBe(
-      "connect-src 'self' https://api.exemplo.test https://auth.exemplo.test",
+      "connect-src 'self' https://*.ingest.us.sentry.io https://api.exemplo.test https://auth.exemplo.test",
     )
   })
 
@@ -77,7 +77,7 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
       policy.split('; ').find((entry) => entry.startsWith(`${name} `))
 
     expect(directive('connect-src')).toBe(
-      "connect-src 'self' https://api.exemplo.test https://auth.exemplo.test https://objetos.exemplo.test",
+      "connect-src 'self' https://*.ingest.us.sentry.io https://api.exemplo.test https://auth.exemplo.test https://objetos.exemplo.test",
     )
     expect(directive('media-src')).toBe("media-src 'self' https://objetos.exemplo.test")
     expect(EXTERNAL_CONNECT_ORIGIN).toEqual([])

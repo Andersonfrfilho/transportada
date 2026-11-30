@@ -40,3 +40,13 @@ exceção inesperada chegam ao Sentry. Contrato: `test/observability/sentry.cont
 `scripts/ops/sentry-erro-de-teste.sh <staging|production> [api|worker|cron]` dispara um erro de teste
 com o DSN e o ambiente do próprio serviço. O evento aparece em `transportada-api` com a tag
 `environment` certa.
+
+## Fronts (painel, motorista, portal do cliente, landing)
+
+O DSN **não é compilado** (`VITE_*` entra no bundle). O `server.ts` de cada front responde
+`/runtime-config.js` com `SENTRY_DSN` e `SENTRY_ENVIRONMENT` do serviço; `index.html` o carrega antes do
+bundle e `src/modules/shared/errorTracking.service.ts` inicia o SDK. Sem DSN, no-op. O arquivo fica fora do
+precache do service worker (`globIgnores`) e a CSP libera só `https://*.ingest.us.sentry.io`
+(`ERROR_TRACKING_CONNECT_ORIGIN`; no portal, emenda da ADR-0050). O `beforeSend` apaga usuário e pedido,
+redige e-mail e números de 11 dígitos ou mais, e o `beforeBreadcrumb` descarta console, clique e digitação.
+Sem tracing e sem replay. Trocar o DSN exige só reiniciar o serviço, não reconstruir.
