@@ -84,6 +84,9 @@ for (const theme of ['dark', 'light'] as const) {
       await section.locator('summary').first().click()
       await section.scrollIntoViewIfNeeded()
       await section.screenshot({ path: resolve(PRINTS_DIRECTORY, `nota-${device}-${theme}.png`) })
+      await page
+        .getByRole('tablist', { name: 'Seções da ficha do motorista' })
+        .scrollIntoViewIfNeeded()
       await page.screenshot({ path: resolve(PRINTS_DIRECTORY, `aba-nota-${device}-${theme}.png`) })
     })
   }

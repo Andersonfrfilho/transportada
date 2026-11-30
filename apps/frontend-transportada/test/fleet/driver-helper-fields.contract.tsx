@@ -258,7 +258,7 @@ describe('o ajudante não vê texto de motorista nem de agregado (spec 243 T5 A7
 describe('as duas fichas montam o mesmo controle (spec 235 T9)', () => {
   /** A aba esconde também a diária de motorista (A2); o diálogo rápido não a tem. */
   const FORMS = [
-    ['src/modules/fleet/components/DriverForm.component.tsx', 6],
+    ['src/modules/fleet/components/DriverForm.component.tsx', 5],
     ['src/modules/fleet/components/DriverQuickCreateDialog.component.tsx', 3],
   ] as const
 
