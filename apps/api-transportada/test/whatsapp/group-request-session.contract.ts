@@ -251,6 +251,17 @@ describe('pedido no grupo: um por vez', () => {
     expect(memory.requests[0]?.attempts).toBe(0)
   })
 
+  test('a mensagem de "em andamento" diz quem está com o pedido quando o nome é conhecido', async () => {
+    const { message, said, sessions } = setup()
+
+    await sessions.handle(message({ senderName: 'Anderson Fernandes', text: '' }))
+    await said()
+    await sessions.handle(message({ sender: SUPPORT, text: '' }))
+    expect(await said()).toEqual([
+      '⏳ *Anderson já está com um pedido aberto neste grupo.*\nTermine o pedido de cima ou responda *cancelar*.',
+    ])
+  })
+
   test('o prazo vencido libera o grupo para um pedido novo', async () => {
     const { advance, memory, message, said, sessions } = setup()
 
