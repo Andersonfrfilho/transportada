@@ -59,17 +59,20 @@ export function DriverScoreSection({ driverId }: DriverScoreSectionProps) {
               </li>
             ))}
           </ul>
+          <h4 className={styles.penaltySubtitle}>{t('penaltyByDayTitle')}</h4>
           <ul className={styles.penaltyList}>
             {visibleGroups.map((group) => (
               <li className={styles.penaltyItem} key={`${group.dayKey}-${group.reason}`}>
                 <details className={styles.penaltyDayDetails}>
-                  <summary className={styles.penaltyHeadline}>
-                    <span>
-                      {formatDate(group.deliveredAt)} · {t(`penaltyReason.${group.reason}`)} ·{' '}
-                      {t('penaltyCount', { count: group.penalties.length })}
-                    </span>
-                    <span className={styles.penaltyPoints}>
-                      {t('penaltyPoints', { points: group.points })}
+                  <summary>
+                    <span className={styles.penaltySummaryLine}>
+                      <span>
+                        {formatDate(group.deliveredAt)} · {t(`penaltyReason.${group.reason}`)} ·{' '}
+                        {t('penaltyCount', { count: group.penalties.length })}
+                      </span>
+                      <span className={styles.penaltyPoints}>
+                        {t('penaltyPoints', { points: group.points })}
+                      </span>
                     </span>
                   </summary>
                   <ul className={styles.penaltyList}>

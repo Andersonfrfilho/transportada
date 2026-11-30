@@ -198,7 +198,27 @@
 
 .penaltyDayDetails summary {
   cursor: pointer;
-  list-style: none;
+  color: var(--color-copper);
+}
+
+.penaltyDayDetails summary:focus-visible {
+  outline: 2px solid var(--color-copper);
+  outline-offset: 2px;
+}
+
+.penaltySummaryLine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: calc(100% - 1.5rem);
+  vertical-align: top;
+}
+
+.penaltySubtitle {
+  margin: var(--space-2) 0 0;
+  font-size: 0.85rem;
+  color: var(--color-slate);
 }
 
 .penaltyDayDetails[open] > .penaltyList {
