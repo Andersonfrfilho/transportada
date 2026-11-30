@@ -238,7 +238,7 @@
         "@adatechnology/email-provider": "0.1.0-rc.2",
         "@adatechnology/evolution-whatsapp-provider": "0.3.0",
         "@adatechnology/expense-contracts": "0.1.0",
-        "@adatechnology/fiscal-provider": "0.6.0",
+        "@adatechnology/fiscal-provider": "0.7.0",
         "@adatechnology/keycloak-admin": "1.0.0-rc.3",
         "@adatechnology/logger": "0.1.0-rc.0",
         "@adatechnology/meta-whatsapp-provider": "0.4.0",
@@ -2036,7 +2036,7 @@
 
     "@transportada/frontend-driver/@adatechnology/notification-ui": ["@adatechnology/notification-ui@0.4.1", "", { "dependencies": { "@adatechnology/conversations-ui": "0.14.0", "@adatechnology/notification-client": "0.3.0", "@adatechnology/notification-contracts": "0.4.0", "clsx": "^2.1.1", "lucide-react": "^1.21.0" }, "peerDependencies": { "@tanstack/react-query": "^5", "react": "^18 || ^19", "react-dom": "^18 || ^19" } }, "sha512-NV38g50lImnv/RDuG75PNjZi6TkhS/oWY+9kT5Aeyacg6DsK+LL31tkIvWb7NOl2ltDGGbbkESfsZYGFplUC0g=="],
 
-    "@transportada/worker/@adatechnology/fiscal-provider": ["@adatechnology/fiscal-provider@0.6.0", "", { "dependencies": { "fast-xml-parser": "^4.5.3", "node-forge": "^1.3.1", "pdfkit": "^0.19.1", "qrcode": "^1.5.4", "xml-crypto": "^6.0.1" } }, "sha512-dCOok9iw3pzzM5HHtzttWDVzcxQkEAqRxc765nkFmScuqK7SoxiNrN2URpdDv5ntbYUcDSW63h4ufoupu0s+BA=="],
+    "@transportada/worker/@adatechnology/fiscal-provider": ["@adatechnology/fiscal-provider@0.7.0", "", { "dependencies": { "fast-xml-parser": "^4.5.3", "node-forge": "^1.3.1", "pdfkit": "^0.19.1", "qrcode": "^1.5.4", "xml-crypto": "^6.0.1" } }, "sha512-htEN0qrhZBmP92cfNULE/R0K35c07UlagnlvEu3SIV6Ykefs50q/qw9gTAFqYjdjQfXSriaK6XGBW3M5fKwpJg=="],
 
     "@transportada/worker/@adatechnology/keycloak-admin": ["@adatechnology/keycloak-admin@1.0.0-rc.3", "", { "peerDependencies": { "zod": "^3.24.1 || ^4.0.0" } }, "sha512-iyo6uti0ktW4u50jxt1iu9ePLLIztLFrb/7AZnyCcoOTm1jZp6ZMWgDo+VGq08/0lh2p4iH/pWGbTGRkA2TI1w=="],
 
