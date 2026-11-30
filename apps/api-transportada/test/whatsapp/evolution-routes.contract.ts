@@ -17,7 +17,10 @@ import {
 
 const PATH = '/company-settings/whatsapp-evolution'
 const API_KEY = 'chave-secreta-da-instancia'
-const SETTINGS_PERMISSIONS: CompanyContext['permissions'] = new Set(['settings.manage'] as const)
+const SETTINGS_PERMISSIONS: CompanyContext['permissions'] = new Set([
+  'settings.manage',
+  'whatsapp.connect',
+] as const)
 
 const SUMMARY: WhatsAppEvolutionSummary = {
   apiKeyConfigured: true,
@@ -267,6 +270,33 @@ describe('as rotas do Evolution (spec 281 T4)', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(await response.json()).toEqual({ data: { ownerNumber: '+55 (16) 99385-7105' } })
+  })
+
+  test('whatsapp.connect abre só o estado e o QR; o resto segue em settings.manage', async () => {
+    const fixture = createFixture({ permissions: new Set(['whatsapp.connect'] as const) })
+
+    for (const request of [
+      jsonRequest({ method: 'GET', path: `${PATH}/connection` }),
+      jsonRequest({ method: 'POST', path: `${PATH}/qr` }),
+    ]) {
+      expect((await fixture.handle(request)).status).toBe(200)
+    }
+    for (const request of [
+      jsonRequest({ method: 'GET', path: PATH }),
+      jsonRequest({ body: BODY, method: 'PUT', path: PATH }),
+      jsonRequest({ method: 'POST', path: `${PATH}/disconnect` }),
+      jsonRequest({ method: 'POST', path: `${PATH}/connection/reveal` }),
+    ]) {
+      expect((await fixture.handle(request)).status).toBe(403)
+    }
+    expect(fixture.calls.disconnect).toEqual([])
+    expect(fixture.calls.reveal).toEqual([])
+    expect(fixture.calls.save).toEqual([])
+
+    const adminOnly = createFixture({ permissions: new Set(['settings.manage'] as const) })
+    expect(
+      (await adminOnly.handle(jsonRequest({ method: 'GET', path: `${PATH}/connection` }))).status,
+    ).toBe(403)
   })
 
   test('exige settings.manage nas seis', async () => {

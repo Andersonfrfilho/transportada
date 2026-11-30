@@ -497,6 +497,10 @@
         "label": "View company results",
         "where": "Results screen: accumulated margin by period, vehicle, customer and aggregate."
       },
+      "whatsapp.connect": {
+        "label": "Connect WhatsApp",
+        "where": "See the session status, generate the QR code and reconnect the company's WhatsApp, without managing settings."
+      },
       "addresses.read": {
         "label": "Consultar CEP",
         "where": "O preenchimento de endereço nos formulários de motorista, empresa e manifesto."
@@ -569,6 +573,7 @@
         "operations": "Operations and audit",
         "portal": "Contractor portal",
         "pickup": "Pickup and delivery requests",
+        "whatsapp": "WhatsApp",
         "other": "Other",
         "occurrences": "Occurrences",
         "expenses": "Bills",
