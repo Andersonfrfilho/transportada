@@ -3,6 +3,11 @@
  */
 import { createHash } from 'node:crypto'
 
+import {
+  OBJECT_STORAGE_ERROR_CODES,
+  ObjectStorageError,
+} from '@adatechnology/object-storage-provider'
+
 import type { NfseGeneratedPdfPort } from '../application/nfse-invoice.port.js'
 
 import type { CompanyLogoRepositoryPort } from '../../companies/application/company-logo.port.js'
@@ -20,7 +25,9 @@ export const NFSE_GENERATED_PDF_NOTICE =
 
 /** O SDK recusa o XML com esta mensagem; o prefixo é o contrato, o nome da classe não atravessa bundle. */
 const SDK_INVALID_XML_PREFIX = 'NFSE_DANFSE_XML_INVALID: '
-const GENERATED_SUFFIX = '.danfse.pdf'
+/** Sobe junto com o desenho: PDF de layout antigo fica onde está, e o novo ganha chave própria. */
+const LAYOUT_REVISION = 'v2'
+const GENERATED_SUFFIX = '.danfse'
 
 type Location = { readonly bucket: string; readonly key: string }
 
@@ -61,14 +68,36 @@ export function createNfseGeneratedPdfGateway(input: {
           }
           throw error
         })
-      const target = { bucket: xmlLocation.bucket, key: `${xmlLocation.key}${GENERATED_SUFFIX}` }
-      await input.storage.storeObject({
-        ...target,
-        body: document.bytes,
-        contentLength: document.bytes.byteLength,
-        contentType: 'application/pdf',
-        sha256: createHash('sha256').update(document.bytes).digest('hex'),
-      })
+      /**
+       * O armazenamento é create-only e o PDF não é byte a byte reproduzível (carrega a data de criação). A chave
+       * leva, por isso, o hash do que o desenha (XML, logo, aviso, revisão do layout): mesmo insumo, mesma chave,
+       * e um segundo download encontra o PDF pronto em vez de colidir; logo ou layout novo gera outro arquivo.
+       */
+      const inputHash = createHash('sha256')
+        .update(LAYOUT_REVISION)
+        .update(xml)
+        .update(logo?.bytes ?? '')
+        .update(NFSE_GENERATED_PDF_NOTICE)
+        .digest('hex')
+        .slice(0, 16)
+      const target = {
+        bucket: xmlLocation.bucket,
+        key: `${xmlLocation.key}${GENERATED_SUFFIX}-${inputHash}.pdf`,
+      }
+      try {
+        await input.storage.storeObject({
+          ...target,
+          body: document.bytes,
+          contentLength: document.bytes.byteLength,
+          contentType: 'application/pdf',
+          sha256: createHash('sha256').update(document.bytes).digest('hex'),
+        })
+      } catch (error) {
+        const alreadyThere =
+          error instanceof ObjectStorageError &&
+          error.code === OBJECT_STORAGE_ERROR_CODES.objectConflict
+        if (!alreadyThere) throw error
+      }
       return target
     },
   }
