@@ -364,6 +364,15 @@
   cursor: pointer;
 }
 
+/* Dedo, não largura: o alvo de toque chega a 44px sem inchar o mouse (responsive.md). */
+@media (pointer: coarse) {
+  .iconAction,
+  .iconActionActive {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
 .iconAction:disabled,
 .iconActionActive:disabled {
   color: color-mix(in srgb, var(--color-slate) 70%, transparent);
@@ -516,40 +525,132 @@
   overflow-x: auto;
 }
 
+/*
+ * Mobile-first: abaixo de 40rem cada nota vira um cartão com o rótulo da coluna (`data-label`) ao lado do valor.
+ * A tabela de nove colunas, com a coluna de ações presa à direita, ocupava a tela inteira só com os ícones.
+ * O cabeçalho continua no DOM, só para leitor de tela; a ordenação é da tabela, a partir de 40rem.
+ */
 .dataTable {
   width: 100%;
-  border-collapse: collapse;
   font-size: 0.88rem;
-  white-space: nowrap;
 }
 
-.dataTable th,
+/* No celular o cabeçalho some; "selecionar todas" volta como linha própria acima dos cartões. */
+.mobileSelectAll {
+  padding: var(--space-2) 0;
+}
+
+@media (width >= 40rem) {
+  .mobileSelectAll {
+    display: none;
+  }
+}
+
+.dataTable thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.dataTable,
+.dataTable tbody,
+.dataTable tr,
 .dataTable td {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
+  display: block;
+}
+
+.dataTable tbody tr {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
   border-bottom: 1px solid color-mix(in srgb, var(--color-slate) 16%, transparent);
 }
 
-.dataTable tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--color-asphalt) 32%, transparent);
+.dataTable td {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.dataTable td[data-label]::before {
+  content: attr(data-label);
+  color: var(--color-slate);
+  font-family: var(--font-utility);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.dataTable td:not([data-label]) {
+  display: block;
 }
 
 .dataTable tbody tr[aria-selected='true'] {
   outline: 1px solid color-mix(in srgb, var(--color-copper) 55%, transparent);
 }
 
-/* Nove colunas de conteúdo largo empurram as ações para fora da tela: a coluna anda com a rolagem. */
-.dataTable th:last-child,
-.dataTable td:last-child {
-  position: sticky;
-  right: 0;
-  border-left: 1px solid color-mix(in srgb, var(--color-slate) 16%, transparent);
-  background: var(--color-graphite);
-}
+@media (width >= 40rem) {
+  .dataTable {
+    display: table;
+    border-collapse: collapse;
+    white-space: nowrap;
+  }
 
-/* O zebrado é translúcido; sobre fundo opaco ele precisa ser refeito ou a linha par se perde. */
-.dataTable tbody tr:nth-child(even) td:last-child {
-  background: color-mix(in srgb, var(--color-asphalt) 32%, var(--color-graphite));
+  .dataTable thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .dataTable tbody {
+    display: table-row-group;
+  }
+
+  .dataTable thead tr,
+  .dataTable tbody tr {
+    display: table-row;
+    padding: 0;
+  }
+
+  .dataTable th,
+  .dataTable td {
+    display: table-cell;
+    padding: var(--space-2) var(--space-3);
+    text-align: left;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-slate) 16%, transparent);
+  }
+
+  .dataTable td[data-label]::before {
+    content: none;
+  }
+
+  .dataTable tbody tr {
+    border-bottom: 0;
+  }
+
+  .dataTable tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--color-asphalt) 32%, transparent);
+  }
+
+  /* Nove colunas de conteúdo largo empurram as ações para fora da tela: a coluna anda com a rolagem. */
+  .dataTable th:last-child,
+  .dataTable td:last-child {
+    position: sticky;
+    right: 0;
+    border-left: 1px solid color-mix(in srgb, var(--color-slate) 16%, transparent);
+    background: var(--color-graphite);
+  }
+
+  /* O zebrado é translúcido; sobre fundo opaco ele precisa ser refeito ou a linha par se perde. */
+  .dataTable tbody tr:nth-child(even) td:last-child {
+    background: color-mix(in srgb, var(--color-asphalt) 32%, var(--color-graphite));
+  }
 }
 
 .rowLink {
