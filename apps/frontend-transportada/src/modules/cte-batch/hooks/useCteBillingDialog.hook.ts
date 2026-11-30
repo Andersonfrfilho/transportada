@@ -56,6 +56,10 @@ export function useCteBillingDialog(input: UseCteBillingDialogInput) {
   const [completed, setCompleted] = useState(0)
   const [documentErrorCode, setDocumentErrorCode] = useState<null | string>(null)
   const [pendingInvoiceId, setPendingInvoiceId] = useState<null | string>(null)
+  // Foto dos grupos no instante do envio. Depois da emissão os CT-es deixam de ser elegíveis e a
+  // revalidação devolve lista vazia: sem a foto, o total virava 0 ("274 de 0", 0%) e o aviso de
+  // "nenhum CT-e pode ser faturado" aparecia ao lado da fatura recém-emitida.
+  const [submittedGroups, setSubmittedGroups] = useState<null | readonly CteBillingGroup[]>(null)
 
   const cteIds = (input.request ?? []).map((billable) => billable.fiscalDocumentId)
   const batchIds = input.batchIds ?? []
@@ -84,16 +88,18 @@ export function useCteBillingDialog(input: UseCteBillingDialogInput) {
     queryKey: [CTE_BILLING_BATCH_QUERY_KEY, ...batchIds],
   })
 
-  const groups: readonly CteBillingGroup[] =
+  const liveGroups: readonly CteBillingGroup[] =
     input.batchIds === null ? (previewQuery.data?.groups ?? []) : (batchQuery.data?.groups ?? [])
-  const blocked = input.batchIds === null ? (previewQuery.data?.blocked ?? []) : []
+  const groups: readonly CteBillingGroup[] = submittedGroups ?? liveGroups
+  const blocked =
+    input.batchIds === null && submittedGroups === null ? (previewQuery.data?.blocked ?? []) : []
 
   const submitMutation = useMutation({
     mutationFn: () =>
       submitBillingGroups({
         client,
         dueDate: dueDate.trim(),
-        groups,
+        groups: liveGroups,
         onProgress: (event) => {
           setCompleted(event.completed)
           setOutcomes((current) => [...current, event.outcome])
@@ -125,6 +131,7 @@ export function useCteBillingDialog(input: UseCteBillingDialogInput) {
     setDueDateError(null)
     setOutcomes([])
     setCompleted(0)
+    setSubmittedGroups(null)
     setDocumentErrorCode(null)
     setPendingInvoiceId(null)
     input.onClose()
@@ -140,9 +147,10 @@ export function useCteBillingDialog(input: UseCteBillingDialogInput) {
   function confirm(): void {
     const error = validateBillingDueDate(dueDate)
     setDueDateError(error)
-    if (error !== null || groups.length === 0) return
+    if (error !== null || submittedGroups !== null || liveGroups.length === 0) return
     setOutcomes([])
     setCompleted(0)
+    setSubmittedGroups(liveGroups)
     submitMutation.mutate()
   }
 

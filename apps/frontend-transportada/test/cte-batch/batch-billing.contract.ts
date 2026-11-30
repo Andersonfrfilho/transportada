@@ -126,6 +126,20 @@ describe('cte batch billing contract', () => {
   })
 
   /**
+   * Fatura 19 (30/11/2026): depois de emitir, os CT-es deixam de ser elegíveis, a revalidação devolve
+   * lista vazia e o modal mostrava "274 de 0", 0% e "nenhum CT-e pode ser faturado". O total do
+   * progresso vem da foto dos grupos tirada no envio, nunca da lista viva.
+   */
+  test('freezes the groups at submit so the progress survives the revalidation', async () => {
+    const hook = await readModule(BILLING_HOOK)
+
+    expect(hook).toContain('submittedGroups')
+    expect(hook).toContain('setSubmittedGroups(liveGroups)')
+    expect(hook).toContain('submittedGroups ?? liveGroups')
+    expect(hook).toContain('groups: liveGroups')
+  })
+
+  /**
    * `isPending` do TanStack Query só cai quando a promise do `onSuccess` resolve. Esperar a
    * revalidação ali prendia "Gerando..." depois do 100%, com as faturas já emitidas — e o operador
    * lia trabalho pendente onde havia só cache esfriando.
