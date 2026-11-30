@@ -7,6 +7,8 @@ export const FISCAL_SHEET_COLUMNS = 12
 
 export type FiscalSheetField = Readonly<{
   label: string
+  /** Texto longo (descrição do serviço): quebra em linhas e a caixa cresce, em vez de cortar com reticências. */
+  multiline?: boolean
   value: string
   width: number
 }>

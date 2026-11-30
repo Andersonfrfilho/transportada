@@ -168,12 +168,25 @@ function drawFieldRow(input: {
   readonly document: PDFKit.PDFDocument
   readonly fields: readonly {
     readonly label: string
+    readonly multiline?: boolean
     readonly value: string
     readonly width: number
   }[]
 }): void {
   const { cursor, document, fields } = input
-  ensureSpace({ cursor, document, height: FIELD_HEIGHT })
+  const declared = fields.reduce((total, field) => total + field.width, 0)
+  const lastField = fields.length - 1
+  document.font(FONT_BOLD).fontSize(VALUE_SIZE)
+  const rowHeight = Math.max(
+    FIELD_HEIGHT,
+    ...fields.map((field, index) => {
+      if (field.multiline !== true) return FIELD_HEIGHT
+      const columns =
+        index === lastField ? field.width + FISCAL_SHEET_COLUMNS - declared : field.width
+      return 14 + document.heightOfString(field.value, { width: columns * COLUMN_WIDTH - 6 })
+    }),
+  )
+  ensureSpace({ cursor, document, height: rowHeight })
 
   const declaredColumns = fields.reduce((total, field) => total + field.width, 0)
   const lastIndex = fields.length - 1
@@ -183,14 +196,19 @@ function drawFieldRow(input: {
     const columns =
       index === lastIndex ? field.width + FISCAL_SHEET_COLUMNS - declaredColumns : field.width
     const width = columns * COLUMN_WIDTH
-    document.rect(left, cursor.y, width, FIELD_HEIGHT).stroke(RULE_COLOR)
+    document.rect(left, cursor.y, width, rowHeight).stroke(RULE_COLOR)
     document.fillColor('#444444').font(FONT_REGULAR).fontSize(LABEL_SIZE)
     document.text(field.label, left + 3, cursor.y + 3, singleLine(width - 6))
     document.fillColor('#000000').font(FONT_BOLD).fontSize(VALUE_SIZE)
-    document.text(field.value, left + 3, cursor.y + 12, singleLine(width - 6))
+    document.text(
+      field.value,
+      left + 3,
+      cursor.y + 12,
+      field.multiline === true ? { width: width - 6 } : singleLine(width - 6),
+    )
     left += width
   }
-  cursor.y += FIELD_HEIGHT
+  cursor.y += rowHeight
 }
 
 /** Decoração nunca derruba documento fiscal: logo ilegível sai do papel, o documento continua. */

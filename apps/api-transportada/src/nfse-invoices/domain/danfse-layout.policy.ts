@@ -7,7 +7,11 @@ import {
   formatDacteDateTime,
   formatDacteDocumentNumber,
 } from '../../cte-issuance/domain/dacte-format.policy.js'
-import { FISCAL_SHEET_COLUMNS, type FiscalSheet } from '../../shared/fiscal-sheet.types.js'
+import {
+  FISCAL_SHEET_COLUMNS,
+  type FiscalSheet,
+  type FiscalSheetSection,
+} from '../../shared/fiscal-sheet.types.js'
 
 import type { DanfseDocument } from './danfse.types.js'
 
@@ -34,7 +38,11 @@ export function buildNfseSheet(document: DanfseDocument): FiscalSheet {
       lines: [
         ...wrapLine(document.emitter.name),
         document.emitter.address,
-        `CNPJ ${formatDacteDocumentNumber(document.emitter.taxId)}   IM ${document.emitter.municipalRegistration}`,
+        `CNPJ ${formatDacteDocumentNumber(document.emitter.taxId)}${
+          document.emitter.municipalRegistration === ''
+            ? ''
+            : `   IM ${document.emitter.municipalRegistration}`
+        }`,
       ].filter((line) => line.trim() !== ''),
     },
     ...(document.environment === 'homologation' ? { legend: DANFSE_HOMOLOGATION_LEGEND } : {}),
@@ -80,6 +88,7 @@ export function buildNfseSheet(document: DanfseDocument): FiscalSheet {
             fields: [
               {
                 label: 'DESCRIÇÃO',
+                multiline: true,
                 value: document.service.description,
                 width: FISCAL_SHEET_COLUMNS,
               },
@@ -89,40 +98,7 @@ export function buildNfseSheet(document: DanfseDocument): FiscalSheet {
         title: 'SERVIÇO PRESTADO',
       },
       {
-        rows: [
-          {
-            fields: [
-              {
-                label: 'VALOR DO SERVIÇO',
-                value: amount(document.amounts.service),
-                width: QUARTER,
-              },
-              {
-                label: 'BASE DE CÁLCULO',
-                value: amount(document.amounts.calculationBase),
-                width: QUARTER,
-              },
-              {
-                label: 'ALÍQUOTA ISS',
-                value:
-                  document.amounts.issqnRate === ''
-                    ? ''
-                    : `${document.amounts.issqnRate.replace('.', ',')}%`,
-                width: QUARTER,
-              },
-              { label: 'VALOR DO ISS', value: amount(document.amounts.issqn), width: QUARTER },
-            ],
-          },
-          {
-            fields: [
-              {
-                label: 'VALOR LÍQUIDO',
-                value: amount(document.amounts.net),
-                width: FISCAL_SHEET_COLUMNS,
-              },
-            ],
-          },
-        ],
+        rows: buildAmountRows(document, amount),
         title: 'VALORES',
       },
       {
@@ -139,6 +115,62 @@ export function buildNfseSheet(document: DanfseDocument): FiscalSheet {
     subtitle: 'Documento Auxiliar da Nota Fiscal de Serviço Eletrônica',
     title: 'DANFSe',
   }
+}
+
+/**
+ * No Simples Nacional o XML autorizado não calcula ISS separado: traz só o valor líquido e a carga
+ * aproximada. Imprimir base, alíquota e ISS em branco parece defeito; o papel diz o regime.
+ */
+function buildAmountRows(
+  document: DanfseDocument,
+  amount: (value: string) => string,
+): FiscalSheetSection['rows'] {
+  const net = {
+    fields: [
+      { label: 'VALOR LÍQUIDO', value: amount(document.amounts.net), width: FISCAL_SHEET_COLUMNS },
+    ],
+  }
+  if (document.simplesNational && document.amounts.issqn === '') {
+    return [
+      {
+        fields: [
+          { label: 'VALOR DO SERVIÇO', value: amount(document.amounts.service), width: QUARTER },
+          { label: 'REGIME', value: 'Simples Nacional', width: QUARTER },
+          {
+            label: 'CARGA TRIBUTÁRIA APROXIMADA (SIMPLES)',
+            value:
+              document.amounts.approximateTaxRate === ''
+                ? ''
+                : `${document.amounts.approximateTaxRate.replace('.', ',')}%`,
+            width: QUARTER,
+          },
+        ],
+      },
+      net,
+    ]
+  }
+  return [
+    {
+      fields: [
+        { label: 'VALOR DO SERVIÇO', value: amount(document.amounts.service), width: QUARTER },
+        {
+          label: 'BASE DE CÁLCULO',
+          value: amount(document.amounts.calculationBase),
+          width: QUARTER,
+        },
+        {
+          label: 'ALÍQUOTA ISS',
+          value:
+            document.amounts.issqnRate === ''
+              ? ''
+              : `${document.amounts.issqnRate.replace('.', ',')}%`,
+          width: QUARTER,
+        },
+        { label: 'VALOR DO ISS', value: amount(document.amounts.issqn), width: QUARTER },
+      ],
+    },
+    net,
+  ]
 }
 
 /** O cabeçalho é estreito e corta com reticências: o nome do emitente quebra em palavras, nunca se perde. */
