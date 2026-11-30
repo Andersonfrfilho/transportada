@@ -86,6 +86,20 @@ function transcriptOf(state: Readonly<Record<string, unknown>>): GroupRequestTra
   return Array.isArray(value) ? (value as GroupRequestTranscriptEntry[]) : []
 }
 
+/** "⏳ Anderson já está com um pedido aberto…": diz quem está com o pedido; sem nome conhecido, o texto geral. */
+function busyTextFor(open: {
+  readonly ownerNumber: string
+  readonly state: Readonly<Record<string, unknown>>
+}): string {
+  const entry = transcriptOf(open.state).find(
+    (item) => item.from === 'member' && item.number === open.ownerNumber && item.name !== undefined,
+  )
+  const first = registeredFirstName(entry?.name ?? null)
+  return first === ''
+    ? GROUP_REQUEST_TEXT.busy
+    : `⏳ *${first} já está com um pedido aberto neste grupo.*\nTermine o pedido de cima ou responda *cancelar*.`
+}
+
 /** O estado com a mensagem do membro e as respostas do bot acrescentadas ao diálogo. */
 export function withTranscript(
   state: Readonly<Record<string, unknown>>,
@@ -421,7 +435,7 @@ export function createWhatsAppGroupRequestSessions(dependencies: {
       if (outcome.kind === 'not_understood' && !isOwner) {
         // Outra pessoa marcou o bot sem responder a pergunta aberta: é uma chamada nova (regra 5).
         logger.info(GROUP_REQUEST_LOG.busy, { companyId })
-        return say(message, [GROUP_REQUEST_TEXT.busy])
+        return say(message, [busyTextFor(open)])
       }
       return apply(message, open, outcome)
     },
