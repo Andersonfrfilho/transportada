@@ -40,6 +40,7 @@ const AUTHORIZED: Consult = {
 function setup(
   options: {
     readonly consult?: Consult | (() => Promise<Consult>)
+    readonly danfse?: (url: string) => Promise<Response>
     readonly provider?: Partial<NfseNacionalClientProvider>
   } = {},
 ) {
@@ -62,8 +63,10 @@ function setup(
     },
     ...options.provider,
   }
+  const danfseUrls: string[] = []
   const client = createNfseNacionalClient({
     config: {
+      adnBaseUrl: 'https://adn.example',
       baseUrl: 'https://sefin.example/SefinNacional',
       certificateBase64: 'cGZ4',
       certificatePassword: 'segredo',
@@ -72,9 +75,17 @@ function setup(
       taxId: '61156864000191',
       timeoutMilliseconds: 1000,
     },
+    ...(options.danfse === undefined
+      ? {}
+      : {
+          fetchDanfse: (url: string) => {
+            danfseUrls.push(url)
+            return (options.danfse as (url: string) => Promise<Response>)(url)
+          },
+        }),
     provider,
   })
-  return { cancelled, client, consulted, emitted }
+  return { cancelled, client, consulted, danfseUrls, emitted }
 }
 
 describe('cliente da NFS-e nacional — emissão', () => {
@@ -340,16 +351,76 @@ describe('cliente da NFS-e nacional — consulta', () => {
     })
   })
 
-  test('o XML da nota sai como documento; o PDF ainda não existe no nacional', async () => {
+  test('o XML da nota sai como documento', async () => {
     const { client } = setup()
 
     const xml = await client.fetchDocument({ kind: 'xml', providerDocumentId: CHAVE })
-    const pdf = await client.fetchDocument({ kind: 'pdf', providerDocumentId: CHAVE })
 
     expect(xml.status).toBe('ok')
     expect(Buffer.from(xml.bytes ?? new Uint8Array()).toString('utf8')).toBe(NFSE_XML)
     expect(xml.contentType).toBe('application/xml')
+  })
+
+  test('o PDF é o DANFSe oficial do ADN pela chave de acesso', async () => {
+    const pdfBody = '%PDF-1.7\nconteudo'
+    const { client, danfseUrls } = setup({
+      danfse: () =>
+        Promise.resolve(
+          new Response(pdfBody, { headers: { 'content-type': 'application/pdf' }, status: 200 }),
+        ),
+    })
+
+    const pdf = await client.fetchDocument({ kind: 'pdf', providerDocumentId: CHAVE })
+
+    expect(danfseUrls).toEqual([`https://adn.example/danfse/${CHAVE}`])
+    expect(pdf.status).toBe('ok')
+    expect(pdf.contentType).toBe('application/pdf')
+    expect(Buffer.from(pdf.bytes ?? new Uint8Array()).toString('utf8')).toBe(pdfBody)
+  })
+
+  test('PDF indisponível vira erro nomeado e nunca derruba a autorização', async () => {
+    const cases: readonly (readonly [
+      () => Promise<Response>,
+      'malformed_response' | 'not_found' | 'timeout' | 'transport_failure' | 'unexpected_status',
+    ])[] = [
+      [() => Promise.resolve(new Response('', { status: 404 })), 'not_found'],
+      [() => Promise.resolve(new Response('', { status: 503 })), 'unexpected_status'],
+      [
+        () => Promise.resolve(new Response('<html>erro</html>', { status: 200 })),
+        'malformed_response',
+      ],
+      [() => Promise.reject(new Error('conexão recusada')), 'transport_failure'],
+      [
+        () => Promise.reject(Object.assign(new Error('x'), { name: 'FiscalTimeoutError' })),
+        'timeout',
+      ],
+    ]
+    for (const [danfse, cause] of cases) {
+      const { client } = setup({ danfse })
+
+      const pdf = await client.fetchDocument({ kind: 'pdf', providerDocumentId: CHAVE })
+
+      expect(pdf).toEqual({ cause, status: 'error' })
+    }
+  })
+
+  test('sem serviço de DANFSe configurado o PDF fica indisponível', async () => {
+    const { client } = setup()
+
+    const pdf = await client.fetchDocument({ kind: 'pdf', providerDocumentId: CHAVE })
+
     expect(pdf).toEqual({ cause: 'unexpected_status', status: 'error' })
+  })
+
+  test('chave de acesso inválida não chega ao ADN', async () => {
+    const { client, danfseUrls } = setup({
+      danfse: () => Promise.resolve(new Response('%PDF', { status: 200 })),
+    })
+
+    const pdf = await client.fetchDocument({ kind: 'pdf', providerDocumentId: '123' })
+
+    expect(pdf).toEqual({ cause: 'not_found', status: 'error' })
+    expect(danfseUrls).toHaveLength(0)
   })
 })
 

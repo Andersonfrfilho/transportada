@@ -225,3 +225,92 @@ describe('nfse fiscal document download', () => {
     })
   })
 })
+
+describe('nfse pdf gerado a partir do XML autorizado', () => {
+  const XML_LOCATION = {
+    bucket: 'fiscal',
+    key: 'nfse/x.xml',
+    mimeType: 'application/xml',
+    sha256: 'a',
+  }
+  const GENERATED = { bucket: 'fiscal', key: 'nfse/x.xml.danfse.pdf' }
+
+  function createGeneratingUseCase(locations: { readonly pdf: unknown; readonly xml: unknown }) {
+    const fixture = createNfseRepositoryFixture()
+    const signed: { key: string }[] = []
+    const generated: unknown[] = []
+    const archive: NfseFiscalDocumentArchivePort = {
+      async createDownloadUrl(input) {
+        signed.push({ key: input.key })
+        return { expiresAt: EXPIRES_AT, url: DOWNLOAD_URL }
+      },
+    }
+    const repository = {
+      ...fixture.repository,
+      async findFiscalDocumentLocation(input: { readonly kind: 'pdf' | 'xml' }) {
+        return input.kind === 'pdf' ? locations.pdf : locations.xml
+      },
+    } as unknown as typeof fixture.repository
+    const useCase = createNfseInvoiceQueryUseCase({
+      archive,
+      generatedPdf: {
+        async generate(input) {
+          generated.push(input)
+          return GENERATED
+        },
+      },
+      repository,
+    })
+    return { generated, signed, useCase }
+  }
+
+  test('sem PDF arquivado e com XML, o PDF é gerado e sai por URL assinada', async () => {
+    const { generated, signed, useCase } = createGeneratingUseCase({ pdf: null, xml: XML_LOCATION })
+
+    const download = await useCase.download({
+      context: CONTEXT,
+      invoiceId: INVOICE_ID,
+      kind: 'pdf',
+    })
+
+    expect(download).toEqual({ expiresAt: EXPIRES_AT, url: DOWNLOAD_URL })
+    expect(generated).toEqual([{ xmlLocation: { bucket: 'fiscal', key: 'nfse/x.xml' } }])
+    expect(signed).toEqual([{ key: GENERATED.key }])
+  })
+
+  test('com PDF oficial arquivado nada é gerado', async () => {
+    const official = {
+      bucket: 'fiscal',
+      key: 'nfse/x.pdf',
+      mimeType: 'application/pdf',
+      sha256: 'b',
+    }
+    const { generated, signed, useCase } = createGeneratingUseCase({
+      pdf: official,
+      xml: XML_LOCATION,
+    })
+
+    await useCase.download({ context: CONTEXT, invoiceId: INVOICE_ID, kind: 'pdf' })
+
+    expect(generated).toHaveLength(0)
+    expect(signed).toEqual([{ key: 'nfse/x.pdf' }])
+  })
+
+  test('sem XML também não há o que gerar: segue o 409', async () => {
+    const { generated, useCase } = createGeneratingUseCase({ pdf: null, xml: null })
+
+    await expect(
+      useCase.download({ context: CONTEXT, invoiceId: INVOICE_ID, kind: 'pdf' }),
+    ).rejects.toBeInstanceOf(NfseFiscalDocumentUnavailableError)
+    expect(generated).toHaveLength(0)
+  })
+
+  test('XML ausente no pedido de XML nunca dispara geração', async () => {
+    const { generated, useCase } = createGeneratingUseCase({ pdf: null, xml: null })
+
+    await expect(
+      useCase.download({ context: CONTEXT, invoiceId: INVOICE_ID, kind: 'xml' }),
+    ).rejects.toBeInstanceOf(NfseFiscalDocumentUnavailableError)
+    expect(generated).toHaveLength(0)
+  })
+})
