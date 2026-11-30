@@ -8,7 +8,12 @@ import { createDanfsePdfGateway } from '../../src/nfse-invoices/infrastructure/d
 import { createNfseGeneratedPdfGateway } from '../../src/nfse-invoices/infrastructure/nfse-generated-pdf.gateway.js'
 import { parseNfseXmlForDanfse } from '../../src/nfse-invoices/infrastructure/nfse-xml.mapper.js'
 
-import { DANFSE_ACCESS_KEY, DANFSE_XML } from './danfse.fixture.js'
+import {
+  DANFSE_ACCESS_KEY,
+  DANFSE_SIMPLES_DESCRIPTION,
+  DANFSE_SIMPLES_XML,
+  DANFSE_XML,
+} from './danfse.fixture.js'
 
 describe('DANFSe gerado a partir do XML autorizado', () => {
   test('o mapper lê chave, número, partes, serviço e valores sem passar por float', () => {
@@ -56,6 +61,34 @@ describe('DANFSe gerado a partir do XML autorizado', () => {
     expect(sheet.emitter.lines.join(' ')).toContain('LTDA')
     expect(text).toContain('1.524,07')
     expect(text).toContain('30,48')
+  })
+
+  test('Simples Nacional real: sem ISS no XML, a folha mostra regime e carga, sem campo vazio', () => {
+    const document = parseNfseXmlForDanfse(DANFSE_SIMPLES_XML)
+    const sheet = buildNfseSheet(document)
+    const text = JSON.stringify(sheet)
+
+    expect(document.simplesNational).toBe(true)
+    expect(document.amounts.approximateTaxRate).toBe('4.50')
+    expect(document.service.description).toBe(DANFSE_SIMPLES_DESCRIPTION)
+    expect(text).toContain('Simples Nacional')
+    expect(text).toContain('4,50%')
+    expect(text).not.toContain('BASE DE CÁLCULO')
+    expect(text).not.toContain('VALOR DO ISS')
+    expect(sheet.emitter.lines.join(' ')).not.toContain('IM')
+    expect(sheet.sections[1]?.rows[1]?.fields[0]?.multiline).toBe(true)
+  })
+
+  test('a descrição longa vira várias linhas no PDF, inteira', async () => {
+    const result = await createDanfsePdfGateway({ compress: false }).render({
+      xml: DANFSE_SIMPLES_XML,
+    })
+    const raw = result.bytes.toString('latin1')
+    // O texto vai em hexadecimal no PDF: a última NF-e ("936737/2.") só existe se a descrição inteira foi desenhada.
+    const hexOf = (value: string): string => Buffer.from(value, 'latin1').toString('hex')
+
+    expect(raw).toContain(hexOf('936737/2.'))
+    expect(result.pageCount).toBe(1)
   })
 
   test('o gateway devolve um PDF de verdade', async () => {

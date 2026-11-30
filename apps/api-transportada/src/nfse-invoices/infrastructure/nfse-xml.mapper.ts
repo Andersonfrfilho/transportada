@@ -46,11 +46,14 @@ export function parseNfseXmlForDanfse(xml: string): DanfseDocument {
   const cServ = asNode(serv['cServ']) ?? {}
   const dpsValues = asNode(dps['valores']) ?? {}
   const tribMun = asNode(asNode(dpsValues['trib'])?.['tribMun']) ?? {}
+  const regime = asNode(asNode(dps['prest'])?.['regTrib']) ?? {}
+  const totTrib = asNode(asNode(dpsValues['trib'])?.['totTrib']) ?? {}
   const environment = text(info['ambGer']) === '2' || text(dps['tpAmb']) === '2'
 
   return {
     accessKey,
     amounts: {
+      approximateTaxRate: text(totTrib['pTotTribSN']),
       calculationBase: text(values['vBC']),
       issqn: text(values['vISSQN']),
       issqnRate: text(values['pAliqAplic']) || text(tribMun['pAliq']),
@@ -73,6 +76,7 @@ export function parseNfseXmlForDanfse(xml: string): DanfseDocument {
       nationalTaxationCode: text(cServ['cTribNac']),
       withheld: text(tribMun['tpRetISSQN']) === '2',
     },
+    simplesNational: ['2', '3'].includes(text(regime['opSimpNac'])),
     taker: { name: text(taker['xNome']), taxId: text(taker['CNPJ']) || text(taker['CPF']) },
   }
 }
