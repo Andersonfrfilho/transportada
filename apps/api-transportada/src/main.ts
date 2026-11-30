@@ -503,7 +503,9 @@ import { createNfseInvoiceUseCase } from './nfse-invoices/application/nfse-invoi
 import { DrizzleNfseInvoiceRepository } from './nfse-invoices/infrastructure/drizzle-nfse-invoice.repository.js'
 import { createNfseArchiveGateway } from './nfse-invoices/infrastructure/nfse-archive.gateway.js'
 import { createNfseExportSelection } from './nfse-invoices/infrastructure/nfse-export-selection.query.js'
+import { createDanfsePdfGateway } from './nfse-invoices/infrastructure/danfse-pdf.gateway.js'
 import { createNfseFiscalDocumentArchiveGateway } from './nfse-invoices/infrastructure/nfse-fiscal-document-archive.gateway.js'
+import { createNfseGeneratedPdfGateway } from './nfse-invoices/infrastructure/nfse-generated-pdf.gateway.js'
 import { createNfseInvoiceRoutes } from './nfse-invoices/presentation/nfse-invoices.routes.js'
 import { createNotifyNfseCallbackUseCase } from './nfse-callbacks/application/notify-nfse-callback.use-case.js'
 import { DrizzleNfseCallbackRepository } from './nfse-callbacks/infrastructure/drizzle-nfse-callback.repository.js'
@@ -4683,6 +4685,10 @@ function createApplicationRoutes({
   })
   const nfseInvoiceQuery = createNfseInvoiceQueryUseCase({
     archive: createNfseFiscalDocumentArchiveGateway({ storage: storageGateway }),
+    generatedPdf: createNfseGeneratedPdfGateway({
+      renderer: createDanfsePdfGateway(),
+      storage: storageGateway,
+    }),
     repository: nfseInvoiceRepository,
   })
   const cancelNfseInvoice = createNfseInvoiceCancellationUseCase({

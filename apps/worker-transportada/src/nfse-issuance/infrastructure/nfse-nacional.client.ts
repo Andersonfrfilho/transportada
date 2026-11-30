@@ -58,6 +58,8 @@ export type NfseNacionalClientProvider = {
 }
 
 export type NfseNacionalClientConfig = {
+  /** Sobrescreve a origem do ADN, de onde sai o DANFSe (testes e proxy). Sem barra no fim. */
+  readonly adnBaseUrl?: string
   /** Sobrescreve a origem da API (testes e proxy). Sem barra no fim. */
   readonly baseUrl?: string
   readonly certificateBase64: string
@@ -73,6 +75,11 @@ export type NfseNacionalClientConfig = {
 
 export type NfseNacionalClientDependencies = {
   readonly config: NfseNacionalClientConfig
+  /**
+   * GET autenticado (mTLS com o A1 da empresa) no ADN. Sem ele o PDF fica indisponível — o documento
+   * fiscal é o XML — e a autorização é gravada do mesmo jeito.
+   */
+  readonly fetchDanfse?: (url: string) => Promise<Response>
   readonly provider: NfseNacionalClientProvider
 }
 
@@ -117,12 +124,43 @@ export function toTwoDecimalRate(rate: string): string | undefined {
   return `${whole.toString()}.${rest}`
 }
 
+/**
+ * O DANFSe oficial sai do ADN em `GET {adn}/danfse/{chave}`. O endereço não está nos manuais do Sistema
+ * Nacional, só em clientes de terceiros, e o ADN costuma ficar fora do ar: por isso a falha aqui é
+ * sempre `status: 'error'` e o PDF é buscado de novo depois (spec 345, T3.4).
+ */
+const ADN_BASE_URL = {
+  homologation: 'https://adn.producaorestrita.nfse.gov.br',
+  production: 'https://adn.nfse.gov.br',
+} as const
+const PDF_MAGIC = '%PDF'
+
 const FISCAL_ENVIRONMENT = { homologation: 'homologacao', production: 'producao' } as const
 
 export function createNfseNacionalClient(
   dependencies: NfseNacionalClientDependencies,
 ): NotaRpV3Client {
   const { config, provider } = dependencies
+
+  async function fetchDanfsePdf(chave: string): Promise<NotaRpDocumentOutcome> {
+    if (dependencies.fetchDanfse === undefined) {
+      return { cause: 'unexpected_status', status: 'error' }
+    }
+    if (!ACCESS_KEY_PATTERN.test(chave)) return { cause: 'not_found', status: 'error' }
+    const base = config.adnBaseUrl ?? ADN_BASE_URL[config.environment]
+    try {
+      const response = await dependencies.fetchDanfse(`${base}/danfse/${chave}`)
+      if (response.status === 404) return { cause: 'not_found', status: 'error' }
+      if (!response.ok) return { cause: 'unexpected_status', status: 'error' }
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      if (new TextDecoder().decode(bytes.subarray(0, PDF_MAGIC.length)) !== PDF_MAGIC) {
+        return { cause: 'malformed_response', status: 'error' }
+      }
+      return { bytes, contentType: 'application/pdf', status: 'ok' }
+    } catch (error) {
+      return { cause: causeOf(error), status: 'error' }
+    }
+  }
 
   function sdkConfig(municipalityIbgeCode: string): NfseNacionalConfig {
     return {
@@ -181,8 +219,7 @@ export function createNfseNacionalClient(
     },
 
     fetchDocument: async (params: NotaRpV3DocumentParams): Promise<NotaRpDocumentOutcome> => {
-      /** O DANFSe do Sistema Nacional ainda não tem endereço provado (spec 345, T3.4). */
-      if (params.kind === 'pdf') return { cause: 'unexpected_status', status: 'error' }
+      if (params.kind === 'pdf') return fetchDanfsePdf(params.providerDocumentId)
       const nfse = await consult(params.providerDocumentId)
       if (nfse.kind === 'error') return { cause: nfse.cause, status: 'error' }
       return {
