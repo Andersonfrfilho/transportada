@@ -21,6 +21,7 @@ import {
   BILLING_DUE_DATE_ERROR,
   BILLING_UNKNOWN_ERROR_CODE,
   resolveBillingProgress,
+  resolveDisplayedBillingGroups,
   submitBillingGroups,
   validateBillingDueDate,
   type BillingDueDateError,
@@ -90,7 +91,10 @@ export function useCteBillingDialog(input: UseCteBillingDialogInput) {
 
   const liveGroups: readonly CteBillingGroup[] =
     input.batchIds === null ? (previewQuery.data?.groups ?? []) : (batchQuery.data?.groups ?? [])
-  const groups: readonly CteBillingGroup[] = submittedGroups ?? liveGroups
+  const groups: readonly CteBillingGroup[] = resolveDisplayedBillingGroups({
+    live: liveGroups,
+    submitted: submittedGroups,
+  })
   const blocked =
     input.batchIds === null && submittedGroups === null ? (previewQuery.data?.blocked ?? []) : []
 

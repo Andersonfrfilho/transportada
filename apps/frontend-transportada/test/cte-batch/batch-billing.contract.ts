@@ -135,7 +135,7 @@ describe('cte batch billing contract', () => {
 
     expect(hook).toContain('submittedGroups')
     expect(hook).toContain('setSubmittedGroups(liveGroups)')
-    expect(hook).toContain('submittedGroups ?? liveGroups')
+    expect(hook).toContain('resolveDisplayedBillingGroups')
     expect(hook).toContain('groups: liveGroups')
   })
 

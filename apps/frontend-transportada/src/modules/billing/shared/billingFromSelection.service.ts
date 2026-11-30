@@ -153,6 +153,16 @@ export async function submitBillingGroups(
 }
 
 /**
+ * Depois de emitir, os CT-es deixam de ser elegíveis e a lista viva volta vazia. Quem já enviou
+ * continua enxergando os grupos do envio, senão o total do progresso virava 0.
+ */
+export function resolveDisplayedBillingGroups<T>(
+  input: Readonly<{ live: readonly T[]; submitted: null | readonly T[] }>,
+): readonly T[] {
+  return input.submitted ?? input.live
+}
+
+/**
  * A barra mede CT-es, não requisições: grupos têm tamanhos muito diferentes (100 e 67 num lote de
  * 167), e contar grupos faria o avanço saltar de 0% para 50% sem relação com o que já saiu.
  */
