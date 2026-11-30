@@ -48,7 +48,8 @@ export function parseNfseXmlForDanfse(xml: string): DanfseDocument {
   const tribMun = asNode(asNode(dpsValues['trib'])?.['tribMun']) ?? {}
   const regime = asNode(asNode(dps['prest'])?.['regTrib']) ?? {}
   const totTrib = asNode(asNode(dpsValues['trib'])?.['totTrib']) ?? {}
-  const environment = text(info['ambGer']) === '2' || text(dps['tpAmb']) === '2'
+  // `ambGer` NÃO é o ambiente: é o sistema gerador (1 prefeitura, 2 Sefin Nacional) e vale 2 em produção real. O ambiente é o `tpAmb` do DPS.
+  const environment = text(dps['tpAmb']) === '2'
 
   return {
     accessKey,
