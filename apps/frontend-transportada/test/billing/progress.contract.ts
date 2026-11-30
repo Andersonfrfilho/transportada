@@ -46,6 +46,25 @@ describe('billing progress contract', () => {
     expect(resolveProgressPercent({ completed: -1, total: 3 })).toBe(0)
   })
 
+  /** Fatura 19: depois de emitir, a lista viva vem vazia; o total vem da foto do envio (274 CT-es). */
+  test('keeps the submitted groups after the live list empties', async () => {
+    const { resolveBillingProgress, resolveDisplayedBillingGroups } =
+      await loadFutureModule<BillingProgressModule>(SELECTION_MODULE)
+    const submitted = [{ cteCount: 274 }]
+    const groups = resolveDisplayedBillingGroups({ live: [], submitted })
+
+    expect(groups).toBe(submitted)
+    expect(resolveDisplayedBillingGroups({ live: submitted, submitted: null })).toBe(submitted)
+    expect(
+      resolveBillingProgress({
+        completed: 1,
+        outcomes: [{ cteCount: 274, customerDocument: '05868574001090', invoiceNumber: 19 }],
+        total: groups.length,
+        totalCteCount: groups.reduce((sum, group) => sum + group.cteCount, 0),
+      }),
+    ).toMatchObject({ isComplete: true, percent: 100, totalCteCount: 274 })
+  })
+
   /**
    * O que o operador acompanha é quantos CT-es saíram, não quantas requisições. Um lote de 167 vira
    * dois grupos de tamanhos diferentes (100 e 67): contar grupos pularia de 0% para 50% e mentiria.
@@ -203,6 +222,9 @@ type BillingGroupOutcomeContract = Readonly<{
 
 type BillingProgressModule = {
   readonly BILLING_GROUP_CONCURRENCY: number
+  readonly resolveDisplayedBillingGroups: <T>(
+    input: Readonly<{ live: readonly T[]; submitted: null | readonly T[] }>,
+  ) => readonly T[]
   readonly resolveBillingProgress: (
     input: Readonly<{
       completed: number
