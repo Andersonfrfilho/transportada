@@ -22,3 +22,14 @@ export class NfseExportEmptyError extends ApiError {
     })
   }
 }
+
+/** A mensagem cita só o motivo estrutural: conteúdo de XML fiscal nunca sai na resposta. */
+export class NfseDanfseXmlInvalidError extends ApiError {
+  public constructor(detail: string) {
+    super({
+      code: 'NFSE_DANFSE_XML_INVALID',
+      message: `NFSE_DANFSE_XML_INVALID: ${detail}`,
+      status: 422,
+    })
+  }
+}

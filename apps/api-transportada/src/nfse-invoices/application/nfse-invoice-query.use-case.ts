@@ -10,6 +10,7 @@ import type {
   NfseFiscalDocumentArchivePort,
   NfseFiscalDocumentDownload,
   NfseFiscalDocumentKind,
+  NfseGeneratedPdfPort,
   NfseInvoiceCompanyContext,
   NfseInvoiceCursor,
   NfseInvoiceDetail,
@@ -54,9 +55,11 @@ export type NfseInvoiceQueryUseCase = {
 
 export function createNfseInvoiceQueryUseCase(dependencies: {
   readonly archive: NfseFiscalDocumentArchivePort
+  /** Sem ele, nota sem PDF arquivado segue respondendo 409, como antes. */
+  readonly generatedPdf?: NfseGeneratedPdfPort | undefined
   readonly repository: NfseInvoiceRepositoryPort
 }): NfseInvoiceQueryUseCase {
-  const { archive, repository } = dependencies
+  const { archive, generatedPdf, repository } = dependencies
 
   return {
     /**
@@ -87,11 +90,25 @@ export function createNfseInvoiceQueryUseCase(dependencies: {
 
     async download(input) {
       const invoice = await loadDetail(repository, input)
-      const location = await repository.findFiscalDocumentLocation({
+      const archived = await repository.findFiscalDocumentLocation({
         companyId: input.context.companyId,
         invoiceId: input.invoiceId,
         kind: input.kind,
       })
+      /**
+       * O PDF oficial do Sistema Nacional vem do ADN, que cai com frequência; sem ele a nota autorizada
+       * ficava sem PDF para sempre. O XML autorizado é o documento fiscal e basta para desenhar o PDF.
+       */
+      const location =
+        archived ??
+        (input.kind === 'pdf' && generatedPdf !== undefined
+          ? await generateFromXml({
+              companyId: input.context.companyId,
+              generatedPdf,
+              invoiceId: input.invoiceId,
+              repository,
+            })
+          : null)
       if (location === null) throw new NfseFiscalDocumentUnavailableError()
 
       return archive.createDownloadUrl({
@@ -110,6 +127,21 @@ export function createNfseInvoiceQueryUseCase(dependencies: {
       })
     },
   }
+}
+
+async function generateFromXml(input: {
+  readonly companyId: string
+  readonly generatedPdf: NfseGeneratedPdfPort
+  readonly invoiceId: string
+  readonly repository: NfseInvoiceRepositoryPort
+}): Promise<{ readonly bucket: string; readonly key: string } | null> {
+  const xml = await input.repository.findFiscalDocumentLocation({
+    companyId: input.companyId,
+    invoiceId: input.invoiceId,
+    kind: 'xml',
+  })
+  if (xml === null) return null
+  return input.generatedPdf.generate({ xmlLocation: { bucket: xml.bucket, key: xml.key } })
 }
 
 async function loadDetail(

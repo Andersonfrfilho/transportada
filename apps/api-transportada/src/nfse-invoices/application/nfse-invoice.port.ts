@@ -244,6 +244,16 @@ export type NfseFiscalDocumentArchivePort = {
   }): Promise<NfseFiscalDocumentDownload>
 }
 
+/**
+ * Gera o PDF de uma NFS-e a partir do XML autorizado quando o PDF oficial do ADN nunca foi arquivado, e
+ * devolve onde o PDF gerado ficou. O mesmo XML dá sempre o mesmo local, então gerar de novo reescreve.
+ */
+export type NfseGeneratedPdfPort = {
+  generate(input: {
+    readonly xmlLocation: { readonly bucket: string; readonly key: string }
+  }): Promise<{ readonly bucket: string; readonly key: string }>
+}
+
 export type NfseInvoiceCancellationTarget = {
   readonly invoiceId: string
   readonly status: NfseServiceInvoiceStatus
