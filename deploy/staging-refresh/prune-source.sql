@@ -322,6 +322,7 @@ insert into refresh_work.policy (table_key, mode, date_column) values
   ('whatsapp_group_request_messages', 'empty', null),
   ('whatsapp_group_requests', 'empty', null),
   ('whatsapp_occurrence_drafts', 'empty', null),
+  ('whatsapp_outage_states', 'empty', null),
   ('whatsapp_phone_verification_requests', 'empty', null),
   ('whatsapp_webhook_nonces', 'empty', null),
   ('notification.templates', 'keep', null),
