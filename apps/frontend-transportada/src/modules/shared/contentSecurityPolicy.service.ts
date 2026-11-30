@@ -32,6 +32,13 @@ export const EXTERNAL_CONNECT_ORIGIN = [
 ] as const
 
 /**
+ * Sentry (`transportada-web`): recebe só erro já limpo pelo `beforeSend` (`errorTracking.service.ts`).
+ * Fica fora de `EXTERNAL_CONNECT_ORIGIN` porque o DSN é entregue em tempo de execução: o bundle nunca
+ * nomeia esta origem, e o contrato "toda origem da diretiva é buscada pelo bundle" não se aplica.
+ */
+export const ERROR_TRACKING_CONNECT_ORIGIN = ['https://*.ingest.us.sentry.io'] as const
+
+/**
  * Origem que o bundle nomeia sem nunca buscar: o link do rodapé é navegação, não `fetch`. Fica fora
  * do `connect-src` de propósito, e está declarada aqui para o contrato distinguir "destino esquecido
  * na diretiva" de "endereço que nunca foi destino".
@@ -117,6 +124,7 @@ export function buildContentSecurityPolicy({
       ...new Set([
         ...configured,
         ...EXTERNAL_CONNECT_ORIGIN,
+        ...ERROR_TRACKING_CONNECT_ORIGIN,
         ...(storageOrigin === undefined ? [] : [storageOrigin]),
       ]),
     ].sort(),

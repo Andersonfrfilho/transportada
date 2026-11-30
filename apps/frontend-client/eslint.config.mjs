@@ -4,7 +4,14 @@ import typescriptEslint from 'typescript-eslint'
 
 export default typescriptEslint.config(
   {
-    ignores: ['dev-dist/**', 'dist/**', 'eslint.config.mjs', 'node_modules/**', 'scripts/**'],
+    ignores: [
+      'dev-dist/**',
+      'dist/**',
+      'eslint.config.mjs',
+      'node_modules/**',
+      'public/**',
+      'scripts/**',
+    ],
   },
   eslint.configs.recommended,
   ...typescriptEslint.configs.recommendedTypeChecked,

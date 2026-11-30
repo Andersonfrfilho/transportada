@@ -138,3 +138,15 @@ contratante.
 | Rastrear sem consentimento do motorista      | Histórico de deslocamento de pessoa, coletado por padrão, é o que a LGPD trata como sensível    |
 | Guardar o rastro depois da viagem            | Vira histórico de rotina de trabalho; o carimbo da entrega já responde o que a operação precisa |
 | Regra de agendamento própria do portal       | No dia em que o WhatsApp agendar, as duas divergem — e caminhão vai para o lugar errado         |
+
+## Emenda (30/11/2026) — o portal fala com o Sentry, e só com ele
+
+Pedido do Anderson: ligar o rastreio de erro em todos os fronts, inclusive no portal. O §1 segue valendo
+para dado de negócio: **nenhuma carga, nota, endereço ou pessoa sai do portal para terceiro**. O que muda
+é uma única origem de ingestão (`https://*.ingest.us.sentry.io`) no `connect-src`, em
+`ERROR_TRACKING_CONNECT_ORIGIN` — `EXTERNAL_CONNECT_ORIGIN` continua vazia e o contrato que a cobra segue de pé.
+
+O que o Sentry recebe: pilha do erro, ambiente e caminho da tela. O `beforeSend` apaga usuário e o pedido
+inteiro (corpo, cookies, cabeçalhos, query string), redige e-mail e todo número de 11 dígitos ou mais
+(CPF, CNPJ, telefone, chave de acesso), e o `beforeBreadcrumb` descarta console, clique e digitação.
+Sem replay, sem tracing. O DSN não é compilado: o `server.ts` o entrega em `/runtime-config.js`.

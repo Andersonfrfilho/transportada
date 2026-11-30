@@ -7,6 +7,11 @@
 const DISTRIBUTION_DIRECTORY = new URL('./dist/', import.meta.url)
 const INDEX_PATH = 'index.html'
 const HEALTH_PATH = '/health/live'
+/**
+ * O DSN do Sentry e o ambiente chegam por variável do serviço e são entregues em tempo de execução —
+ * nunca compilados no bundle. `public/runtime-config.js` é o valor vazio de dev e de build.
+ */
+const RUNTIME_CONFIG_PATH = '/runtime-config.js'
 const DEFAULT_PORT = 8080
 const IMMUTABLE_ASSET_PREFIX = '/assets/'
 const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
@@ -41,12 +46,26 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 
 const port = Number(Bun.env.PORT ?? DEFAULT_PORT)
 
+/** `<` escapado: o valor nunca fecha o `<script>` nem vira marcação, venha o que vier da variável. */
+const runtimeConfigScript = `window.__RUNTIME_CONFIG__ = ${JSON.stringify({
+  sentryDsn: Bun.env.SENTRY_DSN?.trim() ?? '',
+  sentryEnvironment: Bun.env.SENTRY_ENVIRONMENT?.trim() ?? '',
+}).replace(/</gu, '\\u003c')}\n`
+
 Bun.serve({
   port,
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
     if (url.pathname === HEALTH_PATH) {
       return respond(new Response('ok'), REVALIDATE_CACHE_CONTROL)
+    }
+    if (url.pathname === RUNTIME_CONFIG_PATH) {
+      return respond(
+        new Response(runtimeConfigScript, {
+          headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
+        }),
+        REVALIDATE_CACHE_CONTROL,
+      )
     }
 
     const asset = resolveAsset(url.pathname)

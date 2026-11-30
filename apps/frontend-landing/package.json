@@ -12,11 +12,12 @@
     "serve": "bun ./server.ts",
     "smoke": "ENV_FILE=${ENV_FILE:-../../.env}; set -a; . \"$ENV_FILE\"; set +a; playwright test",
     "start": "vite preview --host 0.0.0.0 --port ${PORT:-5174}",
-    "test": "bun test test/shared.contract.test.ts test/landing.contract.test.ts test/legal.contract.test.ts test/application.contract.test.ts test/portal.contract.test.ts",
+    "test": "bun test test/error-tracking.contract.test.ts test/shared.contract.test.ts test/landing.contract.test.ts test/legal.contract.test.ts test/application.contract.test.ts test/portal.contract.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@adatechnology/document-intake": "0.1.0",
+    "@sentry/react": "10.69.0",
     "@tanstack/react-query": "5.90.20",
     "pdfjs-dist": "^6.2.108",
     "react": "19.2.0",

@@ -129,7 +129,7 @@ describe('content security policy', () => {
     const policy = buildContentSecurityPolicy({ allowsInlineScript: false, apiBaseUrl: undefined })
 
     expect(directiveOf(policy, 'connect-src')).toBe(
-      "connect-src 'self' https://challenges.cloudflare.com",
+      "connect-src 'self' https://*.ingest.us.sentry.io https://challenges.cloudflare.com",
     )
   })
 
