@@ -103,7 +103,7 @@ describe('cliente da NFS-e nacional — emissão', () => {
         opcaoSimplesNacional: '3',
       },
       nfseNacionalData: {
-        percentualTributosSimples: '4.500000',
+        percentualTributosSimples: '4.50',
         servico: {
           codigoMunicipioPrestacao: '3543402',
           codigoNbs: '105011900',
@@ -130,6 +130,47 @@ describe('cliente da NFS-e nacional — emissão', () => {
     expect(number(first.emitted[0])).toBe(number(second.emitted[0]))
     expect(number(first.emitted[0])).not.toBe(number(other.emitted[0]))
     expect(number(first.emitted[0])).toMatch(/^[1-9]\d{0,14}$/u)
+  })
+
+  test('a alíquota do Simples vai ao Sistema Nacional com no máximo duas casas (produção, 30/11/2026)', async () => {
+    const cases: readonly (readonly [string, string])[] = [
+      ['4.500000', '4.50'],
+      ['4.000000', '4.00'],
+      ['4', '4.00'],
+      ['4.5', '4.50'],
+      ['4.125000', '4.13'],
+      ['4.124999', '4.12'],
+      ['0.005000', '0.01'],
+      ['0.004999', '0.00'],
+      ['9.999500', '10.00'],
+    ]
+    for (const [stored, expected] of cases) {
+      const { client, emitted } = setup()
+
+      await client.issue({
+        payload: { ...PAYLOAD, simplesNationalRate: stored },
+        providerRequestKey: KEY,
+      })
+
+      expect(emitted[0]).toMatchObject({
+        nfseNacionalData: { percentualTributosSimples: expected },
+      })
+    }
+  })
+
+  test('alíquota que não é número vira recusa nomeada e nada é transmitido', async () => {
+    const { client, emitted } = setup()
+
+    const outcome = await client.issue({
+      payload: { ...PAYLOAD, simplesNationalRate: 'abc' },
+      providerRequestKey: KEY,
+    })
+
+    expect(outcome).toMatchObject({
+      rejection: { code: 'NFSE_NACIONAL_INVALID_PAYLOAD' },
+      status: 'rejected',
+    })
+    expect(emitted).toHaveLength(0)
   })
 
   test('payload sem código nacional vira recusa nomeada e nada é transmitido', async () => {

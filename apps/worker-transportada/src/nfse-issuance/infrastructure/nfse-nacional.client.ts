@@ -97,6 +97,26 @@ const payloadSchema = z.object({
   }),
 })
 
+const RATE_PATTERN = /^(\d{1,11})(?:\.(\d+))?$/u
+
+/**
+ * A alíquota do Simples fica gravada com seis casas (`4.500000`), e o leiaute nacional aceita no máximo
+ * duas em `pTotTribSN`: o SDK recusa o resto com `FISCAL_VALIDATION_ERROR` e nenhuma nota sai (produção,
+ * 30/11/2026). É um percentual informativo de tributos aproximados, então arredonda meio para cima na
+ * terceira casa, em aritmética de texto (nunca ponto flutuante). Devolve `undefined` quando não é número.
+ */
+export function toTwoDecimalRate(rate: string): string | undefined {
+  const match = RATE_PATTERN.exec(rate.trim())
+  if (match === null) return undefined
+  const [, integerPart = '0', fraction = ''] = match
+  const padded = fraction.padEnd(3, '0')
+  const cents =
+    BigInt(integerPart) * 100n + BigInt(padded.slice(0, 2)) + (padded.charAt(2) >= '5' ? 1n : 0n)
+  const whole = cents / 100n
+  const rest = (cents % 100n).toString().padStart(2, '0')
+  return `${whole.toString()}.${rest}`
+}
+
 const FISCAL_ENVIRONMENT = { homologation: 'homologacao', production: 'producao' } as const
 
 export function createNfseNacionalClient(
@@ -200,12 +220,19 @@ export function createNfseNacionalClient(
         )
       }
       const payload = parsed.data
+      const simplesRate = toTwoDecimalRate(payload.simplesNationalRate)
+      if (simplesRate === undefined) {
+        return rejected(
+          INVALID_PAYLOAD_CODE,
+          'A alíquota do Simples Nacional do payload congelado não é um número.',
+        )
+      }
       try {
         const result = await provider.emit({
           config: sdkConfig(payload.municipalityIbgeCode),
           nfseNacionalData: {
             numeroDps: deriveNfseNacionalDpsNumber(params.providerRequestKey),
-            percentualTributosSimples: payload.simplesNationalRate,
+            percentualTributosSimples: simplesRate,
             servico: {
               codigoMunicipioPrestacao: payload.municipalityIbgeCode,
               codigoTributacaoNacional: payload.nationalTaxationCode,
