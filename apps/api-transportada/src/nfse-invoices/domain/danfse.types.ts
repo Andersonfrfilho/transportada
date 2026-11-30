@@ -6,6 +6,8 @@
 export type DanfseDocument = {
   readonly accessKey: string
   readonly amounts: {
+    /** Carga tributária aproximada do Simples Nacional (`pTotTribSN`), em %. */
+    readonly approximateTaxRate: string
     readonly calculationBase: string
     readonly issqn: string
     readonly issqnRate: string
@@ -23,6 +25,8 @@ export type DanfseDocument = {
   readonly environment: 'homologation' | 'production'
   readonly issuedAt: string
   readonly number: string
+  /** Prestador do Simples Nacional: o XML não traz base de cálculo, alíquota nem ISS separados. */
+  readonly simplesNational: boolean
   readonly service: {
     readonly description: string
     readonly municipality: string
