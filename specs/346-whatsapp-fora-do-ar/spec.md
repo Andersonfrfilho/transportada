@@ -26,9 +26,11 @@ Em 30/11/2026 o robô ficou fora do ar, as marcações nos grupos ficaram sem re
 
 **Given** o QR é lido por outro número **When** a conexão volta **Then** o aviso diz que os grupos vinculados podem não funcionar, e o painel marca os grupos que o Evolution não lista mais.
 
-### P2 — Recuperar o período fora do ar
+### P2 — O que fazer com as marcações do período fora do ar
 
-**Given** a sessão voltou a `open` **When** o sistema busca no Evolution as mensagens desde a queda dos chats ligados **Then** reprocessa sem duplicar (`provider_message_id`); comando de ação (saí, cheguei, entreguei, ocorrência) vira pendência para o operador confirmar em `/pendencias` com o horário original; pedido de menu recebe uma resposta única no grupo dizendo que o robô voltou.
+Medido em staging (30/11/2026, `evidence.md`): a busca de mensagens do Evolution responde, mas a instância tem **zero** mensagens e zero conversas guardadas, e o aparelho vinculado foi **removido** (`device_removed`, código 401, às 05:56 de Brasília). Mensagem enviada enquanto o aparelho está desvinculado nunca chega ao Evolution, então não há histórico a buscar: **a recuperação automática não é viável**.
+
+**Given** a sessão voltou a `open` **When** o sistema detecta a volta **Then** envia uma resposta única em cada grupo ligado ("Estive fora do ar, voltei. Se você me marcou nas últimas horas, marque de novo") e o aviso à equipe lista o período fora do ar, para o operador conferir os grupos e lançar o que faltar pelo painel. O reprocesso por histórico só entra se um teste futuro, com mensagens guardadas, provar que o Evolution as devolve.
 
 ### P3 — Fallback por e-mail
 
@@ -40,8 +42,8 @@ Em 30/11/2026 o robô ficou fora do ar, as marcações nos grupos ficaram sem re
 - RF2 Conferência ao vivo antes de qualquer aviso, usando `getConnectionState` (RF do Evolution já existente).
 - RF3 Destinatários: quem tem `whatsapp.connect` (papel ou grupo), pelo módulo de notificação (spec 034/286); modelo editável em Notificações.
 - RF4 Faixa na primeira página, ligada à permissão `whatsapp.connect`, com componentes padrão do design system.
-- RF5 O cliente do Evolution ganha busca de mensagens por período (hoje só estado, QR, número, logout e grupos).
-- RF6 Ressalva: o Evolution só devolve o que o aparelho sincronizou; a pendência manual é a rede de segurança.
+- RF5 O aviso diz a **causa** pelo que o Evolution já informa (`disconnectionAt`, `disconnectionReasonCode`, `disconnectionObject`): `device_removed` (401) exige reconectar pelo QR; outros códigos são tratados como instabilidade, com nova conferência.
+- RF6 Resposta única nos grupos quando a sessão volta; sem reprocesso de histórico (ver P2).
 
 ## Requisitos não funcionais
 
@@ -57,10 +59,10 @@ Em 30/11/2026 o robô ficou fora do ar, as marcações nos grupos ficaram sem re
 ## Critérios de aceite
 
 - Contrato: suspeita descartada com `open`; confirmação em duas leituras gera um aviso; Evolution mudo gera o outro texto.
-- Contrato: reprocesso não duplica e comando de ação vira pendência, nunca lançamento automático.
+- Contrato: a volta da sessão responde uma vez em cada grupo ligado, e a causa (`device_removed` ou instabilidade) aparece no aviso.
 - Prints da faixa em claro/escuro, desktop/celular, aprovados por revisor independente comparando com outra tela.
 
 ## Dúvidas
 
 - [NEEDS CLARIFICATION: a "primeira página" é a rota `/` do painel ou a página de entrada por papel? Confirmar com Anderson onde a faixa deve aparecer.]
-- [NEEDS CLARIFICATION: o Evolution de staging expõe a busca de mensagens por período e a última atividade do aparelho? Testar antes da T4.]
+- ~~O Evolution expõe a busca por período e a última atividade?~~ Respondida em 30/11/2026: expõe `disconnectionAt`/código/motivo, não a última atividade do aparelho; a busca responde mas não há mensagens guardadas (ver P2).
