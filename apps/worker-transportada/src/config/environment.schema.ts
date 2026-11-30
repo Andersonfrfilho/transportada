@@ -150,7 +150,9 @@ const workerEnvironmentSchema = z
     // Um endereço só: a Nota RP publica um servidor, e é o de produção (ADR-0035).
     NFSE_PROVIDER_BASE_URL: optionalUrl(),
     // Sistema Nacional (spec 345): `production` aqui E credencial de produção no certificado — trava dupla.
-    NFSE_NACIONAL_ENVIRONMENT: z.enum(['homologation', 'production']).default('homologation'),
+    // Sem a variável, `APP_ENV=production` já vale produção (a trava da credencial segue valendo);
+    // em 30/11/2026 a falta dela emitiu nota sem valor fiscal em produção (runbook § 5.53).
+    NFSE_NACIONAL_ENVIRONMENT: z.enum(['homologation', 'production']).optional(),
     NFSE_PROVIDER_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(15_000),
     // Spec 145 D9/D13: o primeiro degrau do orçamento da planta de carga; cada nova tentativa dobra.
     CARGO_LAYOUT_TIME_BUDGET_MS: z.coerce.number().int().min(1_000).max(600_000).default(120_000),
@@ -449,7 +451,9 @@ export function parseWorkerEnvironment(
     nfseProvider: {
       baseUrl: result.data.NFSE_PROVIDER_BASE_URL,
       callbackBaseUrl: result.data.NFSE_CALLBACK_BASE_URL,
-      nacionalEnvironment: result.data.NFSE_NACIONAL_ENVIRONMENT,
+      nacionalEnvironment:
+        result.data.NFSE_NACIONAL_ENVIRONMENT ??
+        (result.data.APP_ENV === 'production' ? 'production' : 'homologation'),
       timeoutMilliseconds: result.data.NFSE_PROVIDER_TIMEOUT_MS,
     },
     whatsapp: {
