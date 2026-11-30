@@ -237,6 +237,7 @@ export function NfseInvoiceTable({ table }: NfseInvoiceTableProps): JSX.Element 
                   {table.visibleColumns.map((column) => (
                     <td
                       className={styles.rowLink}
+                      data-label={t(`columns.${column}`)}
                       key={column}
                       onClick={() => table.rowActions.openDetail(invoice)}
                     >
