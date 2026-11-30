@@ -214,3 +214,42 @@ describe('contrato do rastreio de erro do cron — redação ponta a ponta', () 
     expect(options.beforeSend(createHostileEvent())).not.toBeNull()
   })
 })
+
+describe('contrato do rastreio de erro — pedido e usuário nunca saem (security.md §1)', () => {
+  test('corpo, cookies, cabeçalhos, query string e usuário são removidos do evento', () => {
+    const { options } = initializeWithDsn()
+
+    const scrubbed = options.beforeSend({
+      event_id: 'f0e1d2c3b4a5968778695a4b3c2d1e0f',
+      request: {
+        cookies: { session: 'cookie-de-verdade' },
+        data: { nome: 'Maria de Sousa' },
+        headers: { authorization: 'Bearer token-de-verdade', 'x-outro': 'valor' },
+        method: 'POST',
+        query_string: 'cpf=52998224725',
+        url: 'https://api.exemplo/nfe?email=motorista@transportadora.com.br#frag',
+      },
+      user: { email: 'motorista@transportadora.com.br', id: 'u-1', ip_address: '203.0.113.7' },
+    })
+    const serialized = JSON.stringify(scrubbed)
+
+    expect(scrubbed?.['user']).toBeUndefined()
+    expect(scrubbed?.['request']).toEqual({ method: 'POST', url: 'https://api.exemplo/nfe' })
+    for (const leaked of [
+      'cookie-de-verdade',
+      'Maria de Sousa',
+      'token-de-verdade',
+      'x-outro',
+      '52998224725',
+      'motorista@transportadora.com.br',
+      '203.0.113.7',
+    ])
+      expect(serialized).not.toContain(leaked)
+  })
+
+  test('evento sem pedido segue intacto', () => {
+    const { options } = initializeWithDsn()
+
+    expect(options.beforeSend({ level: 'error' })).toEqual({ level: 'error' })
+  })
+})
