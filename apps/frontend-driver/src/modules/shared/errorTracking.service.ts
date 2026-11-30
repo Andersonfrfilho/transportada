@@ -125,9 +125,9 @@ export async function initErrorTracking(
   const config = readErrorTrackingConfig(source)
   if (config === undefined) return false
 
-  const Sentry = await import('@sentry/react')
+  const { init } = await import('./sentrySdk')
 
-  Sentry.init({
+  init({
     beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb) as typeof breadcrumb | null,
     beforeSend: (event) =>
       scrubErrorEvent(event as unknown as ScrubbableEvent) as unknown as typeof event,

@@ -83,7 +83,7 @@ export default defineConfig({
       // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
       // O chunk do SDK do Sentry (carregado por `import()` só com DSN) fica fora do precache: o orçamento
       // do `dist.contract.test.ts` é do que o motorista baixa antes de ir a campo, e offline não há envio.
-      injectManifest: { globIgnores: ['**/runtime-config.js', '**/sentry-*.js'] },
+      injectManifest: { globIgnores: ['**/runtime-config.js', '**/sentrySdk-*.js'] },
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'prompt',
@@ -97,14 +97,6 @@ export default defineConfig({
       manifest: DRIVER_WEB_MANIFEST,
     }),
   ],
-  build: {
-    rollupOptions: {
-      output: {
-        // Nome estável para o `globIgnores` do precache (ver `injectManifest` abaixo).
-        manualChunks: (id: string) => (id.includes('/@sentry') ? 'sentry' : undefined),
-      },
-    },
-  },
   resolve: {
     alias: { '@': resolve(import.meta.dirname, './src') },
   },
