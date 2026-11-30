@@ -59,8 +59,31 @@ type CreateErrorTrackerParams = {
   readonly configuration: ErrorTrackingConfiguration
 }
 
+/**
+ * Regra de segurança §1: do pedido HTTP só sobrevivem método e caminho. Corpo, cookies, cabeçalhos
+ * (inclusive `authorization`), query string e a URL com `?` saem inteiros — não dependem de o
+ * redator por chave reconhecer o nome —, e `user` (id, e-mail, IP) nunca vai ao rastreio.
+ */
+function dropRequestAndUserData(event: SentryEvent): SentryEvent {
+  const withoutUser: SentryEvent = { ...event }
+  delete withoutUser['user']
+  const request = withoutUser['request']
+  if (typeof request !== 'object' || request === null) return withoutUser
+
+  const { method, url } = request as { method?: unknown; url?: unknown }
+  const path = typeof url === 'string' ? (url.split(/[?#]/u)[0] ?? '') : undefined
+
+  return {
+    ...withoutUser,
+    request: {
+      ...(typeof method === 'string' ? { method } : {}),
+      ...(path === undefined ? {} : { url: path }),
+    },
+  }
+}
+
 export function scrubSentryEvent(event: SentryEvent): SentryEvent {
-  return redactMeta(event, { extraKeys: [...SENTRY_EXTRA_REDACTED_KEYS] })
+  return redactMeta(dropRequestAndUserData(event), { extraKeys: [...SENTRY_EXTRA_REDACTED_KEYS] })
 }
 
 const DISABLED_TRACKER: ErrorTracker = {
