@@ -33,6 +33,19 @@ describe('DANFSe gerado a partir do XML autorizado', () => {
     expect(document.amounts.issqnRate).toBe('2.00')
   })
 
+  test('ambGer 2 (Sefin Nacional) em produção real não põe a faixa de sem valor fiscal; o ambiente vem do tpAmb', () => {
+    const production = parseNfseXmlForDanfse(
+      DANFSE_XML.replace('<ambGer>1</ambGer>', '<ambGer>2</ambGer>'),
+    )
+    const simples = parseNfseXmlForDanfse(
+      DANFSE_SIMPLES_XML.replace('<ambGer>1</ambGer>', '<ambGer>2</ambGer>'),
+    )
+
+    expect(production.environment).toBe('production')
+    expect(simples.environment).toBe('production')
+    expect(buildNfseSheet(simples).legend).toBeUndefined()
+  })
+
   test('XML mal formado ou sem chave é recusado com erro nomeado', () => {
     expect(() => parseNfseXmlForDanfse('<NFSe><infNFSe>')).toThrow('NFSE_DANFSE_XML_INVALID')
     expect(() => parseNfseXmlForDanfse('<NFSe><infNFSe Id="NFS123"></infNFSe></NFSe>')).toThrow(
@@ -43,7 +56,7 @@ describe('DANFSe gerado a partir do XML autorizado', () => {
   test('a folha traz o aviso de homologação só quando o ambiente é restrito', () => {
     const production = buildNfseSheet(parseNfseXmlForDanfse(DANFSE_XML))
     const restricted = buildNfseSheet(
-      parseNfseXmlForDanfse(DANFSE_XML.replace('<ambGer>1</ambGer>', '<ambGer>2</ambGer>')),
+      parseNfseXmlForDanfse(DANFSE_XML.replace('<tpAmb>1</tpAmb>', '<tpAmb>2</tpAmb>')),
     )
 
     expect(production.legend).toBeUndefined()
