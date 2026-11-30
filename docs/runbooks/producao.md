@@ -1752,3 +1752,7 @@ saída em `tmp/ops/saidas/`. No Sentry, o evento "Erro de teste do Sentry (nao e
 `environment` do ambiente testado. Resolver o issue depois.
 
 **Desfazer:** apagar `SENTRY_DSN` do `api` (o worker e o cron, por referência, ficam sem DSN e voltam a no-op).
+
+**Fronts (spec do Sentry nos navegadores):** `transportada-frontend` recebe `SENTRY_DSN` (DSN do `transportada-web`) e `SENTRY_ENVIRONMENT`;
+`driver`, `client` e `landing` recebem as duas por referência `${{transportada-frontend.*}}`. Mudou o valor: reiniciar o serviço basta (o DSN é
+entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir `/runtime-config.js`, que deve trazer `sentryEnvironment` certo.

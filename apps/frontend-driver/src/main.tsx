@@ -82,7 +82,10 @@ import {
   initializeKeycloakAuth,
 } from '@/modules/shared/KeycloakAuthProvider.provider'
 import { LoginIdentifierPage } from '@/modules/shared/LoginIdentifier.page'
+import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
+
+void initErrorTracking()
 
 const deploymentEnvironment = getDeploymentEnvironment()
 const queryClient = new QueryClient()

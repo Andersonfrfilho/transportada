@@ -312,6 +312,9 @@ export default defineRailway((ctx) => {
       VITE_OBJECT_STORAGE_URL: isProduction
         ? 'https://transportada-production-vosp8e.t3.storageapi.dev'
         : 'https://transportada-staging-zjeaet.t3.storageapi.dev',
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -338,6 +341,9 @@ export default defineRailway((ctx) => {
       VITE_APP_ENV: preserve(),
       VITE_APP_URL: preserve(),
       VITE_TURNSTILE_SITE_KEY: preserve(),
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -781,6 +787,9 @@ export default defineRailway((ctx) => {
        * vazia, a foto some e o anexo não sobe, sem erro de rede nenhum.
        */
       VITE_STORAGE_URL: preserve(),
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -835,6 +844,9 @@ export default defineRailway((ctx) => {
       VITE_OBJECT_STORAGE_URL: isProduction
         ? 'https://transportada-production-vosp8e.t3.storageapi.dev'
         : 'https://transportada-staging-zjeaet.t3.storageapi.dev',
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 

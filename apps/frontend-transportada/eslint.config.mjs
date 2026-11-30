@@ -11,6 +11,8 @@ export default typescriptEslint.config(
       'eslint.config.mjs',
       'node_modules/**',
       /** Runtime de terceiro servido como asset: é binário e bundle minificado, não código nosso. */
+      /** Valor padrão do DSN do Sentry (`runtime-config.js`): script clássico do navegador, sem tipos. */
+      'public/runtime-config.js',
       'public/background-removal/**',
       /** Motor de OCR do canhoto (spec 156 T14): worker e core minificados, modelo binário. */
       'public/canhoto-ocr/**',

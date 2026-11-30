@@ -229,7 +229,13 @@ export default defineConfig({
           '**/*-latin-wght-normal-*.woff2',
           '**/*-latin-ext-wght-normal-*.woff2',
         ],
-        globIgnores: ['**/background-removal/**', '**/canhoto-ocr/**', OPENCV_CHUNK_GLOB],
+        globIgnores: [
+          '**/background-removal/**',
+          '**/canhoto-ocr/**',
+          OPENCV_CHUNK_GLOB,
+          // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
+          '**/runtime-config.js',
+        ],
         navigateFallback: '/index.html',
         runtimeCaching: [
           {
