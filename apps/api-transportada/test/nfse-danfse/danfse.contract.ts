@@ -84,12 +84,12 @@ describe('DANFSe gerado a partir do XML autorizado', () => {
     expect(document.simplesNational).toBe(true)
     expect(document.amounts.approximateTaxRate).toBe('4.50')
     expect(document.service.description).toBe(DANFSE_SIMPLES_DESCRIPTION)
-    expect(text).toContain('Simples Nacional')
+    expect(text).toContain('SIMPLES NACIONAL NA COMPETÊNCIA')
     expect(text).toContain('4,50%')
     expect(text).not.toContain('BASE DE CÁLCULO')
     expect(text).not.toContain('VALOR DO ISS')
     expect(sheet.emitter.lines.join(' ')).not.toContain('IM')
-    expect(sheet.sections[1]?.rows[1]?.fields[0]?.multiline).toBe(true)
+    expect(sheet.sections[3]?.rows[2]?.fields[0]?.multiline).toBe(true)
   })
 
   test('a descrição longa vira várias linhas no PDF, inteira', async () => {

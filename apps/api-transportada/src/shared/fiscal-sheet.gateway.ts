@@ -130,7 +130,11 @@ function drawHeader(input: {
     document,
     fields: [
       { label: 'CHAVE DE ACESSO', value: sheet.accessKeyGrouped, width: 8 },
-      { label: 'PROTOCOLO DE AUTORIZAÇÃO DE USO', value: sheet.protocol ?? '', width: 4 },
+      {
+        label: sheet.protocolLabel ?? 'PROTOCOLO DE AUTORIZAÇÃO DE USO',
+        value: sheet.protocol ?? '',
+        width: 4,
+      },
     ],
   })
   if (sheet.legend !== undefined) {
