@@ -250,6 +250,8 @@ export type NfseFiscalDocumentArchivePort = {
  */
 export type NfseGeneratedPdfPort = {
   generate(input: {
+    /** A marca no cabeçalho é a da empresa dona da nota. */
+    readonly companyId: string
     readonly xmlLocation: { readonly bucket: string; readonly key: string }
   }): Promise<{ readonly bucket: string; readonly key: string }>
 }
