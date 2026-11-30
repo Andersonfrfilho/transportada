@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Tabs } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
@@ -104,6 +105,8 @@ export function DriverForm({
   const linkedAddress = useDriverLinkedAddress({ patch: form.patch, state: form.state })
   const ownedVehicleIds = toOwnedVehicleIds(vehicles.links)
   const hasLicense = !isHelperOnlyDriver(form.state)
+  const [activeTab, setActiveTab] = useState<'data' | 'score'>('data')
+  const showScoreTab = driver !== undefined && hasLicense
   const pixKeyMaxLength = pixKeyMaskLength(form.state.pixKeyType)
 
   /** O controlador guarda a chave; quem a traduz é a tela, que é onde o idioma está. */
@@ -121,11 +124,8 @@ export function DriverForm({
     void form.submit()
   }
 
-  return (
-    <form className={styles.panel} onSubmit={handleSubmit} ref={panelRef}>
-      <h2>{driver === undefined ? t('newDriver') : t('editDriver')}</h2>
-
-      {driver === undefined || !hasLicense ? null : <DriverScoreSection driverId={driver.id} />}
+  const dataPanel = (
+    <>
       {driver === undefined ? null : <DriverWhatsappGroupSection driverId={driver.id} />}
       {driver === undefined ? null : (
         <DriverAttachmentsSection
@@ -379,6 +379,30 @@ export function DriverForm({
           {t('save')}
         </Button>
       </div>
+    </>
+  )
+
+  return (
+    <form className={styles.panel} onSubmit={handleSubmit} ref={panelRef}>
+      <h2>{driver === undefined ? t('newDriver') : t('editDriver')}</h2>
+
+      {driver !== undefined && showScoreTab ? (
+        <Tabs
+          ariaLabel={t('driverTabsLabel')}
+          items={[
+            { id: 'data', label: t('driverTabData'), panel: dataPanel },
+            {
+              id: 'score',
+              label: t('driverTabScore'),
+              panel: <DriverScoreSection driverId={driver.id} />,
+            },
+          ]}
+          onChange={(id) => setActiveTab(id === 'score' ? 'score' : 'data')}
+          value={activeTab}
+        />
+      ) : (
+        dataPanel
+      )}
     </form>
   )
 }
