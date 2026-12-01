@@ -3,6 +3,14 @@
  */
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 
+/**
+ * Spec 348 T9: `status` segue a regra da tela de usuários (`deriveCompanyUserStatus`): convite
+ * pendente é `invited`, vínculo suspenso é `suspended`, o resto é `active`. `invitationExpiresAt`
+ * só existe com convite pendente — é o que a tela usa para dizer "convite enviado" e oferecer
+ * o reenvio.
+ */
+export type ContractorPortalBindingStatus = 'active' | 'invited' | 'suspended'
+
 export type ContractorPortalBinding = {
   readonly contractorId: string
   /**
@@ -12,8 +20,11 @@ export type ContractorPortalBinding = {
   readonly conversationEnabled: boolean
   readonly email: string
   readonly id: string
+  readonly invitationExpiresAt: string | null
   readonly membershipId: string
   readonly name: string
+  readonly phone: string
+  readonly status: ContractorPortalBindingStatus
   readonly userId: string
 }
 

@@ -1211,6 +1211,7 @@ import { createContractorMailSettingsRoutes } from './contractor-mail/presentati
 import { createReadAddressCorrectionMailTemplateUseCase } from './address-correction/application/read-address-correction-mail-template.use-case.js'
 import { findActiveAddressCorrectionMailTemplate } from './address-correction/infrastructure/address-correction-mail-template.query.js'
 import { createPublicInboundEmailRoutes } from './contractor-mail/presentation/public-inbound-email.routes.js'
+import { createInviteContractorPortalUserUseCase } from './contractor-portal/application/invite-contractor-portal-user.use-case.js'
 import { createContractorPortalBindingRoutes } from './contractor-portal/presentation/contractor-portal-binding.routes.js'
 import { createContractorProfileRoutes } from './contractor-portal/presentation/contractor-profile.routes.js'
 import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
@@ -6285,6 +6286,11 @@ function createApplicationRoutes({
     }),
     ...createContractorPortalBindingRoutes({
       bindPortalUser: { execute: (input) => contractorPortalBindings.bind(input) },
+      invitePortalUser: createInviteContractorPortalUserUseCase({
+        bindPortalUser: { execute: (input) => contractorPortalBindings.bind(input) },
+        inviteUser: inviteCompanyUser,
+        requireContractor: { execute: (input) => contractorPortalBindings.list(input) },
+      }),
       listPortalUsers: { execute: (input) => contractorPortalBindings.list(input) },
       setPortalUserConversation: {
         execute: (input) => contractorPortalBindings.setConversation(input),

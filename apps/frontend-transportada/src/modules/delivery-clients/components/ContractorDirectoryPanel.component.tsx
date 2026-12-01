@@ -14,6 +14,8 @@ import { ContractorTable } from './ContractorTable.component'
 type ContractorDirectoryPanelProps = Readonly<{
   /** `settings.manage`: quem só lê vê a ficha inteira, mas não a altera. */
   canManage: boolean
+  /** Spec 348 T9: `users.manage` — a seção "Acesso ao portal" da ficha. */
+  canManagePortalAccess?: boolean
 }>
 
 /**
@@ -22,6 +24,7 @@ type ContractorDirectoryPanelProps = Readonly<{
  */
 export function ContractorDirectoryPanel({
   canManage,
+  canManagePortalAccess = false,
 }: ContractorDirectoryPanelProps): JSX.Element {
   const { t } = useTranslation('contractorDirectory')
   const directory = useContractorDirectory()
@@ -62,6 +65,7 @@ export function ContractorDirectoryPanel({
       {directory.selected === undefined ? null : (
         <ContractorFicha
           canManage={canManage}
+          canManagePortalAccess={canManagePortalAccess}
           contractor={directory.selected}
           key={directory.selected.id}
           onClose={() => directory.selectContractor(null)}
