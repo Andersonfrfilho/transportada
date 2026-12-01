@@ -31,7 +31,7 @@ describe('navegação do portal no celular', () => {
     ])
 
     expect(readRule(stylesheet, '.nav__logout')).toContain('margin-inline-start: auto')
-    expect(main).toContain('className="secondary nav__logout"')
+    expect(main).toContain('className="nav__logout"')
     expect(stylesheet).not.toMatch(/\.nav[\w-]*\s*\{[^}]*display:\s*none/u)
   })
 

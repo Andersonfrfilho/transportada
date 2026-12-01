@@ -45,9 +45,12 @@ mesmo do painel (MapLibre + PMTiles do nosso `map-tiles`). A origem de `VITE_MAP
 **só** em `connect-src`; provedor de tile de terceiro nessa variável derruba o build
 (`THIRD_PARTY_MAP_HOSTS`), e sem ela o portal fica na grade em SVG.
 
-⚠️ Esta app **não tem design system nem Playwright**: CSS próprio curto com os tokens copiados por
-valor, campos nativos (inclusive `datetime-local`, que o painel proíbe), e nenhum teste de tela — o
-que se prova é serviço puro e texto de fonte. Crescer a app é decidir isso de novo, por escrito.
+⚠️ **Design system do painel, por cópia (ADR-0050, emenda de 01/12/2026, spec 348 T2c):** `src/components/ui`
+(botão, ícone, seletor, pílulas, contador, selo, progresso, esqueleto) e os tokens dos temas claro/escuro são
+cópia por valor do painel, e `test/shared/design-system.contract.ts` compara os dois lados. Tela ou componente
+novo usa esses componentes (rótulo em cima, campo e seletor na altura padrão); nunca `<input>`, `<select>` ou
+`<button>` com estilo próprio. A app continua **sem Playwright**: a prova é serviço puro, texto de fonte e
+prints claro/escuro, desktop/celular conferidos por revisor.
 Envs: `VITE_API_URL`, `VITE_APP_ENV`, `VITE_CLIENT_APP_URL`, `VITE_IDENTIFIER_FIRST_LOGIN`,
 `VITE_KEYCLOAK_*`, `VITE_MAP_TILES_URL`, `VITE_STORAGE_URL`. `VITE_APP_ENV` (`local`·`staging`·`production`, ausente/desconhecido cai em
 `production`) liga a faixa de ambiente no topo e o ícone 🚧 na aba — cópia por valor do painel, e

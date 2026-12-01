@@ -10,6 +10,8 @@ import {
   type PickupFormErrors,
   type PickupRequestForm,
 } from './pickupRequestForm.validation'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 
 type PickupRequestFormProps = Readonly<{
@@ -30,7 +32,7 @@ function Field({ error, label, onChange, type, value }: FieldProps): ReactNode {
   return (
     <label>
       <span className="panel__label">{label}</span>
-      <input
+      <Input
         aria-invalid={error !== undefined}
         onChange={(event) => onChange(event.target.value)}
         type={type ?? 'text'}
@@ -131,20 +133,20 @@ export function PickupRequestFormComponent({
   return (
     <article className="panel">
       <div className="nav">
-        <button
-          className={form.kind === 'pickup' ? '' : 'secondary'}
+        <Button
+          variant={form.kind === 'pickup' ? 'default' : 'secondary'}
           onClick={() => update('kind')('pickup')}
           type="button"
         >
           Pedir coleta
-        </button>
-        <button
-          className={form.kind === 'delivery' ? '' : 'secondary'}
+        </Button>
+        <Button
+          variant={form.kind === 'delivery' ? 'default' : 'secondary'}
           onClick={() => update('kind')('delivery')}
           type="button"
         >
           Pedir entrega
-        </button>
+        </Button>
       </div>
       <AddressFields
         errors={errors}
@@ -259,12 +261,12 @@ export function PickupRequestFormComponent({
         </p>
       )}
       <div className="nav">
-        <button disabled={create.isPending} onClick={submit} type="button">
+        <Button disabled={create.isPending} onClick={submit} type="button">
           Enviar pedido
-        </button>
-        <button className="secondary" onClick={onDone} type="button">
+        </Button>
+        <Button variant="secondary" onClick={onDone} type="button">
           Voltar
-        </button>
+        </Button>
       </div>
     </article>
   )

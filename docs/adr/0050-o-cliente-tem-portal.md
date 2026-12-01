@@ -167,3 +167,15 @@ O que o Sentry recebe: pilha do erro, ambiente e caminho da tela. O `beforeSend`
 inteiro (corpo, cookies, cabeçalhos, query string), redige e-mail e todo número de 11 dígitos ou mais
 (CPF, CNPJ, telefone, chave de acesso), e o `beforeBreadcrumb` descarta console, clique e digitação.
 Sem replay, sem tracing. O DSN não é compilado: o `server.ts` o entrega em `/runtime-config.js`.
+
+## Emenda (01/12/2026) — o portal adota os componentes e o tema do painel (spec 348 T2c, D12)
+
+A decisão de "CSS próprio curto, campos nativos" cabia a cinco telas sem lista densa. A 348 traz lista com
+filtros, seletores, barra de andamento e o chat, e o Anderson reprovou o resultado ("cadê os ícones, filtros,
+colunas… esses selects horríveis"). Então o portal **copia por valor** os componentes de
+`frontend-transportada/src/components/ui` que usa (botão, ícone, seletor, pílulas de filtro, contador, selo,
+barra de progresso, esqueleto) e os tokens dos dois temas, **claro e escuro**, com botão de tema e a escolha
+repassada à tela de login do Keycloak. As apps continuam sem compartilhar bundle (§1): a cópia é por valor, e
+`test/shared/design-system.contract.ts` compara tokens e componentes com o painel para não divergirem em silêncio.
+Tela ou componente novo do portal usa esses componentes; input, select ou botão com estilo próprio é proibido.
+Continua sem Playwright na CI: os prints claro/escuro, desktop/celular ficam em `specs/348-*` e passam por revisor.
