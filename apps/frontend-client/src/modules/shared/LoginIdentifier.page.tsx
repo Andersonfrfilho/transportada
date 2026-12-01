@@ -1,17 +1,22 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { ApplicationFooter } from '@/components/ApplicationFooter.component'
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+
 import { getKeycloakAuthProvider } from './KeycloakAuthProvider.provider'
 import { resolveLoginHint } from './loginHintClient.service'
+import styles from './loginIdentifier.module.css'
 
 /**
- * Cópia por valor de `LoginIdentifier.page.tsx` do painel. O provedor encontra alguém por
- * `username` ou pelo campo `email`, e só — documento e telefone ele não sabe procurar de jeito
- * nenhum. Aqui a pessoa digita o que lembra, nós resolvemos **quem é**, e o provedor recebe o
- * login que ele conhece.
+ * Cópia por valor de `LoginIdentifier.page.tsx` do painel (spec 348 T2c, D19): marca, título, campo
+ * com rótulo em cima, botão e rodapé do design system. O provedor encontra alguém por `username` ou
+ * pelo campo `email`, e só — documento e telefone ele não sabe procurar. Aqui a pessoa digita o que
+ * lembra, nós resolvemos **quem é**, e o provedor recebe o login que ele conhece.
  *
- * A senha não passa por esta tela nem por esta aplicação: ela continua sendo digitada no Keycloak,
- * no fluxo de browser com PKCE. O que muda é só o campo já chegar preenchido do outro lado.
+ * A senha é o segundo passo e **não** passa por esta aplicação: ela é digitada na tela do Keycloak
+ * (tema `transportada`, o mesmo do painel, claro e escuro), no fluxo de browser com PKCE.
  */
 export function LoginIdentifierPage() {
   const [identifier, setIdentifier] = useState('')
@@ -32,36 +37,43 @@ export function LoginIdentifierPage() {
   }
 
   return (
-    <main className="page">
+    <main className={styles.shell}>
       <form
-        className="panel"
+        className={styles.card}
         onSubmit={(event) => {
           event.preventDefault()
           void submit()
         }}
       >
-        <h1 className="page__title">Entrar</h1>
-        <p className="page__subtitle">
+        <div className={styles.brand}>
+          <img alt="" aria-hidden="true" className={styles.brandMark} src="/icons/icon.svg" />
+          <strong className={styles.brandName}>TransportAdA</strong>
+        </div>
+
+        <h1 className={styles.title}>Entrar</h1>
+        <p className={styles.intro}>
           Digite seu e-mail, CPF, CNPJ ou telefone cadastrado para continuar.
         </p>
 
-        <label className="panel__row" htmlFor="login-identifier">
-          <span className="panel__label">Identificador</span>
+        <label className={styles.field}>
+          <span>Identificador</span>
+          <input
+            autoComplete="username"
+            autoFocus
+            onChange={(event) => setIdentifier(event.target.value)}
+            type="text"
+            value={identifier}
+          />
+          <span className={styles.hint}>Aceita e-mail, CPF, CNPJ ou telefone cadastrado.</span>
         </label>
-        <input
-          autoComplete="username"
-          autoFocus
-          id="login-identifier"
-          onChange={(event) => setIdentifier(event.target.value)}
-          type="text"
-          value={identifier}
-        />
-        <p className="page__subtitle">Aceita e-mail, CPF, CNPJ ou telefone cadastrado.</p>
 
-        <button disabled={identifier.trim() === '' || isSubmitting} type="submit">
+        <Button disabled={identifier.trim() === '' || isSubmitting} type="submit">
+          <Icon name="send" />
           {isSubmitting ? 'Enviando…' : 'Continuar'}
-        </button>
+        </Button>
       </form>
+
+      <ApplicationFooter />
     </main>
   )
 }

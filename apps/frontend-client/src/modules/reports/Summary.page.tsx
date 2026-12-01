@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { Button } from '@/components/ui/button'
 import { useDeliveries, useOccurrences } from '@/modules/deliveries/queries/portal.query'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { summarizeDeliveries } from './deliveryReport.service'
@@ -26,9 +27,9 @@ export function SummaryPage({ client, onOpen }: SummaryPageProps) {
       <section className="page">
         <h1 className="page__title">Resumo</h1>
         <p className="page__subtitle">Não foi possível carregar o resumo agora.</p>
-        <button onClick={() => void deliveries.refetch()} type="button">
+        <Button onClick={() => void deliveries.refetch()} type="button">
           Tentar de novo
-        </button>
+        </Button>
       </section>
     )
   }
@@ -50,9 +51,9 @@ export function SummaryPage({ client, onOpen }: SummaryPageProps) {
           <article className="panel" key={card.label}>
             <p className="panel__label">{card.label}</p>
             <p className="panel__value">{card.value}</p>
-            <button className="secondary" onClick={() => onOpen(card.target)} type="button">
+            <Button variant="secondary" onClick={() => onOpen(card.target)} type="button">
               Ver
-            </button>
+            </Button>
           </article>
         ))}
       </div>

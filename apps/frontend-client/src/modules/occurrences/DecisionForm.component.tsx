@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import type { OccurrenceDecisionKind } from '@/modules/shared/portal.types'
 
 type DecisionOption = Readonly<{
@@ -73,9 +74,9 @@ export function DecisionForm({ isSubmitting, onSubmit }: DecisionFormProps) {
           />
         </label>
       )}
-      <button disabled={!canSubmit || isSubmitting} onClick={handleSubmit} type="button">
+      <Button disabled={!canSubmit || isSubmitting} onClick={handleSubmit} type="button">
         Enviar decisão
-      </button>
+      </Button>
     </div>
   )
 }

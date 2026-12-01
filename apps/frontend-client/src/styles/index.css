@@ -3,9 +3,9 @@
  * as apps não compartilham bundle, e o tema do login do Keycloak já copia os mesmos valores pelo
  * mesmo motivo. Mudou cor, fonte ou escala lá? copie aqui.
  *
- * O que **não** é copiado é o design system inteiro: o portal tem cinco telas e nenhuma tabela
- * densa, então trazer 1.300 linhas de CSS de componente que ele não usa seria carregar peso morto no
- * celular do cliente.
+ * Spec 348 T2c (ADR-0050 §6): o portal passa a copiar também os componentes de `components/ui` do
+ * painel que usa (botão, ícone, seletor, pílulas de filtro, selo, barra de progresso), com tema
+ * claro e escuro. Só o que o portal usa entra; o resto do design system continua fora.
  */
 :root {
   color-scheme: dark;
@@ -16,6 +16,12 @@
   --color-graphite: #1c2b33;
   --color-ready: #6aae8c;
   --color-slate: #8fa3ad;
+  --color-slate-muted: #9aacb5;
+  --color-ink-on-accent: #10222c;
+  --color-ready-ink: #71b292;
+  --color-copper-ink: #d78f4e;
+  --color-slate-ink: #90a4ae;
+  --color-alert-ink: #ff6b63;
   --font-body: 'Avenir Next', Avenir, 'Segoe UI', sans-serif;
   --font-display: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
   --font-utility: 'SFMono-Regular', Consolas, monospace;
@@ -25,20 +31,80 @@
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 1.5rem;
+  --space-7: 1.75rem;
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+  --space-16: 4rem;
+  --motion-fast: 160ms;
+  --motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
   --layout-gutter: var(--space-8);
   --layout-max-width: 60rem;
   --layout-width: min(100% - var(--layout-gutter), var(--layout-max-width));
   --field-height: 3rem;
+  --field-height-compact: 2.4rem;
   --field-padding: var(--space-3);
-  --field-font-size: 1rem;
+  --field-padding-compact: var(--space-2) var(--space-3);
+  --field-font-size: 0.9rem;
+  --field-font-size-compact: 0.82rem;
   --control-height: var(--field-height);
+  --control-height-compact: var(--field-height-compact);
+  --control-height-dense: 1.5rem;
+  --touch-target: 2.75rem;
+  --icon-size-sm: 0.9rem;
+  --icon-size-md: 1.1rem;
   --radius-panel: 0.75rem;
-  /* Spec 183 T653: os balões da conversa — cópia por valor dos tokens escuros do painel (T704). */
+  /* Spec 183 T653: os balões da conversa — cópia por valor dos tokens do painel (T704). */
   --color-bubble-out: #8c5527;
   --color-bubble-contractor: #1d4468;
+  --color-bubble-driver: #1d4d35;
+}
+
+/*
+ * Spec 348 T2c: tema claro, cópia por valor do bloco do painel (`frontend-transportada/src/styles/
+ * index.css`). Duas portas para o mesmo bloco — `data-theme="light"` (escolha do botão) e a media
+ * query para quem nunca escolheu; o contrato de tema compara os dois com o painel.
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-alert: #c2382f;
+  --color-asphalt: #f2efe9;
+  --color-copper: #a3591f;
+  --color-fog: #1d2b33;
+  --color-graphite: #fbf9f5;
+  --color-ready: #2e7d54;
+  --color-slate: #5a6b74;
+  --color-bubble-out: #eec59c;
+  --color-bubble-contractor: #d6e7f8;
+  --color-bubble-driver: #d6f0e1;
+  --color-slate-muted: #55656e;
+  --color-ink-on-accent: #faf8f4;
+  --color-ready-ink: #286c48;
+  --color-copper-ink: #93501c;
+  --color-slate-ink: #54646c;
+  --color-alert-ink: #a92f27;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    color-scheme: light;
+    --color-alert: #c2382f;
+    --color-asphalt: #f2efe9;
+    --color-copper: #a3591f;
+    --color-fog: #1d2b33;
+    --color-graphite: #fbf9f5;
+    --color-ready: #2e7d54;
+    --color-slate: #5a6b74;
+    --color-bubble-out: #eec59c;
+    --color-bubble-contractor: #d6e7f8;
+    --color-bubble-driver: #d6f0e1;
+    --color-slate-muted: #55656e;
+    --color-ink-on-accent: #faf8f4;
+    --color-ready-ink: #286c48;
+    --color-copper-ink: #93501c;
+    --color-slate-ink: #54646c;
+    --color-alert-ink: #a92f27;
+  }
 }
 
 * {
@@ -88,7 +154,8 @@ body {
 
 .panel {
   background: var(--color-graphite);
-  border-radius: var(--radius-panel);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+  border-radius: 0;
   margin-bottom: var(--space-4);
   padding: var(--space-4);
 }
@@ -136,8 +203,8 @@ body {
 button {
   background: var(--color-copper);
   border: 0;
-  border-radius: 0.5rem;
-  color: var(--color-asphalt);
+  border-radius: 0;
+  color: var(--color-ink-on-accent);
   cursor: pointer;
   font: inherit;
   min-height: var(--control-height);
@@ -151,16 +218,16 @@ button[disabled] {
 
 button.secondary {
   background: transparent;
-  border: 1px solid var(--color-slate);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 40%, transparent);
   color: var(--color-fog);
 }
 
 input,
 textarea,
 select {
-  background: var(--color-asphalt);
-  border: 1px solid var(--color-slate);
-  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--color-asphalt) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 28%, transparent);
+  border-radius: 0;
   color: var(--color-fog);
   font: inherit;
   font-size: var(--field-font-size);
@@ -176,7 +243,14 @@ select {
   margin-bottom: var(--space-6);
 }
 
+.nav {
+  align-items: center;
+}
+
 .nav__logout {
+  align-items: center;
+  display: inline-flex;
+  gap: var(--space-2);
   margin-inline-start: auto;
 }
 
@@ -419,7 +493,7 @@ input[type='file']::file-selector-button {
   --cv-p-text-muted: var(--color-slate);
   --cv-p-border: color-mix(in srgb, var(--color-slate) 40%, transparent);
   --cv-p-accent: var(--color-copper);
-  --cv-p-accent-contrast: var(--color-asphalt);
+  --cv-p-accent-contrast: var(--color-ink-on-accent);
   --cv-p-highlight: color-mix(in srgb, var(--color-copper) 12%, var(--color-asphalt));
   --cv-p-danger: var(--color-alert);
   --cv-p-radius: 0.75rem;
@@ -451,4 +525,159 @@ input[type='file']::file-selector-button {
   display: grid;
   gap: var(--space-3);
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+/* Spec 348 T2c: componentes copiados por valor de `frontend-transportada/src/components/ui`. */
+button:has(svg) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+button:has([data-count-badge]) {
+  width: auto;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+}
+
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.ui-button:hover {
+  transform: translateY(-1px);
+}
+
+.ui-button-size-default {
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-5);
+}
+
+.ui-button-size-sm {
+  min-height: var(--control-height-compact);
+  padding: var(--space-2) var(--space-3);
+}
+
+.ui-button-default {
+  border-color: var(--color-copper);
+  color: var(--color-ink-on-accent);
+  background: var(--color-copper);
+}
+
+.ui-button-secondary {
+  border-color: color-mix(in srgb, var(--color-slate) 30%, transparent);
+  color: var(--color-fog);
+  background: color-mix(in srgb, var(--color-graphite) 85%, transparent);
+}
+
+.ui-button-ghost {
+  border-color: color-mix(in srgb, var(--color-slate) 20%, transparent);
+  color: color-mix(in srgb, var(--color-fog) 88%, var(--color-slate) 12%);
+  background: color-mix(in srgb, var(--color-asphalt) 48%, transparent);
+}
+
+.ui-button:disabled,
+.ui-button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
+  transform: none;
+}
+
+.ui-badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--control-height-dense);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  font-family: var(--font-utility);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ui-badge-default {
+  border-color: var(--color-copper);
+  color: var(--color-ink-on-accent);
+  background: var(--color-copper);
+}
+
+.ui-badge-secondary {
+  border-color: color-mix(in srgb, var(--color-slate) 22%, transparent);
+  color: var(--color-slate);
+  background: color-mix(in srgb, var(--color-asphalt) 45%, transparent);
+}
+
+.ui-badge-success {
+  border-color: color-mix(in srgb, var(--color-ready) 40%, transparent);
+  color: var(--color-ready-ink);
+  background: color-mix(in srgb, var(--color-ready) 14%, transparent);
+}
+
+.ui-badge-warning {
+  border-color: color-mix(in srgb, var(--color-copper) 65%, transparent);
+  color: var(--color-copper-ink);
+  background: color-mix(in srgb, var(--color-copper) 12%, transparent);
+}
+
+.ui-badge-info {
+  border-color: color-mix(in srgb, var(--color-slate) 65%, transparent);
+  color: var(--color-slate-ink);
+  background: color-mix(in srgb, var(--color-slate) 12%, transparent);
+}
+
+/* Rótulo em cima, campo e seletor na altura padrão: o padrão `.field` das telas do portal. */
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field__label {
+  color: var(--color-slate);
+  font-size: var(--field-font-size-compact);
+}
+
+/* Tabela do painel (`.workspace-table`), para a lista da T2b. */
+.ui-table-scroll {
+  position: relative;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ui-table th,
+.ui-table td {
+  padding: var(--space-3);
+  border-top: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+  text-align: left;
+}
+
+.ui-table thead th {
+  border-top: 0;
+  color: var(--color-slate);
+  font-size: var(--field-font-size-compact);
+  font-weight: 600;
+}
+
+.ui-table td {
+  color: var(--color-fog);
 }

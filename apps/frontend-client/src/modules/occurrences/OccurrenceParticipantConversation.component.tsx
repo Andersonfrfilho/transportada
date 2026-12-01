@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { lazy, Suspense, useMemo, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import '@/styles/participantConversation.css'
 
@@ -9,6 +10,7 @@ import {
   PORTAL_OCCURRENCE_SUBJECT_TYPE,
   PORTAL_SUBJECT_GROUPS,
 } from './shared/portalParticipantApi.service'
+import participantLabels from './shared/participantLabels.locale.json'
 import { conversationToggleLabel } from './shared/occurrenceConversation.service'
 
 const ParticipantConversations = lazy(async () => {
@@ -37,20 +39,21 @@ export function OccurrenceParticipantConversation({
 
   return (
     <section className="conversation conversation--participant">
-      <button
+      <Button
         aria-expanded={isOpen}
-        className="secondary"
+        variant="secondary"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
         {conversationToggleLabel(isOpen ? 0 : unreadCount)}
-      </button>
+      </Button>
       {isOpen && (
         <div className="conversation__participant">
           <Suspense fallback={<div className="skeleton" />}>
             <ParticipantConversations
               api={api}
               channel="portal"
+              labels={participantLabels}
               locale="pt-BR"
               onSelect={() => undefined}
               selected={subject}

@@ -3,6 +3,7 @@ import { DateDivider, MessageText, type MessagePayload } from '@adatechnology/co
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
+import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
   PortalConversationAttachment,
@@ -68,14 +69,16 @@ function PortalAudioPlayer({ label, src }: Readonly<{ label: string; src: string
   return (
     <div className="conversation__audio">
       <audio aria-label={label} controls preload="metadata" ref={audioRef} src={src} />
-      <button
+      <Button
         aria-label={`Velocidade de reprodução: ${rateText}`}
-        className="secondary conversation__audio-speed"
+        className="conversation__audio-speed"
+        size="sm"
+        variant="secondary"
         onClick={() => setRate(nextPortalPlaybackRate)}
         type="button"
       >
         {rateText}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -208,14 +211,14 @@ export function OccurrenceConversation({
 
   return (
     <section className="conversation">
-      <button
+      <Button
         aria-expanded={isOpen}
-        className="secondary"
+        variant="secondary"
         onClick={() => setIsOpen((open) => !open)}
         type="button"
       >
         {conversationToggleLabel(isOpen ? 0 : unreadCount)}
-      </button>
+      </Button>
       {isOpen && (
         <div className="conversation__body">
           <p aria-live="polite" className="visually-hidden">
@@ -292,9 +295,9 @@ export function OccurrenceConversation({
                   <li key={`${file.name}-${index}`}>
                     <span className="conversation__file-name">{file.name}</span>
                     <span className="conversation__file-size">{formatFileSize(file.size)}</span>
-                    <button
+                    <Button
                       aria-label={`Tirar ${file.name}`}
-                      className="secondary"
+                      variant="secondary"
                       disabled={send.isPending}
                       onClick={() => {
                         setFiles(files.filter((_, position) => position !== index))
@@ -303,7 +306,7 @@ export function OccurrenceConversation({
                       type="button"
                     >
                       Tirar
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -316,9 +319,9 @@ export function OccurrenceConversation({
             {send.isError && (
               <p className="panel__label">Não foi possível enviar agora. Tente de novo.</p>
             )}
-            <button disabled={send.isPending} type="submit">
+            <Button disabled={send.isPending} type="submit">
               {send.isPending ? 'Enviando…' : 'Enviar mensagem'}
-            </button>
+            </Button>
           </form>
         </div>
       )}

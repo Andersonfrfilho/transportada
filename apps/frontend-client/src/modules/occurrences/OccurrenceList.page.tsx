@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useEffect, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { useDecideOccurrence, useOccurrences } from '@/modules/deliveries/queries/portal.query'
 import { DecisionForm } from './DecisionForm.component'
 import { OccurrenceParticipantConversation } from './OccurrenceParticipantConversation.component'
@@ -41,9 +42,9 @@ export function OccurrenceListPage({ client }: OccurrenceListPageProps) {
       <section className="page">
         <h1 className="page__title">Ocorrências</h1>
         <p className="page__subtitle">Não foi possível carregar as ocorrências agora.</p>
-        <button onClick={() => void occurrences.refetch()} type="button">
+        <Button onClick={() => void occurrences.refetch()} type="button">
           Tentar de novo
-        </button>
+        </Button>
       </section>
     )
   }
@@ -201,9 +202,9 @@ function OccurrencePhoto({ attachment, onRetry }: OccurrencePhotoProps) {
     return (
       <div>
         <p className="panel__label">Não foi possível carregar a foto.</p>
-        <button className="secondary" onClick={retry} type="button">
+        <Button variant="secondary" onClick={retry} type="button">
           Tentar de novo
-        </button>
+        </Button>
       </div>
     )
   }
@@ -267,15 +268,15 @@ function OccurrenceOriginalPhoto({ attachment, onClose, onRetry }: OccurrenceOri
     <div className="panel">
       <div className="panel__row">
         <p className="panel__label">Foto original</p>
-        <button className="secondary" onClick={onClose} type="button">
+        <Button variant="secondary" onClick={onClose} type="button">
           Fechar
-        </button>
+        </Button>
       </div>
       {status === 'failed' ? (
         <div>
           <p className="panel__label">Não foi possível carregar a foto.</p>
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             onClick={() => {
               setHasAutoRetried(false)
               setStatus('loading')
@@ -284,7 +285,7 @@ function OccurrenceOriginalPhoto({ attachment, onClose, onRetry }: OccurrenceOri
             type="button"
           >
             Tentar de novo
-          </button>
+          </Button>
         </div>
       ) : (
         <img

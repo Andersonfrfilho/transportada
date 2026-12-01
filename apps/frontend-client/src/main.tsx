@@ -4,6 +4,8 @@ import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { EnvironmentBanner } from '@/components/EnvironmentBanner.component'
 import { ChargeBatchListPage } from '@/modules/charges/ChargeBatchList.page'
 import { DeliveryListPage } from '@/modules/deliveries/DeliveryList.page'
@@ -11,6 +13,7 @@ import { ReportsPage } from '@/modules/reports/Reports.page'
 import { SummaryPage } from '@/modules/reports/Summary.page'
 import { PickupRequestListPage } from '@/modules/pickup-requests/PickupRequestList.page'
 import { OccurrenceListPage } from '@/modules/occurrences/OccurrenceList.page'
+import { useColorTheme } from '@/modules/shared/useColorTheme.hook'
 import { getDeploymentEnvironment } from '@/modules/shared/deploymentEnvironment.service'
 import { applyEnvironmentBadge } from '@/modules/shared/environmentBadge.service'
 import { getClientEnvironment } from '@/modules/shared/environment.config'
@@ -53,6 +56,7 @@ function PageFrame({ children }: PageFrameProps): ReactNode {
 
 function App() {
   const [tab, setTab] = useState<Tab>('summary')
+  const colorTheme = useColorTheme()
   const client = createPortalClient({
     apiUrl: getClientEnvironment().apiBaseUrl,
     fetch: (input, init) => fetch(input, init),
@@ -65,61 +69,81 @@ function App() {
         <main>
           <div className="page">
             <nav className="nav">
-              <button
-                aria-current={tab === 'summary'}
-                className={tab === 'summary' ? '' : 'secondary'}
+              <Button
+                aria-current={tab === 'summary' ? 'page' : undefined}
                 onClick={() => setTab('summary')}
+                size="sm"
                 type="button"
+                variant={tab === 'summary' ? 'default' : 'secondary'}
               >
                 Resumo
-              </button>
-              <button
-                aria-current={tab === 'deliveries'}
-                className={tab === 'deliveries' ? '' : 'secondary'}
+              </Button>
+              <Button
+                aria-current={tab === 'deliveries' ? 'page' : undefined}
                 onClick={() => setTab('deliveries')}
+                size="sm"
                 type="button"
+                variant={tab === 'deliveries' ? 'default' : 'secondary'}
               >
                 Entregas
-              </button>
-              <button
-                aria-current={tab === 'charges'}
-                className={tab === 'charges' ? '' : 'secondary'}
+              </Button>
+              <Button
+                aria-current={tab === 'charges' ? 'page' : undefined}
                 onClick={() => setTab('charges')}
+                size="sm"
                 type="button"
+                variant={tab === 'charges' ? 'default' : 'secondary'}
               >
                 Repasses
-              </button>
-              <button
-                aria-current={tab === 'occurrences'}
-                className={tab === 'occurrences' ? '' : 'secondary'}
+              </Button>
+              <Button
+                aria-current={tab === 'occurrences' ? 'page' : undefined}
                 onClick={() => setTab('occurrences')}
+                size="sm"
                 type="button"
+                variant={tab === 'occurrences' ? 'default' : 'secondary'}
               >
                 Ocorrências
-              </button>
-              <button
-                aria-current={tab === 'reports'}
-                className={tab === 'reports' ? '' : 'secondary'}
+              </Button>
+              <Button
+                aria-current={tab === 'reports' ? 'page' : undefined}
                 onClick={() => setTab('reports')}
+                size="sm"
                 type="button"
+                variant={tab === 'reports' ? 'default' : 'secondary'}
               >
                 Relatórios
-              </button>
-              <button
-                aria-current={tab === 'pickups'}
-                className={tab === 'pickups' ? '' : 'secondary'}
+              </Button>
+              <Button
+                aria-current={tab === 'pickups' ? 'page' : undefined}
                 onClick={() => setTab('pickups')}
+                size="sm"
                 type="button"
+                variant={tab === 'pickups' ? 'default' : 'secondary'}
               >
                 Coletas
-              </button>
-              <button
-                className="secondary nav__logout"
-                onClick={() => void getKeycloakAuthProvider().logout()}
-                type="button"
-              >
-                Sair
-              </button>
+              </Button>
+              <span className="nav__logout">
+                <Button
+                  aria-label={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+                  onClick={colorTheme.toggleTheme}
+                  size="sm"
+                  title={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+                  type="button"
+                  variant="ghost"
+                >
+                  <Icon name={colorTheme.theme === 'dark' ? 'sun' : 'moon'} />
+                </Button>
+                <Button
+                  onClick={() => void getKeycloakAuthProvider().logout()}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  <Icon name="logout" />
+                  Sair
+                </Button>
+              </span>
             </nav>
           </div>
           {tab === 'summary' && <SummaryPage client={client} onOpen={setTab} />}

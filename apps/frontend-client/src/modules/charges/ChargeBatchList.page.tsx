@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { useChargeBatches, useDecideBatch } from '@/modules/deliveries/queries/portal.query'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type { ChargeBatch, ChargeBatchItem, ChargeDecision } from '@/modules/shared/portal.types'
@@ -89,7 +90,7 @@ function ChargeBatchPanel({ batch, client }: ChargeBatchPanelProps) {
         />
       ))}
       {pending.length > 1 && (
-        <button
+        <Button
           disabled={decide.isPending}
           onClick={() =>
             submit(
@@ -103,7 +104,7 @@ function ChargeBatchPanel({ batch, client }: ChargeBatchPanelProps) {
           type="button"
         >
           Aprovar as {pending.length} pendentes
-        </button>
+        </Button>
       )}
       {decide.isError && <p className="panel__label">Não foi possível registrar a decisão.</p>}
     </article>
@@ -145,12 +146,12 @@ function ChargeRow({ item, onApprove, onReasonChange, onReject, reason }: Charge
             <input onChange={(event) => onReasonChange(event.target.value)} value={reason} />
           </label>
           <div className="nav">
-            <button onClick={onApprove} type="button">
+            <Button onClick={onApprove} type="button">
               Aprovar
-            </button>
-            <button className="secondary" onClick={onReject} type="button">
+            </Button>
+            <Button variant="secondary" onClick={onReject} type="button">
               Recusar
-            </button>
+            </Button>
           </div>
         </>
       )}

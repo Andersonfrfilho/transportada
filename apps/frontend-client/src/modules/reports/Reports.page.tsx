@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { useDeliveries, useOccurrences } from '@/modules/deliveries/queries/portal.query'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { deliveriesToCsv, filterByPeriod, summarizeDeliveries } from './deliveryReport.service'
@@ -70,9 +71,9 @@ export function ReportsPage({ client }: ReportsPageProps) {
           </div>
         ))}
       </article>
-      <button disabled={inPeriod.length === 0} onClick={download} type="button">
+      <Button disabled={inPeriod.length === 0} onClick={download} type="button">
         Exportar CSV
-      </button>
+      </Button>
     </section>
   )
 }
