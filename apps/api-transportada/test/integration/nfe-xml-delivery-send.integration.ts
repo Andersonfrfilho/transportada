@@ -4,7 +4,8 @@
  * Spec 349 T2, contra Postgres: o `SendNfeXmlToClient` com o repositório de verdade. Um toque grava, numa transação, a
  * conversa, a mensagem, o outbox e o registro; o mesmo toque devolve a mesma resposta (idempotência); outro toque ao
  * mesmo endereço é "já enviado"; o endereço digitado com "guardar" vira contato `nfe_xml` do cliente com auditoria sem o
- * endereço em claro; outra empresa não alcança a nota; o estado (GET) lê as opções mascaradas e o histórico.
+ * endereço em claro; outra empresa não alcança a nota; o estado (GET) lê as opções mascaradas e o histórico; a linha
+ * do tempo da viagem mostra cada destinatário como `document.nfe_xml_sent`, com o endereço só mascarado.
  */
 import { describe, expect, test } from 'bun:test'
 import { createDrizzleProvider } from '@adatechnology/drizzle-provider'
@@ -17,6 +18,7 @@ import type { NfeXmlDeliveryDependencies } from '../../src/nfe-xml-delivery/appl
 import { createSendNfeXmlToClientUseCase } from '../../src/nfe-xml-delivery/application/send-nfe-xml-to-client.use-case.js'
 import { createReadNfeXmlDeliveryStateUseCase } from '../../src/nfe-xml-delivery/application/read-nfe-xml-delivery-state.use-case.js'
 import { createDrizzleNfeXmlDeliveryUnitOfWork } from '../../src/nfe-xml-delivery/infrastructure/drizzle-nfe-xml-delivery.repository.js'
+import { listTripTimeline } from '../../src/trips/infrastructure/trip-timeline.query.js'
 
 const databaseUrl =
   process.env.DRIZZLE_TEST_DATABASE_URL ??
@@ -146,6 +148,31 @@ describe('envio do XML da NF-e contra Postgres (spec 349 T2)', () => {
         expect(state.deliveries).toHaveLength(2)
         expect(state.recipients.filter((option) => option.source === 'client')).toHaveLength(2)
         expect(JSON.stringify(state)).not.toContain('@cliente.test')
+
+        const timeline = await listTripTimeline(provider.db, {
+          companyId: COMPANY_ID,
+          cursor: null,
+          limit: 50,
+          tripId: TRIP_ID,
+        })
+        const xmlItems = timeline.items.filter((item) => item.kind === 'document.nfe_xml_sent')
+        expect(xmlItems).toHaveLength(2)
+        for (const item of xmlItems) {
+          expect(item.nfeXmlDelivery?.status).toBe('queued')
+          expect(item.nfeXmlDelivery?.addressMasked).toContain('***@')
+          expect(item.channel).toBe('backoffice')
+          expect(item.document?.id).toBe(TRIP_DOCUMENT_ID)
+        }
+        expect(JSON.stringify(xmlItems)).not.toContain('@cliente.test')
+        const otherCompany = await listTripTimeline(provider.db, {
+          companyId: OTHER_COMPANY_ID,
+          cursor: null,
+          limit: 50,
+          tripId: TRIP_ID,
+        })
+        expect(otherCompany.items.filter((item) => item.kind === 'document.nfe_xml_sent')).toEqual(
+          [],
+        )
 
         await expect(
           send({

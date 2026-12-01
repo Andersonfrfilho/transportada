@@ -1005,7 +1005,24 @@
       "unknownOccurrenceType": "unspecified",
       "unknownStatus": "unspecified",
       "documentReleased": "Note {{document}} removed from the trip",
-      "documentsAdded": "Notes added"
+      "documentsAdded": "Notes added",
+      "nfeXml": {
+        "unknownRecipient": "the customer",
+        "sent": "{{document}}: XML sent to {{address}}",
+        "queued": "{{document}}: XML queued for {{address}}",
+        "notSent": "{{document}}: XML not sent to {{address}} ({{reason}})",
+        "reason": {
+          "no_recipient": "no email on file",
+          "xml_unavailable": "XML unavailable",
+          "attachment_too_large": "XML too large to attach",
+          "mail_not_ready": "carrier email not set up",
+          "recipient_not_allowed": "recipient not on the allowed list",
+          "document_not_authorized": "note cancelled or denied",
+          "send_failed": "sending failed",
+          "bounced": "email bounced",
+          "unknown": "reason not provided"
+        }
+      }
     },
     "loadMore": "Load more",
     "loading": "Loading the timeline",

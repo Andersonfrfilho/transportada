@@ -17,13 +17,14 @@ import type { TripTimelineItem } from '../../src/trips/application/trip-timeline
 
 describe('vocabulário da linha do tempo (spec 228 T1.1)', () => {
   test('os dois kinds da 228 entram depois de trip.created, na ordem da D6, e a 249 fecha a lista', () => {
-    expect(TRIP_TIMELINE_KINDS.slice(-6)).toEqual([
+    expect(TRIP_TIMELINE_KINDS.slice(-7)).toEqual([
       'trip.created',
       'document.canhoto_photo',
       'stop.address_corrected',
       'crew_transfer',
       'documents_added',
       'document.released',
+      'document.nfe_xml_sent',
     ])
   })
 
@@ -38,6 +39,8 @@ describe('vocabulário da linha do tempo (spec 228 T1.1)', () => {
       'document.occurrence': 2,
       /** A nota retirada do rascunho: sem causa nem efeito entre os eventos, empata acima de todos. */
       'document.released': 8,
+      /** Spec 349: o XML ao cliente, sem causa nem efeito entre os eventos. */
+      'document.nfe_xml_sent': 8,
       'document.returned': 3,
       'document.status_changed': 5,
       'stop.address_corrected': 2,

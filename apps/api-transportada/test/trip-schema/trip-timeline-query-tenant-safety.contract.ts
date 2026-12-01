@@ -19,6 +19,7 @@ const TIMELINE_SOURCE_FILES = [
   '../../src/trips/infrastructure/trip-timeline-document.query.ts',
   '../../src/trips/infrastructure/trip-timeline-crew.query.ts',
   '../../src/trips/infrastructure/trip-timeline-documents-added.query.ts',
+  '../../src/trips/infrastructure/trip-timeline-nfe-xml.query.ts',
 ] as const
 
 const QUERY_SOURCE = TIMELINE_SOURCE_FILES.map((path) =>
@@ -39,6 +40,9 @@ describe('tenant safety da linha do tempo da viagem (spec 158 T5)', () => {
     // Spec 257: o acréscimo de notas também.
     expect(QUERY_SOURCE).toContain('eq(tripDocumentLinkEvents.companyId, params.companyId)')
     expect(QUERY_SOURCE).toContain('eq(tripDocumentLinkEvents.tripId, params.tripId)')
+    // Spec 349: o envio do XML ao cliente também.
+    expect(QUERY_SOURCE).toContain('eq(nfeXmlDeliveries.companyId, params.companyId)')
+    expect(QUERY_SOURCE).toContain('eq(nfeXmlDeliveries.tripId, params.tripId)')
   })
 
   test('trip_stop_events entra pela viagem via trip_stops, nunca sem tripId', () => {
@@ -93,9 +97,9 @@ describe('tenant safety da linha do tempo da viagem (spec 158 T5)', () => {
     expect(geocodedJoins).toHaveLength(2)
   })
 
-  test('spec 196 T4.2: só despacho, troca de status de nota e transferência de tripulação (249) e acréscimo de notas (257) seguem sem ponto', () => {
+  test('spec 196 T4.2: só despacho, troca de status de nota e transferência de tripulação (249) e acréscimo de notas (257) e o XML ao cliente (349) seguem sem ponto', () => {
     const withoutLocation = QUERY_SOURCE.match(/\.\.\.NO_EVENT_LOCATION,/gu) ?? []
-    expect(withoutLocation).toHaveLength(4)
+    expect(withoutLocation).toHaveLength(5)
   })
 
   test('D3/ADR-0068 §4: trip_document_events com driver_app sai como channel null, sem reescrita', () => {
