@@ -1,0 +1,117 @@
+/* Mapa de ruas do portal (spec 348 T2). Marcadores são elementos do DOM que o MapLibre posiciona. */
+.street-map {
+  background: var(--color-asphalt);
+  border-radius: var(--radius-panel);
+  height: 22rem;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.street-map--overview {
+  height: 30rem;
+}
+
+@media (max-width: 40rem) {
+  .street-map--overview {
+    height: 24rem;
+  }
+}
+
+.street-map__pin {
+  background: var(--color-copper);
+  border: 2px solid var(--color-asphalt);
+  border-radius: 50%;
+  cursor: pointer;
+  box-sizing: border-box;
+  height: 1.125rem;
+  /* O `button` global tem altura mínima de controle: sem zerar, o ponto vira elipse. */
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  position: relative;
+  width: 1.125rem;
+}
+
+/* Área de toque de ~2,4 rem sem engordar o ponto desenhado. */
+.street-map__pin::before {
+  content: '';
+  inset: -0.625rem;
+  position: absolute;
+}
+
+.street-map__pin::after {
+  animation: street-map-pulse 2s ease-out infinite;
+  border: 2px solid var(--color-copper);
+  border-radius: 50%;
+  content: '';
+  inset: -0.5rem;
+  pointer-events: none;
+  opacity: 0;
+  position: absolute;
+}
+
+.street-map__pin:focus-visible {
+  outline: 2px solid var(--color-fog);
+  outline-offset: 2px;
+}
+
+.street-map__pin.is-selected {
+  background: var(--color-fog);
+  border-color: var(--color-copper);
+  box-shadow: 0 0 0 3px var(--color-copper);
+  height: 1.375rem;
+  width: 1.375rem;
+  z-index: 2;
+}
+
+.street-map__destination {
+  background: var(--color-ready);
+  border: 2px solid var(--color-asphalt);
+  height: 0.875rem;
+  width: 0.875rem;
+}
+
+@keyframes street-map-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .street-map__pin::after {
+    animation: none;
+  }
+}
+
+.map-legend {
+  color: var(--color-slate);
+  font-size: 0.8125rem;
+  margin: var(--space-2) 0 0;
+}
+
+/* Atribuição legível nos dois temas: a cor do texto do portal não pode herdar para o fundo claro. */
+.street-map .maplibregl-ctrl-attrib {
+  background: color-mix(in srgb, var(--color-asphalt) 82%, transparent);
+  color: var(--color-fog);
+}
+
+.street-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+/* A grade de fallback do mapa geral tem a altura do mapa de ruas, não a de um quadrado de largura total. */
+.map--overview {
+  height: 30rem;
+}
+
+@media (max-width: 40rem) {
+  .map--overview {
+    height: 24rem;
+  }
+}

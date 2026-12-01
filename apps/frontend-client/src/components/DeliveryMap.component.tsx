@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { DeliveriesMap } from '@/components/DeliveriesMap.component'
 import type { DeliveryLocation } from '@/modules/shared/portal.types'
 import {
   MAP_VIEWBOX_SIZE,
@@ -16,7 +17,8 @@ type DeliveryMapProps = Readonly<{
 }>
 
 /**
- * ADR-0050 §5: **o mapa é desenho nosso.** Nada de tile de terceiro — a CSP declara `frame-src
+ * ADR-0050 §5 (atualizada na spec 348): o mapa de ruas é o **nosso** PMTiles, o mesmo do painel; o que
+ * está abaixo é a grade de fallback. Nada de tile de terceiro — a CSP declara `frame-src
  * 'none'` e `img-src 'self'`, então nem `iframe` nem imagem remota renderizam aqui, e a coordenada da
  * carga não sai para servidor de mapa nenhum. Mandar a posição a um provedor de mapas para *ver* a
  * posição entregaria a rota do caminhão a um terceiro que não tem contrato conosco.
@@ -27,6 +29,29 @@ type DeliveryMapProps = Readonly<{
  * posição e a noção de distância, que é o que a pergunta "onde está minha carga" pede.
  */
 export function DeliveryMap({ destination = null, location }: DeliveryMapProps) {
+  const point = toPoint(location)
+  if (point === null) return null
+
+  return (
+    <DeliveriesMap
+      ariaLabel={`Posição da carga em ${formatCoordinate(point.latitude)}, ${formatCoordinate(point.longitude)}`}
+      caption={`Última posição em ${new Date(location.recordedAt).toLocaleString('pt-BR')}`}
+      fallback={<DeliveryGridMap destination={destination} location={location} />}
+      markers={[
+        {
+          destination: destination === null ? null : toPoint(destination),
+          id: 'delivery',
+          label: 'Posição da carga',
+          point,
+        },
+      ]}
+      selectedId="delivery"
+    />
+  )
+}
+
+/** A grade de ~13 km de antes: continua sendo o que se vê quando o mapa de ruas não carrega (D3). */
+function DeliveryGridMap({ destination = null, location }: DeliveryMapProps) {
   const point = toPoint(location)
   if (point === null) return null
 
