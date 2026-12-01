@@ -21,18 +21,23 @@ const bodySchema = z
       .max(NFE_XML_DELIVERY_MAX_RECIPIENTS)
       .default([]),
     contactIds: z.array(z.string().uuid()).max(NFE_XML_DELIVERY_MAX_RECIPIENTS).default([]),
+    keepRecipientIds: z.array(z.string().uuid()).max(NFE_XML_DELIVERY_MAX_RECIPIENTS).default([]),
     required: z.boolean().nullable(),
     saveToClient: z.boolean().default(false),
   })
   .strict()
   .refine(
-    (body) => body.addresses.length + body.contactIds.length <= NFE_XML_DELIVERY_MAX_RECIPIENTS,
+    (body) =>
+      body.addresses.length + body.contactIds.length + body.keepRecipientIds.length <=
+      NFE_XML_DELIVERY_MAX_RECIPIENTS,
     { message: 'At most 5 recipients', path: ['addresses'] },
   )
   .refine(
     (body) =>
       new Set(body.addresses.map((address) => address.toLowerCase())).size ===
-        body.addresses.length && new Set(body.contactIds).size === body.contactIds.length,
+        body.addresses.length &&
+      new Set(body.contactIds).size === body.contactIds.length &&
+      new Set(body.keepRecipientIds).size === body.keepRecipientIds.length,
     { message: 'Recipients must not repeat', path: ['addresses'] },
   )
 

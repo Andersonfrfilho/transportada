@@ -30,7 +30,10 @@ export type TripStopNfeXml = {
 
 export type TripStopNfeXmlWrite = {
   readonly addresses: readonly string[]
+  /** Contatos do cadastro a somar ao override (os que já estão nele ficam como estão). */
   readonly contactIds: readonly string[]
+  /** Linhas do override atual (`stopRecipients[].id`) a manter; as que faltam aqui saem. O endereço nunca volta claro. */
+  readonly keepRecipientIds: readonly string[]
   readonly required: boolean | null
   /** D2: grava a escolha e os e-mails novos também no cadastro do cliente. */
   readonly saveToClient: boolean

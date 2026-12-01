@@ -98,6 +98,7 @@ describe('XML por parada contra Postgres (spec 349 T4)', () => {
           values: {
             addresses: ['Novo@Loja.test'],
             contactIds: [read?.clientRecipients[0]?.contactId ?? ''],
+            keepRecipientIds: [],
             required: false,
             saveToClient: true,
           },
@@ -118,11 +119,37 @@ describe('XML por parada contra Postgres (spec 349 T4)', () => {
           'cadastro@loja.test',
         ])
 
+        // Regravar mantendo a linha digitada (o endereço nunca volta em claro) e trocando o resto.
+        const again = await repository.save({
+          actor,
+          stopId,
+          tripId: trip.tripId,
+          values: {
+            addresses: ['outro@loja.test'],
+            contactIds: [],
+            keepRecipientIds: (saved?.stopRecipients ?? [])
+              .filter((row) => row.contactId === null)
+              .map((row) => row.id),
+            required: true,
+            saveToClient: false,
+          },
+        })
+        expect(again?.stopRecipients).toHaveLength(2)
+        expect(again?.stopRecipients.map((row) => row.id)).toContain(
+          (saved?.stopRecipients ?? []).find((row) => row.contactId === null)?.id,
+        )
+
         const cleared = await repository.save({
           actor,
           stopId,
           tripId: trip.tripId,
-          values: { addresses: [], contactIds: [], required: null, saveToClient: false },
+          values: {
+            addresses: [],
+            contactIds: [],
+            keepRecipientIds: [],
+            required: null,
+            saveToClient: false,
+          },
         })
         expect(cleared?.required).toBeNull()
         expect(cleared?.stopRecipients).toEqual([])
@@ -161,6 +188,7 @@ describe('XML por parada contra Postgres (spec 349 T4)', () => {
             values: {
               addresses: [],
               contactIds: [foreign?.id ?? ''],
+              keepRecipientIds: [],
               required: true,
               saveToClient: false,
             },
@@ -185,6 +213,7 @@ describe('XML por parada contra Postgres (spec 349 T4)', () => {
             values: {
               addresses: ['extra@loja.test'],
               contactIds: [],
+              keepRecipientIds: [],
               required: true,
               saveToClient: true,
             },
@@ -198,7 +227,13 @@ describe('XML por parada contra Postgres (spec 349 T4)', () => {
             actor,
             stopId,
             tripId: trip.tripId,
-            values: { addresses: [], contactIds: [], required: true, saveToClient: false },
+            values: {
+              addresses: [],
+              contactIds: [],
+              keepRecipientIds: [],
+              required: true,
+              saveToClient: false,
+            },
           }),
         ).rejects.toMatchObject({ code: 'TRIP_STOP_NFE_XML_TRIP_CLOSED' })
       })
@@ -218,7 +253,13 @@ describe('XML por parada contra Postgres (spec 349 T4)', () => {
             actor: { ...actor, companyId: otherCompany },
             stopId,
             tripId: trip.tripId,
-            values: { addresses: [], contactIds: [], required: true, saveToClient: false },
+            values: {
+              addresses: [],
+              contactIds: [],
+              keepRecipientIds: [],
+              required: true,
+              saveToClient: false,
+            },
           }),
         ).toBeNull()
         expect(

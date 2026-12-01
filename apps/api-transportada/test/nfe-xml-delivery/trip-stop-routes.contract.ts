@@ -104,6 +104,7 @@ describe('painel: o XML por parada da viagem (spec 349 T4)', () => {
         values: {
           addresses: ['Novo@Loja.com.br'],
           contactIds: [CONTACT_ID],
+          keepRecipientIds: [],
           required: true,
           saveToClient: true,
         },
@@ -119,6 +120,7 @@ describe('painel: o XML por parada da viagem (spec 349 T4)', () => {
     expect(h.saves[0]?.values).toEqual({
       addresses: [],
       contactIds: [],
+      keepRecipientIds: [],
       required: null,
       saveToClient: false,
     })
@@ -127,6 +129,7 @@ describe('painel: o XML por parada da viagem (spec 349 T4)', () => {
   test.each([
     ['chave desconhecida', { extra: 1, required: true }],
     ['sem required', { addresses: [] }],
+    ['manter linha com id fora de forma', { keepRecipientIds: ['x'], required: true }],
     ['e-mail fora de forma', { addresses: ['sem-arroba'], required: true }],
     [
       'mais de 5 destinatários',

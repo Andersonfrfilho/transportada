@@ -125,7 +125,7 @@ Testes (de `apps/api-transportada`, Postgres 16 local na 55432):
 - `delivery_clients.needs_nfe_xml` entra na leitura (`needsNfeXml`) e na edição do cliente de entrega (corpo estrito).
 - Rotas novas do painel, `src/nfe-xml-delivery/`: `GET /trips/:id/nfe-xml-stops` (`trip.read`) devolve por parada o
   cadastro (marca, e-mails `nfe_xml` mascarados) e o override; `PUT /trips/:id/stops/:stopId/nfe-xml` (`trip.manage`)
-  grava `required` (nulo segue o cadastro), contatos do cadastro, e-mails digitados (até 5 no total) e `saveToClient`
+  grava `required` (nulo segue o cadastro), contatos do cadastro, linhas mantidas (`keepRecipientIds`), e-mails digitados (até 5 no total) e `saveToClient`
   (marca + e-mails novos no cliente, limite de 10 do tipo). Só antes de a viagem sair (409 depois). Auditoria sem
   endereço em claro.
 - O `purpose = nfe_xml` nas rotas de e-mails do cliente (279) continua fechado de propósito: abre junto com o painel.

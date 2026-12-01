@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, notInArray, sql } from 'drizzle-orm'
 
 import { deliveryClientContacts } from '../../database/delivery-client-contact.schema.js'
 import { deliveryClients } from '../../database/delivery-client.schema.js'
@@ -121,16 +121,41 @@ export class DrizzleTripStopNfeXmlRepository implements TripStopNfeXmlPort {
         .update(tripStops)
         .set({ nfeXmlRequired: values.required, updatedAt: new Date() })
         .where(and(eq(tripStops.companyId, actor.companyId), eq(tripStops.id, input.stopId)))
-      await transaction
-        .delete(tripStopNfeXmlRecipients)
-        .where(
-          and(
-            eq(tripStopNfeXmlRecipients.companyId, actor.companyId),
-            eq(tripStopNfeXmlRecipients.stopId, input.stopId),
-          ),
-        )
+      const kept =
+        values.keepRecipientIds.length === 0
+          ? []
+          : await transaction
+              .select({
+                contactId: tripStopNfeXmlRecipients.contactId,
+                id: tripStopNfeXmlRecipients.id,
+              })
+              .from(tripStopNfeXmlRecipients)
+              .where(
+                and(
+                  eq(tripStopNfeXmlRecipients.companyId, actor.companyId),
+                  eq(tripStopNfeXmlRecipients.stopId, input.stopId),
+                  inArray(tripStopNfeXmlRecipients.id, [...values.keepRecipientIds]),
+                ),
+              )
+      if (kept.length !== values.keepRecipientIds.length)
+        throw new TripStopNfeXmlContactInvalidError()
+      await transaction.delete(tripStopNfeXmlRecipients).where(
+        and(
+          eq(tripStopNfeXmlRecipients.companyId, actor.companyId),
+          eq(tripStopNfeXmlRecipients.stopId, input.stopId),
+          kept.length === 0
+            ? undefined
+            : notInArray(
+                tripStopNfeXmlRecipients.id,
+                kept.map((row) => row.id),
+              ),
+        ),
+      )
+      const alreadyKept = new Set(kept.map((row) => row.contactId))
       const rows = [
-        ...values.contactIds.map((contactId) => ({ contactId })),
+        ...values.contactIds
+          .filter((contactId) => !alreadyKept.has(contactId))
+          .map((contactId) => ({ contactId })),
         ...values.addresses.map((address) => ({ address })),
       ]
       if (rows.length > 0) {
