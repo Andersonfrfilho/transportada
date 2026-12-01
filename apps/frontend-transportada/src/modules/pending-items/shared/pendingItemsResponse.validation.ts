@@ -1,7 +1,9 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type {
+  AddressChangeBlockReason,
   AddressSuggestionDetails,
   CanhotoOtherDocumentDetails,
+  ContractorAddressChangeDetails,
   GeoPoint,
   PendingItem,
   PendingItemPage,
@@ -136,8 +138,66 @@ function mapCanhotoOtherDocument(input: Record<string, unknown>): PendingItem {
   }
 }
 
+const ADDRESS_CHANGE_BLOCK_REASONS: readonly AddressChangeBlockReason[] = [
+  'delivered',
+  'in_transit',
+  'loaded',
+  'not_in_trip',
+  'returned',
+  'trip_closed',
+]
+
+function toAddressChangeBlockReason(value: unknown): AddressChangeBlockReason | null {
+  if (value === null || value === undefined) return null
+  const reason = ADDRESS_CHANGE_BLOCK_REASONS.find((candidate) => candidate === value)
+  if (reason === undefined) throw validationError('PENDING_ITEMS_INVALID_RESPONSE')
+  return reason
+}
+
+function mapContractorAddressChangeDetails(input: unknown): ContractorAddressChangeDetails {
+  if (
+    !isRecord(input) ||
+    !isString(input.documentNumber) ||
+    !isString(input.documentSeries) ||
+    !isString(input.requestedAt)
+  ) {
+    throw validationError('PENDING_ITEMS_INVALID_RESPONSE')
+  }
+  const blockReason = toAddressChangeBlockReason(input.blockReason)
+  return {
+    blockReason,
+    /** Sem motivo de bloqueio e com o "sim" da API; qualquer outra combinação não confirma. */
+    confirmable: input.confirmable === 'true' && blockReason === null,
+    documentNumber: input.documentNumber,
+    documentSeries: input.documentSeries,
+    reason: toNullableString(input.reason),
+    requestedAt: input.requestedAt,
+    requesterName: toNullableString(input.requesterName),
+    tripId: toNullableString(input.tripId),
+  }
+}
+
+function mapContractorAddressChange(input: Record<string, unknown>): PendingItem {
+  if (!isString(input.entityId) || !isString(input.label)) {
+    throw validationError('PENDING_ITEMS_INVALID_RESPONSE')
+  }
+  return {
+    details: mapContractorAddressChangeDetails(input.details),
+    entityId: input.entityId,
+    entityType: 'addressChangeRequest',
+    kind: 'contractorAddressChangeRequested',
+    label: input.label,
+  }
+}
+
 function mapPendingItem(input: unknown): PendingItem {
   if (!isRecord(input)) throw validationError('PENDING_ITEMS_INVALID_RESPONSE')
+  if (
+    input.kind === 'contractorAddressChangeRequested' &&
+    input.entityType === 'addressChangeRequest'
+  ) {
+    return mapContractorAddressChange(input)
+  }
   if (input.kind === 'addressSuggestedByDriver' && input.entityType === 'addressSuggestion') {
     return mapAddressSuggestion(input)
   }

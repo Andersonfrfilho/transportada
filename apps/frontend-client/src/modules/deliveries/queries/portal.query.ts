@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
+  AddressChangeInput,
   ChargeDecision,
   OccurrenceDecisionInput,
   ScheduleInput,
@@ -62,6 +63,31 @@ export function useScheduleDelivery(client: PortalClient) {
     mutationFn: (input: ScheduleInput) => client.schedule(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: DELIVERIES_KEY })
+    },
+  })
+}
+
+const addressChangeKey = (accessKey: string) => ['client', 'address-change', accessKey] as const
+
+/** Spec 348 T4c: a janela vem do servidor a cada abertura, nunca do status que a lista mostra. */
+export function useAddressChange(
+  client: PortalClient,
+  input: { readonly accessKey: string; readonly enabled: boolean },
+) {
+  return useQuery({
+    enabled: input.enabled,
+    queryFn: () => client.readAddressChange(input.accessKey),
+    queryKey: addressChangeKey(input.accessKey),
+  })
+}
+
+export function useRequestAddressChange(client: PortalClient) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: AddressChangeInput) => client.requestAddressChange(input),
+    onSettled: (_data, _error, input) => {
+      void queryClient.invalidateQueries({ queryKey: addressChangeKey(input.accessKey) })
     },
   })
 }
