@@ -5,4 +5,5 @@
  */
 import './nfe-xml-delivery/policy.contract.js'
 import './nfe-xml-delivery/routes.contract.js'
+import './nfe-xml-delivery/trip-stop-routes.contract.js'
 import './nfe-xml-delivery/vocabulary.contract.js'
