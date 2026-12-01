@@ -180,6 +180,7 @@ import {
   routeSuggestions,
 } from './route-suggestion.schema.js'
 import { contractorPortalBindings, tripLocationPings } from './client-portal.schema.js'
+import { contractorAddressChangeRequests } from './contractor-address-change.schema.js'
 import {
   contractorContacts,
   contractorInboundEmailOutbox,
@@ -310,6 +311,7 @@ export * from './cargo-preview-email-intake.schema.js'
 export * from './contractor-recipient-alias.schema.js'
 export * from './trip-financial.schema.js'
 export * from './client-portal.schema.js'
+export * from './contractor-address-change.schema.js'
 export * from './contractor-mail.schema.js'
 export * from './contractor-occurrence-channel.schema.js'
 export * from './whatsapp-channel.schema.js'
@@ -488,6 +490,7 @@ export const databaseSchema = {
   contractorMailTemplates,
   contractorMailThreads,
   contractorPortalBindings,
+  contractorAddressChangeRequests,
   tripCostEntries,
   tripDispatchSnapshots,
   tripLocationPings,

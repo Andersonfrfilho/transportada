@@ -52,6 +52,53 @@ export type DeliverySchedule = Readonly<{
   status: string
 }>
 
+/** Spec 348 D23: por que a alteração de endereço não vale mais (lista fechada da API). */
+export type AddressChangeBlockReason =
+  | 'delivered'
+  | 'in_transit'
+  | 'loaded'
+  | 'returned'
+  | 'trip_closed'
+
+export type AddressChangeStatus = 'confirmed' | 'pending' | 'refused'
+
+export type AddressChangeAddress = Readonly<{
+  city: string
+  complement: string | null
+  district: string | null
+  number: string
+  postalCode: string
+  state: string
+  street: string
+}>
+
+export type AddressChangeRequest = AddressChangeAddress &
+  Readonly<{
+    createdAt: string
+    decidedAt: string | null
+    decisionNote: string | null
+    reason: string | null
+    status: AddressChangeStatus
+  }>
+
+/** A janela de agora (decidida pelo servidor) e o último pedido da nota. */
+export type AddressChangeState = Readonly<{
+  blockReason: AddressChangeBlockReason | null
+  request: AddressChangeRequest | null
+}>
+
+export type AddressChangeInput = Readonly<{
+  accessKey: string
+  city: string
+  complement: string
+  district: string
+  number: string
+  postalCode: string
+  reason: string
+  state: string
+  street: string
+}>
+
 export type ScheduleInput = Readonly<{
   accessKey: string
   notes?: string

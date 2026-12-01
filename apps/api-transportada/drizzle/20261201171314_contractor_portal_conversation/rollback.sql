@@ -14,7 +14,7 @@ DECLARE
   deleted_migrations integer;
 BEGIN
   DELETE FROM "drizzle"."__drizzle_migrations"
-    WHERE "name" = '20261201144454_contractor_portal_conversation';
+    WHERE "name" = '20261201171314_contractor_portal_conversation';
 
   GET DIAGNOSTICS deleted_migrations = ROW_COUNT;
   IF deleted_migrations <> 1 THEN

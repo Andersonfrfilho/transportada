@@ -1,5 +1,8 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type {
+  AddressChangeInput,
+  AddressChangeRequest,
+  AddressChangeState,
   ChargeBatch,
   ChargeDecision,
   Delivery,
@@ -17,6 +20,8 @@ import type {
   ScheduleInput,
 } from './portal.types'
 import {
+  toAddressChangeRequest,
+  toAddressChangeState,
   toChargeBatches,
   toConversation,
   toDeliveries,
@@ -61,6 +66,8 @@ export type PortalClient = Readonly<{
   /** Spec 183 T702b: o PUT direto ao bucket, sem o token — a URL assinada já é a autorização. */
   putConversationUpload: (input: { readonly file: File; readonly url: string }) => Promise<void>
   readConversation: (ref: string) => Promise<PortalConversation>
+  /** Spec 348 T4c: a janela da alteração de endereço e o último pedido da nota. */
+  readAddressChange: (accessKey: string) => Promise<AddressChangeState>
   readEvents: (accessKey: string) => Promise<DeliveryEvents>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
   /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
@@ -72,6 +79,7 @@ export type PortalClient = Readonly<{
     readonly ref: string
     readonly sizeBytes: number
   }) => Promise<Readonly<{ uploadId: string; uploadUrl: string }>>
+  requestAddressChange: (input: AddressChangeInput) => Promise<AddressChangeRequest | null>
   schedule: (input: ScheduleInput) => Promise<DeliverySchedule | null>
   sendConversationMessage: (input: PortalConversationMessageInput) => Promise<void>
 }>
@@ -177,6 +185,24 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           method: 'GET',
           path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/events`,
         }),
+      )
+    },
+    async readAddressChange(accessKey) {
+      return toAddressChangeState(
+        await request({
+          method: 'GET',
+          path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/address-change`,
+        }),
+      )
+    },
+    async requestAddressChange({ accessKey, ...address }) {
+      const payload = await request({
+        body: address,
+        method: 'POST',
+        path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/address-change`,
+      })
+      return toAddressChangeRequest(
+        typeof payload === 'object' && payload !== null && 'data' in payload ? payload.data : null,
       )
     },
     async readSupport() {

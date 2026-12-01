@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "22ba5693-e852-4d06-b12b-a64ceae76c01",
+  "id": "3c3bf620-8c9c-4d63-be79-46dcedc2133e",
   "prevIds": [
-    "6c624df8-d00c-41e9-a0f6-001e10feb95a"
+    "a6c25751-65d9-4360-b582-798359224c5b"
   ],
   "ddl": [
     {
@@ -1059,6 +1059,12 @@
     {
       "isRlsEnabled": false,
       "name": "trip_location_pings",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "contractor_address_change_requests",
       "entityType": "tables",
       "schema": "public"
     },
@@ -30031,6 +30037,266 @@
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "company_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "nfe_document_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "requested_by_membership_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "postal_code",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "street",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "number",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "complement",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "district",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "city",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "state",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "city_code",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "reason",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'pending'",
+      "generated": null,
+      "identity": null,
+      "name": "status",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_by_membership_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decided_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "decision_note",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "delivery_address_override_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
@@ -55241,6 +55507,69 @@
           "opclass": null
         },
         {
+          "value": "nfe_document_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "\"status\" = 'pending'",
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "contractor_address_change_requests_one_pending_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "company_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "contractor_address_change_requests_company_status_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "company_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
           "value": "contractor_id",
           "isExpression": false,
           "asc": true,
@@ -66572,6 +66901,97 @@
       ],
       "onUpdate": "CASCADE",
       "onDelete": "RESTRICT",
+      "name": "contractor_address_change_requests_company_id_companies_id_fk",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "company_id",
+        "nfe_document_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "nfe_documents",
+      "columnsTo": [
+        "company_id",
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "CASCADE",
+      "name": "contractor_address_change_requests_company_document_fk",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "requested_by_membership_id",
+        "company_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user_company_memberships",
+      "columnsTo": [
+        "id",
+        "company_id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "name": "contractor_address_change_requests_requester_membership_fk",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "decided_by_membership_id",
+        "company_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user_company_memberships",
+      "columnsTo": [
+        "id",
+        "company_id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
+      "name": "contractor_address_change_requests_decider_membership_fk",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "delivery_address_override_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "delivery_address_overrides",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "SET NULL",
+      "name": "contractor_address_change_requests_override_fk",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "company_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "companies",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "CASCADE",
+      "onDelete": "RESTRICT",
       "name": "company_occurrence_watchers_company_id_companies_id_fk",
       "entityType": "fks",
       "schema": "public",
@@ -74443,6 +74863,16 @@
       "name": "trip_location_pings_pkey",
       "schema": "public",
       "table": "trip_location_pings",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "contractor_address_change_requests_pkey",
+      "schema": "public",
+      "table": "contractor_address_change_requests",
       "entityType": "pks"
     },
     {
@@ -85105,6 +85535,55 @@
       "entityType": "checks",
       "schema": "public",
       "table": "trip_location_pings"
+    },
+    {
+      "value": "\"status\" in ('pending', 'confirmed', 'refused')",
+      "name": "contractor_address_change_requests_status_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "value": "\"postal_code\" ~ '^[0-9]{8}$'",
+      "name": "contractor_address_change_requests_postal_code_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "value": "\"state\" ~ '^[A-Z]{2}$'",
+      "name": "contractor_address_change_requests_state_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "value": "\"city_code\" is null or \"city_code\" ~ '^[0-9]{7}$'",
+      "name": "contractor_address_change_requests_city_code_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "value": "length(\"street\") > 0 and length(\"number\") > 0 and length(\"city\") > 0",
+      "name": "contractor_address_change_requests_text_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "value": "(\"status\" = 'pending') = (\"decided_at\" is null and \"decided_by_membership_id\" is null)",
+      "name": "contractor_address_change_requests_decision_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
+    },
+    {
+      "value": "\"delivery_address_override_id\" is null or \"status\" = 'confirmed'",
+      "name": "contractor_address_change_requests_override_check",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "contractor_address_change_requests"
     },
     {
       "value": "\"status\" in ('active', 'inactive')",
