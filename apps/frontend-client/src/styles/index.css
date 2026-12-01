@@ -816,6 +816,11 @@ button:has([data-count-badge]) {
   padding: var(--space-2) 0;
 }
 
+/* O botão de WhatsApp (spec 348 T5) mantém a largura do texto, como os outros botões da tela. */
+.delivery-detail > a.ui-button {
+  justify-self: start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .data-table__row {
     animation: none;

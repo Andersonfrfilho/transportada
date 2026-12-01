@@ -1,7 +1,10 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { DeliveryMap } from '@/components/DeliveryMap.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
-import { useDeliveryEvents, useDeliveryLocation } from './queries/portal.query'
+import { useDeliveryEvents, useDeliveryLocation, useSupport } from './queries/portal.query'
+import { buildSupportWhatsappLink } from './shared/supportWhatsapp.service'
 import { isSchedulable, isTrackable } from './shared/deliveryStatus.service'
 import { ScheduleForm } from './ScheduleForm.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -17,6 +20,12 @@ export function DeliveryDetail({ client, delivery }: DeliveryDetailProps) {
     enabled: trackable,
   })
   const events = useDeliveryEvents(client, { accessKey: delivery.accessKey, enabled: true })
+  const support = useSupport(client)
+  const whatsappLink = buildSupportWhatsappLink({
+    number: delivery.number,
+    series: delivery.series,
+    whatsapp: support.data?.whatsapp ?? null,
+  })
 
   return (
     <div className="delivery-detail">
@@ -34,6 +43,14 @@ export function DeliveryDetail({ client, delivery }: DeliveryDetailProps) {
           seria contar ao cliente algo que é do motorista. */}
       {trackable && location.data == null && !location.isLoading && (
         <p className="panel__label">Sem posição no momento.</p>
+      )}
+      {whatsappLink !== null && (
+        <Button asChild variant="secondary">
+          <a href={whatsappLink} rel="noopener noreferrer" target="_blank">
+            <Icon name="message" size="sm" />
+            Falar pelo WhatsApp
+          </a>
+        </Button>
       )}
       {isSchedulable(delivery) && <ScheduleForm accessKey={delivery.accessKey} client={client} />}
     </div>

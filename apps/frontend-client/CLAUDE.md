@@ -61,6 +61,8 @@ Envs: `VITE_API_URL`, `VITE_APP_ENV`, `VITE_CLIENT_APP_URL`, `VITE_IDENTIFIER_FI
 `production`) liga a faixa de ambiente no topo e o ícone 🚧 na aba — cópia por valor do painel, e
 `environment-banner.contract.ts` compara o texto da faixa com o dele.
 
+**Botão de WhatsApp da empresa (spec 348 T5, D5).** `GET /client/me/support` (`deliveries.track`) devolve só `{ whatsapp }`: o primeiro telefone que o escritório marcou como WhatsApp em Configurações da empresa → Contatos (`company_contacts.is_whatsapp`, DDI 55 acrescentado a número nacional); sem marca é `null` e o botão não aparece. O link é `wa.me/<número>?text=` com **só** "Olá, sobre a nota N/série." — nunca chave de acesso, CNPJ ou destinatário. `https://wa.me` é navegação em aba nova (`NON_FETCH_ORIGIN`), a CSP não ganha origem.
+
 **A app cresceu uma vez, por escrito: a conversa da ocorrência** (ADR-0073, spec 183, aceita em
 24/09/2026). A tela "Ocorrências" da 164 ganha a conversa com a transportadora **ao lado** do
 `DecisionForm`, que continua sendo o único jeito de decidir pelo portal — a conversa nunca decide.
