@@ -89,6 +89,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
+        globIgnores: ['**/runtime-config.js'],
         navigateFallback: '/index.html',
         /**
          * Nada de `runtimeCaching` para a API: entrega é estado que muda, e um cache aqui mostraria

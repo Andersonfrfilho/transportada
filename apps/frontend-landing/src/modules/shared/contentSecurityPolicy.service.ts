@@ -25,6 +25,13 @@ const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com'
 export const EXTERNAL_CONNECT_ORIGIN = [TURNSTILE_ORIGIN] as const
 
 /**
+ * Sentry (`transportada-web`): recebe só erro já limpo pelo `beforeSend` (`errorTracking.service.ts`).
+ * Fica fora de `EXTERNAL_CONNECT_ORIGIN` porque o DSN é entregue em tempo de execução: o bundle nunca
+ * nomeia esta origem, e o contrato "toda origem da diretiva é buscada pelo bundle" não se aplica.
+ */
+export const ERROR_TRACKING_CONNECT_ORIGIN = ['https://*.ingest.us.sentry.io'] as const
+
+/**
  * Endereços que o rodapé **abre** — a conversa no WhatsApp do visitante (spec 068) e o site de quem
  * fornece a plataforma. São `<a href>`, não `fetch`: pôr qualquer um deles em `connect-src` daria
  * permissão de rede que a página não usa.
@@ -59,7 +66,9 @@ export function buildContentSecurityPolicy({
   )
   const connectSource = [
     SELF,
-    ...[...new Set([...configured, ...EXTERNAL_CONNECT_ORIGIN])].sort(),
+    ...[
+      ...new Set([...configured, ...EXTERNAL_CONNECT_ORIGIN, ...ERROR_TRACKING_CONNECT_ORIGIN]),
+    ].sort(),
   ].join(' ')
   /**
    * A marca da transportadora é uma imagem servida pela **nossa API** (`/public/landing-logo`), e

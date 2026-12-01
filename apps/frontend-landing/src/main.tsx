@@ -7,7 +7,10 @@ import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
 import { applyEnvironmentBadge } from '@/modules/shared/environmentBadge.service'
 import { getDeploymentEnvironment } from '@/modules/shared/deploymentEnvironment.service'
+import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
+
+void initErrorTracking()
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 30_000 } },

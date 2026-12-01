@@ -27,6 +27,13 @@ export const CONTENT_SECURITY_POLICY_FILE_NAME = 'content-security-policy.txt'
 export const EXTERNAL_CONNECT_ORIGIN: readonly string[] = []
 
 /**
+ * Sentry (`transportada-web`): recebe só erro já limpo pelo `beforeSend` (`errorTracking.service.ts`).
+ * Fica fora de `EXTERNAL_CONNECT_ORIGIN` porque o DSN é entregue em tempo de execução: o bundle nunca
+ * nomeia esta origem, e o contrato "toda origem da diretiva é buscada pelo bundle" não se aplica.
+ */
+export const ERROR_TRACKING_CONNECT_ORIGIN = ['https://*.ingest.us.sentry.io'] as const
+
+/**
  * Origem que o bundle nomeia sem nunca buscar — `window.open`, não `fetch` (ADR-0075 §4).
  * `maps.google.com` é o mapa da parada (`DriverStopCard.component.tsx`); o XML do MDF-e por URL
  * assinada não nomeia origem fixa nenhuma no código — a URL vem inteira da API.
@@ -63,7 +70,9 @@ export function buildContentSecurityPolicy({
 
   const connectSource = [
     SELF,
-    ...[...new Set([...configured, ...EXTERNAL_CONNECT_ORIGIN])].sort(),
+    ...[
+      ...new Set([...configured, ...EXTERNAL_CONNECT_ORIGIN, ...ERROR_TRACKING_CONNECT_ORIGIN]),
+    ].sort(),
   ].join(' ')
   const storageOrigin = toOrigin(objectStorageUrl)
   const imageSource = [

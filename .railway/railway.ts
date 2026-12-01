@@ -143,6 +143,7 @@ export default defineRailway((ctx) => {
       ROUTING_MATRIX_URL: preserve(),
       SCHEDULED_DISTRIBUTION_CRON: preserve(),
       SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
       /** Segredo do Turnstile do formulário público; a API lê (environment.schema.ts). Sem a declaração o plano de produção apagava a variável. */
       TURNSTILE_SECRET_KEY: preserve(),
       /** Spec 281 T4b: o Evolution do ambiente; com os dois a API cria a instância da empresa. */
@@ -236,6 +237,7 @@ export default defineRailway((ctx) => {
       RESEND_API_KEY: preserve(),
       ROUTING_MATRIX_URL: preserve(),
       SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
       SMTP_URL: preserve(),
       /** Nomes dos templates aprovados na Meta (convite e recuperação de senha) e o idioma. */
       WHATSAPP_CODE_TEMPLATE_LANGUAGE: preserve(),
@@ -310,6 +312,9 @@ export default defineRailway((ctx) => {
       VITE_OBJECT_STORAGE_URL: isProduction
         ? 'https://transportada-production-vosp8e.t3.storageapi.dev'
         : 'https://transportada-staging-zjeaet.t3.storageapi.dev',
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -336,6 +341,9 @@ export default defineRailway((ctx) => {
       VITE_APP_ENV: preserve(),
       VITE_APP_URL: preserve(),
       VITE_TURNSTILE_SITE_KEY: preserve(),
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -403,6 +411,7 @@ export default defineRailway((ctx) => {
       RABBITMQ_URL: preserve(),
       RAILWAY_DOCKERFILE_PATH: preserve(),
       SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -778,6 +787,9 @@ export default defineRailway((ctx) => {
        * vazia, a foto some e o anexo não sobe, sem erro de rede nenhum.
        */
       VITE_STORAGE_URL: preserve(),
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
@@ -832,6 +844,9 @@ export default defineRailway((ctx) => {
       VITE_OBJECT_STORAGE_URL: isProduction
         ? 'https://transportada-production-vosp8e.t3.storageapi.dev'
         : 'https://transportada-staging-zjeaet.t3.storageapi.dev',
+      /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
+      SENTRY_DSN: preserve(),
+      SENTRY_ENVIRONMENT: preserve(),
     },
   })
 
