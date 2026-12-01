@@ -449,6 +449,34 @@ export async function mockDriverTripApi(
   })
 
   /** Spec 179: o bucket. Sem sinal ele também não responde — a foto fica na fila com a ocorrência. */
+  /**
+   * Spec 349 T5: a leitura do estado do XML da nota (`GET .../nfe-xml-delivery`) é consulta, não toque do motorista —
+   * o dublê a responde vazia e não a conta como relatório. Registrada depois da rota genérica de `documents/`, que
+   * vence a anterior no Playwright. O envio (`POST`) não é exercitado por este smoke.
+   */
+  await input.page.route(
+    /\/me\/trips\/current\/documents\/[^/]+\/nfe-xml-delivery$/,
+    async (route) => {
+      if (route.request().method() === 'OPTIONS') {
+        await route.fulfill({ headers: CORS_HEADERS, status: 204 })
+        return
+      }
+      if (isOffline) {
+        await route.abort('internetdisconnected')
+        return
+      }
+      await fulfillJson(route, {
+        data: {
+          clientHasRegistered: false,
+          dailyRemaining: 3,
+          deliveries: [],
+          recipients: [],
+          required: false,
+        },
+      })
+    },
+  )
+
   await input.page.route(new RegExp(`${OBJECT_STORAGE_PATH}`, 'u'), async (route) => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({
