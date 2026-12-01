@@ -39,7 +39,7 @@ const PICTURE_ERRORS: Readonly<Record<string, string>> = {
 }
 
 const PHONE_ERRORS: Readonly<Record<string, string>> = {
-  WHATSAPP_PHONE_INVALID: 'Número inválido. Use DDD e número, por exemplo (16) 99999-0001.',
+  WHATSAPP_PHONE_INVALID: 'Número inválido. Use DDD e número, por exemplo (00) 00000-0000.',
 }
 
 function errorMessage(error: unknown, table: Readonly<Record<string, string>>): string {
@@ -240,7 +240,7 @@ function WhatsAppSection({ client }: ProfilePageProps) {
                 autoComplete="tel"
                 inputMode="tel"
                 onChange={(event) => setPhone(event.target.value)}
-                placeholder="(16) 99999-0001"
+                placeholder="(00) 00000-0000"
                 type="tel"
                 value={phone}
               />
