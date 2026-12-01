@@ -1,0 +1,121 @@
+# Evidência — Spec 349 T0 (só leitura)
+
+Lido em `staging` (commit `fa9a4ec7`, 01/12/2026). Nenhum código escrito, nenhuma consulta a produção. Caminhos relativos a `apps/api-transportada/src/` salvo indicação.
+
+## Resumo: o que a spec acerta e o que precisa mudar antes da T1
+
+1. **Molde da 279 serve para as regras, não para o envio.** O envio ao cliente da 279 só existe dentro do trilho de **ocorrência** (retorno da contratante + anexo da conversa). Uma nota sem ocorrência não tem `thread_id`, retorno nem anexo de conversa. Dá para reaproveitar o **e-mail transacional (outbox + worker)**, não o `forwardToClient`.
+2. **`thread_id` é obrigatório** em `contractor_mail_messages` (`database/contractor-mail.schema.ts:472`, `notNull`, FK composta para `contractor_mail_threads`). Precedente sem ocorrência: a correção de endereço cria **uma thread por envio** com `subject_type = 'address_correction'` e `contractor_id` nulo (`address-correction/infrastructure/drizzle-address-correction-mail.repository.ts:279-319`). A T1 precisa de `subject_type = 'nfe_xml_delivery'` no CHECK `contractor_mail_threads_subject_type_check` (lista `CONTRACTOR_MAIL_THREAD_SUBJECT_TYPES`, `contractor-mail.schema.ts:279`) e de `reply_token_hash` (NOT NULL, unique). **Decidir:** o Reply-To da thread (resposta do cliente) cai onde? Hoje o 248 diz "a resposta nunca cai na conversa"; aqui também não deve cair em lugar nenhum além do contato do escritório do corpo do e-mail.
+3. **Acrescentar `nfe_xml` em `DELIVERY_CLIENT_EMAIL_PURPOSES` vaza para o tipo de ocorrência.** `CLIENT_EMAIL_TYPES = ['off', ...DELIVERY_CLIENT_EMAIL_PURPOSES]` (`shared/delivery-client-email.constant.ts:35`) alimenta o CHECK de `company_occurrence_types.client_email_type` (`database/trip.schema.ts:3600`) e o zod `trips/presentation/occurrence.schema.ts:548`. Com a spec como está, um tipo de ocorrência poderia escolher `nfe_xml` para o botão do boleto. **Proposta T1:** manter a lista de propósitos de contato separada da lista de tipos de ocorrência (derivar `CLIENT_EMAIL_TYPES` da lista antiga, sem `nfe_xml`), e o CHECK `delivery_client_contacts_purpose_check` (`database/delivery-client-contact.schema.ts:91`) passa a usar a lista nova.
+4. **A rota do motorista da spec não segue o padrão do app.** Hoje é `/me/trips/current/documents/:documentId/...` e `/me/trips/current/stops/:stopId/...` (`trips/presentation/me-trip.routes.ts:72-103`), não `/me/trips/:tripId/stops/:stopId/documents/:documentId/...`. `:documentId` é `trip_documents.id` (que aponta `nfe_document_id` e `stop_id`), não `nfe_documents.id`. Sugestão: `POST /me/trips/current/documents/:documentId/nfe-xml-delivery`.
+5. **D2 (override por parada) pode se perder.** Parada é o par (cliente, endereço) (spec 197) e é **criada e apagada** pela reconciliação ao vincular/desvincular nota ou desviar endereço (`trips/infrastructure/drizzle-trip-stop-reconciliation.support.ts:54-70`, apaga quando `countLiveDocumentsAtStop` = 0). `trip_stops.nfe_xml_required` + destinatários por parada somem junto com a parada e **não** são copiados quando a parada nasce de novo. A T1/T4 precisa dizer: a reconciliação, ao criar parada, herda do cadastro; o override só vale enquanto a parada existir (e a tela avisa), ou o override mora em `trips` por (cliente, endereço). Recomendo a primeira, mais simples.
+6. **D12 "quando a viagem é criada" é ambíguo.** Viagem nasce em rascunho, notas são vinculadas depois e há despacho em outro passo (`try-auto-dispatch-trip.use-case.ts`, `dispatch-trip.use-case.ts`; vínculo tardio em `trip-document-link-after-dispatch*.ts`). Gatilho no rascunho mandaria XML de rota que ainda pode mudar. **Pergunta ao Anderson:** o automático sai no **despacho** (recomendo) ou na criação do rascunho? O "vínculo tardio" (nota entra depois do despacho) já é um ponto claro.
+
+## 1. Caso de uso da 279 (motorista envia o boleto ao cliente)
+
+- `occurrence-conversation/application/driver-client-boleto-emails.use-case.ts`: `list` (e-mails mascarados por `emailId`), `send` (`forwardToClient`), `detected/sendDetected`. Régua: tripulação da viagem (`findMyOccurrence`), tipo ligado (`client_email_type` ≠ off, 409), encaminhamento ligado.
+- Rota do app: `occurrence-conversation/presentation/me-client-boleto-emails.routes.ts` (leitura `trip.read`, envio `trip.report`, ambas escopo `company`). Rota do painel: `occurrence-conversation/presentation/occurrence-contractor-reply.routes.ts:61-62` e `:244-297` (envio `occurrences.resolve`, escopo `company`, `Idempotency-Key` obrigatório no header, corpo estrito via `EMAIL_BODY_SCHEMA`).
+- Núcleo: `forward-contractor-reply-by-email.use-case.ts` (`forwardToClient`, `executeForwardToClient`). Idempotência: chave por (retorno, anexo, endereço) com tentativas `…:retry:N` até 5 (`deriveClientDeliveryKey`, `planClientAttempt`); limite por ocorrência `CONTRACTOR_REPLY_EMAIL_MAX_PER_OCCURRENCE`; endereço novo entra no cadastro só com `save` (`saveNewAddress`, limite 10 por tipo, `audit_logs` na mesma transação); resposta e log só com `maskEmailAddress`.
+- Registro: `occurrence_contractor_reply_deliveries` (status `queued|sent|failed|skipped`, `reason`). A 349 precisa de tabela própria (`nfe_xml_deliveries`, D8), pois essa é presa a `reply_id`/`attachment_id` de ocorrência.
+- **Reaproveitar:** `parseContractorReplyEmailAddress`, `maskEmailAddress` (`shared/email-address-mask.policy.ts`), `resolveMailSendReadiness` + `createMailSendReadinessError` (`contractor-mail/domain/mail-send-readiness.policy.ts`), `renderMail` (layout padrão do módulo de notificação), `saveClientEmail` (adaptar o `purpose`), limites de 10 por tipo e máscara.
+- **Não dá para reaproveitar direto:** `forwardToClient` (exige ocorrência, retorno travado, `findClientEmailType`).
+
+## 2. Leitura do objeto de XML no storage
+
+- Nota: `nfe_documents.xml_object_id` (NOT NULL) + `xml_sha256` (NOT NULL, CHECK 64 hex) + `recipient_email` (nulo) em `database/nfe.schema.ts:346-347,344`; FK composta `(company_id, xml_object_id)` → `stored_objects`. Chave: `nfe_documents.access_key`; número `number`; valor `total_value`; emissão `issued_at`; protocolo `authorization_protocol`. **Emitente não é coluna da nota:** vem de `nfe_participants` (`role`, `database/nfe.schema.ts:420`); a T2 precisa ler o participante `emitter`.
+- Leitura já feita no código: `DrizzleNfeDocumentRepository.findDocumentWithObject` (`nfe-documents/infrastructure/drizzle-nfe-document.repository.ts:482-500`, join `stored_objects` por empresa) e `NfeStorageGateway.getObjectStream({ bucket, key })` (`storage/infrastructure/nfe-storage-gateway.ts`). Leitor de XML de MDF-e é o molde pequeno: `mdfe-manifests/infrastructure/mdfe-xml-reader.gateway.ts`.
+- **Quem lê e confere hash no envio já existe, no worker:** `loadAttachments` (`apps/worker-transportada/src/contractor-mail/application/send-contractor-mail-outbound-message.use-case.ts:392-420`) lê os bytes, confere `byteLength === sizeBytes` e `sha256` e, se falhar, o e-mail falha com `attachment_unavailable`. Basta o registro de anexo carregar `sha256 = nfe_documents.xml_sha256`; assim o "hash conferido contra `xml_sha256`" da spec sai de graça e **sem a API ler o XML**.
+- **Ponto de extensão (T2):** o worker descobre anexos por `ContractorMailOutboundAttachmentsPort.list` (`apps/worker-transportada/src/occurrence-conversation/infrastructure/drizzle-conversation-mail-attachments.repository.ts`), que hoje procura em `occurrence_contractor_reply_deliveries` e em `occurrence_conversation_attachments` pelo `mail_message_id`. Falta uma terceira fonte: `nfe_xml_deliveries.mail_message_id → nfe_documents → stored_objects`, com `fileName = NFe<access_key>.xml`, `contentType = application/xml`, `available = status ≠ 'deleted' ∧ deleted_at is null`. `sizeBytes` precisa vir de `stored_objects` (não confirmei o nome da coluna; conferir na T1/T2).
+- Limite de anexo por e-mail: `CONVERSATION_ATTACHMENT_LIMITS.email.document` (`occurrence-conversation/domain/conversation-attachment.policy.ts`); XML de NF-e fica muito abaixo, mas manter a checagem (`attachment_too_large_for_email`).
+
+## 3. Serviço de e-mail com anexo
+
+- Fila: `contractor_mail_messages` (`delivery_status = 'queued'`, `to_addresses`, `body_html/text`, `notification_template_key/version` — a correção de endereço grava as duas) + `contractor_mail_outbox` (`event_type = MESSAGE_SEND_REQUESTED_EVENT_TYPE`). Worker: `send-contractor-mail-outbound-message.use-case.ts` (anexos + logo inline), gateways `resend-mail.gateway.ts` e `sandbox-smtp-mail.gateway.ts` (Mailpit em staging). Lista de destinatários permitidos em staging: `EMAIL_ALLOWED_RECIPIENTS` (quem estiver fora sai do `To`; sem nenhum permitido a mensagem falha com `email_recipient_not_allowed`) — **atenção no T8:** os e-mails de teste têm de estar nessa lista.
+- Um e-mail por destinatário (como a 279) ou um e-mail com vários `To`? A 279 manda um por endereço; `to_addresses` aceita lista. Recomendo um por endereço (resultado e bounce por endereço, idempotência por endereço), no máximo 5.
+- Modelo: a correção de endereço (`address-correction/application/send-address-correction-mail.use-case.ts`) é o molde de **modelo do módulo de notificação sem ocorrência**; o modelo `nfe.xml-cliente` seguiria a chave e a publicação por script como `ocorrencia.contratante-aviso-manual` (spec 324; script exemplo `324-avisar-contratante-manual/staging-324-publica-modelo-aviso-manual.sh` nesta pasta de projeto). Resolução de variáveis: `resolveClientTexts` hoje é por ocorrência; a T3 precisa de um resolvedor por nota (variáveis: nota, emitente, motorista, data + valor e chave do corpo — **valor e chave não estão na lista fechada da spec: incluir ou tirar da caixa**).
+
+## 4. Política de comandos do bot
+
+- Comando curto de parada: `whatsapp-commands/domain/whatsapp-driver-command.policy.ts` (`interpretDriverStopCommand`, máx. 6 palavras, "saí/cheguei" + número da nota; `normalizeDriverCommandText` reaproveitável).
+- Molde exato de "palavra-chave + número da nota": `whatsapp/application/whatsapp-group-boleto-resend.service.ts` (spec 292 T7): `interpretGroupBoletoResend` (regex `boleto` + `de novo|reenvi…`; número `\b\d{3,}\b`), `createGroupBoletoResend(ports).run(turn, documentNumber)` com `listPending`/`resend`, idempotência `whatsapp-group-boleto-resend:${turn.request.id}`, respostas `GROUP_BOLETO_RESEND_TEXT`. Fiação do grupo: `whatsapp/application/whatsapp-evolution-webhook.use-case.ts` (comentário na linha ~308 diz que painel/ocorrência/boleto é da conversa, nunca do bot). 1:1: `whatsapp-commands/application/whatsapp-command-driver.service.ts` + `register-driver-flow-actions.ts`, menu em `whatsapp-menu.policy.ts`/`whatsapp-driver-choice.policy.ts`.
+- Para D9 ("enviar xml 17234", confirmar destinatários 1/2/3, expira em 10 min): a máquina de confirmação com passo seguinte já existe no fluxo do 1:1 (`whatsapp-flow-step.service.ts`, `whatsapp-dynamic-choice.service.ts`); no **grupo** o molde atual é de um turno só (sem estado). **Risco para a T6:** pedir confirmação no grupo exige guardar o pedido pendente (hoje não há para este comando); confirmar a escolha entre estado em tabela (com expiração) ou resposta de um turno só.
+- Frase livre vs. comando de parada: `interpretDriverStopCommand` devolve `null` para frases com palavras fora do vocabulário, então "enviar xml 17234" não colide com "cheguei"; mas colide com a pergunta aberta/ocorrência em texto livre (`driver-open-question`) se o interpretador novo não rodar **antes** dela — a T6 deve registrar a ordem e testar.
+
+## 5. `findPlan` de destinatários
+
+- `findPlan` é do **aviso à contratante**, por ocorrência (`occurrence-conversation/application/send-automatic-occurrence-mail.use-case.ts:124` porta; `infrastructure/drizzle-occurrence-mail.repository.ts:828`). Devolve contatos da **contratante** (`contractor_contacts`), tipo da ocorrência e grupo. **Não serve** para a 349: o destinatário aqui é o **cliente de entrega** (`delivery_client_contacts`, chave `(company_id, tax_id)`, `channel = 'email'`).
+- Ordem de D5 precisa de um leitor novo: (1) destinatários da parada → (2) `delivery_client_contacts` `purpose = 'nfe_xml'`, `channel = 'email'` → (3) `nfe_documents.recipient_email` → (4) informado. O molde de leitura/ordenação é `listClientEmails` (`drizzle-contractor-reply-email.repository.ts`) e `delivery-clients/presentation/delivery-client-email.schema.ts`.
+- Cliente da nota: `findDeliveryClientTaxId` liga ocorrência → destinatário; para a 349 o `tax_id` vem do participante `recipient` da nota (ou do `delivery_client` da parada). Parada com mais de uma nota/cliente (spec 197 já fala em ambiguidade em outros lugares): a spec diz "um e-mail por nota, até 5"; os destinatários do cadastro são os do **cliente da nota**, não do cliente da parada.
+
+## 6. Permissão da mensagem ao cliente
+
+- Painel: **`occurrences.resolve`** (escopo `company`) no envio do boleto ao cliente (`occurrence-contractor-reply.routes.ts:62`). Leitura: `fleet.read`.
+- Motorista: **`trip.report`** (escopo `company`) para enviar, `trip.read` para listar (`me-client-boleto-emails.routes.ts:26-27`), mais a checagem de tripulação no caso de uso.
+- Conclusão para D4: "nenhuma permissão nova" é viável **se** o painel usar `occurrences.resolve`; mas essa permissão é "resolver ocorrência", e quem envia XML sem ocorrência pode não ter. **Pergunta/decisão:** reutilizar `occurrences.resolve` (zero migration de permissão, recomendado) ou criar `nfe.xml.send`. Recomendo reutilizar na T1 e deixar a permissão própria como melhoria.
+- Motorista da viagem: não existe leitor pronto "o motorista X carrega esta nota?" fora da ocorrência (`findMyOccurrence`); a T2 precisa de um por (viagem atual, `trip_documents.id`, `trip_drivers`).
+
+## 7. Contrato de paridade das frases de andamento
+
+- A linha do tempo (spec 158) é vocabulário **fechado** de `kind`s: `trips/application/trip-timeline.types.ts:22-71` (`TRIP_TIMELINE_KINDS` + `TRIP_TIMELINE_KIND_PRIORITY`), teste `test/trip-application/trip-timeline-vocabulary.contract.ts`, consultas por fonte em `trips/infrastructure/trip-timeline-*.query.ts` (uma `union` de fontes), frases no painel em `apps/frontend-transportada/src/modules/trip/shared/tripTimelineMap.constant.ts` + `tripTimeline.service.ts` + `trip.types.ts:392` (e i18n pt-BR/en). Resposta da rota: `trips/presentation/trip-timeline.schema.ts`.
+- Para "frase fixa na linha do tempo" (D8) é preciso: novo `kind` (ex.: `document.nfe_xml_sent`) + prioridade + fonte `nfe_xml_deliveries` + redação (`trip-timeline-redaction.support.ts`: sem endereço em claro) + frase pt-BR/en + atualizar o contrato de vocabulário. **Isto é mudança de contrato de duas aplicações (api e painel);** entra na T1 (contrato) e T4 (painel), não na T2.
+- Paridade app/bot/painel: hoje não há arquivo único de frases. As frases do bot ficam em constantes `*_TEXT` por serviço (ex.: `GROUP_BOLETO_RESEND_TEXT`, padrão da 300 em `whatsapp-commands/domain/whatsapp-bot-speech.constant.ts`/`.policy.ts`); as do app ficam no i18n do `frontend-driver`. **Proposta T1:** a API devolve o **código** do resultado (`sent | already_sent | failed | not_sent:<motivo>`) e cada canal tem a frase própria; um teste de contrato garante que os três canais cobrem todos os códigos (mesmo molde do vocabulário da timeline).
+
+## 8. Outras leituras úteis para as próximas etapas
+
+- Cadastro do cliente (`delivery_clients`) e contatos: `database/delivery-client.schema.ts`, `database/delivery-client-contact.schema.ts` (unique `(company, tax_id, purpose, lower(address))`, `created_by_kind` ∈ office/driver, `source_occurrence_id` nulo quando vem do cadastro — para a 349 vem nulo).
+- Staging/runbook: `docs/runbooks/producao.md` e `docs/ops` existem; T8 deve registrar lá qualquer passo em produção (regra do projeto).
+- Script de publicação de modelo: ver o exemplo desta pasta de projeto (324) e `ops-scripts/` no repositório.
+
+## Decisões/perguntas para o Anderson (resumo)
+
+1. D12: automático sai no **despacho** ou no rascunho? (recomendo despacho + vínculo tardio)
+2. Permissão do painel: reutilizar `occurrences.resolve`? (recomendo sim)
+3. Override por parada some se a parada for recriada: aceitar e avisar na tela? (recomendo sim)
+4. Um e-mail por destinatário (recomendo) ou um e-mail com todos no `To`?
+5. Valor e chave de acesso na caixa do e-mail: entram na lista fechada de variáveis?
+
+## Ajustes que sugiro no tasks.md
+
+- **T1** inclui: `subject_type = 'nfe_xml_delivery'` no CHECK de threads; separar lista de propósitos de contato da lista de tipos de ocorrência; rota `/me/trips/current/documents/:documentId/nfe-xml-delivery`; novo `kind` da linha do tempo + contrato de vocabulário; código de resultado único.
+- **T2** inclui: terceira fonte de anexo no `ContractorMailOutboundAttachmentsPort` do **worker** (mudança em `worker-transportada`, não só na API); leitor "motorista carrega esta nota"; leitor de destinatários de D5.
+- **T6** inclui: decidir estado do pedido pendente no grupo (tabela com expiração) antes do código.
+
+## T1 — contrato e migration (01/12/2026)
+
+Decisões do Anderson aplicadas: o automático sai no **despacho** e no vínculo tardio (nunca no rascunho); o painel usa
+`occurrences.resolve` e o motorista `trip.report`; um e-mail por destinatário; o override por parada vale enquanto a parada
+existir (aviso na tela fica para a T4).
+
+O que entrou:
+
+- Migration `drizzle/20261201200604_nfe_xml_delivery` (aditiva): `delivery_clients.needs_nfe_xml`,
+  `trip_stops.nfe_xml_required` (nulo = segue o cadastro), `purpose = 'nfe_xml'` no CHECK de `delivery_client_contacts`,
+  `subject_type = 'nfe_xml_delivery'` no CHECK de `contractor_mail_threads` (sem contratante, como `setup_test`), tabelas
+  `trip_stop_nfe_xml_recipients` e `nfe_xml_deliveries`. O `rollback.sql` recusa (`P0001`) com qualquer linha gravada nas
+  tabelas novas, parada com override, cliente marcado, contato `nfe_xml` ou thread `nfe_xml_delivery`.
+- Vocabulário: a lista de propósitos de contato (`DELIVERY_CLIENT_CONTACT_PURPOSES`) ficou separada da de tipos de
+  ocorrência (`CLIENT_EMAIL_TYPES`). O módulo de e-mails do cliente (279) e o leitor da ocorrência filtram os propósitos
+  antigos, porque o parser do painel recusa a lista inteira com propósito desconhecido: o `nfe_xml` só aparece depois da
+  T4 (painel primeiro, ADR-0081 §9).
+- Domínio `src/nfe-xml-delivery/`: erros, política (nota cancelada/denegada → 409, CA07; motorista só alcança nota da
+  viagem atual ainda vinculada → 404; chave idempotente `nfe-xml:<nota>:<sha256(endereço)>`, sem a parada, CA06;
+  reenvio/nova tentativa numeradas; teto de 3 pedidos por nota por dia → 429), porta do caso de uso, corpo estrito e as
+  duas rotas (`POST /me/trips/current/documents/:documentId/nfe-xml-delivery` e
+  `POST /trips/:id/documents/:documentId/nfe-xml-delivery`), com o mesmo balde de rate limit.
+- Recorte do staging-refresh: as duas tabelas novas saem vazias (`empty`), por terem endereço de e-mail.
+
+Fica para a T2: registrar as rotas no `main.ts` com o caso de uso, a terceira fonte de anexo no worker, o leitor
+"motorista carrega esta nota" e o `kind` da linha do tempo (`document.nfe_xml_sent`, que muda contrato do painel e por
+isso vai com a T4).
+
+Correção de leitura do T0: `address_correction` **exige** contratante no CHECK de threads; quem não exige é só
+`setup_test`, e agora `nfe_xml_delivery`.
+
+Testes (de `apps/api-transportada`, Postgres 16 local na 55432):
+
+- `bun --env-file=../../.env.test test ./test/nfe-xml-delivery.contract.test.ts ./test/rate-limited-routes.contract.test.ts ./test/database-migration.contract.test.ts` → 334 pass / 0 fail.
+- `bun run db:test` → 298 pass / 0 fail (migration, recusas do rollback, rollback, reaplicação e cadeia).
+- Suíte de contrato completa → 16138 pass / 10 fail antes da política do staging-refresh; a política corrigiu 1 (8/8 no
+  arquivo). Os 9 restantes são de pedágio com `ERR_POSTGRES_CONNECTION_REFUSED` na 65432, banco que não roda neste
+  ambiente; nenhum toca código desta task.
+- `bun run lint` e `bun run typecheck` limpos.

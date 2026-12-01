@@ -18,15 +18,15 @@ import {
   DELIVERY_CLIENT_CONTACT_CHANNEL,
   DELIVERY_CLIENT_CONTACT_CHANNEL_DEFAULT,
   DELIVERY_CLIENT_CONTACT_CHANNELS,
+  DELIVERY_CLIENT_CONTACT_PURPOSES,
   DELIVERY_CLIENT_EMAIL_ADDRESS_MAX_LENGTH,
   DELIVERY_CLIENT_EMAIL_ADDRESS_PATTERN,
   DELIVERY_CLIENT_EMAIL_AUTHOR_KINDS,
   DELIVERY_CLIENT_EMAIL_LABEL_MAX_LENGTH,
-  DELIVERY_CLIENT_EMAIL_PURPOSES,
   DELIVERY_CLIENT_WHATSAPP_ADDRESS_PATTERN,
   type DeliveryClientContactChannel,
+  type DeliveryClientContactPurpose,
   type DeliveryClientEmailAuthorKind,
-  type DeliveryClientEmailPurpose,
 } from '../shared/delivery-client-email.constant.js'
 import { deliveryClients } from './delivery-client.schema.js'
 import { inList } from './schema-check.constant.js'
@@ -49,7 +49,8 @@ export const deliveryClientContacts = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     companyId: uuid('company_id').notNull(),
     taxId: text('tax_id').notNull(),
-    purpose: text().$type<DeliveryClientEmailPurpose>().notNull(),
+    /** Spec 349 D1: os quatro tipos da 279 mais `nfe_xml` (quem recebe o XML da nota). */
+    purpose: text().$type<DeliveryClientContactPurpose>().notNull(),
     address: text().notNull(),
     label: text().notNull().default(''),
     createdByKind: text('created_by_kind').$type<DeliveryClientEmailAuthorKind>().notNull(),
@@ -89,7 +90,7 @@ export const deliveryClientContacts = pgTable(
     ),
     check(
       'delivery_client_contacts_purpose_check',
-      sql`${table.purpose} in (${sql.raw(inList(DELIVERY_CLIENT_EMAIL_PURPOSES))})`,
+      sql`${table.purpose} in (${sql.raw(inList(DELIVERY_CLIENT_CONTACT_PURPOSES))})`,
     ),
     check(
       'delivery_client_contacts_channel_check',

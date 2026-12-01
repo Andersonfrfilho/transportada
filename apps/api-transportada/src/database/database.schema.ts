@@ -46,6 +46,7 @@ import {
   municipalHolidays,
 } from './delivery-client.schema.js'
 import { deliveryClientContacts } from './delivery-client-contact.schema.js'
+import { nfeXmlDeliveries, tripStopNfeXmlRecipients } from './nfe-xml-delivery.schema.js'
 import { storedObjects } from './storage.schema.js'
 import {
   cteBatches,
@@ -298,6 +299,7 @@ export * from './address-correction.schema.js'
 export * from './address-correction-suggestion.schema.js'
 export * from './delivery-client.schema.js'
 export * from './delivery-client-contact.schema.js'
+export * from './nfe-xml-delivery.schema.js'
 export * from './contractor-receiving-profile.schema.js'
 export * from './cargo-arrival.schema.js'
 export * from './cargo-arrival-document.schema.js'
@@ -420,6 +422,7 @@ export const databaseSchema = {
   nfeParticipants,
   nfeProducts,
   nfeVolumes,
+  nfeXmlDeliveries,
   nfseEmissionProfiles,
   nfseFiscalDocuments,
   nfseIssuanceAttempts,
@@ -523,6 +526,7 @@ export const databaseSchema = {
   tripOccurrenceItemSettlements,
   tripCrewEvents,
   tripStatusEvents,
+  tripStopNfeXmlRecipients,
   tripStops,
   trips,
   userCompanyMemberships,

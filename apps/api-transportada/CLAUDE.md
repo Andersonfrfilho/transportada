@@ -1453,3 +1453,14 @@ documento do parceiro em `docs/integracao/api-de-integracao.md`.
 por eixo ao cálculo de sempre. Recusas: `FREIGHT_QUOTE_ADDRESS_NOT_LOCATED` 422, `_ROUTE_UNAVAILABLE` 503, `_TOLL_UNKNOWN` 422 (catálogo
 vazio/velho ou praça sem tarifa). `distanceKm` e `tollAmount` no corpo são 400. Rotas: `/integration/freight-quotes` (parceiro) e
 `POST /freight-quotes/by-address` (`freight.simulate`). Detalhe: `specs/342-cotacao-por-endereco/`.
+
+## O XML da nota vai ao cliente (spec 349, T1)
+
+Envio do XML da NF-e ao cliente da entrega, pelo motorista (`POST /me/trips/current/documents/:documentId/nfe-xml-delivery`,
+`trip.report`) ou pelo escritório (`POST /trips/:id/documents/:documentId/nfe-xml-delivery`, `occurrences.resolve`); o
+automático sai no **despacho** e no vínculo tardio, nunca no rascunho. Registro em `nfe_xml_deliveries`, chave idempotente
+por nota e endereço **sem a parada** (`deriveNfeXmlDeliveryBaseKey`); nota cancelada ou denegada é 409. A lista de propósitos de
+contato (`DELIVERY_CLIENT_CONTACT_PURPOSES`, com `nfe_xml`) é separada da de tipos de ocorrência (`CLIENT_EMAIL_TYPES`):
+os leitores da 279 filtram `DELIVERY_CLIENT_EMAIL_PURPOSES` até o painel aceitar `nfe_xml` (T4). A thread de e-mail
+`nfe_xml_delivery` não tem contratante. Na T1 as rotas existem mas **não estão no `main.ts`** (T2). Detalhe em
+`specs/349-xml-ao-cliente/`.
