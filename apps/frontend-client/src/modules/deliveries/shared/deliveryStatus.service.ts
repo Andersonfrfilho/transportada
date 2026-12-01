@@ -41,3 +41,13 @@ export function isSchedulable(delivery: Delivery): boolean {
   const stage = toDeliveryView(delivery).stage
   return stage === 'received' || stage === 'separating'
 }
+
+/**
+ * Spec 348 D23: a seção do novo endereço aparece até a entrega; entregue ou devolvida, ela some.
+ * Se ela **oferece** o pedido quem diz é o servidor (`eligibility`), não esta função: "A caminho"
+ * ainda mostra a seção, bloqueada, para a contratante ler o motivo.
+ */
+export function showsAddressChange(delivery: Delivery): boolean {
+  const stage = toDeliveryView(delivery).stage
+  return stage !== 'delivered' && stage !== 'returned'
+}

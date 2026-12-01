@@ -108,6 +108,7 @@ insert into refresh_work.policy (table_key, mode, date_column) values
   ('company_social_links', 'keep', null),
   ('company_tax_settings', 'keep', null),
   ('company_toll_booth_charges', 'keep', null),
+  ('contractor_address_change_requests', 'empty', null),
   ('contractor_automations', 'keep', null),
   ('contractor_contacts', 'keep', null),
   ('contractor_inbound_email_outbox', 'empty', null),

@@ -5,7 +5,8 @@ import { DeliveryMap } from '@/components/DeliveryMap.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
 import { useDeliveryEvents, useDeliveryLocation, useSupport } from './queries/portal.query'
 import { buildSupportWhatsappLink } from './shared/supportWhatsapp.service'
-import { isSchedulable, isTrackable } from './shared/deliveryStatus.service'
+import { isSchedulable, isTrackable, showsAddressChange } from './shared/deliveryStatus.service'
+import { AddressChangeSection } from './AddressChangeSection.component'
 import { ScheduleForm } from './ScheduleForm.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type { Delivery } from '@/modules/shared/portal.types'
@@ -53,6 +54,9 @@ export function DeliveryDetail({ client, delivery }: DeliveryDetailProps) {
         </Button>
       )}
       {isSchedulable(delivery) && <ScheduleForm accessKey={delivery.accessKey} client={client} />}
+      {showsAddressChange(delivery) && (
+        <AddressChangeSection accessKey={delivery.accessKey} client={client} />
+      )}
     </div>
   )
 }

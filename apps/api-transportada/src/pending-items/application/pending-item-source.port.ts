@@ -10,6 +10,7 @@ import type { CompanyPermission } from '../../identity/domain/authorization.poli
 export type PendingItemKind =
   | 'addressSuggestedByDriver'
   | 'canhotoOtherDocument'
+  | 'contractorAddressChangeRequested'
   | 'vehicleBodyTypeMissing'
 
 export type PendingItem = {
@@ -18,7 +19,7 @@ export type PendingItem = {
   /** Spec 294 T3.2: o que a tela precisa para decidir sem outra leitura (ponto sugerido e distância). */
   readonly details?: Readonly<Record<string, null | number | string>>
   readonly entityId: string
-  readonly entityType: 'addressSuggestion' | 'canhotoProof' | 'vehicle'
+  readonly entityType: 'addressChangeRequest' | 'addressSuggestion' | 'canhotoProof' | 'vehicle'
   readonly kind: PendingItemKind
   /** Placa (veículo) ou o endereço da parada (sugestão): não carrega dado de motorista. */
   readonly label: string
