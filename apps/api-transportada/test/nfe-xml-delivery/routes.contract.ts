@@ -10,6 +10,8 @@ import { describe, expect, test } from 'bun:test'
 import { createRequestHandler } from '../../src/http/request-handler.service.js'
 import type { CompanyContext } from '../../src/identity/domain/tenant-context.js'
 import type {
+  NfeXmlDeliveryState,
+  ReadNfeXmlDeliveryStateInput,
   SendNfeXmlToClientInput,
   SendNfeXmlToClientResult,
 } from '../../src/nfe-xml-delivery/application/nfe-xml-delivery.port.js'
@@ -64,13 +66,37 @@ function result(outcome: 'already_sent' | 'queued'): SendNfeXmlToClientResult {
   }
 }
 
+const STATE: NfeXmlDeliveryState = {
+  clientHasRegistered: true,
+  dailyRemaining: 3,
+  deliveries: [],
+  documentId: DOCUMENT_ID,
+  recipients: [
+    {
+      addressMasked: 'c•••@cliente.com.br',
+      contactId: CONTACT_ID,
+      label: null,
+      nfeRecipient: false,
+      preselected: true,
+      source: 'client',
+      stopRecipientId: null,
+    },
+  ],
+  required: true,
+}
+
 function buildHarness(input: {
   readonly driverId?: null | string
   readonly permissions: CompanyContext['permissions']
   readonly send?: (request: SendNfeXmlToClientInput) => Promise<SendNfeXmlToClientResult>
 }) {
   const calls: SendNfeXmlToClientInput[] = []
+  const reads: ReadNfeXmlDeliveryStateInput[] = []
   const routes = createNfeXmlDeliveryRoutes({
+    readNfeXmlDeliveryState: async (request) => {
+      reads.push(request)
+      return STATE
+    },
     resolveDriverId: async () => (input.driverId === undefined ? DRIVER_ID : input.driverId),
     sendNfeXmlToClient: async (request) => {
       calls.push(request)
@@ -86,6 +112,8 @@ function buildHarness(input: {
   })
   return {
     calls,
+    get: (path: string) => handleRequest(jsonRequest({ method: 'GET', path }), { timeout() {} }),
+    reads,
     post: (path: string, body: unknown) =>
       handleRequest(jsonRequest({ body, method: 'POST', path }), { timeout() {} }),
   }
@@ -288,5 +316,82 @@ describe('corpo estrito, igual nas duas portas', () => {
 
     expect(response.status).toBe(201)
     expect(harness.calls[0]?.recipients).toHaveLength(5)
+  })
+})
+
+describe('T2: os destinatários da parada e da nota voltam pela referência da leitura', () => {
+  test('stopRecipientId e nfeRecipient chegam ao caso de uso como tipos próprios', async () => {
+    const harness = buildHarness({ permissions: DRIVER_PERMISSIONS })
+    const stopRecipientId = '00000000-0000-4000-8000-000000003497'
+
+    const response = await harness.post(DRIVER_PATH, {
+      ...VALID_BODY,
+      recipients: [{ stopRecipientId }, { nfeRecipient: true }],
+    })
+
+    expect(response.status).toBe(201)
+    expect(harness.calls[0]?.recipients).toEqual([
+      { kind: 'stop_recipient', stopRecipientId },
+      { kind: 'nfe_recipient' },
+    ])
+  })
+
+  test.each([
+    ['nfeRecipient falso', [{ nfeRecipient: false }]],
+    ['stopRecipientId que não é uuid', [{ stopRecipientId: 'x' }]],
+    ['nfeRecipient repetido', [{ nfeRecipient: true }, { nfeRecipient: true }]],
+  ])('%s é 400', async (_name, recipients) => {
+    const harness = buildHarness({ permissions: DRIVER_PERMISSIONS })
+    const response = await harness.post(DRIVER_PATH, { ...VALID_BODY, recipients })
+    expect(response.status).toBe(400)
+    expect(harness.calls).toEqual([])
+  })
+})
+
+describe('T2: GET do estado do envio', () => {
+  test('motorista lê com trip.read, pela viagem atual, sem cache', async () => {
+    const harness = buildHarness({ permissions: new Set(['trip.read']) })
+
+    const response = await harness.get(DRIVER_PATH)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toEqual({ data: STATE })
+    expect(harness.reads).toEqual([
+      {
+        companyId: COMPANY_CONTEXT.companyId,
+        driverId: DRIVER_ID,
+        target: { documentId: DOCUMENT_ID, scope: 'driver_current_trip' },
+      },
+    ])
+  })
+
+  test('motorista sem ficha é 409 DRIVER_NOT_REGISTERED', async () => {
+    const harness = buildHarness({ driverId: null, permissions: new Set(['trip.read']) })
+    const response = await harness.get(DRIVER_PATH)
+    expect(response.status).toBe(409)
+    expect(harness.reads).toEqual([])
+  })
+
+  test('painel lê com fleet.read a viagem do caminho', async () => {
+    const harness = buildHarness({ permissions: new Set(['fleet.read']) })
+
+    const response = await harness.get(OFFICE_PATH)
+
+    expect(response.status).toBe(200)
+    expect(harness.reads).toEqual([
+      {
+        companyId: COMPANY_CONTEXT.companyId,
+        driverId: null,
+        target: { documentId: DOCUMENT_ID, scope: 'trip', tripId: TRIP_ID },
+      },
+    ])
+  })
+
+  test('sem a permissão de leitura é 403', async () => {
+    const driver = buildHarness({ permissions: new Set(['fleet.read']) })
+    expect((await driver.get(DRIVER_PATH)).status).toBe(403)
+    const office = buildHarness({ permissions: new Set(['trip.read']) })
+    expect((await office.get(OFFICE_PATH)).status).toBe(403)
   })
 })

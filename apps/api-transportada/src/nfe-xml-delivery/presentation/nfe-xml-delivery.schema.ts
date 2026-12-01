@@ -6,7 +6,12 @@
  * ```json
  * {
  *   "idempotencyKey": "<16 a 200 caracteres [A-Za-z0-9._:-]>",
- *   "recipients": [{ "contactId": "<uuid>" }, { "address": "compras@cliente.com.br", "saveToClient": true }],
+ *   "recipients": [
+ *     { "contactId": "<uuid>" },
+ *     { "stopRecipientId": "<uuid>" },
+ *     { "nfeRecipient": true },
+ *     { "address": "compras@cliente.com.br", "saveToClient": true }
+ *   ],
  *   "resend": false
  * }
  * ```
@@ -33,6 +38,9 @@ import { normalizeNfeXmlAddressKey } from '../domain/nfe-xml-delivery.policy.js'
 const ADDRESS_PATTERN = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/u
 
 const contactRecipientSchema = z.object({ contactId: z.string().uuid() }).strict()
+/** T2: o e-mail do override da parada e o da própria nota voltam pela referência que a leitura do estado deu. */
+const stopRecipientSchema = z.object({ stopRecipientId: z.string().uuid() }).strict()
+const nfeRecipientSchema = z.object({ nfeRecipient: z.literal(true) }).strict()
 const addressRecipientSchema = z
   .object({
     address: z.string().trim().max(DELIVERY_CLIENT_EMAIL_ADDRESS_MAX_LENGTH).regex(ADDRESS_PATTERN),
@@ -44,7 +52,14 @@ const BODY_SCHEMA = z
   .object({
     idempotencyKey: z.string().max(NFE_XML_DELIVERY_KEY_MAX_LENGTH),
     recipients: z
-      .array(z.union([contactRecipientSchema, addressRecipientSchema]))
+      .array(
+        z.union([
+          contactRecipientSchema,
+          stopRecipientSchema,
+          nfeRecipientSchema,
+          addressRecipientSchema,
+        ]),
+      )
       .min(1)
       .max(NFE_XML_DELIVERY_MAX_RECIPIENTS),
     resend: z.boolean().optional(),
@@ -59,9 +74,17 @@ export type NfeXmlDeliveryRequestBody = Readonly<{
 }>
 
 function toRecipient(
-  recipient: z.infer<typeof contactRecipientSchema> | z.infer<typeof addressRecipientSchema>,
+  recipient:
+    | z.infer<typeof addressRecipientSchema>
+    | z.infer<typeof contactRecipientSchema>
+    | z.infer<typeof nfeRecipientSchema>
+    | z.infer<typeof stopRecipientSchema>,
 ): NfeXmlRecipientRequest {
   if ('contactId' in recipient) return { contactId: recipient.contactId, kind: 'contact' }
+  if ('stopRecipientId' in recipient) {
+    return { kind: 'stop_recipient', stopRecipientId: recipient.stopRecipientId }
+  }
+  if ('nfeRecipient' in recipient) return { kind: 'nfe_recipient' }
   return {
     address: recipient.address,
     kind: 'address',
@@ -76,7 +99,11 @@ function assertNoRepeatedRecipient(recipients: readonly NfeXmlRecipientRequest[]
     const key =
       recipient.kind === 'contact'
         ? `contact:${recipient.contactId}`
-        : `address:${normalizeNfeXmlAddressKey(recipient.address)}`
+        : recipient.kind === 'stop_recipient'
+          ? `stop:${recipient.stopRecipientId}`
+          : recipient.kind === 'nfe_recipient'
+            ? 'nfe'
+            : `address:${normalizeNfeXmlAddressKey(recipient.address)}`
     if (seen.has(key)) {
       throw invalidRequest([{ field: `recipients.${index}`, message: 'Repeated recipient' }])
     }
