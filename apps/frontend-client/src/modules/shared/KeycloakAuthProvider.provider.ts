@@ -9,6 +9,9 @@
  */
 import Keycloak from 'keycloak-js'
 
+import { readBrowserColorTheme } from './browserColorTheme.service'
+import type { ColorTheme } from './colorTheme.constant'
+import { appendColorThemeToLoginUrl } from './colorTheme.service'
 import { getClientEnvironment, isIdentifierFirstLoginEnabled } from './environment.config'
 
 const TOKEN_MINIMUM_VALIDITY_SECONDS = 30
@@ -269,13 +272,29 @@ export function createKeycloakAuthProvider(
   }
 }
 
+/**
+ * Cópia do `shareColorThemeWithLoginScreen` do painel: a tela de login é do Keycloak (outra origem)
+ * e não alcança o `localStorage`, então a escolha de tema viaja na URL de entrada. Spec 348 T2c.
+ */
+export function shareColorThemeWithLoginScreen(input: {
+  readonly keycloak: Pick<Keycloak, 'createLoginUrl'>
+  readonly readTheme: () => ColorTheme
+}): void {
+  const createLoginUrl = input.keycloak.createLoginUrl.bind(input.keycloak)
+
+  input.keycloak.createLoginUrl = async (options) =>
+    appendColorThemeToLoginUrl({
+      url: await createLoginUrl(options),
+      theme: input.readTheme(),
+    })
+}
+
 export function getKeycloakAuthProvider(): KeycloakAuthProvider {
   if (authProvider === undefined) {
     const environment = getClientEnvironment()
-    authProvider = createKeycloakAuthProvider(
-      new Keycloak(environment.keycloak),
-      getAuthenticationCallbackUrl(),
-    )
+    const keycloak = new Keycloak(environment.keycloak)
+    shareColorThemeWithLoginScreen({ keycloak, readTheme: readBrowserColorTheme })
+    authProvider = createKeycloakAuthProvider(keycloak, getAuthenticationCallbackUrl())
   }
 
   return authProvider

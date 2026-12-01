@@ -1,10 +1,16 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useMemo, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
+import { CountBadge } from '@/components/ui/count-badge'
+import { FilterPills } from '@/components/ui/filter-pills'
+import type { FilterPill } from '@/components/ui/filter-pills'
+import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { DeliverySummary } from './DeliverySummary.component'
 import { DeliveryTable } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
-import { CloseIcon, ColumnsIcon, DownloadIcon, FilterIcon } from './Icons.component'
 import { useDeliveries } from './queries/portal.query'
 import {
   PAGE_SIZE,
@@ -106,14 +112,58 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
       <section className="page">
         <h1 className="page__title">Minhas entregas</h1>
         <p className="page__subtitle">Não foi possível carregar suas entregas agora.</p>
-        <button onClick={() => void deliveries.refetch()} type="button">
+        <Button onClick={() => void deliveries.refetch()} type="button">
           Tentar de novo
-        </button>
+        </Button>
       </section>
     )
   }
 
   const all = deliveries.data ?? []
+  const pills: readonly FilterPill[] = [
+    ...(status === 'all'
+      ? []
+      : [
+          {
+            id: 'status',
+            label: 'Situação',
+            onRemove: () => {
+              setStatus('all')
+              setVisible(PAGE_SIZE)
+            },
+            removeLabel: 'Remover filtro de situação',
+            value: STATUS_LABELS[status],
+          },
+        ]),
+    ...(period === 'all'
+      ? []
+      : [
+          {
+            id: 'period',
+            label: 'Período',
+            onRemove: () => {
+              setPeriod('all')
+              setVisible(PAGE_SIZE)
+            },
+            removeLabel: 'Remover filtro de período',
+            value: PERIOD_LABELS[period],
+          },
+        ]),
+    ...(search === ''
+      ? []
+      : [
+          {
+            id: 'search',
+            label: 'Busca',
+            onRemove: () => {
+              setSearch('')
+              setVisible(PAGE_SIZE)
+            },
+            removeLabel: 'Remover busca',
+            value: search,
+          },
+        ]),
+  ]
   const activeFilters = Number(status !== 'all') + Number(period !== 'all') + Number(search !== '')
 
   function clearFilters() {
@@ -167,65 +217,60 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
             <div className="panel__row toolbar">
               <h2 className="panel__title">Notas</h2>
               <div className="toolbar__actions">
-                <button
+                <Button
                   aria-controls="filters-bar"
                   aria-expanded={filtersOpen}
                   aria-label="Filtros"
-                  className={`button-icon${activeFilters > 0 ? '' : ' secondary'}`}
                   onClick={() => setFiltersOpen((current) => !current)}
                   type="button"
+                  variant="secondary"
                 >
-                  <FilterIcon />
-                  {activeFilters > 0 && <span>{activeFilters}</span>}
-                </button>
-                <div className="menu">
-                  <button
-                    aria-controls="columns-menu"
-                    aria-expanded={columnsOpen}
-                    aria-label="Colunas"
-                    className="secondary button-icon"
-                    onClick={() => setColumnsOpen((current) => !current)}
-                    type="button"
-                  >
-                    <ColumnsIcon />
-                  </button>
-                  {columnsOpen && (
-                    <fieldset
-                      className="menu__panel"
-                      id="columns-menu"
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') setColumnsOpen(false)
-                      }}
-                    >
-                      <legend className="visually-hidden">Colunas visíveis</legend>
-                      {(Object.keys(COLUMN_LABELS) as DeliveryColumn[]).map((column) => (
-                        <label className="check" key={column}>
-                          <input
-                            checked={!hidden.has(column)}
-                            onChange={() => toggleColumn(column)}
-                            type="checkbox"
-                          />
-                          {COLUMN_LABELS[column]}
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                </div>
-                <button
+                  <Icon name="filter" size="sm" />
+                  <CountBadge count={activeFilters} />
+                </Button>
+                <Button
+                  aria-controls="columns-bar"
+                  aria-expanded={columnsOpen}
+                  aria-label="Colunas"
+                  onClick={() => setColumnsOpen((current) => !current)}
+                  type="button"
+                  variant="secondary"
+                >
+                  <Icon name="columns" size="sm" />
+                </Button>
+                <Button
                   aria-label="Baixar planilha"
-                  className="secondary button-icon"
                   onClick={download}
                   type="button"
+                  variant="secondary"
                 >
-                  <DownloadIcon />
-                </button>
+                  <Icon name="download" size="sm" />
+                </Button>
               </div>
             </div>
+            {columnsOpen && (
+              <div className="toolbar__actions" id="columns-bar">
+                {(Object.keys(COLUMN_LABELS) as DeliveryColumn[]).map((column) => (
+                  <Button
+                    aria-pressed={!hidden.has(column)}
+                    key={column}
+                    onClick={() => toggleColumn(column)}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {COLUMN_LABELS[column]}
+                  </Button>
+                ))}
+              </div>
+            )}
             {filtersOpen && (
               <div className="filters" id="filters-bar">
-                <label className="field">
-                  <span className="panel__label">Buscar nota ou destino</span>
-                  <input
+                <div className="field">
+                  <label className="field__label" htmlFor="delivery-search">
+                    Buscar nota ou destino
+                  </label>
+                  <Input
+                    id="delivery-search"
                     onChange={(event) => {
                       setSearch(event.target.value)
                       setVisible(PAGE_SIZE)
@@ -234,87 +279,40 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
                     type="search"
                     value={search}
                   />
-                </label>
-                <label className="field">
-                  <span className="panel__label">Situação</span>
-                  <select
-                    onChange={(event) => {
-                      setStatus(event.target.value as DeliveryStatusFilter)
+                </div>
+                <div className="field">
+                  <span className="field__label">Situação</span>
+                  <Select
+                    ariaLabel="Situação"
+                    onChange={(value) => {
+                      setStatus(value as DeliveryStatusFilter)
                       setVisible(PAGE_SIZE)
                     }}
+                    options={(Object.keys(STATUS_LABELS) as DeliveryStatusFilter[]).map((key) => ({
+                      label: STATUS_LABELS[key],
+                      value: key,
+                    }))}
                     value={status}
-                  >
-                    {(Object.keys(STATUS_LABELS) as DeliveryStatusFilter[]).map((key) => (
-                      <option key={key} value={key}>
-                        {STATUS_LABELS[key]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  <span className="panel__label">Período</span>
-                  <select
-                    onChange={(event) => {
-                      setPeriod(event.target.value as DeliveryPeriodFilter)
+                  />
+                </div>
+                <div className="field">
+                  <span className="field__label">Período</span>
+                  <Select
+                    ariaLabel="Período"
+                    onChange={(value) => {
+                      setPeriod(value as DeliveryPeriodFilter)
                       setVisible(PAGE_SIZE)
                     }}
+                    options={(Object.keys(PERIOD_LABELS) as DeliveryPeriodFilter[]).map((key) => ({
+                      label: PERIOD_LABELS[key],
+                      value: key,
+                    }))}
                     value={period}
-                  >
-                    {(Object.keys(PERIOD_LABELS) as DeliveryPeriodFilter[]).map((key) => (
-                      <option key={key} value={key}>
-                        {PERIOD_LABELS[key]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  />
+                </div>
               </div>
             )}
-            {activeFilters > 0 && (
-              <div className="chips">
-                {status !== 'all' && (
-                  <button
-                    className="chip"
-                    onClick={() => {
-                      setStatus('all')
-                      setVisible(PAGE_SIZE)
-                    }}
-                    type="button"
-                  >
-                    <span className="chip__key">Situação</span> {STATUS_LABELS[status]}
-                    <CloseIcon />
-                  </button>
-                )}
-                {period !== 'all' && (
-                  <button
-                    className="chip"
-                    onClick={() => {
-                      setPeriod('all')
-                      setVisible(PAGE_SIZE)
-                    }}
-                    type="button"
-                  >
-                    <span className="chip__key">Período</span> {PERIOD_LABELS[period]}
-                    <CloseIcon />
-                  </button>
-                )}
-                {search !== '' && (
-                  <button
-                    className="chip"
-                    onClick={() => {
-                      setSearch('')
-                      setVisible(PAGE_SIZE)
-                    }}
-                    type="button"
-                  >
-                    <span className="chip__key">Busca</span> {search}
-                    <CloseIcon />
-                  </button>
-                )}
-                <button className="chip chip--clear" onClick={clearFilters} type="button">
-                  Limpar filtros
-                </button>
-              </div>
-            )}
+            <FilterPills clearAllLabel="Limpar filtros" onClearAll={clearFilters} pills={pills} />
             <p aria-live="polite" className="panel__label">
               {rows.length} {rows.length === 1 ? 'nota' : 'notas'}
               {status === 'all' ? '' : ` — ${STATUS_LABELS[status].toLowerCase()}`}
@@ -334,13 +332,13 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
               />
             )}
             {rows.length > visible && (
-              <button
-                className="secondary"
+              <Button
                 onClick={() => setVisible((current) => current + PAGE_SIZE)}
                 type="button"
+                variant="secondary"
               >
                 Mostrar mais ({rows.length - visible})
-              </button>
+              </Button>
             )}
           </div>
         </>

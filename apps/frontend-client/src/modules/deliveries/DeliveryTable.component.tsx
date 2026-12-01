@@ -2,9 +2,11 @@
 import { Fragment } from 'react'
 import type { CSSProperties } from 'react'
 
-import { PinIcon } from './Icons.component'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { ProgressBar } from '@/components/ui/progress'
 import { DeliveryDetail } from './DeliveryDetail.component'
-import { DeliveryProgressBar } from './DeliveryProgressBar.component'
 import { deliveryProgress, destinationLabel, isLate } from './shared/deliveryList.service'
 import { toDeliveryView } from './shared/deliveryStatus.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -28,14 +30,34 @@ function formatEta(value: string | null): string {
   return `${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
 }
 
+const BADGE_VARIANT = {
+  alert: 'warning',
+  done: 'success',
+  pending: 'secondary',
+  transit: 'info',
+} as const
+
 function StatusBadge({ delivery, now }: Readonly<{ delivery: Delivery; now: Date }>) {
   const view = toDeliveryView(delivery)
   const late = isLate(delivery, now)
 
   return (
-    <span className={`badge badge--${late ? 'alert' : view.badge}`}>
+    <Badge variant={BADGE_VARIANT[late ? 'alert' : view.badge]}>
       {late ? 'Atrasada' : view.label}
-    </span>
+    </Badge>
+  )
+}
+
+function Progress({ delivery }: Readonly<{ delivery: Delivery }>) {
+  const percent = deliveryProgress(delivery)
+
+  return (
+    <ProgressBar
+      completed={percent}
+      label={`Andamento da nota ${delivery.number}`}
+      total={100}
+      valueText={`${percent}%`}
+    />
   )
 }
 
@@ -55,8 +77,8 @@ export function DeliveryTable({
     (hidden.has('eta') ? 0 : 1)
 
   return (
-    <div className="table-wrap">
-      <table className="data-table">
+    <div className="ui-table-scroll">
+      <table className="ui-table data-table">
         <thead>
           <tr>
             <th scope="col">Nota</th>
@@ -81,7 +103,6 @@ export function DeliveryTable({
         </thead>
         <tbody>
           {deliveries.map((delivery, index) => {
-            const percent = deliveryProgress(delivery)
             const isOpen = openKey === delivery.accessKey
             const place = destinationLabel(delivery)
 
@@ -99,10 +120,7 @@ export function DeliveryTable({
                     <span className="cell-sub">{delivery.recipientName ?? ''}</span>
                     <span className="cell-mobile">
                       <StatusBadge delivery={delivery} now={now} />
-                      <DeliveryProgressBar
-                        label={`Andamento da nota ${delivery.number}`}
-                        percent={percent}
-                      />
+                      <Progress delivery={delivery} />
                     </span>
                   </td>
                   {!hidden.has('status') && (
@@ -112,26 +130,23 @@ export function DeliveryTable({
                   )}
                   {!hidden.has('progress') && (
                     <td className="col-wide">
-                      <DeliveryProgressBar
-                        label={`Andamento da nota ${delivery.number}`}
-                        percent={percent}
-                      />
+                      <Progress delivery={delivery} />
                     </td>
                   )}
                   {!hidden.has('eta') && (
                     <td className="col-wide">{formatEta(delivery.estimatedArrivalAt)}</td>
                   )}
                   <td>
-                    <button
+                    <Button
                       aria-expanded={isOpen}
                       aria-label={`${isOpen ? 'Fechar' : 'Ver'} a nota ${delivery.number}`}
-                      className="secondary button-icon"
                       onClick={() => onToggle(delivery.accessKey)}
                       type="button"
+                      variant="secondary"
                     >
-                      <PinIcon />
+                      <Icon name="map-pin" size="sm" />
                       <span className="col-wide-inline">{isOpen ? 'Fechar' : 'Ver'}</span>
-                    </button>
+                    </Button>
                   </td>
                 </tr>
                 {isOpen && (
