@@ -18,6 +18,9 @@ import {
 import { CONTRACTOR_REPLY_EMAIL_TARGETS } from '../../shared/occurrence-contractor-reply.constant.js'
 import type { NfeStorageGateway } from '../../storage/infrastructure/nfe-storage-gateway.js'
 
+/** Spec 349 T2: o XML da NF-e sai como veio da SEFAZ, sem reescrever (D3). */
+const NFE_XML_ATTACHMENT_CONTENT_TYPE = 'application/xml'
+
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
 export function createContractorMailOutboundAttachments(dependencies: {
@@ -26,6 +29,33 @@ export function createContractorMailOutboundAttachments(dependencies: {
 }): ContractorMailOutboundAttachmentsPort {
   return {
     async list({ companyId, messageId }) {
+      /**
+       * Spec 349 T2: o XML da NF-e ao cliente aponta o anexo pelo registro do envio (`nfe_xml_deliveries`), nunca por
+       * mensagem de conversa. O hash conferido é o que o pedido copiou da nota; o nome é `NFe<chave>.xml` (D3).
+       */
+      const nfeXml = (await dependencies.database.execute(
+        sql`select stored.bucket as bucket, stored.deleted_at as deleted_at, stored.status as status,
+                   stored.object_key as key, stored.size_bytes as size_bytes,
+                   document.access_key as access_key, delivery.xml_sha256 as sha256
+            from nfe_xml_deliveries delivery
+            join nfe_documents document
+              on document.company_id = delivery.company_id and document.id = delivery.nfe_document_id
+            join stored_objects stored
+              on stored.company_id = document.company_id and stored.id = document.xml_object_id
+            where delivery.company_id = ${companyId}::uuid
+              and delivery.mail_message_id = ${messageId}::uuid`,
+      )) as readonly Record<string, unknown>[]
+      if (nfeXml.length > 0) {
+        return nfeXml.map((row) => ({
+          available: row.status !== 'deleted' && row.deleted_at === null,
+          bucket: String(row.bucket),
+          contentType: NFE_XML_ATTACHMENT_CONTENT_TYPE,
+          fileName: `NFe${String(row.access_key)}.xml`,
+          key: String(row.key),
+          sha256: String(row.sha256),
+          sizeBytes: Number(row.size_bytes),
+        }))
+      }
       /** Spec 248 T4.7: o boleto levado a um terceiro aponta o anexo pela entrega, não por mensagem de conversa. */
       const forwarded = (await dependencies.database.execute(
         sql`select stored.bucket as bucket, stored.deleted_at as deleted_at, stored.status as status,

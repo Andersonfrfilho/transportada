@@ -127,3 +127,53 @@ Testes (de `apps/api-transportada`, Postgres 16 local na 55432):
 - Publicador (`occurrence-mail-templates-publish.service.ts` e script) lê o modelo; Dockerfile copia a régua e a pasta.
 - Teste: `test/nfe-xml-delivery/mail-template.contract.ts` (arquivo, régua, publicador `create`, escape, assunto, dinheiro). Rodados: `nfe-xml-delivery`, `expenses`, `deploy`, publicador de modelos, lint e typecheck, verdes.
 - Staging: `staging-349-publica-modelo-nfe-xml-cliente.sh` (simulação; `--confirm` grava v1). Ainda **não rodado**.
+
+## T2 — envio, rotas e anexo no worker (01/12/2026)
+
+**Feito (API):**
+
+- `SendNfeXmlToClient` (`application/send-nfe-xml-to-client.use-case.ts`) sobre a porta de transação
+  `nfe-xml-delivery-transaction.port.ts` e o repositório `drizzle-nfe-xml-delivery.repository.ts`. Uma transação por
+  toque: conversa (`contractor_mail_threads`, `subject_type = 'nfe_xml_delivery'`, sem contratante, uma por
+  destinatário, `subject_id` = id do registro), mensagem, outbox e `nfe_xml_deliveries`, mais o contato guardado.
+- Destinatários: os de D5 quando o pedido vem vazio (só a automação), ou os pedidos — contato do cadastro, linha da
+  parada (`{ stopRecipientId }`), e-mail da nota (`{ nfeRecipient: true }`) ou digitado (com `saveToClient`, que grava
+  `nfe_xml` com auditoria `delivery-client-email.created`, endereço mascarado). Repetido no mesmo pedido sai uma vez.
+- Idempotência em dois níveis: o toque (`idempotency_records`, operação `nfe-xml-delivery.send`, impressão digital;
+  mesma chave com outro pedido é `409 NFE_XML_IDEMPOTENCY_KEY_REUSED`) e o endereço (política da T1: "já enviado",
+  `:retry:N` depois de falha, `:resend:N` com "enviar de novo").
+- "Não enviado" com motivo em vez de erro: `mail_not_ready` (Resend não verificado ou modelo `nfe.xml-cliente`
+  inutilizável), `xml_unavailable`, `attachment_too_large`, `no_recipient` (automação), `document_not_authorized`
+  (automação). Pedido manual de nota cancelada/denegada é `409`.
+- Limite D7: 3 pedidos que enfileiram algo por nota por dia de Brasília (`429`); "já enviado" nunca conta.
+- E-mail renderizado pelo modelo da T3 (`nfe-xml-mail-template.policy.ts`); `nfe-xml-mail.policy.ts` só decide o que
+  bloqueia o envio (assunto, área de mensagem, HTML inseguro), o valor a 2 casas meio para cima em `bigint`, a data de
+  São Paulo e o primeiro nome do motorista.
+- `GET` no mesmo caminho do `POST` (motorista `trip.read`, escritório `fleet.read`): opções de destinatário
+  mascaradas por grupo de D5 com o pré-marcado, histórico (20) e `dailyRemaining` — o formato combinado com a T5.
+
+**Feito (worker):** o XML da nota é a terceira fonte de anexo do e-mail (`nfe_xml_deliveries.mail_message_id` →
+`nfe_documents.xml_object_id`), nome `NFe<chave>.xml`, `application/xml`, conferido pelo `xml_sha256` do pedido;
+sem cadeia de resposta e com `Reply-To` do e-mail do escritório (mesma regra do encaminhamento da 248). O envio fecha o
+registro em `sent` (`sent_at`) ou `failed` com o motivo traduzido (`attachment_unavailable` → `xml_unavailable`,
+destinatário fora da lista do ambiente → `recipient_not_allowed`, resto → `send_failed`).
+
+**Testes:**
+
+- API contratos: `test/nfe-xml-delivery/send-use-case.contract.ts` (18 casos: fila, CA06, retry/resend, D7, quatro
+  motivos de "não enviado", CA07 motorista e escritório, D5, guardar, D12) e `mail-policy.contract.ts`; suíte
+  completa da API 16183 pass / 0 fail.
+- API integração: `test/integration/nfe-xml-delivery-send.integration.ts` (Postgres descartável: enfileira, replay,
+  "já enviado", contato guardado com auditoria sem endereço, estado mascarado, outra empresa 404).
+- Worker contratos: `test/contractor-mail/nfe-xml-failure-reason.contract.ts`; integração
+  `test/integration/nfe-xml-delivery-outbound.integration.ts` (anexo, `Reply-To`, `sent`, `xml_unavailable`, outra
+  empresa). Os 5 `fail` da suíte do worker (leitor de código de barras do canhoto) são do ambiente local e falham
+  igual sem esta mudança.
+
+**Fica para depois:**
+
+- A frase na linha do tempo (`document.nfe_xml_sent`): o vocabulário da API tem contrato de paridade com a lista do
+  painel, então o kind entra num PR próprio com a frase do painel (regra do revisor). T2 fica aberta por isso.
+- `bounced` (e-mail que volta depois de aceito) ainda não fecha o registro: o webhook do Resend não toca
+  `nfe_xml_deliveries`.
+- Fila que morre por erro passageiro esgotado deixa o registro em `queued` (mesmo limite das entregas da 248).

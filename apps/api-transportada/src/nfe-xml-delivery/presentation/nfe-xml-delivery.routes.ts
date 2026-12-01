@@ -13,7 +13,8 @@
  * `:documentId` é `trip_documents.id`. Resposta `{ data: { documentId, requestId, results[] } }`, `201` quando algum
  * destinatário entrou na fila agora e `200` quando todos já tinham recebido (CA06); sempre `no-store`.
  *
- * ⚠️ As rotas entram no `main.ts` junto com o caso de uso, na T2. Até lá só o contrato existe.
+ * T2 (RF3/RF7): a leitura do estado no mesmo caminho, `GET` — motorista com `trip.read` (a viagem atual, como o envio),
+ * painel com `fleet.read`. Resposta `{ data: NfeXmlDeliveryState }`, `no-store`; endereço só mascarado.
  */
 import { parseUuidPathIdentifier } from '../../http/request-parsing.service.js'
 import { defineRoute } from '../../http/router.service.js'
@@ -24,6 +25,8 @@ import {
 } from '../../shared/api.constant.js'
 import { DriverNotRegisteredError } from '../../trips/domain/trip.error.js'
 import type {
+  NfeXmlDeliveryState,
+  ReadNfeXmlDeliveryState,
   SendNfeXmlToClient,
   SendNfeXmlToClientResult,
 } from '../application/nfe-xml-delivery.port.js'
@@ -37,6 +40,8 @@ export const OFFICE_NFE_XML_DELIVERY_PATH = `${API_TRIPS_PATH}/:id/documents/:do
 
 const DRIVER_POLICY = { permission: 'trip.report', scope: 'company' } as const
 const OFFICE_POLICY = { permission: 'occurrences.resolve', scope: 'company' } as const
+const DRIVER_READ_POLICY = { permission: 'trip.read', scope: 'company' } as const
+const OFFICE_READ_POLICY = { permission: 'fleet.read', scope: 'company' } as const
 
 /**
  * Cada pedido pode pôr até 5 e-mails na fila: balde próprio no Postgres, um para as duas portas (o mesmo pedido pode
@@ -53,6 +58,13 @@ type DriverInput = NfeXmlDeliveryRequestBody &
   Readonly<{ correlationId: string; documentId: string }>
 type OfficeInput = DriverInput & Readonly<{ tripId: string }>
 
+function stateResponse(state: NfeXmlDeliveryState): Response {
+  return new Response(JSON.stringify({ data: state }), {
+    headers: { 'cache-control': 'no-store', 'content-type': JSON_CONTENT_TYPE },
+    status: 200,
+  })
+}
+
 function jsonResponse(result: SendNfeXmlToClientResult): Response {
   const queued = result.results.some((recipient) => recipient.outcome === 'queued')
   return new Response(JSON.stringify({ data: result }), {
@@ -66,9 +78,47 @@ export function createNfeXmlDeliveryRoutes(dependencies: {
     readonly companyId: string
     readonly membershipId: string
   }) => Promise<null | string>
+  readonly readNfeXmlDeliveryState: ReadNfeXmlDeliveryState
   readonly sendNfeXmlToClient: SendNfeXmlToClient
 }): readonly ReturnType<typeof defineRoute>[] {
   return [
+    defineRoute<Readonly<{ documentId: string }>>({
+      async handle({ context, input }): Promise<Response> {
+        const driverId = await dependencies.resolveDriverId(context.scope)
+        if (driverId === null) throw new DriverNotRegisteredError()
+        return stateResponse(
+          await dependencies.readNfeXmlDeliveryState({
+            companyId: context.scope.companyId,
+            driverId,
+            target: { documentId: input.documentId, scope: 'driver_current_trip' },
+          }),
+        )
+      },
+      method: 'GET',
+      parse: ({ pathParameters }) =>
+        Promise.resolve({ documentId: parseUuidPathIdentifier(pathParameters.documentId ?? '') }),
+      pathname: DRIVER_NFE_XML_DELIVERY_PATH,
+      policy: DRIVER_READ_POLICY,
+    }),
+    defineRoute<Readonly<{ documentId: string; tripId: string }>>({
+      async handle({ context, input }): Promise<Response> {
+        return stateResponse(
+          await dependencies.readNfeXmlDeliveryState({
+            companyId: context.scope.companyId,
+            driverId: null,
+            target: { documentId: input.documentId, scope: 'trip', tripId: input.tripId },
+          }),
+        )
+      },
+      method: 'GET',
+      parse: ({ pathParameters }) =>
+        Promise.resolve({
+          documentId: parseUuidPathIdentifier(pathParameters.documentId ?? ''),
+          tripId: parseUuidPathIdentifier(pathParameters.id ?? ''),
+        }),
+      pathname: OFFICE_NFE_XML_DELIVERY_PATH,
+      policy: OFFICE_READ_POLICY,
+    }),
     defineRoute<DriverInput>({
       async handle({ context, input }): Promise<Response> {
         const driverId = await dependencies.resolveDriverId(context.scope)

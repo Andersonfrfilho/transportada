@@ -541,6 +541,7 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
   test('o envio do XML da nota ao cliente, do app e do painel, divide um balde no Postgres (spec 349)', () => {
     const unused = unusedDependencies() as never
     const routes = createNfeXmlDeliveryRoutes({
+      readNfeXmlDeliveryState: unused,
       resolveDriverId: unused,
       sendNfeXmlToClient: unused,
     })
@@ -551,11 +552,14 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       windowSeconds: 300,
     } as const
 
+    /** T2: a leitura do estado (`GET`) não manda nada e fica sem teto. */
     expect(
-      routes.map((route) => ({
-        rateLimit: route.rateLimit,
-        signature: `${route.method} ${route.pathname}`,
-      })),
+      routes
+        .filter((route) => route.method === 'POST')
+        .map((route) => ({
+          rateLimit: route.rateLimit,
+          signature: `${route.method} ${route.pathname}`,
+        })),
     ).toEqual([
       {
         rateLimit: bucket,
@@ -563,6 +567,9 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       },
       { rateLimit: bucket, signature: 'POST /trips/:id/documents/:documentId/nfe-xml-delivery' },
     ])
+    expect(
+      routes.filter((route) => route.method === 'GET').map((route) => route.rateLimit),
+    ).toEqual([undefined, undefined])
   })
 
   test('o envio do boleto ao cliente pelo motorista conta no Postgres', () => {

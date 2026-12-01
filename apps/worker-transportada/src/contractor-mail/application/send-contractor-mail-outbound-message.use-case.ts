@@ -123,7 +123,11 @@ export async function sendContractorMailOutboundMessage(
     (address) => !allRecipients.includes(address),
   )
   if (allRecipients.length + allCopied.length > CONTRACTOR_MAIL_MAX_RECIPIENTS) {
-    await dependencies.repository.markMessageFailed({ companyId, messageId })
+    await dependencies.repository.markMessageFailed({
+      companyId,
+      messageId,
+      reason: 'invalid_recipients',
+    })
     return { outcome: 'failed', reason: 'invalid_recipients', threadId: message.threadId }
   }
 
@@ -145,7 +149,11 @@ export async function sendContractorMailOutboundMessage(
       })
     }
     if (recipients.length === 0) {
-      await dependencies.repository.markMessageFailed({ companyId, messageId })
+      await dependencies.repository.markMessageFailed({
+        companyId,
+        messageId,
+        reason: EMAIL_RECIPIENT_NOT_ALLOWED_ERROR_CODE,
+      })
       return {
         outcome: 'failed',
         reason: EMAIL_RECIPIENT_NOT_ALLOWED_ERROR_CODE,
@@ -207,7 +215,11 @@ export async function sendContractorMailOutboundMessage(
    */
   const attachments = await loadAttachments({ companyId, messageId }, dependencies.attachments)
   if (attachments === 'unavailable') {
-    await dependencies.repository.markMessageFailed({ companyId, messageId })
+    await dependencies.repository.markMessageFailed({
+      companyId,
+      messageId,
+      reason: 'attachment_unavailable',
+    })
     return { outcome: 'failed', reason: 'attachment_unavailable', threadId: message.threadId }
   }
 
@@ -238,11 +250,19 @@ export async function sendContractorMailOutboundMessage(
     return { outcome: 'sent', threadId: message.threadId }
   } catch (error) {
     if (error instanceof ResendProviderUnauthorizedError) {
-      await dependencies.repository.markMessageFailed({ companyId, messageId })
+      await dependencies.repository.markMessageFailed({
+        companyId,
+        messageId,
+        reason: 'provider_unauthorized',
+      })
       return { outcome: 'failed', reason: 'provider_unauthorized', threadId: message.threadId }
     }
     if (error instanceof ResendInvalidRecipientsError) {
-      await dependencies.repository.markMessageFailed({ companyId, messageId })
+      await dependencies.repository.markMessageFailed({
+        companyId,
+        messageId,
+        reason: 'invalid_recipients',
+      })
       return { outcome: 'failed', reason: 'invalid_recipients', threadId: message.threadId }
     }
     throw error
@@ -261,7 +281,11 @@ async function sendThroughSandbox(input: {
   const { sandboxMailGateway } = dependencies
   const fromAddress = message.fromAddress ?? dependencies.sandboxFromAddress ?? null
   if (sandboxMailGateway === undefined || fromAddress === null) {
-    await dependencies.repository.markMessageFailed({ companyId, messageId })
+    await dependencies.repository.markMessageFailed({
+      companyId,
+      messageId,
+      reason: sandboxMailGateway === undefined ? 'sandbox_disabled' : 'sender_missing',
+    })
     return {
       outcome: 'failed',
       reason: sandboxMailGateway === undefined ? 'sandbox_disabled' : 'sender_missing',
@@ -271,7 +295,11 @@ async function sendThroughSandbox(input: {
 
   const attachments = await loadAttachments({ companyId, messageId }, dependencies.attachments)
   if (attachments === 'unavailable') {
-    await dependencies.repository.markMessageFailed({ companyId, messageId })
+    await dependencies.repository.markMessageFailed({
+      companyId,
+      messageId,
+      reason: 'attachment_unavailable',
+    })
     return { outcome: 'failed', reason: 'attachment_unavailable', threadId: message.threadId }
   }
 
@@ -297,7 +325,11 @@ async function sendThroughSandbox(input: {
     return { outcome: 'sent', threadId: message.threadId }
   } catch (error) {
     if (error instanceof SandboxSmtpRecipientsRejectedError) {
-      await dependencies.repository.markMessageFailed({ companyId, messageId })
+      await dependencies.repository.markMessageFailed({
+        companyId,
+        messageId,
+        reason: 'invalid_recipients',
+      })
       return { outcome: 'failed', reason: 'invalid_recipients', threadId: message.threadId }
     }
     throw error
