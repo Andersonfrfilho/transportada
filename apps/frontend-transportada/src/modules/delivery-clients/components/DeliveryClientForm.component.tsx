@@ -23,6 +23,7 @@ type DeliveryClientFormProps = Readonly<{
 export function DeliveryClientForm({ client, isDisabled, onSave }: DeliveryClientFormProps) {
   const { t } = useTranslation('deliveryClients')
   const [requiresScheduling, setRequiresScheduling] = useState(client.requiresScheduling)
+  const [needsNfeXml, setNeedsNfeXml] = useState(client.needsNfeXml)
   const [deliveryFeeAmount, setDeliveryFeeAmount] = useState(client.deliveryFeeAmount ?? '')
   const [serviceTime, setServiceTime] = useState(
     client.defaultServiceTimeMinutes === null ? '' : String(client.defaultServiceTimeMinutes),
@@ -38,6 +39,7 @@ export function DeliveryClientForm({ client, isDisabled, onSave }: DeliveryClien
         /** Campo em branco é **ausência de regra**, e ausência é `null` — nunca zero. */
         defaultServiceTimeMinutes: serviceTime.trim() === '' ? null : Number(serviceTime),
         deliveryFeeAmount: deliveryFeeAmount.trim() === '' ? null : deliveryFeeAmount.trim(),
+        needsNfeXml,
         notes,
         requiresScheduling,
         status,
@@ -67,6 +69,14 @@ export function DeliveryClientForm({ client, isDisabled, onSave }: DeliveryClien
         onChange={setRequiresScheduling}
       />
       <p className={styles.hint}>{t('form.requiresSchedulingHint')}</p>
+
+      <Checkbox
+        checked={needsNfeXml}
+        disabled={isDisabled}
+        label={t('form.needsNfeXml')}
+        onChange={setNeedsNfeXml}
+      />
+      <p className={styles.hint}>{t('form.needsNfeXmlHint')}</p>
 
       <label className={styles.field}>
         {t('form.deliveryFeeAmount')}

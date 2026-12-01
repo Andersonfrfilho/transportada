@@ -9,6 +9,8 @@ export type DeliveryClient = Readonly<{
   deliveryFeeAmount: string | null
   displayName: string
   id: string
+  /** Spec 349 D1: o cliente quer receber o XML da nota; os e-mails são os do tipo `nfe_xml`. */
+  needsNfeXml: boolean
   notes: string
   requiresScheduling: boolean
   status: DeliveryClientStatus
@@ -50,6 +52,7 @@ export type DeliveryClientWrite = Readonly<{
   defaultServiceTimeMinutes?: number | null
   deliveryFeeAmount?: string | null
   displayName?: string
+  needsNfeXml?: boolean
   notes?: string
   requiresScheduling?: boolean
   status?: DeliveryClientStatus
