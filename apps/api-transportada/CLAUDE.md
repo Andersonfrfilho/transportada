@@ -180,6 +180,11 @@ por viagem**: +0 consultas sem chegada, exatamente +6 com candidata (desvio, ent
 injetado (`clock` em `DrizzleTripRepository`, só em `main.ts`); sem ele o campo não é calculado. Recusa do calendário vira `null` com
 `warn` só de ids e código. Detalhe: docs/ai-context § "Spec 236 T1.2".
 
+**O XML da NF-e ao cliente** (spec 349 T2): `SendNfeXmlToClient` (`nfe-xml-delivery/`) é a porta única de app, painel, bot e
+automação. Cada destinatário é um e-mail próprio pela fila da contratante (`contractor_mail_threads.subject_type = 'nfe_xml_delivery'`,
+sem contratante) e uma linha de `nfe_xml_deliveries`; o worker anexa o XML pelo registro e fecha `sent`/`failed`. O que não sai é
+`skipped` com motivo, nunca silêncio. `GET` no caminho do `POST` dá opções mascaradas e histórico. Detalhe: `specs/349-*/evidence.md` § T2.
+
 ## O nome da empresa tem uma escolha só (display_name_mode)
 
 `company_fiscal_profiles.display_name_mode` (`trade_name` padrão | `legal_name`, por empresa/CNPJ, editado em Configurações → Empresa)

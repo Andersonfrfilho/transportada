@@ -870,6 +870,10 @@ import {
 } from './whatsapp/application/whatsapp-group-boleto-resend.service.js'
 import { createGroupBoletoResendPorts } from './whatsapp/infrastructure/whatsapp-group-boleto-resend.adapter.js'
 import { createOccurrenceContractorReplyRoutes } from './occurrence-conversation/presentation/occurrence-contractor-reply.routes.js'
+import { createReadNfeXmlDeliveryStateUseCase } from './nfe-xml-delivery/application/read-nfe-xml-delivery-state.use-case.js'
+import { createSendNfeXmlToClientUseCase } from './nfe-xml-delivery/application/send-nfe-xml-to-client.use-case.js'
+import { createDrizzleNfeXmlDeliveryUnitOfWork } from './nfe-xml-delivery/infrastructure/drizzle-nfe-xml-delivery.repository.js'
+import { createNfeXmlDeliveryRoutes } from './nfe-xml-delivery/presentation/nfe-xml-delivery.routes.js'
 import { createCanhotoDismissRoutes } from './trips/presentation/canhoto-dismiss.routes.js'
 import { createCanhotoMoveRoutes } from './trips/presentation/canhoto-move.routes.js'
 import { createCanhotoReviewRoutes } from './trips/presentation/canhoto-review.routes.js'
@@ -5970,6 +5974,23 @@ function createApplicationRoutes({
         unitOfWork: createDrizzleDriverConversationUnitOfWork(database),
       }),
       resolveDriverId: (input) => currentDriverTripRepository.findDriverIdByMembership(input),
+    }),
+    /** Spec 349 T2: o XML da NF-e ao cliente, pelo app (viagem atual) e pelo painel (viagem do caminho). */
+    ...createNfeXmlDeliveryRoutes({
+      readNfeXmlDeliveryState: createReadNfeXmlDeliveryStateUseCase({
+        clock: () => new Date(),
+        findCurrentTripId: async (input) =>
+          (await currentDriverTripRepository.readCurrent(input))?.tripId ?? null,
+        unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database),
+      }),
+      resolveDriverId: (input) => currentDriverTripRepository.findDriverIdByMembership(input),
+      sendNfeXmlToClient: createSendNfeXmlToClientUseCase({
+        clock: () => new Date(),
+        findCurrentTripId: async (input) =>
+          (await currentDriverTripRepository.readCurrent(input))?.tripId ?? null,
+        newId: () => crypto.randomUUID(),
+        unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database),
+      }),
     }),
     /** Spec 263 T2.4 (ADR-0101): a conversa por assunto (nota, viagem, ocorrência) no `/me`, lado de leitura. */
     ...createMeSubjectConversationRoutes({
