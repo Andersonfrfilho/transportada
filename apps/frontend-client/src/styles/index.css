@@ -681,3 +681,148 @@ button:has([data-count-badge]) {
 .ui-table td {
   color: var(--color-fog);
 }
+
+/* Spec 348 T2b: layout da lista "Minhas entregas" sobre os componentes do design system do portal (D13 a D16). */
+.panel__title {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.summary__counters {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+}
+
+.summary__counter {
+  align-items: flex-start;
+  flex-direction: column;
+  height: auto;
+  justify-content: flex-start;
+  padding-block: var(--space-2);
+}
+
+.summary__counter[aria-pressed='true'] {
+  border-color: var(--color-copper);
+}
+
+.summary__label {
+  color: var(--color-slate);
+  font-size: 0.85rem;
+}
+
+.summary__number {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.summary__counter--alert .summary__number {
+  color: var(--color-alert);
+}
+
+.toolbar {
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.toolbar .toolbar__actions {
+  margin-bottom: 0;
+}
+
+.filters {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+@media (min-width: 48rem) {
+  .filters {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.data-table__row {
+  animation: row-in 0.35s ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+.cell-main,
+.cell-sub {
+  display: block;
+}
+
+.cell-sub {
+  color: var(--color-slate);
+  font-size: 0.85rem;
+}
+
+.cell-mobile {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-top: var(--space-2);
+}
+
+.cell-mobile > :not(.ui-badge) {
+  width: 100%;
+}
+
+.col-wide,
+.col-wide-inline {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .col-wide {
+    display: table-cell;
+  }
+
+  .col-wide-inline {
+    display: inline;
+  }
+
+  .cell-mobile {
+    display: none;
+  }
+}
+
+.data-table td:has(> div[role='progressbar']),
+.data-table .col-wide:has(div[role='progressbar']) {
+  min-width: 9rem;
+}
+
+.delivery-detail {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+/* O botão de WhatsApp (spec 348 T5) mantém a largura do texto, como os outros botões da tela. */
+.delivery-detail > a.ui-button {
+  justify-self: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-table__row {
+    animation: none;
+  }
+}

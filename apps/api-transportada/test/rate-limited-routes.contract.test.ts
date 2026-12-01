@@ -886,13 +886,31 @@ describe('rotas anônimas de identidade com teto no Postgres (spec 191 T1.3)', (
     })
   }
 
-  test('login-hints: só IP, sem alvo (ADR-0076 §3)', () => {
+  /**
+   * Spec 348 D27: o desafio e o `login-hints` contam por IP no roteador. O teto por identificador
+   * do `login-hints` **não** é o `target` do roteador: ele contaria antes da prova de trabalho e
+   * deixaria qualquer um trancar o CPF de outra pessoa de graça. Ele roda no `handle`, depois da
+   * prova (`test/login-identifier/challenge.contract.ts`).
+   */
+  test('login-challenges e login-hints: IP no roteador, sem alvo do roteador', () => {
     const routes = createLoginHintRoutes({
+      challengeRateLimit: { maxRequests: 62, windowSeconds: 670 },
+      consumeIdentifierLimit: unusedDependencies() as never,
+      loginChallenge: unusedDependencies() as never,
       rateLimit: { maxRequests: 61, windowSeconds: 660 },
       resolveLoginHint: unusedDependencies() as never,
     })
 
     expect(limitedAnonymous(routes)).toEqual([
+      {
+        rateLimit: {
+          maxRequests: 62,
+          scope: 'login-challenges-ip',
+          store: 'postgres',
+          windowSeconds: 670,
+        },
+        signature: 'POST /login-challenges',
+      },
       {
         rateLimit: {
           maxRequests: 61,

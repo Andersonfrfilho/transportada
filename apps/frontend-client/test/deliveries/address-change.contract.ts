@@ -19,9 +19,12 @@ function delivery(overrides: Partial<Delivery> = {}): Delivery {
   return {
     accessKey: ACCESS_KEY,
     deliveredAt: null,
+    destinationCity: null,
+    destinationState: null,
     estimatedArrivalAt: null,
     issuedAt: '2026-08-27T09:00:00.000Z',
     number: '900001',
+    recipientName: null,
     returnReason: null,
     separationStatus: null,
     series: '1',

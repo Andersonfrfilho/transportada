@@ -18,6 +18,16 @@ export function useDeliveries(client: PortalClient) {
   return useQuery({ queryFn: () => client.listDeliveries(), queryKey: DELIVERIES_KEY })
 }
 
+/** O número muda raramente: uma leitura por sessão basta, e a falha só esconde o botão. */
+export function useSupport(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readSupport(),
+    queryKey: ['client', 'support'],
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+}
+
 /**
  * A posição se atualiza sozinha de minuto em minuto **enquanto a tela está aberta**, e só quando há
  * uma carga em trânsito para observar (o chamador passa `enabled`). Intervalo mais curto multiplicaria
