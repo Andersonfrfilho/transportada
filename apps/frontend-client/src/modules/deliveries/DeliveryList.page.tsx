@@ -168,6 +168,7 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
               <h2 className="panel__title">Notas</h2>
               <div className="toolbar__actions">
                 <button
+                  aria-controls="filters-bar"
                   aria-expanded={filtersOpen}
                   aria-label="Filtros"
                   className={`button-icon${activeFilters > 0 ? '' : ' secondary'}`}
@@ -179,6 +180,7 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
                 </button>
                 <div className="menu">
                   <button
+                    aria-controls="columns-menu"
                     aria-expanded={columnsOpen}
                     aria-label="Colunas"
                     className="secondary button-icon"
@@ -188,7 +190,13 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
                     <ColumnsIcon />
                   </button>
                   {columnsOpen && (
-                    <fieldset className="menu__panel">
+                    <fieldset
+                      className="menu__panel"
+                      id="columns-menu"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') setColumnsOpen(false)
+                      }}
+                    >
                       <legend className="visually-hidden">Colunas visíveis</legend>
                       {(Object.keys(COLUMN_LABELS) as DeliveryColumn[]).map((column) => (
                         <label className="check" key={column}>
@@ -214,7 +222,7 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
               </div>
             </div>
             {filtersOpen && (
-              <div className="filters">
+              <div className="filters" id="filters-bar">
                 <label className="field">
                   <span className="panel__label">Buscar nota ou destino</span>
                   <input
@@ -264,19 +272,40 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
             {activeFilters > 0 && (
               <div className="chips">
                 {status !== 'all' && (
-                  <button className="chip" onClick={() => setStatus('all')} type="button">
+                  <button
+                    className="chip"
+                    onClick={() => {
+                      setStatus('all')
+                      setVisible(PAGE_SIZE)
+                    }}
+                    type="button"
+                  >
                     <span className="chip__key">Situação</span> {STATUS_LABELS[status]}
                     <CloseIcon />
                   </button>
                 )}
                 {period !== 'all' && (
-                  <button className="chip" onClick={() => setPeriod('all')} type="button">
+                  <button
+                    className="chip"
+                    onClick={() => {
+                      setPeriod('all')
+                      setVisible(PAGE_SIZE)
+                    }}
+                    type="button"
+                  >
                     <span className="chip__key">Período</span> {PERIOD_LABELS[period]}
                     <CloseIcon />
                   </button>
                 )}
                 {search !== '' && (
-                  <button className="chip" onClick={() => setSearch('')} type="button">
+                  <button
+                    className="chip"
+                    onClick={() => {
+                      setSearch('')
+                      setVisible(PAGE_SIZE)
+                    }}
+                    type="button"
+                  >
                     <span className="chip__key">Busca</span> {search}
                     <CloseIcon />
                   </button>

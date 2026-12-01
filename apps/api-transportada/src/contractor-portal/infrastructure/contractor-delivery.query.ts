@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { nfeAddresses, nfeDocuments, nfeParticipants } from '../../database/nfe.schema.js'
@@ -97,6 +97,11 @@ export async function listContractorDeliveries(
       and(
         eq(nfeAddresses.companyId, recipient.companyId),
         eq(nfeAddresses.participantId, recipient.id),
+        // Um endereço só, o mais antigo: o limite da lista não pode gastar vaga com duplicata.
+        eq(
+          nfeAddresses.id,
+          sql`(select a.id from nfe_addresses a where a.company_id = ${recipient.companyId} and a.participant_id = ${recipient.id} order by a.created_at, a.id limit 1)`,
+        ),
       ),
     )
     .where(eq(nfeDocuments.companyId, input.companyId))

@@ -637,13 +637,13 @@ select {
   align-items: center;
   background: transparent;
   border: 1px solid var(--color-copper);
-  border-radius: 0.25rem;
+  border-radius: 0.5rem;
   color: var(--color-fog);
   display: inline-flex;
   font-size: 0.8rem;
   gap: var(--space-2);
-  min-height: 2rem;
-  padding-inline: var(--space-2);
+  min-height: var(--control-height);
+  padding-inline: var(--space-3);
 }
 
 .chip__key {
