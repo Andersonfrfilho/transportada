@@ -8,6 +8,7 @@ import type { FilterPill } from '@/components/ui/filter-pills'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
 import { DeliveryTable } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
@@ -341,6 +342,12 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
               </Button>
             )}
           </div>
+          <DeliveriesMapSection
+            client={client}
+            deliveries={rows}
+            onSelect={setOpenKey}
+            selectedKey={openKey}
+          />
         </>
       )}
     </section>
