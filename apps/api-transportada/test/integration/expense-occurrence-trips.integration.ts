@@ -18,7 +18,10 @@ import {
   createListAvailableExpenseTripsUseCase,
   createRemoveExpenseOccurrenceTripUseCase,
 } from '../../src/expenses/application/expense-occurrence-trip.use-case.js'
-import { createSettleExpenseOccurrenceUseCase } from '../../src/expenses/application/expense-occurrence.use-case.js'
+import {
+  createSettleExpenseOccurrenceUseCase,
+  generateOccurrencesForExpense,
+} from '../../src/expenses/application/expense-occurrence.use-case.js'
 import {
   createCreateExpenseUseCase,
   createListExpenseCategoriesUseCase,
@@ -79,6 +82,28 @@ describeDatabase('viagens do pagamento no banco (spec 325 T1.4b)', () => {
         readValuationContexts: (query) => valuation.readValuationContexts(query),
       }),
     })
+  }
+
+  /**
+   * A âncora da conta fixa sai do `created_at` real (`toExpense`), não do `today` do pedido: criada em
+   * dezembro, a quinzena de novembro não nasce e o teste quebrava sozinho na virada do mês em São Paulo
+   * (01/12/2026). Aqui a conta passa a ter nascido no dia que o teste declara, e a janela é gerada de novo.
+   */
+  async function createExpenseOn(
+    input: Parameters<ReturnType<typeof createCreateExpenseUseCase>['execute']>[0],
+  ): Promise<void> {
+    if (database === undefined) throw new Error('A disposable database is required')
+    const expensePorts = createDrizzleExpensesPorts(database.db)
+    const expense = await createCreateExpenseUseCase(expensePorts).execute(input)
+    await database.db.execute(sql`
+      update company_expenses set created_at = ${`${input.today}T12:00:00-03:00`}::timestamptz
+      where id = ${expense.id}
+    `)
+    await generateOccurrencesForExpense(
+      expensePorts,
+      { ...expense, anchorCompetence: input.today.slice(0, 7) },
+      input.today,
+    )
   }
 
   async function insertTrip(input: {
@@ -196,7 +221,7 @@ describeDatabase('viagens do pagamento no banco (spec 325 T1.4b)', () => {
     })
     const driverCategory = categories.find((category) => category.requiresDriver)
     if (driverCategory === undefined) throw new Error('driver category is required')
-    await createCreateExpenseUseCase(expensePorts).execute({
+    await createExpenseOn({
       categoryId: driverCategory.id,
       companyId: companyA,
       createdBy: userId,
@@ -454,7 +479,7 @@ describeDatabase('viagens do pagamento no banco (spec 325 T1.4b)', () => {
     const driverCategory = categories.find((category) => category.requiresDriver)
     if (driverCategory === undefined) throw new Error('driver category is required')
     const payment = async (name: string, payeeDriverId: string): Promise<string> => {
-      await createCreateExpenseUseCase(expensePorts).execute({
+      await createExpenseOn({
         categoryId: driverCategory.id,
         companyId: companyA,
         createdBy: userId,
