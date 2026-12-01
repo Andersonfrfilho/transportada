@@ -13,11 +13,9 @@ import {
   framedPoints,
   type MapMarker,
 } from '@/modules/deliveries/shared/mapBounds.service'
+import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
 import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
-import {
-  buildPortalMapStyle,
-  type PortalMapTheme,
-} from '@/modules/deliveries/shared/streetMapStyle.service'
+import { buildPortalMapStyle } from '@/modules/deliveries/shared/streetMapStyle.service'
 
 /**
  * ⚠️ Registrado no **escopo do módulo**, não dentro do efeito: o estilo carrega `pmtiles://…` assim
@@ -46,10 +44,6 @@ type StreetMapProps = Readonly<{
   selectedId: string | null
 }>
 
-function readTheme(): PortalMapTheme {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
-}
-
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
@@ -70,6 +64,10 @@ export default function StreetMap({
   const framedKeyRef = useRef('')
   const failureRef = useRef(onFailure)
   const selectRef = useRef(onSelect)
+  const theme = useEffectiveColorTheme()
+  const themeRef = useRef(theme)
+  const appliedThemeRef = useRef(theme)
+  themeRef.current = theme
   failureRef.current = onFailure
   selectRef.current = onSelect
 
@@ -95,7 +93,7 @@ export default function StreetMap({
         },
         container,
         center: [-47.8, -21.2],
-        style: buildPortalMapStyle({ theme: readTheme(), tilesUrl }),
+        style: buildPortalMapStyle({ theme: themeRef.current, tilesUrl }),
         zoom: 8,
       })
     } catch {
@@ -120,17 +118,8 @@ export default function StreetMap({
       if (!hasLoaded) failureRef.current()
     }, LOAD_TIMEOUT_MS)
 
-    const observer = new MutationObserver(() => {
-      map.setStyle(buildPortalMapStyle({ theme: readTheme(), tilesUrl }))
-    })
-    observer.observe(document.documentElement, {
-      attributeFilter: ['data-theme'],
-      attributes: true,
-    })
-
     const entries = entriesRef.current
     return () => {
-      observer.disconnect()
       window.clearTimeout(loadTimeout)
       for (const entry of entries.values()) {
         entry.marker.remove()
@@ -142,6 +131,15 @@ export default function StreetMap({
       mapRef.current = null
     }
   }, [])
+
+  /** Troca de tema (botão ou sistema) refaz só o estilo; marcadores e enquadramento ficam. */
+  useEffect(() => {
+    const tilesUrl = MAP_TILES_URL
+    if (mapRef.current === null || tilesUrl === null) return
+    if (appliedThemeRef.current === theme) return
+    appliedThemeRef.current = theme
+    mapRef.current.setStyle(buildPortalMapStyle({ theme, tilesUrl }))
+  }, [theme])
 
   /** Marcadores: criados/removidos pelo id, movidos por interpolação quando a posição muda. */
   useEffect(() => {
