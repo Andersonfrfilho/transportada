@@ -197,6 +197,15 @@ export function createTripUseCase(dependencies: {
   readonly routeFreezer?: PlanTripRouteTollFreezer
   /** Spec 323: ordena as paradas pela estrada depois de vincular uma nota. Ausente, a ordem é a de chegada. */
   readonly stopOrderer?: OrderDraftTripStops
+  /**
+   * Spec 349 T2b (D12): as notas que entraram depois do despacho (spec 257), já comitadas. Dispara e esquece; quem
+   * implementa nunca lança. Ausente, o vínculo tardio não envia o XML sozinho.
+   */
+  readonly onDocumentsLinkedAfterDispatch?: (input: {
+    readonly companyId: string
+    readonly tripDocumentIds: readonly string[]
+    readonly tripId: string
+  }) => void
 }): TripUseCase {
   const { logger, repository, routeFreezer } = dependencies
 
@@ -344,6 +353,13 @@ export function createTripUseCase(dependencies: {
         tripId,
       })
       if (link === null) throw new TripNotFoundError()
+      if (link.linked.length > 0) {
+        dependencies.onDocumentsLinkedAfterDispatch?.({
+          companyId,
+          tripDocumentIds: link.linked.map((document) => document.tripDocumentId),
+          tripId,
+        })
+      }
       return { link, trip: await findTripOrThrow({ companyId, repository, tripId }) }
     },
 

@@ -299,11 +299,25 @@ async function executeSend(params: {
   /** CA07: quem pede é recusado com a nota cancelada/denegada; a automação registra o `skipped` (D12). */
   if (requester.kind !== 'automation') assertNfeXmlDocumentSendable(document.nfeStatus)
 
-  const recipients =
+  const defaults =
     input.recipients.length === 0
-      ? (
-          await resolveDefaultNfeXmlRecipients({ companyId, document, transaction })
-        ).preselected.slice(0, NFE_XML_DELIVERY_MAX_RECIPIENTS)
+      ? await resolveDefaultNfeXmlRecipients({ companyId, document, transaction })
+      : null
+  /**
+   * T2b (D12): a automação só age na nota viva de parada marcada ("precisa do XML", override da parada ou cadastro).
+   * Fora disso não é "não enviado": não havia o que enviar. Nada é gravado, nem a idempotência, para um vínculo
+   * futuro (nota que volta, parada marcada depois) ainda poder decidir.
+   */
+  if (
+    requester.kind === 'automation' &&
+    (document.releasedAt !== null || defaults === null || !defaults.required)
+  ) {
+    return { documentId: document.tripDocumentId, requestId: dependencies.newId(), results: [] }
+  }
+
+  const recipients =
+    defaults !== null
+      ? defaults.preselected.slice(0, NFE_XML_DELIVERY_MAX_RECIPIENTS)
       : await resolveRequestedRecipients({
           actorUserId: requester.actorUserId,
           companyId,

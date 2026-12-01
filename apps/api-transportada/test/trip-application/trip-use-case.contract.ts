@@ -1357,3 +1357,47 @@ function createFreezer(
     },
   }
 }
+
+describe('vínculo tardio chama o envio automático do XML (spec 349 T2b)', () => {
+  function linkResult(linked: readonly { readonly tripDocumentId: string }[]) {
+    return {
+      createdStopIds: [],
+      documentsWithoutCte: 0,
+      eventId: linked.length === 0 ? null : 'event-1',
+      linked: linked.map((item, index) => ({
+        nfeDocumentId: `nfe-${index}`,
+        stopId: null,
+        tripDocumentId: item.tripDocumentId,
+      })),
+      mdfeDocumentDivergence: false,
+      skipped: [],
+      tripStatus: 'dispatched' as const,
+    }
+  }
+
+  test('só as notas que entraram, depois da escrita; lote todo pulado não chama', async () => {
+    const calls: object[] = []
+    for (const linked of [[{ tripDocumentId: 'td-1' }, { tripDocumentId: 'td-2' }], []]) {
+      const fixture = createFixture({ stored: openTrip({ status: 'dispatched' }) })
+      const useCase = createTripUseCase({
+        locations: purgeSpy(),
+        onDocumentsLinkedAfterDispatch: (input) => calls.push(input),
+        repository: {
+          ...fixture.repository,
+          linkDocumentsAfterDispatch: async () => linkResult(linked),
+        },
+      })
+      await useCase.linkDocumentsAfterDispatch({
+        context: CONTEXT,
+        correlationId: 'corr',
+        ipAddress: '127.0.0.1',
+        nfeDocumentIds: ['nfe-0'],
+        reason: 'Esqueceram a nota',
+        tripId: TRIP_ID,
+      })
+    }
+    expect(calls).toEqual([
+      { companyId: COMPANY_ID, tripDocumentIds: ['td-1', 'td-2'], tripId: TRIP_ID },
+    ])
+  })
+})

@@ -79,6 +79,16 @@ const LEFT_BEHIND_REASON_PREFIX = 'Ocorrência: '
  */
 const SEQUENCE_PARKING_OFFSET = 1_000_000
 
+/**
+ * Spec 349 T2b (D12): quem reage ao despacho comitado — o envio automático do XML da NF-e ao cliente. Todo despacho
+ * (botão do escritório, app do motorista, WhatsApp, despacho sozinho da spec 185) passa por `dispatch` deste
+ * repositório, então o gancho mora aqui e não em cada chamador. Síncrono de propósito: quem liga dispara e esquece
+ * (`void`), e o gancho nunca pode atrasar nem derrubar a resposta do despacho.
+ */
+export type TripRouteRepositoryHooks = {
+  readonly afterDispatch?: (input: { readonly companyId: string; readonly tripId: string }) => void
+}
+
 export class DrizzleTripRouteRepository
   implements PlanTripRoutePort, DispatchTripPort, CancelTripPort, ReorderTripStopsPort
 {
@@ -87,6 +97,7 @@ export class DrizzleTripRouteRepository
   public constructor(
     private readonly database: TripDatabase,
     options: CargoLayoutLeaseOptions = { cargoLayoutLeaseMs: DEFAULT_CARGO_LAYOUT_LEASE_MS },
+    private readonly hooks: TripRouteRepositoryHooks = {},
   ) {
     this.requestCargoLayoutForTrip = createRequestCargoLayoutForTrip(options)
   }
@@ -225,14 +236,18 @@ export class DrizzleTripRouteRepository
   }
 
   public async dispatch(input: DispatchTripWriteInput): Promise<DispatchTripWriteResult> {
+    let written: DispatchTripWriteResult
     try {
-      return await this.database.transaction((transaction) => dispatch(transaction, input))
+      written = await this.database.transaction((transaction) => dispatch(transaction, input))
     } catch (error) {
       // Corrida perdida para outro despacho: a transação desfez o que esta chamada escreveu nas
       // notas, e a resposta é o `unchanged` da máquina de estados — nunca erro.
       if (error instanceof DispatchAlreadySettledSignal) return { tripStatus: error.tripStatus }
       throw error
     }
+    // Spec 349 T2b: depois do commit, só de quem despachou (a corrida perdida voltou acima).
+    this.hooks.afterDispatch?.({ companyId: input.companyId, tripId: input.tripId })
+    return written
   }
 
   public async readTripStatus(input: {

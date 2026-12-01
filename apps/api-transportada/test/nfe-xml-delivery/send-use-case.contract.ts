@@ -68,6 +68,7 @@ function documentFacts(overrides: Partial<NfeXmlDocumentFacts> = {}): NfeXmlDocu
 }
 
 type FakeState = {
+  clientNeedsNfeXml: boolean
   clientEmails: { address: string; id: string; label: string }[]
   deliveries: NfeXmlDeliveryRecord[]
   document: NfeXmlDocumentFacts | null
@@ -77,11 +78,14 @@ type FakeState = {
   saved: string[]
   settings: { id: string; senderAddress: string; sendingVerifiedAt: Date | null } | undefined
   stopRecipients: { address: string; contactId: null | string; id: string; label: null | string }[]
+  /** O override da parada (D2): `null` segue o cadastro. */
+  stopRequired: boolean | null
   template: NfeXmlMailTemplate | undefined
 }
 
 function createFake(overrides: Partial<FakeState> = {}) {
   const state: FakeState = {
+    clientNeedsNfeXml: true,
     clientEmails: [{ address: 'compras@cliente.com.br', id: CONTACT_ID, label: 'Compras' }],
     deliveries: [],
     document: documentFacts(),
@@ -91,6 +95,7 @@ function createFake(overrides: Partial<FakeState> = {}) {
     saved: [],
     settings: { id: 's1', senderAddress: 'envio@transportadora.com.br', sendingVerifiedAt: NOW },
     stopRecipients: [],
+    stopRequired: null,
     template: TEMPLATE,
     ...overrides,
   }
@@ -111,7 +116,8 @@ function createFake(overrides: Partial<FakeState> = {}) {
       return counted.size
     },
     findCarrierName: async () => 'Transportadora Exemplo',
-    findClient: async ({ taxId }) => (taxId === TAX_ID ? { needsNfeXml: true, taxId } : null),
+    findClient: async ({ taxId }) =>
+      taxId === TAX_ID ? { needsNfeXml: state.clientNeedsNfeXml, taxId } : null,
     findClientEmail: async ({ contactId, taxId }) =>
       taxId === TAX_ID
         ? (state.clientEmails.find((email) => email.id === contactId) ?? null)
@@ -125,7 +131,10 @@ function createFake(overrides: Partial<FakeState> = {}) {
     findMailSettings: async () => state.settings,
     findMailTemplate: async () => state.template,
     findOfficeContact: async () => 'escritorio@transportadora.com.br',
-    findStop: async () => ({ nfeXmlRequired: null, recipients: state.stopRecipients }),
+    findStop: async () => ({
+      nfeXmlRequired: state.stopRequired,
+      recipients: state.stopRecipients,
+    }),
     listClientNfeXmlEmails: async () => state.clientEmails,
     listDeliveries: async () => [...state.deliveries].reverse(),
     recordDelivery: async (input) => {
@@ -450,6 +459,46 @@ describe('SendNfeXmlToClient (spec 349 T2)', () => {
     const skipped = await empty.send(driverInput([], automation))
     expect(skipped.results[0]).toMatchObject({ outcome: 'skipped', reason: 'no_recipient' })
     expect(empty.state.recorded[0]).toMatchObject({ address: null, status: 'skipped' })
+  })
+
+  test('T2b: a automação só age em parada marcada; nota solta ou parada desmarcada não grava nada', async () => {
+    const automation = {
+      idempotencyKey: 'nfe-xml-auto:vinculo',
+      requester: { kind: 'automation' as const },
+      target: { documentId: TRIP_DOCUMENT_ID, scope: 'trip' as const, tripId: TRIP_ID },
+    }
+
+    const notRequired = createFake({ clientNeedsNfeXml: false })
+    expect((await notRequired.send(driverInput([], automation))).results).toEqual([])
+    expect(notRequired.state.recorded).toEqual([])
+    expect(notRequired.state.mails).toEqual([])
+    /** Sem idempotência guardada: marcar a parada depois e vincular de novo ainda decide. */
+    expect(notRequired.state.idempotency.size).toBe(0)
+
+    const unmarkedStop = createFake({ stopRequired: false })
+    expect((await unmarkedStop.send(driverInput([], automation))).results).toEqual([])
+    expect(unmarkedStop.state.recorded).toEqual([])
+
+    const released = createFake({
+      document: documentFacts({ releasedAt: new Date('2026-12-01T10:00:00.000Z') }),
+    })
+    expect((await released.send(driverInput([], automation))).results).toEqual([])
+    expect(released.state.recorded).toEqual([])
+
+    /** O override da parada vence o cadastro desmarcado (D2). */
+    const markedStop = createFake({ clientNeedsNfeXml: false, stopRequired: true })
+    const sent = await markedStop.send(driverInput([], automation))
+    expect(sent.results.map((item) => item.outcome)).toEqual(['queued'])
+    expect(markedStop.state.recorded[0]).toMatchObject({
+      channel: 'auto',
+      requesterKind: 'automation',
+    })
+  })
+
+  test('T2b: o escritório e o motorista não dependem da marca da parada (D4)', async () => {
+    const fake = createFake({ clientNeedsNfeXml: false })
+    const result = await fake.send(driverInput([{ kind: 'nfe_recipient' }]))
+    expect(result.results[0]).toMatchObject({ outcome: 'queued' })
   })
 })
 

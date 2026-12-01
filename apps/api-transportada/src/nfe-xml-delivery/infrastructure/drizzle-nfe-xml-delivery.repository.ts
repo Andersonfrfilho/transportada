@@ -5,7 +5,7 @@
  * (isso é do caso de uso). Toda leitura filtra por `company_id` na mesma condição de cada junção.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { resolveCompanyDisplayName } from '../../companies/domain/company-display-name.policy.js'
@@ -52,6 +52,7 @@ import type {
   NfeXmlStopFacts,
 } from '../application/nfe-xml-delivery-transaction.port.js'
 import type { SendNfeXmlToClientResult } from '../application/nfe-xml-delivery.port.js'
+import type { NfeXmlAutomaticDocumentsPort } from '../application/send-automatic-nfe-xml.service.js'
 import {
   NFE_XML_MAIL_TEMPLATE_CHANNEL,
   NFE_XML_MAIL_TEMPLATE_KEY,
@@ -85,6 +86,28 @@ export function createDrizzleNfeXmlDeliveryUnitOfWork(
       database.transaction((transaction) =>
         operation(createNfeXmlDeliveryTransactionPort(transaction)),
       ),
+  }
+}
+
+/** Spec 349 T2b: os vínculos vivos da viagem que o despacho entrega ao envio automático (D12). */
+export function createDrizzleNfeXmlAutomaticDocuments(
+  database: Database,
+): NfeXmlAutomaticDocumentsPort {
+  return {
+    async listLiveTripDocumentIds({ companyId, tripId }) {
+      const rows = await database
+        .select({ id: tripDocuments.id })
+        .from(tripDocuments)
+        .where(
+          and(
+            eq(tripDocuments.companyId, companyId),
+            eq(tripDocuments.tripId, tripId),
+            isNull(tripDocuments.releasedAt),
+          ),
+        )
+        .orderBy(asc(tripDocuments.createdAt), asc(tripDocuments.id))
+      return rows.map((row) => row.id)
+    },
   }
 }
 
