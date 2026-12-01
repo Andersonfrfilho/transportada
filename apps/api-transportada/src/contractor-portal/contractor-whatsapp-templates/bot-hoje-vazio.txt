@@ -1,0 +1,3 @@
+📭 Nenhuma entrega sua a caminho ou prevista para hoje.
+Para saber de uma nota, mande o número, por exemplo: *nota 48213*.
+🔗 Portal de entregas: {{linkPortal}}

@@ -1774,3 +1774,21 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
 - **Aplicado em produção (Anderson, 30/11/2026, 21:46):** `phone` da ficha de `16993056772` para `16991709852`, `version` 2 para 3, uma linha. Simulação antes: mesma linha, desfeita.
 - **Mensagem "já tem um pedido aberto":** a segunda pessoa que marca com pedido aberto recebe o aviso; desde o PR #1002 (staging) ele diz quem está com o pedido.
 - **Marcações sem resposta (11:04 e 11:16):** só a das 11:17 chegou à API (junto com a da Deisy); o webhook das anteriores não aparece nos logs da API, compatível com a sessão do WhatsApp fora do ar e entrega tardia. Não confirmado no log de conexão do Evolution.
+
+## 5.61 Mapa no portal do cliente: `VITE_MAP_TILES_URL` no serviço `client` (01/12/2026, spec 348 T3) — staging
+
+- **Caminho escolhido (T0/T1):** sem proxy. O portal lê o PMTiles direto do `map-tiles` (origem cruzada, CORS `*`,
+  `Range`), e a CSP do portal só ganha essa origem em `connect-src`. O `Dockerfile` do `client` (`ARG VITE_MAP_TILES_URL`)
+  e o `.railway/railway.ts` (`preserve()`) já estão em `staging` desde o #1021; falta só o **valor**.
+- **A variável é de build (`VITE_*`):** mudar exige rebuild do `client`, e o valor tem de ser o mesmo do painel
+  (`transportada-frontend`) no mesmo ambiente. Valor vazio ou ausente: o portal fica na grade, sem erro.
+- **Staging:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-mapa-portal-staging.sh` (cópia em
+  `/mnt/project-files/348-portal-entregas/`). Lê a variável do painel, pede `Range: bytes=0-16383` ao `map-tiles` com
+  `Origin` do portal, exige `206` + `Access-Control-Allow-Origin`, e só então grava no `client` (o Railway redeploya).
+  Saída em `tmp/ops/saidas/348-t3-mapa-portal-staging-*.txt`.
+- **Por que não foi feito pelo MCP:** `list-variables` devolve só os nomes (valores redigidos) e o ambiente da sessão não
+  alcança `*.up.railway.app` (proxy 403), então nem o valor do painel nem a resposta do `map-tiles` puderam ser lidos.
+- **Risco aberto (5.8):** os builds do `map-tiles` estão `FAILED`; o contêiner antigo pode estar no ar ou não. O script
+  recusa gravar se não vier `206`. Se staging estiver fora, apontar o portal e o painel de staging para o domínio de
+  produção (dado público) é decisão do Anderson.
+- **Produção:** ainda não feita (só com ok do Anderson, depois de staging conferido).

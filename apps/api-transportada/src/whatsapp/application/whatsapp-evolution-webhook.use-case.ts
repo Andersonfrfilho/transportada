@@ -22,6 +22,7 @@ import {
 } from '@adatechnology/evolution-whatsapp-provider'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
+import type { ContractorWhatsAppQueries } from '../../contractor-portal/application/contractor-whatsapp-query.service.js'
 import type { EvolutionConversationInbound } from '../../occurrence-conversation/application/evolution-conversation-inbound.service.js'
 import {
   isDirectExpenseIntent,
@@ -125,6 +126,12 @@ export function createWhatsAppEvolutionWebhookUseCase(dependencies: {
    * avança o pedido. O grupo tem a mesma guarda dentro do `groupInbound`. Ausente, tudo como antes.
    */
   readonly chatTakeover?: WhatsAppChatTakeoverGuard
+  /**
+   * Spec 348 T6: a contratante com telefone verificado pergunta da nota ("cadê a nota 48213?") no 1:1 e o bot
+   * responde só com o que o portal mostraria. Só conversa direta (D9). O que não é pergunta de entrega, ou vem de quem
+   * não é contratante verificada, segue para a conversa/caixa como antes. Ausente, o desvio não existe.
+   */
+  readonly contractorQueries?: ContractorWhatsAppQueries
   /**
    * O assistente do escritório (contas) falando pelo número do Evolution. Quem tem `expenses.manage` e pede conta (ou
    * está no meio de uma) é atendido por ele; o resto do 1:1 segue o fluxo do motorista. Ausente, o desvio não existe.
@@ -297,6 +304,46 @@ export function createWhatsAppEvolutionWebhookUseCase(dependencies: {
         }
       })
       /**
+       * Spec 348 T6: a pergunta de entrega da contratante verificada. A resposta que cita uma mensagem de conversa do
+       * painel (ocorrência, boleto) é da conversa, nunca do bot. `true` quando o bot respondeu.
+       */
+      async function answerContractor(event: EvolutionMessageEvent): Promise<boolean> {
+        const { contractorQueries, inbound } = dependencies
+        if (contractorQueries === undefined || event.text === null) return false
+        if (
+          event.replyToExternalMessageId !== null &&
+          (await inbound.quotesConversation?.({
+            companyId,
+            message: {
+              from: event.from,
+              providerMessageId: event.externalMessageId,
+              replyToProviderMessageId: event.replyToExternalMessageId,
+              text: event.text,
+            },
+          })) === true
+        ) {
+          return false
+        }
+        const outcome = await contractorQueries.answer({
+          companyId,
+          correlationId,
+          phone: event.from,
+          text: event.text,
+        })
+        if (outcome !== 'answered') return false
+        // Só o desfecho e o formato, nunca o número nem o texto.
+        logger.info('whatsapp_evolution.direct_message', {
+          companyId,
+          correlationId,
+          hasText: true,
+          isReply: event.replyToExternalMessageId !== null,
+          outcome: 'contractor_query',
+          providerMessageId: event.externalMessageId,
+        })
+        counts.direct += 1
+        return true
+      }
+      /**
        * Spec 308 D2: o chat direto de um motorista ativo (pelo telefone) vai ao fluxo do grupo como "grupo de
        * um só", menos a resposta que cita uma mensagem de conversa do painel (D2.2). `null` quando não é
        * motorista ou cita o painel: segue para `receiveMessage`, como antes.
@@ -317,13 +364,17 @@ export function createWhatsAppEvolutionWebhookUseCase(dependencies: {
           counts.direct += 1
           return 'dispatch_approval'
         }
+        const driver =
+          groupInbound.findDirectDriver === undefined
+            ? null
+            : await groupInbound.findDirectDriver({ companyId, phone: event.from })
+        if (driver === null && (await answerContractor(event))) return 'contractor_query'
         if (
           groupInbound.findDirectDriver === undefined ||
           groupInbound.receiveDirect === undefined
         ) {
           return null
         }
-        const driver = await groupInbound.findDirectDriver({ companyId, phone: event.from })
         // Spec 308 D2.4: quem tem envio de XML liberado vê a opção no menu (e, sem ser motorista, é orientado).
         const canImportXml =
           (await groupInbound.findDirectImporter?.({ companyId, phone: event.from })) === true

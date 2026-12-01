@@ -1,0 +1,5 @@
+🚚 *Suas entregas de hoje* ({{quantidade}})
+
+{{lista}}
+➕ E mais {{restantes}} no portal.
+🔗 Acompanhe tudo pelo portal: {{linkPortal}}
