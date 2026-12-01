@@ -1,0 +1,234 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+import { useEffect, useRef } from 'react'
+import { Map as MapLibreMap, Marker, addProtocol, setWorkerUrl } from 'maplibre-gl'
+import { Protocol } from 'pmtiles'
+
+/** O CSS do MapLibre posiciona o contêiner do canvas; sem ele todo marcador empilha abaixo do mapa. */
+import 'maplibre-gl/dist/maplibre-gl.css'
+/** `?url` é resolvido pelo Vite; no build o worker vem do `define` do plugin (ver abaixo). */
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+
+import {
+  computeBounds,
+  framedPoints,
+  type MapMarker,
+} from '@/modules/deliveries/shared/mapBounds.service'
+import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
+import {
+  buildPortalMapStyle,
+  type PortalMapTheme,
+} from '@/modules/deliveries/shared/streetMapStyle.service'
+
+/**
+ * ⚠️ Registrado no **escopo do módulo**, não dentro do efeito: o estilo carrega `pmtiles://…` assim
+ * que o mapa nasce, e sem o protocolo o navegador trata o esquema como desconhecido e a CSP o bloqueia
+ * (canvas preto, erro de CSP numa URL que ninguém escreveu assim). No build o worker vem de
+ * `__MAPLIBRE_WORKER_URL__`, nunca do `?url`: o `?url` copia só o worker e o `shared` ao lado dele
+ * caía no `index.html` (15/09/2026).
+ */
+setWorkerUrl(
+  typeof __MAPLIBRE_WORKER_URL__ === 'string' ? __MAPLIBRE_WORKER_URL__ : maplibreWorkerUrl,
+)
+addProtocol('pmtiles', new Protocol().tile)
+
+const FIT_PADDING = 56
+const FIT_MAX_ZOOM = 14
+const MOVE_MS = 900
+const LOAD_TIMEOUT_MS = 15_000
+
+type StreetMapProps = Readonly<{
+  ariaLabel: string
+  className?: string | undefined
+  /** O mapa não subiu (sem WebGL, arquivo ausente): o chamador volta à grade (D3). */
+  onFailure: () => void
+  onSelect?: ((id: string) => void) | undefined
+  markers: readonly MapMarker[]
+  selectedId: string | null
+}>
+
+function readTheme(): PortalMapTheme {
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+}
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+type MarkerEntry = { destination: Marker | null; pin: HTMLButtonElement; marker: Marker }
+
+export default function StreetMap({
+  ariaLabel,
+  className,
+  markers,
+  onFailure,
+  onSelect,
+  selectedId,
+}: StreetMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MapLibreMap | null>(null)
+  const entriesRef = useRef(new globalThis.Map<string, MarkerEntry>())
+  const framedKeyRef = useRef('')
+  const failureRef = useRef(onFailure)
+  const selectRef = useRef(onSelect)
+  failureRef.current = onFailure
+  selectRef.current = onSelect
+
+  /** Nasce uma vez; troca de tema refaz só o estilo. */
+  useEffect(() => {
+    const container = containerRef.current
+    if (container === null || MAP_TILES_URL === null) {
+      failureRef.current()
+      return undefined
+    }
+    const tilesUrl = MAP_TILES_URL
+    let hasLoaded = false
+    let map: MapLibreMap
+    try {
+      map = new MapLibreMap({
+        /**
+         * Atribuição por extenso, nunca `compact`: o ícone do botão compacto é um `data:` SVG que a
+         * CSP do portal (`img-src 'self'`) bloqueia — ficava um botão em branco. O texto basta.
+         */
+        attributionControl: { compact: false, customAttribution: '© OpenStreetMap' },
+        container,
+        center: [-47.8, -21.2],
+        style: buildPortalMapStyle({ theme: readTheme(), tilesUrl }),
+        zoom: 8,
+      })
+    } catch {
+      failureRef.current()
+      return undefined
+    }
+    mapRef.current = map
+    map.on('load', () => {
+      hasLoaded = true
+    })
+    /**
+     * Arquivo ausente ou ilegível: o erro da fonte do mapa (`basemap`) derruba para a grade. Erro de
+     * glifo ou de uma telha solta não derruba — o mapa segue legível sem aquele rótulo. E, se nada
+     * carregar em 15 s (estilo travado, rede morta), a grade também assume: nunca tela em branco.
+     */
+    map.on('error', (event) => {
+      if ((event as { sourceId?: string }).sourceId === 'basemap' && !hasLoaded) {
+        failureRef.current()
+      }
+    })
+    const loadTimeout = window.setTimeout(() => {
+      if (!hasLoaded) failureRef.current()
+    }, LOAD_TIMEOUT_MS)
+
+    const observer = new MutationObserver(() => {
+      map.setStyle(buildPortalMapStyle({ theme: readTheme(), tilesUrl }))
+    })
+    observer.observe(document.documentElement, {
+      attributeFilter: ['data-theme'],
+      attributes: true,
+    })
+
+    const entries = entriesRef.current
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(loadTimeout)
+      for (const entry of entries.values()) {
+        entry.marker.remove()
+        entry.destination?.remove()
+      }
+      entries.clear()
+      framedKeyRef.current = ''
+      map.remove()
+      mapRef.current = null
+    }
+  }, [])
+
+  /** Marcadores: criados/removidos pelo id, movidos por interpolação quando a posição muda. */
+  useEffect(() => {
+    const map = mapRef.current
+    if (map === null) return
+    const entries = entriesRef.current
+    const ids = new Set(markers.map((marker) => marker.id))
+
+    for (const [id, entry] of entries) {
+      if (ids.has(id)) continue
+      entry.marker.remove()
+      entry.destination?.remove()
+      entries.delete(id)
+    }
+
+    for (const item of markers) {
+      const target: [number, number] = [item.point.longitude, item.point.latitude]
+      const existing = entries.get(item.id)
+      if (existing === undefined) {
+        const pin = document.createElement('button')
+        pin.type = 'button'
+        pin.className = 'street-map__pin'
+        pin.addEventListener('click', () => selectRef.current?.(item.id))
+        const marker = new Marker({ element: pin }).setLngLat(target).addTo(map)
+        entries.set(item.id, { destination: null, marker, pin })
+      } else {
+        glide(existing.marker, target)
+      }
+      const entry = entries.get(item.id)
+      if (entry === undefined) continue
+      entry.pin.setAttribute('aria-label', item.label)
+      entry.pin.classList.toggle('is-selected', item.id === selectedId)
+      entry.pin.setAttribute('aria-pressed', String(item.id === selectedId))
+
+      const showDestination = item.id === selectedId && item.destination !== null
+      if (showDestination && entry.destination === null && item.destination !== null) {
+        const square = document.createElement('div')
+        square.className = 'street-map__destination'
+        square.setAttribute('role', 'img')
+        square.setAttribute('aria-label', 'Destino')
+        entry.destination = new Marker({ element: square })
+          .setLngLat([item.destination.longitude, item.destination.latitude])
+          .addTo(map)
+      } else if (!showDestination && entry.destination !== null) {
+        entry.destination.remove()
+        entry.destination = null
+      }
+    }
+
+    /** Reenquadra só quando o conjunto de notas ou o selecionado muda — não a cada minuto de ping. */
+    const framedKey = `${[...ids].sort().join(',')}|${selectedId ?? ''}`
+    if (framedKey === framedKeyRef.current) return
+    framedKeyRef.current = framedKey
+    const bounds = computeBounds(framedPoints(markers, selectedId))
+    if (bounds === null) return
+    const duration = prefersReducedMotion() ? 0 : MOVE_MS
+    map.fitBounds(
+      [
+        [bounds.west, bounds.south],
+        [bounds.east, bounds.north],
+      ],
+      { duration, maxZoom: FIT_MAX_ZOOM, padding: FIT_PADDING },
+    )
+  }, [markers, selectedId])
+
+  return (
+    <div
+      aria-label={ariaLabel}
+      className={`street-map${className === undefined ? '' : ` ${className}`}`}
+      ref={containerRef}
+      role="application"
+    />
+  )
+}
+
+/** O marcador desliza até a posição nova, em vez de pular — e pula direto com movimento reduzido. */
+function glide(marker: Marker, target: [number, number]): void {
+  const from = marker.getLngLat()
+  if (prefersReducedMotion()) {
+    marker.setLngLat(target)
+    return
+  }
+  const startedAt = performance.now()
+  const step = (now: number): void => {
+    const progress = Math.min((now - startedAt) / MOVE_MS, 1)
+    marker.setLngLat([
+      from.lng + (target[0] - from.lng) * progress,
+      from.lat + (target[1] - from.lat) * progress,
+    ])
+    if (progress < 1) requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}

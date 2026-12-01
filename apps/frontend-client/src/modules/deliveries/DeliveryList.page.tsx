@@ -2,6 +2,7 @@
 import { useState } from 'react'
 
 import { DeliveryMap } from '@/components/DeliveryMap.component'
+import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
 import { useDeliveries, useDeliveryEvents, useDeliveryLocation } from './queries/portal.query'
 import { isSchedulable, isTrackable, toDeliveryView } from './shared/deliveryStatus.service'
@@ -67,6 +68,12 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
           ? 'Nenhuma nota sua chegou à transportadora ainda.'
           : `${items.length} nota(s) sob acompanhamento.`}
       </p>
+      <DeliveriesMapSection
+        client={client}
+        deliveries={items}
+        onSelect={setOpenKey}
+        selectedKey={openKey}
+      />
       {items.map((delivery) => (
         <DeliveryCard
           client={client}

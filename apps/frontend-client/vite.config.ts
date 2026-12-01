@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 import react from '@vitejs/plugin-react'
@@ -8,6 +10,13 @@ import {
   CONTENT_SECURITY_POLICY_FILE_NAME,
   buildContentSecurityPolicy,
 } from './src/modules/shared/contentSecurityPolicy.service'
+
+import {
+  MAPLIBRE_SHARED_FILE_NAME,
+  MAPLIBRE_WORKER_FILE_NAME,
+  MAPLIBRE_WORKER_URL_DEFINE,
+  buildMaplibreWorkerAssets,
+} from './src/modules/shared/maplibreWorkerAssets.service'
 
 const CONTENT_SECURITY_POLICY_HEADER = 'Content-Security-Policy'
 const PWA_ICON_PATH = '/icons/icon-192.png'
@@ -67,11 +76,39 @@ function contentSecurityPolicyPlugin(): Plugin {
   }
 }
 
+/**
+ * Cópia por valor do plugin do painel (spec 348 T2). O worker do MapLibre 6 importa o `shared` pelo
+ * caminho relativo, e o `?url` copia só o worker: sem este plugin o mapa não sobe fora do `vite dev`
+ * (staging e produção, 15/09/2026). Os dois saem juntos e o bundle recebe o endereço por `define`.
+ * `worker-src 'self'` da CSP basta: o arquivo é nosso, servido da própria origem.
+ */
+function maplibreWorkerAssetsPlugin(): Plugin {
+  const requireFromConfig = createRequire(import.meta.url)
+  const readDistribution = (fileName: string): string =>
+    readFileSync(requireFromConfig.resolve(`maplibre-gl/dist/${fileName}`), 'utf8')
+  const assets = buildMaplibreWorkerAssets({
+    sharedSource: readDistribution(MAPLIBRE_SHARED_FILE_NAME),
+    workerSource: readDistribution(MAPLIBRE_WORKER_FILE_NAME),
+  })
+
+  return {
+    name: 'transportada-client-maplibre-worker-assets',
+    apply: 'build',
+    config: () => ({ define: { [MAPLIBRE_WORKER_URL_DEFINE]: JSON.stringify(assets.workerUrl) } }),
+    generateBundle() {
+      for (const file of assets.files) {
+        this.emitFile({ type: 'asset', fileName: file.fileName, source: file.source })
+      }
+    },
+  }
+}
+
 export default defineConfig({
   envDir: resolve(import.meta.dirname, '../..'),
   plugins: [
     react(),
     contentSecurityPolicyPlugin(),
+    maplibreWorkerAssetsPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       devOptions: { enabled: true },
@@ -91,7 +128,13 @@ export default defineConfig({
       },
       workbox: {
         // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
-        globIgnores: ['**/runtime-config.js'],
+        // O mapa de ruas (~1 MB, chunk preguiçoso) não serve offline: sem telha ele cai na grade.
+        globIgnores: [
+          '**/runtime-config.js',
+          '**/StreetMap*',
+          '**/maplibre-*/**',
+          '**/maplibre-gl-worker*',
+        ],
         navigateFallback: '/index.html',
         /**
          * Nada de `runtimeCaching` para a API: entrega é estado que muda, e um cache aqui mostraria

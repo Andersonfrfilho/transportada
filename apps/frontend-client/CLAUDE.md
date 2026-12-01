@@ -44,6 +44,7 @@ enfeite. **Spec 348 (ADR-0050 §5, 01/12/2026):** o mapa de ruas passa a ser o
 mesmo do painel (MapLibre + PMTiles do nosso `map-tiles`). A origem de `VITE_MAP_TILES_URL` entra
 **só** em `connect-src`; provedor de tile de terceiro nessa variável derruba o build
 (`THIRD_PARTY_MAP_HOSTS`), e sem ela o portal fica na grade em SVG.
+**Implementação (T2):** `DeliveriesMap` (`components/`) é a porta única — carrega `StreetMap` (MapLibre + PMTiles, `lazy`, ~1 MB fora do bundle da tela e fora do precache do PWA) e cai na grade (`GridMap`, várias cargas) se a variável faltar, o arquivo não abrir ou não houver WebGL. `DeliveriesMapSection` é o mapa geral das notas a caminho (a lista só passa `selectedKey`/`onSelect`). O estilo é recorte do estilo do painel (`streetMapStyle.service.ts`; um contrato recusa host que não seja o do `map-tiles`). ⚠️ Atribuição **sem** `compact`: o ícone do modo compacto é `data:` SVG e a CSP (`img-src 'self'`) o bloqueia. ⚠️ O ponto do marcador zera `min-height` do `button` global, ou vira elipse.
 
 ⚠️ Esta app **não tem design system nem Playwright**: CSS próprio curto com os tokens copiados por
 valor, campos nativos (inclusive `datetime-local`, que o painel proíbe), e nenhum teste de tela — o
