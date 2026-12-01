@@ -7,6 +7,8 @@ import {
   ContractorContactsResponseError,
   contractorsFromApi,
 } from '../../src/modules/delivery-clients/shared/contractorContactsResponse.validation'
+import { toContractor } from '../../src/modules/delivery-clients/shared/contractorDirectoryResponse.validation'
+import { contractorSummariesFromApi } from '../../src/modules/trip/shared/contractorSummary.service'
 
 const VALID_CONTACT = {
   canDecide: false,
@@ -84,6 +86,27 @@ describe('contractor contacts response validation (spec 150 T301, spec 143 T017)
     expect(contractorsFromApi({ data: [VALID_CONTRACTOR] })).toEqual([
       { displayName: 'Spani Atacadista', id: 'contractor-1', taxId: '12345678000100' },
     ])
+  })
+
+  /** Spec 348 D21: a chave nova é permitida e não obrigatória — antes e depois do deploy da API. */
+  test('aceita o contratante com e sem portalConversationEnabled, e recusa outra chave', () => {
+    expect(
+      contractorsFromApi({ data: [{ ...VALID_CONTRACTOR, portalConversationEnabled: true }] }),
+    ).toEqual([{ displayName: 'Spani Atacadista', id: 'contractor-1', taxId: '12345678000100' }])
+    expect(
+      toContractor({ data: { ...VALID_CONTRACTOR, portalConversationEnabled: false } }),
+    ).toEqual({ ...VALID_CONTRACTOR, portalConversationEnabled: false })
+    expect(
+      contractorSummariesFromApi({
+        data: [{ ...VALID_CONTRACTOR, portalConversationEnabled: true }],
+      }),
+    ).toHaveLength(1)
+    expect(() => contractorsFromApi({ data: [{ ...VALID_CONTRACTOR, accessToken: 'x' }] })).toThrow(
+      ContractorContactsResponseError,
+    )
+    expect(() =>
+      toContractor({ data: { ...VALID_CONTRACTOR, portalConversationEnabled: 'sim' } }),
+    ).toThrow()
   })
 
   test('aceita o contato com tipos, telefone e aceite do WhatsApp (spec 183 T302)', () => {

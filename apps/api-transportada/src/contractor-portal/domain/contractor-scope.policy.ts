@@ -2,7 +2,10 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import { normalizeTaxId } from '../../shared/tax-id.service.js'
-import { ContractorNotBoundError } from './contractor-portal.error.js'
+import {
+  ContractorConversationNotAuthorizedError,
+  ContractorNotBoundError,
+} from './contractor-portal.error.js'
 
 export type ContractorBinding = {
   readonly contractorId: string
@@ -42,4 +45,52 @@ export function resolveContractorScope(bindings: readonly ContractorBinding[]): 
   if (taxIds.size === 0) throw new ContractorNotBoundError()
 
   return { contractorIds: [...contractorIds], taxIds: [...taxIds] }
+}
+
+/**
+ * Spec 348 D21: o vínculo da conta com o que ela pode fazer além de consultar. `conversationEnabled`
+ * já chega **efetivo** do banco: cliente ligado (`contractors.portal_conversation_enabled`) **e**
+ * vínculo ligado (`contractor_portal_bindings.conversation_enabled`).
+ */
+export type ContractorBindingAccess = ContractorBinding & {
+  readonly conversationEnabled: boolean
+}
+
+/**
+ * Spec 348 D21: o recorte de **conversa e tratamento de ocorrência** — o mesmo de
+ * `resolveContractorScope`, só com os vínculos autorizados. Consulta, mapa, agendamento e alteração
+ * de endereço seguem no recorte inteiro (D22); conversa e decisão usam este.
+ *
+ * A ordem dos erros é a do portal: conta sem vínculo nenhum é `ContractorNotBoundError` (a mesma
+ * recusa de qualquer rota do portal); conta com vínculo e nenhum autorizado é
+ * `ContractorConversationNotAuthorizedError` (403). Com parte autorizada, a ocorrência de cliente
+ * não autorizado fica **fora** do recorte e responde como as outras de fora (404).
+ */
+export function resolveContractorConversationScope(
+  bindings: readonly ContractorBindingAccess[],
+): ContractorScope {
+  // Sem vínculo válido nenhum é a recusa de sempre, antes de falar de conversa.
+  resolveContractorScope(bindings)
+
+  const authorized = bindings.filter((binding) => binding.conversationEnabled)
+  if (authorized.length === 0) throw new ContractorConversationNotAuthorizedError()
+
+  try {
+    return resolveContractorScope(authorized)
+  } catch (error) {
+    if (error instanceof ContractorNotBoundError)
+      throw new ContractorConversationNotAuthorizedError()
+    throw error
+  }
+}
+
+/** Spec 348 D21: a conta pode conversar e tratar ocorrência em pelo menos um cliente? Para a tela. */
+export function canContractorConverse(bindings: readonly ContractorBindingAccess[]): boolean {
+  try {
+    resolveContractorConversationScope(bindings)
+    return true
+  } catch (error) {
+    if (error instanceof ContractorConversationNotAuthorizedError) return false
+    throw error
+  }
 }

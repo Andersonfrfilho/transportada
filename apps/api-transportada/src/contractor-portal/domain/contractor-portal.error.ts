@@ -21,6 +21,22 @@ export class ContractorNotBoundError extends ApiError {
 }
 
 /**
+ * Spec 348 D21: a conta está amarrada, mas nenhum cliente dela foi autorizado pelo escritório a
+ * conversar e tratar ocorrências pelo portal. É 403 e não 404: a contratante vê a ocorrência na lista
+ * (`deliveries.track`), então esconder a existência não protege nada — o que falta é a autorização,
+ * e quem a dá é a transportadora. A tela já esconde o botão; esta é a recusa de quem chamou a API direto.
+ */
+export class ContractorConversationNotAuthorizedError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_CONVERSATION_NOT_AUTHORIZED',
+      message: 'This account is not authorized to converse or decide occurrences on the portal',
+      status: 403,
+    })
+  }
+}
+
+/**
  * ADR-0050 §2: o vínculo é do papel `contractor`. Amarrar a conta de um operador a um contratante
  * não daria acesso nenhum — `deliveries.track` não está no papel dele —, e é justamente isso que faz
  * o erro valer a pena: quem tentou acreditaria ter concedido acesso, e ninguém descobriria até o

@@ -97,6 +97,11 @@ export function createContractorOccurrenceRoutes(
         const data = await Promise.all(
           occurrences.map(async (occurrence) => ({
             ...(await serialize(dependencies, context.scope, occurrence)),
+            /**
+             * Spec 348 D21: a conta pode conversar e decidir esta ocorrência. A referência só nasce
+             * no recorte dos clientes autorizados, então ter referência é estar autorizada.
+             */
+            conversationAllowed: refs.has(occurrence.occurrenceId),
             conversationRef: refs.get(occurrence.occurrenceId)?.ref ?? null,
             conversationUnreadCount: refs.get(occurrence.occurrenceId)?.unreadCount ?? 0,
           })),

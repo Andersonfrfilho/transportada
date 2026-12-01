@@ -73,3 +73,11 @@ export const CONTRACTOR_KEYS = [
   'status',
   'taxId',
 ] as const
+
+/**
+ * Spec 348 D21: a chave do cliente para conversa e ocorrência pelo portal. Permitida mas não
+ * obrigatória (`hasKeys`, spec 078 D2): o bundle aceita a resposta antes e depois do deploy da API.
+ */
+export const CONTRACTOR_OPTIONAL_KEYS = ['portalConversationEnabled'] as const
+
+export const CONTRACTOR_ALLOWED_KEYS = [...CONTRACTOR_KEYS, ...CONTRACTOR_OPTIONAL_KEYS] as const

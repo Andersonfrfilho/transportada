@@ -23,6 +23,7 @@ const MEMBERSHIP_ID = '00000000-0000-4000-8000-000000000802'
 
 const BINDING: ContractorPortalBinding = {
   contractorId: CONTRACTOR_ID,
+  conversationEnabled: false,
   email: 'contas@spani.test',
   id: '00000000-0000-4000-8000-000000000803',
   membershipId: MEMBERSHIP_ID,
@@ -35,7 +36,7 @@ const MANAGE_PERMISSIONS: CompanyContext['permissions'] = new Set(['users.manage
 const MANAGE_CONTEXT: CompanyContext = { ...COMPANY_CONTEXT, permissions: MANAGE_PERMISSIONS }
 
 function createFixture(permissions?: CompanyContext['permissions']) {
-  const calls: Record<string, unknown[]> = { bind: [], list: [], unbind: [] }
+  const calls: Record<string, unknown[]> = { bind: [], conversation: [], list: [], unbind: [] }
 
   const record = <TResult>(name: string, result: TResult) => ({
     async execute(input: Record<string, unknown>) {
@@ -54,6 +55,10 @@ function createFixture(permissions?: CompanyContext['permissions']) {
       routes: createContractorPortalBindingRoutes({
         bindPortalUser: record('bind', BINDING),
         listPortalUsers: record('list', [BINDING]),
+        setPortalUserConversation: record('conversation', {
+          ...BINDING,
+          conversationEnabled: true,
+        }),
         unbindPortalUser: record('unbind', undefined),
       }),
     }),
@@ -77,6 +82,7 @@ describe('as rotas do vínculo do contratante (spec 063 T004)', () => {
     expect(response.status).toBe(201)
     expect(await responseData(response)).toEqual({
       contractorId: CONTRACTOR_ID,
+      conversationEnabled: false,
       email: 'contas@spani.test',
       id: BINDING.id,
       membershipId: MEMBERSHIP_ID,
@@ -151,5 +157,100 @@ describe('as rotas do vínculo do contratante (spec 063 T004)', () => {
     expect(invalid.status).toBe(400)
     expect((await responseApiError(invalid)).code).toBe('INVALID_REQUEST')
     expect(fixture.calls.bind).toEqual([])
+  })
+})
+
+describe('a conversa e a ocorrência por conta (spec 348 T4b, D21/D25)', () => {
+  test('a listagem publica conversationEnabled de cada conta', async () => {
+    const fixture = createFixture()
+
+    const list = await fixture.handle(
+      jsonRequest({ method: 'GET', path: `/contractors/${CONTRACTOR_ID}/portal-users` }),
+    )
+
+    expect(list.status).toBe(200)
+    expect(((await responseData(list)) as { conversationEnabled: boolean }[])[0]).toMatchObject({
+      conversationEnabled: false,
+      membershipId: MEMBERSHIP_ID,
+    })
+  })
+
+  test('amarrar aceita conversationEnabled opcional e repassa só quando veio', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(
+      jsonRequest({
+        body: { conversationEnabled: true, membershipId: MEMBERSHIP_ID },
+        method: 'POST',
+        path: `/contractors/${CONTRACTOR_ID}/portal-users`,
+      }),
+    )
+
+    expect(response.status).toBe(201)
+    expect(fixture.calls.bind).toEqual([
+      {
+        context: MANAGE_CONTEXT,
+        contractorId: CONTRACTOR_ID,
+        conversationEnabled: true,
+        membershipId: MEMBERSHIP_ID,
+      },
+    ])
+  })
+
+  test('PATCH liga a conversa da conta e devolve o vínculo inteiro', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(
+      jsonRequest({
+        body: { conversationEnabled: true },
+        method: 'PATCH',
+        path: `/contractors/${CONTRACTOR_ID}/portal-users/${MEMBERSHIP_ID}`,
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await responseData(response)).toEqual({
+      contractorId: CONTRACTOR_ID,
+      conversationEnabled: true,
+      email: 'contas@spani.test',
+      id: BINDING.id,
+      membershipId: MEMBERSHIP_ID,
+      name: 'Maria do contratante',
+      userId: BINDING.userId,
+    })
+    expect(fixture.calls.conversation).toEqual([
+      {
+        context: MANAGE_CONTEXT,
+        contractorId: CONTRACTOR_ID,
+        conversationEnabled: true,
+        membershipId: MEMBERSHIP_ID,
+      },
+    ])
+  })
+
+  test('PATCH exige users.manage e corpo estrito com booleano', async () => {
+    const forbidden = createFixture(new Set(['settings.manage'] as const))
+    const denied = await forbidden.handle(
+      jsonRequest({
+        body: { conversationEnabled: true },
+        method: 'PATCH',
+        path: `/contractors/${CONTRACTOR_ID}/portal-users/${MEMBERSHIP_ID}`,
+      }),
+    )
+    expect(denied.status).toBe(403)
+    expect(forbidden.calls.conversation).toEqual([])
+
+    const fixture = createFixture()
+    for (const body of [{}, { conversationEnabled: 'sim' }, { conversationEnabled: true, x: 1 }]) {
+      const response = await fixture.handle(
+        jsonRequest({
+          body,
+          method: 'PATCH',
+          path: `/contractors/${CONTRACTOR_ID}/portal-users/${MEMBERSHIP_ID}`,
+        }),
+      )
+      expect(response.status).toBe(400)
+    }
+    expect(fixture.calls.conversation).toEqual([])
   })
 })

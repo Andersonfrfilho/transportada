@@ -10,7 +10,12 @@ import type {
   ContractorPortalRepositoryPort,
   ContractorScheduleTarget,
 } from '../application/contractor-portal.types.js'
-import { resolveContractorScope, type ContractorScope } from '../domain/contractor-scope.policy.js'
+import {
+  canContractorConverse,
+  resolveContractorConversationScope,
+  resolveContractorScope,
+  type ContractorScope,
+} from '../domain/contractor-scope.policy.js'
 import {
   isBatchWithinScope,
   listContractorBatchIds,
@@ -94,5 +99,29 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
     })
 
     return resolveContractorScope(bindings)
+  }
+
+  /** Spec 348 D21: o recorte de conversa e decisão de ocorrência — 403 sem cliente autorizado. */
+  public async resolveConversationScope(input: {
+    readonly context: CompanyContext
+  }): Promise<ContractorScope> {
+    const bindings = await listContractorBindings(this.database, {
+      companyId: input.context.companyId,
+      membershipId: input.context.membershipId,
+    })
+
+    return resolveContractorConversationScope(bindings)
+  }
+
+  /** Spec 348 D21: o que a tela do portal precisa saber para mostrar ou esconder conversa e decisão. */
+  public async readPermissions(input: {
+    readonly context: CompanyContext
+  }): Promise<{ readonly occurrenceConversation: boolean }> {
+    const bindings = await listContractorBindings(this.database, {
+      companyId: input.context.companyId,
+      membershipId: input.context.membershipId,
+    })
+
+    return { occurrenceConversation: canContractorConverse(bindings) }
   }
 }
