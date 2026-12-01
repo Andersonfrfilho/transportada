@@ -1,0 +1,5 @@
+👋 Posso informar a situação das suas entregas:
+• mande *nota 48213* para saber de uma nota
+• mande *minhas entregas de hoje* para ver o que está a caminho
+Para falar com a nossa equipe, é só escrever normalmente.
+🔗 Portal de entregas: {{linkPortal}}
