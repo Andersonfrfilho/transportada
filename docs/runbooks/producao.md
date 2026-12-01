@@ -1791,4 +1791,11 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
 - **Risco aberto (5.8):** os builds do `map-tiles` estão `FAILED`; o contêiner antigo pode estar no ar ou não. O script
   recusa gravar se não vier `206`. Se staging estiver fora, apontar o portal e o painel de staging para o domínio de
   produção (dado público) é decisão do Anderson.
+- **Resultado em staging (01/12/2026):** o painel de staging já apontava para o `map-tiles` de produção
+  (`https://map-tiles-production-production.up.railway.app/map-tiles/area.pmtiles`); `Range` devolveu `206`,
+  `access-control-allow-origin: *` e o início `PMTiles` (arquivo de 873 MB). Valor gravado no `client`.
+  **Armadilha:** gravar a variável faz o Railway rebuildar com a última fonte enviada, que era da `main` (sem o
+  `ARG`); a CSP só ganhou a origem depois de um deploy de staging do `client` pelo `deploy.yml`. Conferir com
+  `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-csp-staging.sh` (só leitura): a CSP de
+  `cliente.staging.fernandes-transportadora.com.br` passou a ter a origem em `connect-src` e nada mais mudou.
 - **Produção:** ainda não feita (só com ok do Anderson, depois de staging conferido).
