@@ -157,6 +157,14 @@ describeDatabase('contas da empresa no banco (spec 325 T1.4)', () => {
       recurrence: 'fortnightly',
       today: '2026-11-13',
     })
+    // A âncora sai do `created_at` real, não do `today`: sem isto a quinzena de novembro só nascia enquanto
+    // fosse novembro em São Paulo, e o teste quebrou sozinho em 01/12/2026. A conta passa a ter nascido no
+    // dia que o teste declara, e a geração abaixo refaz a janela a partir dela.
+    if (database === undefined) throw new Error('A disposable database is required')
+    await database.db.execute(sql`
+      update company_expenses set created_at = '2026-11-13T12:00:00-03:00'::timestamptz
+      where id = ${created.id}
+    `)
     await createGenerateExpenseOccurrencesUseCase(ports()).execute({
       companyId: companyA,
       today: '2026-11-13',
@@ -174,7 +182,8 @@ describeDatabase('contas da empresa no banco (spec 325 T1.4)', () => {
     ])
     const all = await ports().occurrences.list({ companyId: companyA, filters: {} })
     expect(all).toHaveLength(8)
-    expect(created.anchorCompetence).toBe('2026-11')
+    const stored = await ports().expenses.findById({ companyId: companyA, expenseId: created.id })
+    expect(stored?.anchorCompetence).toBe('2026-11')
   })
 
   test('baixa grava uma vez, a segunda é recusada e a outra empresa não enxerga', async () => {
