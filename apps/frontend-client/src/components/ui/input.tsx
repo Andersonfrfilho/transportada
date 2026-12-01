@@ -1,10 +1,10 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 
 import { cn } from '@/lib/utils'
 
-export type InputProps = InputHTMLAttributes<HTMLInputElement>
-export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>
+export type InputProps = ComponentProps<'input'>
+export type TextareaProps = ComponentProps<'textarea'>
 
 /**
  * Campo de texto, data ou arquivo do portal: fundo, borda, cor e altura padrão do painel (spec 348 T2c).

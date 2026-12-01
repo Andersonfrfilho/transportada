@@ -13,8 +13,8 @@ describe('a página Meu perfil usa o padrão do portal (spec 348 T10)', () => {
     expect(PAGE).not.toMatch(/<select\b/)
     expect(PAGE).not.toMatch(/<button\b/)
     expect(PAGE).not.toMatch(/<textarea\b/)
-    /** O único `<input` cru é o seletor de arquivo, escondido; o campo visível é o `Input` do design system. */
-    expect(PAGE.match(/<input\b/g)?.length).toBe(1)
+    /** Nenhum `<input` cru: até o seletor de arquivo escondido é o `Input` do design system. */
+    expect(PAGE).not.toMatch(/<input\b/)
     expect(PAGE).toContain('type="file"')
   })
 

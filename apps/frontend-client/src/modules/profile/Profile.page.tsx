@@ -83,7 +83,7 @@ export function ProfilePage({ client }: ProfilePageProps) {
             {identity.subtitle === undefined ? null : <span>{identity.subtitle}</span>}
           </div>
           <div className="profile__actions">
-            <input
+            <Input
               accept={ACCEPTED_PICTURE_TYPES}
               className="profile__file"
               onChange={(event) => {
@@ -99,7 +99,6 @@ export function ProfilePage({ client }: ProfilePageProps) {
             <Button
               disabled={pictureBusy}
               onClick={() => pictureInputRef.current?.click()}
-              size="sm"
               type="button"
               variant="secondary"
             >
@@ -110,7 +109,6 @@ export function ProfilePage({ client }: ProfilePageProps) {
               <Button
                 disabled={pictureBusy}
                 onClick={() => removePicture.mutate()}
-                size="sm"
                 type="button"
                 variant="secondary"
               >
@@ -125,17 +123,6 @@ export function ProfilePage({ client }: ProfilePageProps) {
             {errorMessage(pictureError, PICTURE_ERRORS)}
           </p>
         )}
-
-        <div className="profile__fields">
-          <label className="field">
-            <span className="field__label">Nome</span>
-            <Input readOnly value={identity.displayName} />
-          </label>
-          <label className="field">
-            <span className="field__label">E-mail</span>
-            <Input readOnly value={identity.subtitle ?? ''} />
-          </label>
-        </div>
       </div>
 
       <WhatsAppSection client={client} />
@@ -147,7 +134,7 @@ export function ProfilePage({ client }: ProfilePageProps) {
         ) : profile.error !== null ? (
           <p className="profile__error" role="alert">
             Não foi possível carregar as empresas agora.{' '}
-            <Button onClick={() => void profile.refetch()} size="sm" type="button" variant="ghost">
+            <Button onClick={() => void profile.refetch()} type="button" variant="ghost">
               Tentar de novo
             </Button>
           </p>
@@ -193,7 +180,6 @@ export function ProfilePage({ client }: ProfilePageProps) {
       <div className="panel profile__panel profile__footer">
         <Button
           onClick={() => void getKeycloakAuthProvider().changePassword()}
-          size="sm"
           type="button"
           variant="secondary"
         >
@@ -202,7 +188,6 @@ export function ProfilePage({ client }: ProfilePageProps) {
         </Button>
         <Button
           onClick={() => void getKeycloakAuthProvider().logout()}
-          size="sm"
           type="button"
           variant="secondary"
         >
@@ -255,11 +240,7 @@ function WhatsAppSection({ client }: ProfilePageProps) {
                 autoComplete="tel"
                 inputMode="tel"
                 onChange={(event) => setPhone(event.target.value)}
-                placeholder={
-                  state.data?.phone === undefined
-                    ? '(16) 99999-0001'
-                    : formatPhone(state.data.phone)
-                }
+                placeholder="(16) 99999-0001"
                 type="tel"
                 value={phone}
               />
@@ -281,7 +262,6 @@ function WhatsAppSection({ client }: ProfilePageProps) {
             <Button
               disabled={toPhoneDigits(phone).length < 10 || requestVerification.isPending}
               onClick={() => requestVerification.mutate(phone)}
-              size="sm"
               type="button"
             >
               <Icon name="shield" />
@@ -291,7 +271,6 @@ function WhatsAppSection({ client }: ProfilePageProps) {
               <Button
                 disabled={unbind.isPending}
                 onClick={() => unbind.mutate()}
-                size="sm"
                 type="button"
                 variant="secondary"
               >
@@ -304,8 +283,8 @@ function WhatsAppSection({ client }: ProfilePageProps) {
           {code !== undefined && status === 'pending' ? (
             <p className="profile__note" role="status">
               Envie o código <strong>{code.code}</strong> para o WhatsApp{' '}
-              <strong>{code.companyNumber}</strong>, a partir do telefone informado. O código vale
-              por poucos minutos.
+              <strong>{formatPhone(code.companyNumber)}</strong>, a partir do telefone informado. O
+              código vale por poucos minutos.
             </p>
           ) : null}
           {requestVerification.error === null && unbind.error === null ? null : (
