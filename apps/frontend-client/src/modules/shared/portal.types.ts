@@ -4,9 +4,13 @@
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
+  /** Spec 348 D17: cidade/UF do destino e nome do destinatário — sem endereço completo. */
+  destinationCity: string | null
+  destinationState: string | null
   estimatedArrivalAt: string | null
   issuedAt: string
   number: string
+  recipientName: string | null
   returnReason: string | null
   separationStatus: string | null
   series: string

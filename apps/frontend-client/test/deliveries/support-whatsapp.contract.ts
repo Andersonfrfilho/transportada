@@ -47,7 +47,7 @@ describe('botão de WhatsApp da empresa (spec 348 T5)', () => {
 
   test('a tela só desenha o botão com link, e abre em aba nova sem referrer', () => {
     const page = readFileSync(
-      new URL('../../src/modules/deliveries/DeliveryList.page.tsx', import.meta.url),
+      new URL('../../src/modules/deliveries/DeliveryDetail.component.tsx', import.meta.url),
       'utf8',
     )
 

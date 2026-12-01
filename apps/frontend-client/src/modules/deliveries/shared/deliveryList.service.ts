@@ -1,0 +1,135 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+import { toDeliveryView } from '@/modules/deliveries/shared/deliveryStatus.service'
+import type { Delivery } from '@/modules/shared/portal.types'
+
+/** Spec 348 D13: o que o contador/filtro de situação aceita. `late` atravessa as etapas (D15). */
+export type DeliveryStatusFilter =
+  | 'all'
+  | 'delivered'
+  | 'late'
+  | 'returned'
+  | 'separating'
+  | 'transit'
+export type DeliveryPeriodFilter = '7' | '30' | '90' | 'all'
+
+export const PAGE_SIZE = 50
+
+/**
+ * Spec 348 D14: o andamento (%) sai só da situação que o portal já recebe. A carga a caminho vale 50%
+ * e cresce até 95% com a fração do trajeto já percorrida (`routeFraction`, 0 a 1), quando houver
+ * posição; sem ela fica em 50%. A regra mora só aqui.
+ */
+export function deliveryProgress(delivery: Delivery, routeFraction: number | null = null): number {
+  const { stage } = toDeliveryView(delivery)
+  if (stage === 'delivered' || stage === 'returned') return 100
+  if (stage === 'transit') {
+    if (routeFraction === null || Number.isNaN(routeFraction)) return 50
+    return Math.round(50 + Math.min(Math.max(routeFraction, 0), 1) * 45)
+  }
+  if (stage === 'separating') return delivery.separationStatus === 'loaded' ? 50 : 30
+  return 10
+}
+
+/** Spec 348 D15: previsão vencida e nota ainda não entregue nem devolvida. */
+export function isLate(delivery: Delivery, now: Date): boolean {
+  const { stage } = toDeliveryView(delivery)
+  if (stage === 'delivered' || stage === 'returned') return false
+  if (delivery.estimatedArrivalAt === null) return false
+
+  return Date.parse(delivery.estimatedArrivalAt) < now.getTime()
+}
+
+export function filterByIssuedPeriod(
+  deliveries: readonly Delivery[],
+  period: DeliveryPeriodFilter,
+  now: Date,
+): readonly Delivery[] {
+  if (period === 'all') return deliveries
+  const from = now.getTime() - Number(period) * 86_400_000
+
+  return deliveries.filter((delivery) => Date.parse(delivery.issuedAt) >= from)
+}
+
+export function matchesStatus(
+  delivery: Delivery,
+  status: DeliveryStatusFilter,
+  now: Date,
+): boolean {
+  if (status === 'all') return true
+  if (status === 'late') return isLate(delivery, now)
+  const { stage } = toDeliveryView(delivery)
+  if (status === 'separating') return stage === 'separating' || stage === 'received'
+
+  return stage === status
+}
+
+function normalize(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+}
+
+export function destinationLabel(delivery: Delivery): string {
+  const city = delivery.destinationCity
+  const state = delivery.destinationState
+  if (city !== null && state !== null) return `${city}/${state}`
+
+  return city ?? state ?? ''
+}
+
+export function matchesSearch(delivery: Delivery, search: string): boolean {
+  const term = normalize(search.trim())
+  if (term === '') return true
+  const haystack = normalize(
+    [
+      `${delivery.number}/${delivery.series}`,
+      delivery.recipientName ?? '',
+      destinationLabel(delivery),
+    ].join(' '),
+  )
+
+  return haystack.includes(term)
+}
+
+/** Atrasadas primeiro; depois a previsão mais próxima; sem previsão por último (D13.4). */
+export function sortDeliveries(deliveries: readonly Delivery[], now: Date): readonly Delivery[] {
+  return [...deliveries].sort((a, b) => {
+    const lateDiff = Number(isLate(b, now)) - Number(isLate(a, now))
+    if (lateDiff !== 0) return lateDiff
+    const aTime = a.estimatedArrivalAt === null ? Infinity : Date.parse(a.estimatedArrivalAt)
+    const bTime = b.estimatedArrivalAt === null ? Infinity : Date.parse(b.estimatedArrivalAt)
+    if (aTime === bTime) return 0
+
+    return aTime < bTime ? -1 : 1
+  })
+}
+
+export type DeliveryCounters = Readonly<{
+  delivered: number
+  late: number
+  returned: number
+  separating: number
+  transit: number
+}>
+
+export function countDeliveries(deliveries: readonly Delivery[], now: Date): DeliveryCounters {
+  const count = (status: DeliveryStatusFilter) =>
+    deliveries.filter((delivery) => matchesStatus(delivery, status, now)).length
+
+  return {
+    delivered: count('delivered'),
+    late: count('late'),
+    returned: count('returned'),
+    separating: count('separating'),
+    transit: count('transit'),
+  }
+}
+
+/** Média do andamento das notas do filtro de período (D13.2), em % inteiro; lista vazia dá 0. */
+export function overallProgress(deliveries: readonly Delivery[]): number {
+  if (deliveries.length === 0) return 0
+  const sum = deliveries.reduce((total, delivery) => total + deliveryProgress(delivery), 0)
+
+  return Math.round(sum / deliveries.length)
+}
