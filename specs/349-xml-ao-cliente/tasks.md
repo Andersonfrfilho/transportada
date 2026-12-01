@@ -6,7 +6,7 @@ Cada etapa abre numa thread com o modelo indicado (regra de modelo por spec). Co
 - [x] **T1** [contrato primeiro] Migration aditiva (`needs_nfe_xml`, `purpose='nfe_xml'`, `trip_stops.nfe_xml_required`, destinatários da parada, `nfe_xml_deliveries`) + rollback que recusa com linha gravada; rota do motorista e do painel com corpo estrito; testes CA06/CA07. — Modelo: opus
 - [ ] **T2** Caso de uso `SendNfeXmlToClient` (D3–D8): destinatários, anexo com conferência de hash, idempotência, limite, registro, frase na linha do tempo; resposta a quem pediu. — Modelo: opus
 - [ ] **T2b** Envio automático na criação da viagem e no vínculo tardio de nota (D12): gatilho idempotente, "não enviado" com motivo, CA08. — Modelo: opus
-- [ ] **T3** Modelo `nfe.xml-cliente` no módulo de notificações (HTML + assunto) com teste da régua de variáveis; script de staging com simulação primeiro (`--confirm` grava versão nova). — Modelo: sonnet
+- [x] **T3** Modelo `nfe.xml-cliente` no módulo de notificações (HTML + assunto) com teste da régua de variáveis; script de staging com simulação primeiro (`--confirm` grava versão nova). — Modelo: sonnet
 - [ ] **T4** Painel: cadastro do cliente (marca + e-mails `nfe_xml`) e criação/edição da rota (marca e e-mails por parada, "guardar no cadastro"); componentes padrão; pt-BR/en; prints claro/escuro, desktop/celular (CA08). — Modelo: sonnet
 - [ ] **T5** App do motorista: botão e folha de envio, estado enviado, destaque na parada marcada, fila offline; componentes padrão; prints (CA08). — Modelo: sonnet
 - [ ] **T6** Bot: comando "enviar xml", escolha da nota, confirmação, resposta no grupo e no 1:1, expiração; testes CA04. — Modelo: opus

@@ -131,3 +131,11 @@ Testes (de `apps/api-transportada`, Postgres 16 local na 55432):
 - O `purpose = nfe_xml` nas rotas de e-mails do cliente (279) continua fechado de propósito: abre junto com o painel.
 - Testes: contrato das rotas (`test/nfe-xml-delivery/trip-stop-routes.contract.ts`) e integração contra Postgres
   (`test/integration/trip-stop-nfe-xml.integration.ts`, 3 pass).
+
+## T3 — modelo `nfe.xml-cliente` (01/12/2026)
+
+- Arquivo: `apps/api-transportada/src/nfe-xml-delivery/nfe-xml-mail-templates/xml-cliente.html` (assunto `NF-e {{nota}} — XML de {{emitente}}`, caixa com nota, emitente, valor e chave, aviso do arquivo original, assinatura e contato do escritório; sem CPF, telefone do motorista nem rastreio). Template de `previews.html`, tela 6.
+- Lista fechada (resolve a pergunta 5 do T0: **valor e chave entram**): `nota`, `emitente`, `motorista`, `data`, `valor`, `chaveAcesso`, `transportadora`, `contatoEscritorio`; nenhuma variável de HTML do sistema. Régua e renderização em `nfe-xml-delivery/domain/nfe-xml-mail-template.{constant,policy}.ts` (`assessNfeXmlClientMailTemplate`, `buildNfeXmlClientValues`, `renderNfeXmlClientMail`).
+- Publicador (`occurrence-mail-templates-publish.service.ts` e script) lê o modelo; Dockerfile copia a régua e a pasta.
+- Teste: `test/nfe-xml-delivery/mail-template.contract.ts` (arquivo, régua, publicador `create`, escape, assunto, dinheiro). Rodados: `nfe-xml-delivery`, `expenses`, `deploy`, publicador de modelos, lint e typecheck, verdes.
+- Staging: `staging-349-publica-modelo-nfe-xml-cliente.sh` (simulação; `--confirm` grava v1). Ainda **não rodado**.
