@@ -89,7 +89,10 @@ export default function StreetMap({
          * Atribuição por extenso, nunca `compact`: o ícone do botão compacto é um `data:` SVG que a
          * CSP do portal (`img-src 'self'`) bloqueia — ficava um botão em branco. O texto basta.
          */
-        attributionControl: { compact: false, customAttribution: '© OpenStreetMap' },
+        attributionControl: {
+          compact: false,
+          customAttribution: '© OpenStreetMap contributors',
+        },
         container,
         center: [-47.8, -21.2],
         style: buildPortalMapStyle({ theme: readTheme(), tilesUrl }),
@@ -209,7 +212,7 @@ export default function StreetMap({
       aria-label={ariaLabel}
       className={`street-map${className === undefined ? '' : ` ${className}`}`}
       ref={containerRef}
-      role="application"
+      role="group"
     />
   )
 }
