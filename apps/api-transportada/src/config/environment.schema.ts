@@ -153,6 +153,18 @@ const environmentSchema = z.object({
     .default(3_600),
   // Spec 191 RF12: teto e janela das rotas anônimas de identidade, contados por IP (e, na
   // recuperação, também pelo alvo) no Postgres. Escopo e store são literais da rota.
+  RATE_LIMIT_LOGIN_CHALLENGES_IP_MAX: rateLimitMaxRequests(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginChallengesIp.maxRequests,
+  ),
+  RATE_LIMIT_LOGIN_CHALLENGES_IP_WINDOW_SECONDS: rateLimitWindowSeconds(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginChallengesIp.windowSeconds,
+  ),
+  RATE_LIMIT_LOGIN_HINTS_TARGET_MAX: rateLimitMaxRequests(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginHintsTarget.maxRequests,
+  ),
+  RATE_LIMIT_LOGIN_HINTS_TARGET_WINDOW_SECONDS: rateLimitWindowSeconds(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginHintsTarget.windowSeconds,
+  ),
   RATE_LIMIT_LOGIN_HINTS_IP_MAX: rateLimitMaxRequests(
     IDENTITY_RATE_LIMIT_DEFAULTS.loginHintsIp.maxRequests,
   ),
@@ -481,6 +493,14 @@ export function parseEnvironment(environment: Record<string, string | undefined>
     emailChannelEnabled: parsed.EMAIL_CHANNEL_ENABLED,
     frontendOrigins: parsed.FRONTEND_ORIGIN,
     identityRateLimits: {
+      loginChallengesIp: {
+        maxRequests: parsed.RATE_LIMIT_LOGIN_CHALLENGES_IP_MAX,
+        windowSeconds: parsed.RATE_LIMIT_LOGIN_CHALLENGES_IP_WINDOW_SECONDS,
+      },
+      loginHintsTarget: {
+        maxRequests: parsed.RATE_LIMIT_LOGIN_HINTS_TARGET_MAX,
+        windowSeconds: parsed.RATE_LIMIT_LOGIN_HINTS_TARGET_WINDOW_SECONDS,
+      },
       loginHintsIp: {
         maxRequests: parsed.RATE_LIMIT_LOGIN_HINTS_IP_MAX,
         windowSeconds: parsed.RATE_LIMIT_LOGIN_HINTS_IP_WINDOW_SECONDS,

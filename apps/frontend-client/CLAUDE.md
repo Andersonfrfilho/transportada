@@ -52,6 +52,10 @@ cópia por valor do painel, e `test/shared/design-system.contract.ts` compara os
 novo usa esses componentes (rótulo em cima, campo e seletor na altura padrão); nunca `<input>`, `<select>` ou
 `<button>` com estilo próprio. A app continua **sem Playwright**: a prova é serviço puro, texto de fonte e
 prints claro/escuro, desktop/celular conferidos por revisor.
+**Captcha do login (spec 348 T11, ADR-0076 emenda de 01/12/2026):** o passo do identificador resolve uma prova de
+trabalho da nossa API (`POST /login-challenges`, formato Altcha) em `loginChallenge.service.ts`, sem nada a clicar e sem
+origem nova na CSP; sem a prova o `/login-hints` devolve o texto digitado sem resolver CPF/CNPJ/telefone. O arquivo é
+idêntico no painel e no motorista, e `test/login-hint-client.test.ts` compara as três cópias.
 Envs: `VITE_API_URL`, `VITE_APP_ENV`, `VITE_CLIENT_APP_URL`, `VITE_IDENTIFIER_FIRST_LOGIN`,
 `VITE_KEYCLOAK_*`, `VITE_MAP_TILES_URL`, `VITE_STORAGE_URL`. `VITE_APP_ENV` (`local`·`staging`·`production`, ausente/desconhecido cai em
 `production`) liga a faixa de ambiente no topo e o ícone 🚧 na aba — cópia por valor do painel, e
