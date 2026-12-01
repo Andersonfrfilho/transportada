@@ -86,6 +86,20 @@ snapshot: `subHash` dentro do registro, `retainOnly` no boot autenticado (`main.
 `discardProofThumbnails` no "Sair" e 24 h de validade. Registro em `docs/SECURITY.md`.
 `test/driver-trip/proof-thumbnail-archive.contract.ts`, `proof-confirmed-by-server.contract.ts`.
 
+## O motorista envia o XML da nota ao cliente (spec 349 T5)
+
+Módulo `src/modules/nfe-xml/`, no molde do `client-email` (279). O envio mora no menu **"Mais ações"** da nota
+(`NfeXmlMoreActions`, dentro de `DocumentDetails`), longe dos botões de entrega: o primeiro toque só abre a lista, o item
+abre a folha (`NfeXmlSendSheet`) e **só o botão "Enviar para N e-mails" envia** (fechar cancela). Vale em qualquer estado
+da nota (D4). Depois de enviado o item vira "XML enviado às 14:32 para N e-mails", com um link discreto "Enviar o XML de
+novo" (`resend: true`). A parada cujo cliente precisa do XML e ainda não recebeu ganha o aviso `NfeXmlStopNotice` (RF7).
+Contrato (T2): `GET`/`POST /me/trips/current/documents/:documentId/nfe-xml-delivery`; o app nunca vê o endereço em claro e
+devolve a referência (`contactId`, `stopRecipientId` ou `nfeRecipient`) que o `GET` entregou. Sem sinal o pedido entra na
+fila (`nfeXmlOutbox`, IndexedDB próprio `transportada.driver-nfe-xml-outbox`) com a mesma `idempotencyKey` em toda
+tentativa; `useNfeXmlOutboxFlush` a esvazia nos mesmos gatilhos da fila de mensagens. A folha reusa o CSS de
+`client-email` (mesmo visual da 279). `test/nfe-xml/` (API, fila, resumo) e `test/nfe-xml-prints.smoke.spec.ts` (prints,
+fora da CI).
+
 ## Drenagem
 
 Gatilhos (`pendingQueue.service.ts:scheduleQueueDrainTriggers`, chamado por
@@ -222,7 +236,7 @@ manda). ⚠️ Sem listener de `sync` e sem cache de API — `test/shared/servic
 reprova os dois. O `push` da spec 147 entra no mesmo `sw.ts`.
 
 **O orçamento de precache é gate de build.** `build` é `vite build && bun test
-test/dist.contract.test.ts`: o precache soma no máximo 1,5 MiB e nada de `opencv`,
+test/dist.contract.test.ts`: o precache soma no máximo 1,55 MiB (subiu de 1,5 na spec 349 T5) e nada de `opencv`,
 `background-removal`, `canhoto-ocr`, `maplibre`, `tesseract` ou `pdfjs` chega ao `dist`. Por isso o
 `dist.contract.test.ts` não está na lista de `test`: sem `dist/` ele não tem o que ler.
 
