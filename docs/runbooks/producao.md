@@ -1749,7 +1749,9 @@ a documento):
 - `api`: `SENTRY_DSN` (valor) e `SENTRY_ENVIRONMENT` (`staging` ou `production`);
 - `worker` e `cron`: as mesmas duas por referência (`${{api.SENTRY_DSN}}`, `${{api.SENTRY_ENVIRONMENT}}`).
 
-**Staging:** gravadas em 30/11/2026 (o `set-variables` redeploya os três serviços). **Produção:** só com o OK explícito do Anderson.
+**Staging:** gravadas em 30/11/2026 (o `set-variables` redeploya os três serviços). **Produção:** gravadas em 01/12/2026 (00:57 UTC) com o OK
+explícito do Anderson, depois do deploy da `main` (PR #1011); os sete serviços redeployaram. Erro de teste conferido no Sentry com
+`environment=production`: api e worker (script acima) e painel, portal do cliente, motorista e landing (disparo no navegador).
 
 **Conferir:** `bash scripts/ops/sentry-erro-de-teste.sh <staging|production> api` (copiar para `tmp/ops/`); o script imprime o caminho da
 saída em `tmp/ops/saidas/`. No Sentry, o evento "Erro de teste do Sentry (nao e defeito)" deve aparecer em `transportada-api` com o
@@ -1760,6 +1762,8 @@ saída em `tmp/ops/saidas/`. No Sentry, o evento "Erro de teste do Sentry (nao e
 **Fronts (spec do Sentry nos navegadores):** `transportada-frontend` recebe `SENTRY_DSN` (DSN do `transportada-web`) e `SENTRY_ENVIRONMENT`;
 `driver`, `client` e `landing` recebem as duas por referência `${{transportada-frontend.*}}`. Mudou o valor: reiniciar o serviço basta (o DSN é
 entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir `/runtime-config.js`, que deve trazer `sentryEnvironment` certo.
+
+⚠️ **Teste no navegador:** o service worker antigo serve o `index.html` velho (sem o `<script src="/runtime-config.js">`), e então o Sentry não liga. Antes de testar, desregistrar o service worker e limpar os caches do site, recarregar e só então disparar o `ErrorEvent`; disparar depois do redirect de `/auth/callback`, não antes.
 
 ## 5.60 Bot cumprimentou "Andréia" quem marcou no grupo do Duylen (30/11/2026)
 
