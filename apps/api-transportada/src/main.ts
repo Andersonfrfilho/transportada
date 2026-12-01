@@ -1243,6 +1243,7 @@ import { createContractorWhatsAppQueryRepository } from './contractor-portal/inf
 import { DrizzleContractorPortalBindingRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal-binding.repository.js'
 import { createDecideOccurrenceCaseUseCase } from './contractor-portal/application/decide-occurrence-case.use-case.js'
 import { createContractorOccurrenceRoutes } from './contractor-portal/presentation/contractor-occurrence.routes.js'
+import { createContractorPermissionsRoutes } from './contractor-portal/presentation/contractor-permissions.routes.js'
 import {
   findContractorOccurrenceDetail,
   listContractorOccurrences,
@@ -3826,6 +3827,15 @@ function createApplicationRoutes({
   const tripLocationRepository = new DrizzleTripLocationRepository(database)
   const recordTripLocation = createRecordTripLocationUseCase({ repository: tripLocationRepository })
   const contractorPortalRepository = new DrizzleContractorPortalRepository(database)
+  /**
+   * Spec 348 D21: a conversa do portal (ler, escrever, anexar, marcar lida) só no recorte dos clientes
+   * autorizados a conversar — o mesmo porto, com o recorte de conversa no lugar do de consulta.
+   */
+  const contractorPortalConversationScopes = {
+    resolveScope: (
+      input: Parameters<typeof contractorPortalRepository.resolveConversationScope>[0],
+    ) => contractorPortalRepository.resolveConversationScope(input),
+  }
   const pickupRequestRepository = new DrizzlePickupRequestRepository(database)
   const integrationKeyAdminRepository = new DrizzleIntegrationKeyRepository(database)
   const pickupRequestDependencies = {
@@ -4412,7 +4422,7 @@ function createApplicationRoutes({
     newRef: createPublicRef,
     /** Spec 276 T2: the boleto check reads the text layer the generator wrote, never OCR. */
     readPdfText: extractPdfTextLayer,
-    scopes: contractorPortalRepository,
+    scopes: contractorPortalConversationScopes,
     storage: storageGateway,
     unitOfWork: createDrizzleContractorPortalConversationUnitOfWork(database),
   })
@@ -6139,6 +6149,9 @@ function createApplicationRoutes({
       getByTaxId: { execute: (input) => contractorRegistry.getByTaxId(input) },
       getContractor: { execute: (input) => contractorRegistry.get(input) },
       listContractors: { execute: (input) => contractorRegistry.list(input) },
+      setPortalConversation: {
+        execute: (input) => contractorRegistry.setPortalConversation(input),
+      },
       updateContractor: { execute: (input) => contractorRegistry.update(input) },
     }),
     ...createContractorReceivingProfileRoutes({
@@ -6224,6 +6237,10 @@ function createApplicationRoutes({
       decideBatch: { execute: (input) => contractorExtraCharges.decide(input) },
       listBatches: { execute: (input) => contractorExtraCharges.list(input) },
     }),
+    /** Spec 348 D21: o que a conta do portal pode fazer além de consultar, para a tela. */
+    ...createContractorPermissionsRoutes({
+      readPermissions: (input) => contractorPortalRepository.readPermissions(input),
+    }),
     ...createContractorOccurrenceRoutes({
       conversationRefs: (input) => contractorPortalConversation.conversationRefs(input),
       decideOccurrenceCase,
@@ -6248,7 +6265,7 @@ function createApplicationRoutes({
         clock: () => new Date(),
         newId: () => crypto.randomUUID(),
         repository: createDrizzleConversationUploadRepository(database),
-        scopes: contractorPortalRepository,
+        scopes: contractorPortalConversationScopes,
         storage: storageGateway,
         unitOfWork: createDrizzleContractorPortalConversationUnitOfWork(database),
       }),
@@ -6269,6 +6286,9 @@ function createApplicationRoutes({
     ...createContractorPortalBindingRoutes({
       bindPortalUser: { execute: (input) => contractorPortalBindings.bind(input) },
       listPortalUsers: { execute: (input) => contractorPortalBindings.list(input) },
+      setPortalUserConversation: {
+        execute: (input) => contractorPortalBindings.setConversation(input),
+      },
       unbindPortalUser: { execute: (input) => contractorPortalBindings.unbind(input) },
     }),
     ...createDeliveryClientReceivingChargeFlagRoutes({

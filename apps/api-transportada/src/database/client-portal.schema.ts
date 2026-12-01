@@ -3,6 +3,7 @@
  */
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -34,6 +35,11 @@ export const contractorPortalBindings = pgTable(
     companyId: uuid('company_id').notNull(),
     membershipId: uuid('membership_id').notNull(),
     contractorId: uuid('contractor_id').notNull(),
+    /**
+     * Spec 348 D21/D25: o refino por conta da autorização de conversa e ocorrência. Vale só junto com
+     * `contractors.portal_conversation_enabled`: efetivo = cliente ligado **e** vínculo ligado.
+     */
+    conversationEnabled: boolean('conversation_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

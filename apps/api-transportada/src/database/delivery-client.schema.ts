@@ -141,6 +141,12 @@ export const contractors = pgTable(
     reportEmail: text('report_email').notNull().default(''),
     notes: text().notNull().default(''),
     status: text().$type<DeliveryClientStatus>().notNull().default('active'),
+    /**
+     * Spec 348 D21: a contratante conversa e trata ocorrência pelo portal só com esta chave ligada
+     * **e** a do vínculo da conta (`contractor_portal_bindings.conversation_enabled`). Desligada por
+     * padrão: dar conversa é conceder acesso, e por isso só `users.manage` grava (rota própria).
+     */
+    portalConversationEnabled: boolean('portal_conversation_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

@@ -30,6 +30,14 @@ const CONTRACTOR_BY_TAX_ID_PATH = `${API_CONTRACTORS_PATH}/by-tax-id/:taxId`
 
 const READ_POLICY = { permission: 'fleet.read', scope: 'company' } as const
 const MANAGE_POLICY = { permission: 'settings.manage', scope: 'company' } as const
+/**
+ * Spec 348 D21: ligar a conversa do cliente é conceder acesso a gente de fora — a mesma permissão de
+ * amarrar a conta ao cliente (`contractor-portal-binding.routes.ts`), não a do cadastro.
+ */
+const PORTAL_ACCESS_POLICY = { permission: 'users.manage', scope: 'company' } as const
+const CONTRACTOR_PORTAL_CONVERSATION_PATH = `${CONTRACTOR_PATH}/portal-conversation`
+
+const portalConversationSchema = z.object({ enabled: z.boolean() }).strict()
 
 const DEFAULT_LIMIT = 25
 const MAX_LIMIT = 100
@@ -71,6 +79,13 @@ export type ContractorRoutesDependencies = {
       readonly context: CompanyContext
       readonly filters: ContractorListFilters
     }): Promise<ContractorPage>
+  }
+  readonly setPortalConversation: {
+    execute(input: {
+      readonly context: CompanyContext
+      readonly enabled: boolean
+      readonly id: string
+    }): Promise<Contractor>
   }
   readonly updateContractor: {
     execute(input: {
@@ -168,6 +183,31 @@ export function createContractorRoutes(
       },
       pathname: CONTRACTOR_PATH,
       policy: MANAGE_POLICY,
+    }),
+    defineRoute<{ readonly enabled: boolean; readonly id: string }>({
+      async handle({ context, input }): Promise<Response> {
+        const contractor = await dependencies.setPortalConversation.execute({
+          context: context.scope,
+          enabled: input.enabled,
+          id: input.id,
+        })
+
+        return jsonResponse({
+          body: {
+            data: { contractorId: contractor.id, enabled: contractor.portalConversationEnabled },
+          },
+          status: 200,
+        })
+      },
+      method: 'PUT',
+      async parse({ pathParameters, request }) {
+        return {
+          enabled: (await parseBody(portalConversationSchema, request)).enabled,
+          id: parseUuidPathIdentifier(pathParameters.id ?? ''),
+        }
+      },
+      pathname: CONTRACTOR_PORTAL_CONVERSATION_PATH,
+      policy: PORTAL_ACCESS_POLICY,
     }),
   ]
 }

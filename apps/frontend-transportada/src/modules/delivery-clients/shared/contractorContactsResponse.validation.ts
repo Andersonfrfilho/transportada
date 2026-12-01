@@ -1,10 +1,11 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { hasExactKeys } from '@/modules/shared/objectKeys.service'
+import { hasExactKeys, hasKeys } from '@/modules/shared/objectKeys.service'
 
 import {
   CONTRACTOR_CONTACT_CHANNELS,
   CONTRACTOR_CONTACT_KEYS,
   CONTRACTOR_CONTACT_OCCURRENCE_STAGES,
+  CONTRACTOR_ALLOWED_KEYS,
   CONTRACTOR_CONTACT_TYPES,
   CONTRACTOR_KEYS,
   type ContractorContact,
@@ -71,7 +72,7 @@ function isContact(value: unknown): value is ContractorContact {
 }
 
 function isContractor(value: unknown): value is ContractorSummary {
-  if (!hasExactKeys(value, CONTRACTOR_KEYS)) return false
+  if (!hasKeys(value, { allowed: CONTRACTOR_ALLOWED_KEYS, required: CONTRACTOR_KEYS })) return false
   return isString(value.displayName) && isString(value.id) && isString(value.taxId)
 }
 

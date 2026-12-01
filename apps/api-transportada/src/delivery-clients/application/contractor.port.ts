@@ -11,6 +11,8 @@ export type Contractor = {
   readonly displayName: string
   readonly id: string
   readonly notes: string
+  /** Spec 348 D21: o cliente pode conversar e tratar ocorrências pelo portal (junto com o vínculo). */
+  readonly portalConversationEnabled: boolean
   readonly reportEmail: string
   readonly status: DeliveryClientStatus
   readonly taxId: string
@@ -27,6 +29,15 @@ export type ContractorWriteInput = {
   readonly notes?: string
   readonly reportEmail?: string
   readonly status?: DeliveryClientStatus
+}
+
+/**
+ * Spec 348 D21: o que o repositório grava. `portalConversationEnabled` fica fora de
+ * `ContractorWriteInput` de propósito — o PATCH do cadastro (`settings.manage`) não concede conversa;
+ * só a rota própria, com `users.manage`.
+ */
+export type ContractorRepositoryWriteInput = ContractorWriteInput & {
+  readonly portalConversationEnabled?: boolean
 }
 
 export type ContractorListFilters = {
@@ -54,6 +65,6 @@ export type ContractorRepositoryPort = {
   update(input: {
     readonly companyId: string
     readonly id: string
-    readonly values: ContractorWriteInput
+    readonly values: ContractorRepositoryWriteInput
   }): Promise<Contractor | null>
 }

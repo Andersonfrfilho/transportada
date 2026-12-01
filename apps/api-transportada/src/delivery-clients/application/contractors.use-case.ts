@@ -29,6 +29,12 @@ export type ContractorsUseCase = {
     readonly context: CompanyContext
     readonly filters: ContractorListFilters
   }): Promise<ContractorPage>
+  /** Spec 348 D21: a chave do cliente para conversa e ocorrência pelo portal (`users.manage`). */
+  setPortalConversation(input: {
+    readonly context: CompanyContext
+    readonly enabled: boolean
+    readonly id: string
+  }): Promise<Contractor>
   update(input: {
     readonly context: CompanyContext
     readonly id: string
@@ -60,6 +66,15 @@ export function createContractorsUseCase(dependencies: {
     },
     async list({ context, filters }) {
       return repository.list({ companyId: context.companyId, filters })
+    },
+    async setPortalConversation({ context, enabled, id }) {
+      const updated = await repository.update({
+        companyId: context.companyId,
+        id,
+        values: { portalConversationEnabled: enabled },
+      })
+      if (updated === null) throw new ContractorNotFoundError()
+      return updated
     },
     async update({ context, id, values }) {
       const updated = await repository.update({ companyId: context.companyId, id, values })

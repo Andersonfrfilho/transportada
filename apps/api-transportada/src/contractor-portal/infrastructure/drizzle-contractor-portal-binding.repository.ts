@@ -26,6 +26,7 @@ type Database = ReturnType<typeof createDrizzleProvider>['db']
 
 const BINDING_COLUMNS = {
   contractorId: contractorPortalBindings.contractorId,
+  conversationEnabled: contractorPortalBindings.conversationEnabled,
   email: identityUserProfiles.email,
   id: contractorPortalBindings.id,
   membershipId: contractorPortalBindings.membershipId,
@@ -41,6 +42,7 @@ export class DrizzleContractorPortalBindingRepository
   public async bind(input: {
     readonly context: CompanyContext
     readonly contractorId: string
+    readonly conversationEnabled?: boolean
     readonly membershipId: string
   }): Promise<ContractorPortalBinding> {
     const companyId = input.context.companyId
@@ -52,14 +54,21 @@ export class DrizzleContractorPortalBindingRepository
      * Amarrar duas vezes é o mesmo vínculo, não erro: quem administra clica de novo quando a rede
      * some, e o unique já garante que só existe uma linha.
      */
-    await this.database
-      .insert(contractorPortalBindings)
-      .values({
-        companyId,
-        contractorId: input.contractorId,
-        membershipId: input.membershipId,
-      })
-      .onConflictDoNothing()
+    const insert = this.database.insert(contractorPortalBindings).values({
+      companyId,
+      contractorId: input.contractorId,
+      membershipId: input.membershipId,
+      ...(input.conversationEnabled === undefined
+        ? {}
+        : { conversationEnabled: input.conversationEnabled }),
+    })
+    /** Spec 348 D25: amarrar de novo dizendo a chave da conversa grava a chave; sem dizer, mantém. */
+    await (input.conversationEnabled === undefined
+      ? insert.onConflictDoNothing()
+      : insert.onConflictDoUpdate({
+          set: { conversationEnabled: input.conversationEnabled, updatedAt: new Date() },
+          target: [contractorPortalBindings.membershipId, contractorPortalBindings.contractorId],
+        }))
 
     const [binding] = await this.selectBindings(companyId, input.contractorId, input.membershipId)
     if (binding === undefined) throw new ContractorPortalBindingNotFoundError()
@@ -74,6 +83,31 @@ export class DrizzleContractorPortalBindingRepository
     await this.requireContractor(input.context.companyId, input.contractorId)
 
     return this.selectBindings(input.context.companyId, input.contractorId)
+  }
+
+  public async setConversation(input: {
+    readonly context: CompanyContext
+    readonly contractorId: string
+    readonly conversationEnabled: boolean
+    readonly membershipId: string
+  }): Promise<ContractorPortalBinding> {
+    const companyId = input.context.companyId
+    const updated = await this.database
+      .update(contractorPortalBindings)
+      .set({ conversationEnabled: input.conversationEnabled, updatedAt: new Date() })
+      .where(
+        and(
+          eq(contractorPortalBindings.companyId, companyId),
+          eq(contractorPortalBindings.contractorId, input.contractorId),
+          eq(contractorPortalBindings.membershipId, input.membershipId),
+        ),
+      )
+      .returning({ id: contractorPortalBindings.id })
+    if (updated.length === 0) throw new ContractorPortalBindingNotFoundError()
+
+    const [binding] = await this.selectBindings(companyId, input.contractorId, input.membershipId)
+    if (binding === undefined) throw new ContractorPortalBindingNotFoundError()
+    return binding
   }
 
   public async unbind(input: {
