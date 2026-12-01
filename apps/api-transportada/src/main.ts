@@ -1257,6 +1257,9 @@ import { createDeliveryClientsUseCase } from './delivery-clients/application/del
 import { createDeliveryClientEmailsUseCase } from './delivery-clients/application/delivery-client-emails.use-case.js'
 import { DrizzleDeliveryClientEmailRepository } from './delivery-clients/infrastructure/drizzle-delivery-client-email.repository.js'
 import { createDeliveryClientEmailRoutes } from './delivery-clients/presentation/delivery-client-email.routes.js'
+import { createTripStopNfeXmlUseCase } from './nfe-xml-delivery/application/trip-stop-nfe-xml.port.js'
+import { DrizzleTripStopNfeXmlRepository } from './nfe-xml-delivery/infrastructure/drizzle-trip-stop-nfe-xml.repository.js'
+import { createTripStopNfeXmlRoutes } from './nfe-xml-delivery/presentation/trip-stop-nfe-xml.routes.js'
 import { createDeliveryClientWhatsAppUseCase } from './delivery-clients/application/delivery-client-whatsapp.use-case.js'
 import { DrizzleDeliveryClientWhatsAppRepository } from './delivery-clients/infrastructure/drizzle-delivery-client-whatsapp.repository.js'
 import { createDeliveryClientWhatsAppRoutes } from './delivery-clients/presentation/delivery-client-whatsapp.routes.js'
@@ -3948,6 +3951,9 @@ function createApplicationRoutes({
   const deliveryClientEmails = createDeliveryClientEmailsUseCase({
     repository: new DrizzleDeliveryClientEmailRepository(database),
   })
+  const tripStopNfeXml = createTripStopNfeXmlUseCase({
+    repository: new DrizzleTripStopNfeXmlRepository(database),
+  })
   const deliveryClientWhatsApp = createDeliveryClientWhatsAppUseCase({
     repository: new DrizzleDeliveryClientWhatsAppRepository(database),
   })
@@ -6352,6 +6358,7 @@ function createApplicationRoutes({
       resolveClientIp,
       updateEmailLabel: { execute: (input) => deliveryClientEmails.updateLabel(input) },
     }),
+    ...createTripStopNfeXmlRoutes({ stops: tripStopNfeXml }),
     ...createDeliveryClientWhatsAppRoutes({ numbers: deliveryClientWhatsApp, resolveClientIp }),
     ...createFreightRegionRoutes({
       createRegion: { execute: (input) => freightRegions.create(input) },

@@ -31,6 +31,7 @@ const writeSchema = z
     defaultServiceTimeMinutes: z.number().int().positive().nullable().optional(),
     deliveryFeeAmount: z.string().regex(AMOUNT_PATTERN).nullable().optional(),
     displayName: z.string().trim().max(200).optional(),
+    needsNfeXml: z.boolean().optional(),
     notes: z.string().trim().max(2000).optional(),
     requiresScheduling: z.boolean().optional(),
     status: z.enum(DELIVERY_CLIENT_STATUSES).optional(),

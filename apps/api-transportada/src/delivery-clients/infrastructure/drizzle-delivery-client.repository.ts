@@ -228,6 +228,7 @@ function toClient(row: ClientRow): DeliveryClient {
     deliveryFeeAmount: row.deliveryFeeAmount,
     displayName: row.displayName,
     id: row.id,
+    needsNfeXml: row.needsNfeXml,
     notes: row.notes,
     requiresScheduling: row.requiresScheduling,
     status: row.status,

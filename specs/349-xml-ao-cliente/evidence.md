@@ -120,6 +120,18 @@ Testes (de `apps/api-transportada`, Postgres 16 local na 55432):
   ambiente; nenhum toca código desta task.
 - `bun run lint` e `bun run typecheck` limpos.
 
+## T4 (API do painel, PR separado antes do painel)
+
+- `delivery_clients.needs_nfe_xml` entra na leitura (`needsNfeXml`) e na edição do cliente de entrega (corpo estrito).
+- Rotas novas do painel, `src/nfe-xml-delivery/`: `GET /trips/:id/nfe-xml-stops` (`trip.read`) devolve por parada o
+  cadastro (marca, e-mails `nfe_xml` mascarados) e o override; `PUT /trips/:id/stops/:stopId/nfe-xml` (`trip.manage`)
+  grava `required` (nulo segue o cadastro), contatos do cadastro, linhas mantidas (`keepRecipientIds`), e-mails digitados (até 5 no total) e `saveToClient`
+  (marca + e-mails novos no cliente, limite de 10 do tipo). Só antes de a viagem sair (409 depois). Auditoria sem
+  endereço em claro.
+- O `purpose = nfe_xml` nas rotas de e-mails do cliente (279) continua fechado de propósito: abre junto com o painel.
+- Testes: contrato das rotas (`test/nfe-xml-delivery/trip-stop-routes.contract.ts`) e integração contra Postgres
+  (`test/integration/trip-stop-nfe-xml.integration.ts`, 3 pass).
+
 ## T3 — modelo `nfe.xml-cliente` (01/12/2026)
 
 - Arquivo: `apps/api-transportada/src/nfe-xml-delivery/nfe-xml-mail-templates/xml-cliente.html` (assunto `NF-e {{nota}} — XML de {{emitente}}`, caixa com nota, emitente, valor e chave, aviso do arquivo original, assinatura e contato do escritório; sem CPF, telefone do motorista nem rastreio). Template de `previews.html`, tela 6.

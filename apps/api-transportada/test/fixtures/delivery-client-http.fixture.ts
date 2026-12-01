@@ -30,6 +30,7 @@ export const CLIENT: DeliveryClient = {
   deliveryFeeAmount: '45.0000',
   displayName: 'Loja Central',
   id: CLIENT_ID,
+  needsNfeXml: false,
   notes: '',
   requiresScheduling: true,
   status: 'active',

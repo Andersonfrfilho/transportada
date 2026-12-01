@@ -236,6 +236,7 @@ function serializeClient(client: DeliveryClient) {
     deliveryFeeAmount: client.deliveryFeeAmount,
     displayName: client.displayName,
     id: client.id,
+    needsNfeXml: client.needsNfeXml,
     notes: client.notes,
     requiresScheduling: client.requiresScheduling,
     status: client.status,
