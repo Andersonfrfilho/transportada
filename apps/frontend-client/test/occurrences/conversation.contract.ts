@@ -307,6 +307,6 @@ describe('a caixa de texto do portal durante o envio (spec 183 T903, F13)', () =
       ),
       'utf8',
     )
-    expect(source).toMatch(/<textarea\s+disabled=\{send\.isPending\}/u)
+    expect(source).toMatch(/<Textarea\s+disabled=\{send\.isPending\}/u)
   })
 })

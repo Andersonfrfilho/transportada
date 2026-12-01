@@ -92,12 +92,27 @@
   min-inline-size: 0;
 }
 
+/*
+ * ⚠️ O campo tem de declarar fundo, borda e cor aqui: o estilo de campo do painel só vale dentro de
+ * `.workspace-panel`, e fora dele o navegador pinta o `<input>` com o cinza nativo — no tema escuro,
+ * um bloco cinza opaco no meio da tela (spec 348 T2c, D19).
+ */
 .field input {
   inline-size: 100%;
   min-inline-size: 0;
   block-size: var(--field-height);
   padding: var(--field-padding);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 28%, transparent);
+  border-radius: 0;
+  color: var(--color-fog);
+  font: inherit;
   font-size: var(--field-font-size);
+  background: color-mix(in srgb, var(--color-asphalt) 82%, transparent);
+}
+
+.field input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-copper) 70%, transparent);
+  outline-offset: 1px;
 }
 
 .hint {

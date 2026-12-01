@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { DeliveryMap } from '@/components/DeliveryMap.component'
 import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
@@ -51,9 +52,9 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
       <section className="page">
         <h1 className="page__title">Minhas entregas</h1>
         <p className="page__subtitle">Não foi possível carregar suas entregas agora.</p>
-        <button onClick={() => void deliveries.refetch()} type="button">
+        <Button onClick={() => void deliveries.refetch()} type="button">
           Tentar de novo
-        </button>
+        </Button>
       </section>
     )
   }
@@ -137,9 +138,9 @@ function DeliveryCard({ client, delivery, isOpen, onToggle }: DeliveryCardProps)
           <span className="panel__value">{delivery.returnReason}</span>
         </div>
       )}
-      <button aria-expanded={isOpen} className="secondary" onClick={onToggle} type="button">
+      <Button aria-expanded={isOpen} variant="secondary" onClick={onToggle} type="button">
         {isOpen ? 'Fechar' : 'Abrir'}
-      </button>
+      </Button>
       {isOpen && (
         <>
           {events.data !== undefined && <DeliveryTimeline events={events.data} />}
