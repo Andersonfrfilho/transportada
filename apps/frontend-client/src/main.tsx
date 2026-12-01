@@ -12,6 +12,7 @@ import { DeliveryListPage } from '@/modules/deliveries/DeliveryList.page'
 import { ReportsPage } from '@/modules/reports/Reports.page'
 import { SummaryPage } from '@/modules/reports/Summary.page'
 import { PickupRequestListPage } from '@/modules/pickup-requests/PickupRequestList.page'
+import { ProfilePage } from '@/modules/profile/Profile.page'
 import { OccurrenceListPage } from '@/modules/occurrences/OccurrenceList.page'
 import { useColorTheme } from '@/modules/shared/useColorTheme.hook'
 import { getDeploymentEnvironment } from '@/modules/shared/deploymentEnvironment.service'
@@ -40,7 +41,7 @@ const deploymentEnvironment = getDeploymentEnvironment()
 
 applyEnvironmentBadge({ document, environment: deploymentEnvironment })
 
-type Tab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'reports' | 'summary'
+type Tab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'profile' | 'reports' | 'summary'
 
 type PageFrameProps = Readonly<{ children: ReactNode }>
 
@@ -135,6 +136,16 @@ function App() {
                   <Icon name={colorTheme.theme === 'dark' ? 'sun' : 'moon'} />
                 </Button>
                 <Button
+                  aria-current={tab === 'profile' ? 'page' : undefined}
+                  onClick={() => setTab('profile')}
+                  size="sm"
+                  type="button"
+                  variant={tab === 'profile' ? 'default' : 'secondary'}
+                >
+                  <Icon name="organization" />
+                  Meu perfil
+                </Button>
+                <Button
                   onClick={() => void getKeycloakAuthProvider().logout()}
                   size="sm"
                   type="button"
@@ -147,6 +158,7 @@ function App() {
             </nav>
           </div>
           {tab === 'summary' && <SummaryPage client={client} onOpen={setTab} />}
+          {tab === 'profile' && <ProfilePage client={client} />}
           {tab === 'reports' && <ReportsPage client={client} />}
           {tab === 'deliveries' && <DeliveryListPage client={client} />}
           {tab === 'charges' && <ChargeBatchListPage client={client} />}

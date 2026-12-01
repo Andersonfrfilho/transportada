@@ -11,11 +11,17 @@ import type {
   OccurrenceDecisionResult,
   PickupRequest,
   PickupRequestInput,
+  PortalProfile,
   PortalConversation,
   PortalConversationMessageInput,
   ScheduleInput,
+  WhatsAppPhoneState,
+  WhatsAppVerification,
 } from './portal.types'
 import {
+  toPortalProfile,
+  toWhatsAppPhoneState,
+  toWhatsAppVerification,
   toChargeBatches,
   toConversation,
   toDeliveries,
@@ -33,6 +39,10 @@ const DELIVERIES_PATH = '/client/me/deliveries'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
 const OCCURRENCES_PATH = '/client/me/occurrences'
+/** Spec 348 T10: perfil da conta; foto e WhatsApp usam as rotas `/me/*` que o painel já usa. */
+const PROFILE_PATH = '/client/me/profile'
+const PICTURE_PATH = '/me/picture'
+const WHATSAPP_PHONE_PATH = '/me/whatsapp-phone'
 /** Spec 183 T653: a conversa é nomeada pela referência opaca que a listagem devolveu. */
 const CONVERSATIONS_PATH = '/client/me/occurrence-conversations'
 
@@ -43,6 +53,14 @@ type ClientDependencies = Readonly<{
 }>
 
 export type PortalClient = Readonly<{
+  /** `null` quando a conta ainda não tem foto (a API responde 404). */
+  readPicture: () => Promise<Blob | null>
+  readProfile: () => Promise<PortalProfile>
+  readWhatsAppPhone: () => Promise<WhatsAppPhoneState>
+  removePicture: () => Promise<void>
+  replacePicture: (file: Blob) => Promise<void>
+  requestWhatsAppVerification: (input: { readonly phone: string }) => Promise<WhatsAppVerification>
+  unbindWhatsAppPhone: () => Promise<void>
   cancelPickupRequest: (id: string) => Promise<PickupRequest | null>
   createPickupRequest: (input: PickupRequestInput) => Promise<PickupRequest | null>
   listPickupRequests: () => Promise<readonly PickupRequest[]>
@@ -111,7 +129,55 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
     return response.status === 204 ? null : response.json()
   }
 
+  /** Corpo que não é JSON (a foto, em bytes e em formulário): só o token e a resposta crua. */
+  async function rawRequest(input: {
+    readonly body?: FormData
+    readonly method: string
+    readonly path: string
+  }): Promise<Response> {
+    const token = await dependencies.getAccessToken()
+    return dependencies.fetch(`${dependencies.apiUrl}${input.path}`, {
+      ...(input.body === undefined ? {} : { body: input.body }),
+      cache: 'no-store',
+      headers: { authorization: `Bearer ${token}` },
+      method: input.method,
+    })
+  }
+
   return {
+    async readPicture() {
+      const response = await rawRequest({ method: 'GET', path: PICTURE_PATH })
+      if (response.status === 404) return null
+      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
+      return response.blob()
+    },
+    async readProfile() {
+      return toPortalProfile(await request({ method: 'GET', path: PROFILE_PATH }))
+    },
+    async readWhatsAppPhone() {
+      return toWhatsAppPhoneState(await request({ method: 'GET', path: WHATSAPP_PHONE_PATH }))
+    },
+    async removePicture() {
+      await request({ method: 'DELETE', path: PICTURE_PATH })
+    },
+    async replacePicture(file) {
+      const form = new FormData()
+      form.set('file', file, 'foto')
+      const response = await rawRequest({ body: form, method: 'PUT', path: PICTURE_PATH })
+      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
+    },
+    async requestWhatsAppVerification({ phone }) {
+      return toWhatsAppVerification(
+        await request({
+          body: { phone },
+          method: 'POST',
+          path: `${WHATSAPP_PHONE_PATH}/verification`,
+        }),
+      )
+    },
+    async unbindWhatsAppPhone() {
+      await request({ method: 'DELETE', path: WHATSAPP_PHONE_PATH })
+    },
     async cancelPickupRequest(id) {
       return toSinglePickupRequest(
         await request({

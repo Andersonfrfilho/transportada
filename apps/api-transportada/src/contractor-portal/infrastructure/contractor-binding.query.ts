@@ -97,3 +97,31 @@ export async function isBatchWithinScope(
 
   return row !== undefined
 }
+
+/**
+ * Spec 348 T10 (D26): as empresas a que a conta está amarrada, para a página "Meu perfil". Mesmo
+ * recorte de `listContractorBindings` (tenant **e** membership, só contratante ativo), mas com o nome.
+ */
+export async function listContractorProfileCompanies(
+  database: Database,
+  input: { readonly companyId: string; readonly membershipId: string },
+): Promise<readonly { readonly displayName: string; readonly taxId: string }[]> {
+  return database
+    .select({ displayName: contractors.displayName, taxId: contractors.taxId })
+    .from(contractorPortalBindings)
+    .innerJoin(
+      contractors,
+      and(
+        eq(contractors.companyId, contractorPortalBindings.companyId),
+        eq(contractors.id, contractorPortalBindings.contractorId),
+      ),
+    )
+    .where(
+      and(
+        eq(contractorPortalBindings.companyId, input.companyId),
+        eq(contractorPortalBindings.membershipId, input.membershipId),
+        eq(contractors.status, 'active'),
+      ),
+    )
+    .orderBy(contractors.displayName)
+}

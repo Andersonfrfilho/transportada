@@ -309,6 +309,8 @@ export const API_WHATSAPP_INBOX_CHAT_TAKE_OVER_PATH = '/whatsapp-inbox/chats/:id
 export const API_WHATSAPP_INBOX_CHAT_RELEASE_PATH = '/whatsapp-inbox/chats/:id/release'
 export const API_WHATSAPP_INBOX_CHAT_READ_PATH = '/whatsapp-inbox/chats/:id/read'
 export const API_CLIENT_DELIVERIES_PATH = '/client/me/deliveries'
+/** Spec 348 T10 (D26): o perfil da conta do portal — só leitura, sem parâmetro. */
+export const API_CLIENT_PROFILE_PATH = '/client/me/profile'
 export const API_CLIENT_EXTRA_CHARGE_BATCHES_PATH = '/client/me/extra-charge-batches'
 /** Spec 164 T9: a tratativa que chegou ao contratante — no molde das duas rotas acima. */
 export const API_CLIENT_OCCURRENCES_PATH = '/client/me/occurrences'

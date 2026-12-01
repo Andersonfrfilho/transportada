@@ -1212,6 +1212,8 @@ import { createReadAddressCorrectionMailTemplateUseCase } from './address-correc
 import { findActiveAddressCorrectionMailTemplate } from './address-correction/infrastructure/address-correction-mail-template.query.js'
 import { createPublicInboundEmailRoutes } from './contractor-mail/presentation/public-inbound-email.routes.js'
 import { createContractorPortalBindingRoutes } from './contractor-portal/presentation/contractor-portal-binding.routes.js'
+import { createContractorProfileRoutes } from './contractor-portal/presentation/contractor-profile.routes.js'
+import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
 import { createReadContractorDeliveryEventsUseCase } from './contractor-portal/application/read-contractor-delivery-events.use-case.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
@@ -3765,6 +3767,9 @@ function createApplicationRoutes({
   const readContractorDeliveries = createReadContractorDeliveriesUseCase({
     repository: contractorPortalRepository,
   })
+  const readContractorProfile = createReadContractorProfileUseCase({
+    repository: contractorPortalRepository,
+  })
   const businessCalendarClock = { now: () => new Date() }
   const deliveryChargeRepository = new DrizzleDeliveryChargeRepository(database)
   const deliveryClientReceivingChargeFlags = new DrizzleDeliveryClientReceivingChargeFlagRepository(
@@ -6127,6 +6132,9 @@ function createApplicationRoutes({
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
+    }),
+    ...createContractorProfileRoutes({
+      readProfile: { execute: (input) => readContractorProfile(input) },
     }),
     ...createContractorExtraChargeRoutes({
       decideBatch: { execute: (input) => contractorExtraCharges.decide(input) },

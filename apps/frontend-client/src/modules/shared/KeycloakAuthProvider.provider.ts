@@ -29,6 +29,8 @@ export const IDENTITY_SESSION_EXPIRED = 'IDENTITY_SESSION_EXPIRED'
 
 export type KeycloakAuthProvider = {
   getAccessToken(): Promise<string>
+  /** Leva ao provedor na ação de trocar a senha; a senha nunca passa por esta app (spec 348 T10). */
+  changePassword(): Promise<void>
   getProfile(): IdentityProfile
   /** `false` quando a etapa de identificação está ligada e ninguém entrou ainda. */
   initialize(): Promise<boolean>
@@ -244,6 +246,9 @@ export function createKeycloakAuthProvider(
       }
     },
     /** O token vive até o redirect: sem ele não há `id_token_hint` e a sessão SSO sobrevive. */
+    async changePassword(): Promise<void> {
+      await keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri })
+    },
     async logout(): Promise<void> {
       await keycloak.logout({ redirectUri: new URL(redirectUri).origin })
     },

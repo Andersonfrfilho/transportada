@@ -15,6 +15,7 @@ import {
   isBatchWithinScope,
   listContractorBatchIds,
   listContractorBindings,
+  listContractorProfileCompanies,
 } from './contractor-binding.query.js'
 import { findContractorDeliveryEvents } from './contractor-delivery-events.query.js'
 import {
@@ -84,6 +85,15 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       companyId: input.context.companyId,
       limit: input.limit,
       scope: input.scope,
+    })
+  }
+
+  public async listProfileCompanies(input: {
+    readonly context: CompanyContext
+  }): Promise<readonly { readonly displayName: string; readonly taxId: string }[]> {
+    return listContractorProfileCompanies(this.database, {
+      companyId: input.context.companyId,
+      membershipId: input.context.membershipId,
     })
   }
 
