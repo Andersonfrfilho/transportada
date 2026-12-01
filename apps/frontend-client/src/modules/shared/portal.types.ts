@@ -4,9 +4,13 @@
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
+  /** Spec 348 D17: cidade/UF do destino e nome do destinatário — sem endereço completo. */
+  destinationCity: string | null
+  destinationState: string | null
   estimatedArrivalAt: string | null
   issuedAt: string
   number: string
+  recipientName: string | null
   returnReason: string | null
   separationStatus: string | null
   series: string
@@ -17,6 +21,12 @@ export type DeliveryLocation = Readonly<{
   latitude: string
   longitude: string
   recordedAt: string
+}>
+
+/** Spec 348 T5: o que o portal sabe da transportadora para o botão de WhatsApp. */
+export type PortalSupport = Readonly<{
+  /** Só dígitos, com DDI; `null` quando a empresa não configurou (o botão fica oculto). */
+  whatsapp: string | null
 }>
 
 export type DeliveryEventKind =

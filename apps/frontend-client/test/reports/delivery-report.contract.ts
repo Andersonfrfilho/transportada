@@ -11,9 +11,12 @@ import type { Delivery } from '../../src/modules/shared/portal.types'
 const BASE: Delivery = {
   accessKey: '1'.repeat(44),
   deliveredAt: null,
+  destinationCity: null,
+  destinationState: null,
   estimatedArrivalAt: null,
   issuedAt: '2026-11-01T10:00:00.000Z',
   number: '10',
+  recipientName: null,
   returnReason: null,
   separationStatus: null,
   series: '1',

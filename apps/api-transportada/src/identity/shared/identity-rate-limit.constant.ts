@@ -7,7 +7,14 @@
  * mesma porta no começo do turno; a recuperação tem alvo, porque ela dispara envio.
  */
 export const IDENTITY_RATE_LIMIT_DEFAULTS = {
+  /** Spec 348 D27: um desafio por tentativa de login; o mesmo teto largo do `login-hints`. */
+  loginChallengesIp: { maxRequests: 60, windowSeconds: 600 },
   loginHintsIp: { maxRequests: 60, windowSeconds: 600 },
+  /**
+   * Spec 348 D27: por identificador, contado só depois da prova válida. Uma pessoa erra o CPF umas
+   * poucas vezes; vinte em dez minutos é script.
+   */
+  loginHintsTarget: { maxRequests: 20, windowSeconds: 600 },
   passwordResetConfirmIp: { maxRequests: 20, windowSeconds: 900 },
   passwordResetsIp: { maxRequests: 10, windowSeconds: 900 },
   passwordResetsTarget: { maxRequests: 3, windowSeconds: 3_600 },

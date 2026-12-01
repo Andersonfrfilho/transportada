@@ -68,6 +68,9 @@ COPY apps/api-transportada/src/occurrence-conversation/occurrence-whatsapp-templ
 COPY apps/api-transportada/src/expenses/domain apps/api-transportada/src/expenses/domain
 COPY apps/api-transportada/src/expenses/expense-mail-templates apps/api-transportada/src/expenses/expense-mail-templates
 COPY apps/api-transportada/src/expenses/expense-whatsapp-templates apps/api-transportada/src/expenses/expense-whatsapp-templates
+# Spec 348 T6: as respostas do bot à contratante (`entregas.*`) entram no mesmo publicador (régua e arquivos de `contractor-portal`).
+COPY apps/api-transportada/src/contractor-portal/domain apps/api-transportada/src/contractor-portal/domain
+COPY apps/api-transportada/src/contractor-portal/contractor-whatsapp-templates apps/api-transportada/src/contractor-portal/contractor-whatsapp-templates
 COPY apps/api-transportada/scripts/occurrence-mail-templates-publish.ts apps/api-transportada/scripts/occurrence-mail-templates-publish.ts
 # Spec 286 T8: republicação do grafo raiz do WhatsApp (falas `fala_*` do bot), também via `railway ssh`.
 COPY apps/api-transportada/scripts/whatsapp-flow-publish.ts apps/api-transportada/scripts/whatsapp-flow-publish.ts

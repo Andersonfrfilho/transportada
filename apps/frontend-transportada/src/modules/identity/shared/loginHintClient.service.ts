@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { getIdentityEnvironment } from './identityEnvironment.config'
+import { solveLoginChallenge } from './loginChallenge.service'
 
 /**
  * A etapa é anônima e **não tem token**: ela acontece antes de existir sessão. A resposta é a mesma
@@ -7,8 +8,11 @@ import { getIdentityEnvironment } from './identityEnvironment.config'
  * resolve —, então não há nada aqui a interpretar como "não encontrado".
  */
 export async function resolveLoginHint(identifier: string): Promise<string> {
-  const response = await fetch(`${getIdentityEnvironment().apiBaseUrl}/login-hints`, {
-    body: JSON.stringify({ identifier }),
+  const { apiBaseUrl } = getIdentityEnvironment()
+  /** Spec 348 D27: sem a prova de trabalho o servidor devolve o texto digitado, sem resolver. */
+  const proof = await solveLoginChallenge(apiBaseUrl)
+  const response = await fetch(`${apiBaseUrl}/login-hints`, {
+    body: JSON.stringify(proof === undefined ? { identifier } : { identifier, proof }),
     headers: { 'content-type': 'application/json' },
     method: 'POST',
   })

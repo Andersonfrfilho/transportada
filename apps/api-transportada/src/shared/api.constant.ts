@@ -309,6 +309,7 @@ export const API_WHATSAPP_INBOX_CHAT_TAKE_OVER_PATH = '/whatsapp-inbox/chats/:id
 export const API_WHATSAPP_INBOX_CHAT_RELEASE_PATH = '/whatsapp-inbox/chats/:id/release'
 export const API_WHATSAPP_INBOX_CHAT_READ_PATH = '/whatsapp-inbox/chats/:id/read'
 export const API_CLIENT_DELIVERIES_PATH = '/client/me/deliveries'
+export const API_CLIENT_SUPPORT_PATH = '/client/me/support'
 export const API_CLIENT_EXTRA_CHARGE_BATCHES_PATH = '/client/me/extra-charge-batches'
 /** Spec 164 T9: a tratativa que chegou ao contratante — no molde das duas rotas acima. */
 export const API_CLIENT_OCCURRENCES_PATH = '/client/me/occurrences'
@@ -352,6 +353,7 @@ export const API_VIEW_PREFERENCES_PATH = '/view-preferences'
 export const API_COMPANY_USERS_PATH = '/company-users'
 /** Primeira etapa do login: resolve o identificador digitado no login que o provedor conhece. */
 export const API_LOGIN_HINTS_PATH = '/login-hints'
+export const API_LOGIN_CHALLENGES_PATH = '/login-challenges'
 export const API_USER_ACTIVATION_PATH = '/user-activation'
 export const API_PASSWORD_RESETS_PATH = '/password-resets'
 export const API_PASSWORD_RESET_CONFIRM_PATH = '/password-resets/confirm'

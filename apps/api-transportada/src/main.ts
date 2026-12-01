@@ -1212,6 +1212,8 @@ import { createReadAddressCorrectionMailTemplateUseCase } from './address-correc
 import { findActiveAddressCorrectionMailTemplate } from './address-correction/infrastructure/address-correction-mail-template.query.js'
 import { createPublicInboundEmailRoutes } from './contractor-mail/presentation/public-inbound-email.routes.js'
 import { createContractorPortalBindingRoutes } from './contractor-portal/presentation/contractor-portal-binding.routes.js'
+import { createReadContractorSupportUseCase } from './contractor-portal/application/read-contractor-support.use-case.js'
+import { createContractorSupportRoutes } from './contractor-portal/presentation/contractor-support.routes.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
 import { createReadContractorDeliveryEventsUseCase } from './contractor-portal/application/read-contractor-delivery-events.use-case.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
@@ -1227,6 +1229,8 @@ import { createContractorExtraChargesUseCase } from './contractor-portal/applica
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
+import { createContractorWhatsAppQueries } from './contractor-portal/application/contractor-whatsapp-query.service.js'
+import { createContractorWhatsAppQueryRepository } from './contractor-portal/infrastructure/contractor-whatsapp-query.repository.js'
 import { DrizzleContractorPortalBindingRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal-binding.repository.js'
 import { createDecideOccurrenceCaseUseCase } from './contractor-portal/application/decide-occurrence-case.use-case.js'
 import { createContractorOccurrenceRoutes } from './contractor-portal/presentation/contractor-occurrence.routes.js'
@@ -1297,6 +1301,11 @@ import { DrizzlePasswordResetDeliveryOutboxRepository } from './identity/infrast
 import { DrizzlePasswordResetRepository } from './identity/infrastructure/drizzle-password-reset.repository'
 import { createLoginHintRoutes } from './identity/presentation/login-hint.routes'
 import { createResolveLoginHintUseCase } from './identity/application/resolve-login-hint.use-case'
+import {
+  createLoginChallengeService,
+  LOGIN_CHALLENGE_SPENT_SCOPE,
+} from './identity/application/login-challenge.service'
+import { deriveLoginChallengeKey } from './identity/domain/login-challenge.policy'
 import { createDrizzleLoginIdentifierRepository } from './identity/infrastructure/drizzle-login-identifier.repository'
 import { createPasswordResetRoutes } from './identity/presentation/password-reset.routes'
 import { DrizzleInvitationDeliveryOutboxRepository } from './identity/infrastructure/drizzle-invitation-delivery-outbox.repository'
@@ -2897,6 +2906,11 @@ function createEvolutionWebhook(input: {
   readonly groupTurns?: WhatsAppTurnReplies
   readonly logger: ApiLogger
   readonly resolveActor?: ReturnType<typeof createResolveWhatsAppActorUseCase>
+  /**
+   * Spec 348 T6: o bot responde à contratante verificada no 1:1 (só leitura). Ausente (a rota do dono), o desvio não
+   * existe; `portalUrl` ausente, a resposta sai sem o link.
+   */
+  readonly contractorQueries?: { readonly portalUrl: string | undefined }
 }) {
   const { database, envelopeProvider, logger } = input
   const gateway = createEvolutionConnectionGateway()
@@ -3103,10 +3117,36 @@ function createEvolutionWebhook(input: {
   const xmlReceiptRepository = createDrizzleWhatsAppXmlReceiptRepository(database)
   /** Um só: o cache do número do bot e dos `@lid` do grupo serve ao fluxo do motorista e ao recebimento de XML. */
   const groupIdentity = createEvolutionGroupIdentity({ gateway })
+  /** Spec 348 T6: a mesma consulta do portal, pelos vínculos da conta; resposta pelo mesmo remetente do 1:1. */
+  const contractorQueryRepository = createContractorWhatsAppQueryRepository(database)
+  const readContractorDeliveriesForBot = createReadContractorDeliveriesUseCase({
+    repository: new DrizzleContractorPortalRepository(database),
+  })
+  const contractorQueries =
+    input.contractorQueries === undefined || input.resolveActor === undefined
+      ? undefined
+      : createContractorWhatsAppQueries({
+          audit: { record: (entry) => contractorQueryRepository.record(entry) },
+          clock: () => new Date(),
+          findTemplate: (lookup) => contractorQueryRepository.findTemplate(lookup),
+          logger,
+          portalUrl: input.contractorQueries.portalUrl,
+          rateLimiter: createRateLimiter(),
+          readDeliveries: (lookup) => readContractorDeliveriesForBot(lookup),
+          resolveActor: input.resolveActor,
+          send: async ({ companyId, phone, text }) => {
+            await groupReplies.send({
+              companyId,
+              groupJid: `${phone}@s.whatsapp.net`,
+              texts: [text],
+            })
+          },
+        })
   return createWhatsAppEvolutionWebhookUseCase({
     apiKeySecrets,
     apiPublicUrl: input.apiPublicUrl,
     chatTakeover,
+    ...(contractorQueries === undefined ? {} : { contractorQueries }),
     ...(directAssistant === undefined ? {} : { directAssistant }),
     ...(tripDispatchApproval === undefined ? {} : { dispatchApproval: tripDispatchApproval }),
     gateway,
@@ -3305,7 +3345,28 @@ function createAnonymousRoutes({
    * Primeira etapa do login. Ela existe sempre: sem ela a pessoa só entra pelo login canônico, e o
    * documento e o telefone — que o provedor não sabe procurar — deixariam de ser caminho.
    */
+  /**
+   * Spec 348 D27: o captcha do login é prova de trabalho nossa. A chave deriva da chave do
+   * limitador, e o "já usado" e o teto por identificador moram em `rate_limit_windows`, em HMAC.
+   */
+  const loginRateLimitSubjects = createRateLimitSubjectService({
+    key: config.cryptography.rateLimitSubjectHmacKey,
+  })
+  const loginRateLimitWindows = new DrizzleRateLimiterRepository(database)
   const loginHintRoutes = createLoginHintRoutes({
+    challengeRateLimit: config.identityRateLimits.loginChallengesIp,
+    consumeIdentifierLimit: (target) =>
+      loginRateLimitWindows.consume({
+        ...config.identityRateLimits.loginHintsTarget,
+        scope: 'login-hints-target',
+        subjectKey: loginRateLimitSubjects.forTarget({ scope: 'login-hints-target', target }),
+      }),
+    loginChallenge: createLoginChallengeService({
+      key: deriveLoginChallengeKey(config.cryptography.rateLimitSubjectHmacKey),
+      spentSubjectKey: (salt) =>
+        loginRateLimitSubjects.forTarget({ scope: LOGIN_CHALLENGE_SPENT_SCOPE, target: salt }),
+      spentWindows: loginRateLimitWindows,
+    }),
     rateLimit: config.identityRateLimits.loginHintsIp,
     resolveLoginHint: createResolveLoginHintUseCase({
       repository: createDrizzleLoginIdentifierRepository(database),
@@ -3397,6 +3458,7 @@ function createAnonymousRoutes({
       directAssistant: evolutionAssistantFactory,
       groupAudio: whatsappGroupAudio,
       groupTurns: whatsappGroupTurns,
+      contractorQueries: { portalUrl: config.contractorPortalUrl },
       logger,
       // Sem o ator o desvio do 1:1 (`findDirectExpenseLauncher`) nunca existia: o financeiro que também é motorista
       // caía sempre no fluxo do motorista.
@@ -6140,6 +6202,9 @@ function createApplicationRoutes({
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
+    }),
+    ...createContractorSupportRoutes({
+      readSupport: createReadContractorSupportUseCase({ contacts: companyContactsRepository }),
     }),
     ...createContractorExtraChargeRoutes({
       decideBatch: { execute: (input) => contractorExtraCharges.decide(input) },

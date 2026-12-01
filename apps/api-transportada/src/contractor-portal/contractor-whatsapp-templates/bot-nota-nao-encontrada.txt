@@ -1,0 +1,3 @@
+🔎 Não encontrei a nota *{{numeroNota}}* entre as notas da sua empresa.
+Confira o número e mande de novo, por exemplo: *nota 48213*.
+🔗 Portal de entregas: {{linkPortal}}
