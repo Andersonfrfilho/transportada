@@ -246,6 +246,11 @@ export const API_ADDRESS_CORRECTION_SUGGESTION_APPLY_PATH =
   '/address-correction-suggestions/:suggestionId/apply'
 export const API_ADDRESS_CORRECTION_SUGGESTION_DISMISS_PATH =
   '/address-correction-suggestions/:suggestionId/dismiss'
+/** Spec 348 T4c: o escritório decide o pedido de alteração de endereço que a contratante fez no portal. */
+export const API_CONTRACTOR_ADDRESS_CHANGE_CONFIRM_PATH =
+  '/contractor-address-change-requests/:requestId/confirm'
+export const API_CONTRACTOR_ADDRESS_CHANGE_REFUSE_PATH =
+  '/contractor-address-change-requests/:requestId/refuse'
 /** Spec 150: o pedido de correção de endereço à contratante. */
 export const API_ADDRESS_CORRECTION_REQUESTS_PATH = '/address-correction-requests'
 /** Spec 150 T304: o envio do e-mail de correção, completo ou unitário. */

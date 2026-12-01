@@ -1,5 +1,9 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type {
+  AddressChangeBlockReason,
+  AddressChangeRequest,
+  AddressChangeState,
+  AddressChangeStatus,
   ChargeBatch,
   ChargeBatchItem,
   Delivery,
@@ -94,6 +98,50 @@ export function toDeliveryEvents(payload: unknown): DeliveryEvents {
     destination: latitude === '' || longitude === '' ? null : { latitude, longitude },
     events,
   }
+}
+
+const ADDRESS_CHANGE_BLOCK_REASONS: readonly AddressChangeBlockReason[] = [
+  'delivered',
+  'in_transit',
+  'loaded',
+  'returned',
+  'trip_closed',
+]
+const ADDRESS_CHANGE_STATUSES: readonly AddressChangeStatus[] = ['confirmed', 'pending', 'refused']
+
+export function toAddressChangeRequest(payload: unknown): AddressChangeRequest | null {
+  if (!isRecord(payload)) return null
+  const status = ADDRESS_CHANGE_STATUSES.find((candidate) => candidate === payload.status)
+  if (status === undefined) return null
+
+  return {
+    city: readString(payload, 'city'),
+    complement: readNullableString(payload, 'complement'),
+    createdAt: readString(payload, 'createdAt'),
+    decidedAt: readNullableString(payload, 'decidedAt'),
+    decisionNote: readNullableString(payload, 'decisionNote'),
+    district: readNullableString(payload, 'district'),
+    number: readString(payload, 'number'),
+    postalCode: readString(payload, 'postalCode'),
+    reason: readNullableString(payload, 'reason'),
+    state: readString(payload, 'state'),
+    status,
+    street: readString(payload, 'street'),
+  }
+}
+
+/**
+ * Spec 348 D23: a janela é do servidor. Resposta que não se entende vira "bloqueada" sem motivo
+ * conhecido (`trip_closed`), nunca "permitida": oferecer o formulário à toa termina num 409.
+ */
+export function toAddressChangeState(payload: unknown): AddressChangeState {
+  const data = isRecord(payload) && isRecord(payload.data) ? payload.data : null
+  const eligibility = data !== null && isRecord(data.eligibility) ? data.eligibility : null
+  const request = data === null ? null : toAddressChangeRequest(data.request)
+  if (eligibility?.allowed === true) return { blockReason: null, request }
+  const reason = ADDRESS_CHANGE_BLOCK_REASONS.find((candidate) => candidate === eligibility?.reason)
+
+  return { blockReason: reason ?? 'trip_closed', request }
 }
 
 export function toDeliverySchedule(payload: unknown): DeliverySchedule | null {

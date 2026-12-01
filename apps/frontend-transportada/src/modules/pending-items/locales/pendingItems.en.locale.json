@@ -24,7 +24,8 @@
       "matched": "The photo of invoice {{number}} looks like it belongs to invoice {{target}} (series {{targetSeries}})",
       "unknown": "The photo of invoice {{number}} looks like another invoice (read: {{read}})"
     },
-    "addressSuggestedByDriver": "Address suggested by the driver: {{address}}"
+    "addressSuggestedByDriver": "Address suggested by the driver: {{address}}",
+    "contractorAddressChangeRequested": "{{requester}} asked to deliver invoice {{number}}/{{series}} at: {{address}}"
   },
   "actions": {
     "openVehicle": "Open record",
@@ -58,5 +59,22 @@
       "help": "Off, everything the driver app sends goes in at once. On, an occurrence tapped on another day (more than 3 hours before arriving) waits here for your decision.",
       "error": "Could not read or save this setting."
     }
+  },
+  "addressChange": {
+    "requesterFallback": "The contractor",
+    "reason": "Reason: {{reason}}",
+    "requestedAt": "Requested on {{moment}}",
+    "blocked": {
+      "not_in_trip": "The invoice is not on a trip yet. Confirm after adding it, or refuse.",
+      "loaded": "The cargo is already loaded; the address can no longer change here. Refuse and talk to the contractor.",
+      "in_transit": "The cargo has left; the address can no longer change here. Refuse and talk to the contractor.",
+      "delivered": "The invoice was already delivered. Refuse the request.",
+      "returned": "The invoice was returned. Refuse the request.",
+      "trip_closed": "The invoice trip is closed. Refuse the request."
+    },
+    "openTrip": "Open trip",
+    "confirm": "Confirm and apply",
+    "refuse": "Refuse",
+    "failed": "Could not record the decision. Refresh the list and check the invoice status."
   }
 }

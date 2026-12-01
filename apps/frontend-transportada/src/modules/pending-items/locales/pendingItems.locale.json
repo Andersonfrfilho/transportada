@@ -24,7 +24,8 @@
       "matched": "A foto da NF {{number}} parece ser da NF {{target}} (série {{targetSeries}})",
       "unknown": "A foto da NF {{number}} parece ser de outra nota (lida: {{read}})"
     },
-    "addressSuggestedByDriver": "Endereço sugerido pelo motorista: {{address}}"
+    "addressSuggestedByDriver": "Endereço sugerido pelo motorista: {{address}}",
+    "contractorAddressChangeRequested": "{{requester}} pediu para entregar a NF {{number}}/{{series}} em: {{address}}"
   },
   "actions": {
     "openVehicle": "Abrir ficha",
@@ -58,5 +59,22 @@
       "help": "Desligado, tudo que o app do motorista envia entra na hora. Ligado, a ocorrência cujo toque foi de outro dia (mais de 3 horas antes de chegar) espera aqui a sua decisão.",
       "error": "Não foi possível ler ou salvar esta configuração."
     }
+  },
+  "addressChange": {
+    "requesterFallback": "A contratante",
+    "reason": "Motivo: {{reason}}",
+    "requestedAt": "Pedido em {{moment}}",
+    "blocked": {
+      "not_in_trip": "A nota ainda não está numa viagem. Confirme depois de incluí-la, ou recuse.",
+      "loaded": "A carga já foi embarcada; o endereço não muda mais por aqui. Recuse e fale com a contratante.",
+      "in_transit": "A carga já saiu; o endereço não muda mais por aqui. Recuse e fale com a contratante.",
+      "delivered": "A nota já foi entregue. Recuse o pedido.",
+      "returned": "A nota foi devolvida. Recuse o pedido.",
+      "trip_closed": "A viagem da nota foi encerrada. Recuse o pedido."
+    },
+    "openTrip": "Abrir viagem",
+    "confirm": "Confirmar e aplicar",
+    "refuse": "Recusar",
+    "failed": "Não foi possível registrar a decisão. Atualize a lista e confira a situação da nota."
   }
 }

@@ -6,7 +6,13 @@ import { DeliveryMap } from '@/components/DeliveryMap.component'
 import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
 import { useDeliveries, useDeliveryEvents, useDeliveryLocation } from './queries/portal.query'
-import { isSchedulable, isTrackable, toDeliveryView } from './shared/deliveryStatus.service'
+import {
+  isSchedulable,
+  isTrackable,
+  showsAddressChange,
+  toDeliveryView,
+} from './shared/deliveryStatus.service'
+import { AddressChangeSection } from './AddressChangeSection.component'
 import { ScheduleForm } from './ScheduleForm.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
@@ -154,6 +160,9 @@ function DeliveryCard({ client, delivery, isOpen, onToggle }: DeliveryCardProps)
           )}
           {isSchedulable(delivery) && (
             <ScheduleForm accessKey={delivery.accessKey} client={client} />
+          )}
+          {showsAddressChange(delivery) && (
+            <AddressChangeSection accessKey={delivery.accessKey} client={client} />
           )}
         </>
       )}

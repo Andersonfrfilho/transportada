@@ -4,6 +4,7 @@ import { createPendingItemPageAdapter } from './pendingItemsResponse.validation'
 export type PendingItemKind =
   | 'addressSuggestedByDriver'
   | 'canhotoOtherDocument'
+  | 'contractorAddressChangeRequested'
   | 'vehicleBodyTypeMissing'
 
 export type GeoPoint = Readonly<{ latitude: number; longitude: number }>
@@ -62,9 +63,46 @@ export type CanhotoOtherDocumentPendingItem = Readonly<{
   label: string
 }>
 
+/** Por que "Confirmar" não vale agora: o motivo da janela (spec 348 D23) ou a nota sem viagem. */
+export type AddressChangeBlockReason =
+  | 'delivered'
+  | 'in_transit'
+  | 'loaded'
+  | 'not_in_trip'
+  | 'returned'
+  | 'trip_closed'
+
+/**
+ * Spec 348 T4c: a contratante pediu, pelo portal, para entregar noutro endereço. "Confirmar" aplica o
+ * desvio de endereço da viagem (o mesmo do menu da nota); "Recusar" fecha o pedido. A API diz se
+ * "Confirmar" vale agora (`confirmable`) e, se não, por quê.
+ */
+export type ContractorAddressChangeDetails = Readonly<{
+  blockReason: AddressChangeBlockReason | null
+  confirmable: boolean
+  documentNumber: string
+  documentSeries: string
+  reason: null | string
+  requestedAt: string
+  requesterName: null | string
+  tripId: null | string
+}>
+
+export type ContractorAddressChangePendingItem = Readonly<{
+  details: ContractorAddressChangeDetails
+  entityId: string
+  entityType: 'addressChangeRequest'
+  kind: 'contractorAddressChangeRequested'
+  /** O endereço pedido, já montado pela API. */
+  label: string
+}>
+
+export type ContractorAddressChangeDecision = 'confirm' | 'refuse'
+
 export type PendingItem =
   | AddressSuggestionPendingItem
   | CanhotoOtherDocumentPendingItem
+  | ContractorAddressChangePendingItem
   | VehiclePendingItem
 
 export type CanhotoOtherDocumentDecision = 'apply' | 'dismiss'
@@ -88,6 +126,10 @@ export type PendingItemsClient = Readonly<{
   ) => Promise<PendingItemPage>
   decideAddressSuggestion: (
     input: Readonly<{ decision: AddressSuggestionDecision; suggestionId: string }>,
+  ) => Promise<void>
+  /** Spec 348 T4c: Confirmar aplica o desvio de endereço; Recusar fecha o pedido da contratante. */
+  decideContractorAddressChange: (
+    input: Readonly<{ decision: ContractorAddressChangeDecision; requestId: string }>,
   ) => Promise<void>
   /** Spec 344 T5d: Aplicar move a foto para a NF certa; Descartar mantém e some o alerta. */
   decideCanhotoOtherDocument: (
@@ -179,6 +221,13 @@ export function createPendingItemsClient(dependencies: ClientDependencies): Pend
         dependencies,
         method: 'POST',
         path: `/address-correction-suggestions/${encodeURIComponent(input.suggestionId)}/${input.decision}`,
+      })
+    },
+    async decideContractorAddressChange(input) {
+      await authorizedRequest({
+        dependencies,
+        method: 'POST',
+        path: `/contractor-address-change-requests/${encodeURIComponent(input.requestId)}/${input.decision}`,
       })
     },
     async decideCanhotoOtherDocument(input) {

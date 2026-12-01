@@ -1213,6 +1213,13 @@ import { findActiveAddressCorrectionMailTemplate } from './address-correction/in
 import { createPublicInboundEmailRoutes } from './contractor-mail/presentation/public-inbound-email.routes.js'
 import { createContractorPortalBindingRoutes } from './contractor-portal/presentation/contractor-portal-binding.routes.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
+import {
+  createContractorAddressChangeOfficeRoutes,
+  createContractorAddressChangeRoutes,
+} from './contractor-portal/presentation/contractor-address-change.routes.js'
+import { createContractorAddressChangeUseCase } from './contractor-portal/application/contractor-address-change.use-case.js'
+import { DrizzleContractorAddressChangeRepository } from './contractor-portal/infrastructure/drizzle-contractor-address-change.repository.js'
+import { createContractorAddressChangePendingItemSource } from './pending-items/infrastructure/drizzle-contractor-address-change-pending-item.source.js'
 import { createReadContractorDeliveryEventsUseCase } from './contractor-portal/application/read-contractor-delivery-events.use-case.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createMeClientDiagnosticsRoutes } from './trips/presentation/me-client-diagnostics.routes.js'
@@ -3932,6 +3939,7 @@ function createApplicationRoutes({
       createFleetBodyTypePendingItemSource({ database }),
       createAddressSuggestionPendingItemSource({ database }),
       createCanhotoOtherDocumentPendingItemSource({ database }),
+      createContractorAddressChangePendingItemSource({ database }),
     ],
   })
   const freightRegionRepository = new DrizzleFreightRegionRepository(database)
@@ -4256,6 +4264,15 @@ function createApplicationRoutes({
     suggestCharges: suggestDeliveryCharges,
     tollFreezer: tripRouteTollFreezer,
     trackingRepository: tripLocationRepository,
+  })
+  /**
+   * Spec 348 T4c (D23): o pedido de alteração de endereço da contratante. Confirmar aplica o mesmo
+   * desvio de endereço do painel (`tripLifecycle.overrideDeliveryAddress`), com o operador como ator.
+   */
+  const contractorAddressChange = createContractorAddressChangeUseCase({
+    applyOverride: (input) => tripLifecycle.overrideDeliveryAddress.execute(input),
+    repository: new DrizzleContractorAddressChangeRepository(database),
+    resolveScope: (input) => contractorPortalRepository.resolveScope(input),
   })
   const cteBatchRepository = new DrizzleCteBatchRepository(database)
   const cteEmissionProfileRepository = new DrizzleCteEmissionProfileRepository(database)
@@ -5431,6 +5448,7 @@ function createApplicationRoutes({
     ...createAddressCorrectionSuggestionRoutes({
       decisions: createDrizzleAddressCorrectionSuggestionDecisions(database),
     }),
+    ...createContractorAddressChangeOfficeRoutes({ useCase: contractorAddressChange }),
     ...createVehicleReferenceRoutes({
       vehicleReferences: new DrizzleVehicleReferenceRepository({ database }),
     }),
@@ -6128,6 +6146,7 @@ function createApplicationRoutes({
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
     }),
+    ...createContractorAddressChangeRoutes({ useCase: contractorAddressChange }),
     ...createContractorExtraChargeRoutes({
       decideBatch: { execute: (input) => contractorExtraCharges.decide(input) },
       listBatches: { execute: (input) => contractorExtraCharges.list(input) },
