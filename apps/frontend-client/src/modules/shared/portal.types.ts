@@ -19,6 +19,12 @@ export type DeliveryLocation = Readonly<{
   recordedAt: string
 }>
 
+/** Spec 348 T5: o que o portal sabe da transportadora para o botão de WhatsApp. */
+export type PortalSupport = Readonly<{
+  /** Só dígitos, com DDI; `null` quando a empresa não configurou (o botão fica oculto). */
+  whatsapp: string | null
+}>
+
 export type DeliveryEventKind =
   | 'arrived'
   | 'delivered'

@@ -22,6 +22,16 @@ export function useDeliveries(client: PortalClient) {
  * uma carga em trânsito para observar (o chamador passa `enabled`). Intervalo mais curto multiplicaria
  * requisição por nada: o celular do motorista não manda posição a cada segundo.
  */
+/** O número muda raramente: uma leitura por sessão basta, e a falha só esconde o botão. */
+export function useSupport(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readSupport(),
+    queryKey: ['client', 'support'],
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+}
+
 export function useDeliveryLocation(
   client: PortalClient,
   input: { readonly accessKey: string; readonly enabled: boolean },

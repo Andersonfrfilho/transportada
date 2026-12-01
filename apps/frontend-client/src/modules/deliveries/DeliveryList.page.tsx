@@ -2,10 +2,17 @@
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { DeliveryMap } from '@/components/DeliveryMap.component'
 import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
-import { useDeliveries, useDeliveryEvents, useDeliveryLocation } from './queries/portal.query'
+import {
+  useDeliveries,
+  useDeliveryEvents,
+  useDeliveryLocation,
+  useSupport,
+} from './queries/portal.query'
+import { buildSupportWhatsappLink } from './shared/supportWhatsapp.service'
 import { isSchedulable, isTrackable, toDeliveryView } from './shared/deliveryStatus.service'
 import { ScheduleForm } from './ScheduleForm.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -106,6 +113,12 @@ function DeliveryCard({ client, delivery, isOpen, onToggle }: DeliveryCardProps)
   })
 
   const events = useDeliveryEvents(client, { accessKey: delivery.accessKey, enabled: isOpen })
+  const support = useSupport(client)
+  const whatsappLink = buildSupportWhatsappLink({
+    number: delivery.number,
+    series: delivery.series,
+    whatsapp: support.data?.whatsapp ?? null,
+  })
 
   return (
     <article className="panel">
@@ -151,6 +164,14 @@ function DeliveryCard({ client, delivery, isOpen, onToggle }: DeliveryCardProps)
               seria contar ao cliente algo que é do motorista. */}
           {trackable && location.data == null && !location.isLoading && (
             <p className="panel__label">Sem posição no momento.</p>
+          )}
+          {whatsappLink !== null && (
+            <Button asChild variant="secondary">
+              <a href={whatsappLink} rel="noopener noreferrer" target="_blank">
+                <Icon name="message" size="sm" />
+                Falar pelo WhatsApp
+              </a>
+            </Button>
           )}
           {isSchedulable(delivery) && (
             <ScheduleForm accessKey={delivery.accessKey} client={client} />
