@@ -11,6 +11,6 @@
     "deploy da API no mesmo job, então a troca de um ambiente vai num PR separado e posterior.",
     "Produção só troca com aprovação humana. Voltar é pôr RS256 de novo."
   ],
-  "production": "RS256",
+  "production": "EdDSA",
   "staging": "EdDSA"
 }

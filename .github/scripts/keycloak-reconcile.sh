@@ -124,7 +124,8 @@ fi
 #
 # ⚠️ **Acrescenta, nunca remove**, a mesma regra dos callbacks: a chave RSA continua no JWKS para os
 # tokens já emitidos validarem até expirar. Removê-la é decisão manual (T007), não efeito de deploy.
-readonly SIGNATURE_ALGORITHM_FILE="$REPOSITORY_ROOT/realm/signature-algorithm.json"
+# O contrato aponta outro arquivo para exercitar a volta a RS256 sem depender do que os ambientes declaram.
+readonly SIGNATURE_ALGORITHM_FILE="${KEYCLOAK_SIGNATURE_ALGORITHM_FILE:-$REPOSITORY_ROOT/realm/signature-algorithm.json}"
 declared_algorithm="$(jq -r --arg env "$TARGET_ENVIRONMENT" '.[$env] // empty' "$SIGNATURE_ALGORITHM_FILE")"
 
 case "$declared_algorithm" in

@@ -344,6 +344,8 @@ async function runReconcile(input: {
   readonly storedLoginTheme: string | undefined
   readonly signing?: SigningSettings
   readonly targetEnvironment?: string
+  /** Declaração própria de algoritmo por ambiente, no lugar de `realm/signature-algorithm.json`. */
+  readonly signatureAlgorithms?: Readonly<Record<string, string>>
 }): Promise<RunResult> {
   const keycloak = startFakeKeycloak(input)
   const home = await mkdtemp(join(tmpdir(), 'keycloak-reconcile-'))
@@ -352,6 +354,10 @@ async function runReconcile(input: {
   const stubPath = join(binaryDirectory, 'railway')
   await writeFile(stubPath, buildRailwayStub(keycloak.baseUrl))
   await chmod(stubPath, 0o755)
+  const signatureAlgorithmFile = join(home, 'signature-algorithm.json')
+  if (input.signatureAlgorithms !== undefined) {
+    await writeFile(signatureAlgorithmFile, JSON.stringify(input.signatureAlgorithms))
+  }
 
   const spawned = Bun.spawn({
     cmd: ['bash', Bun.fileURLToPath(RECONCILE_SCRIPT)],
@@ -360,6 +366,9 @@ async function runReconcile(input: {
       HOME: home,
       PATH: `${binaryDirectory}:${Bun.env.PATH ?? ''}`,
       TARGET_ENVIRONMENT: input.targetEnvironment ?? 'staging',
+      ...(input.signatureAlgorithms === undefined
+        ? {}
+        : { KEYCLOAK_SIGNATURE_ALGORITHM_FILE: signatureAlgorithmFile }),
       KEYCLOAK_READY_INTERVAL_SECONDS: '1',
       KEYCLOAK_READY_TIMEOUT_SECONDS: String(input.readyTimeoutSeconds ?? 30),
     },
@@ -772,10 +781,11 @@ const SIGNATURE_ALGORITHM_PATH = new URL(
 describe('contrato de reconciliação — assinatura EdDSA', () => {
   const reconciledRealm = { loginThemeInHtml: LOGIN_THEME, storedLoginTheme: LOGIN_THEME }
 
-  test('produção segue em RS256 até alguém trocar o arquivo com aprovação', async () => {
+  /** Produção trocou em 01/12/2026 com aprovação do Anderson, depois de a API com EdDSA estar no ar (#1017). */
+  test('os dois ambientes assinam com EdDSA', async () => {
     const declared = (await Bun.file(SIGNATURE_ALGORITHM_PATH).json()) as Record<string, unknown>
 
-    expect(declared.production).toBe('RS256')
+    expect(declared.production).toBe('EdDSA')
     expect(declared.staging).toBe('EdDSA')
   })
 
@@ -821,8 +831,11 @@ describe('contrato de reconciliação — assinatura EdDSA', () => {
     expect(result.output).not.toContain('não publica mais chave RSA')
   })
 
-  test('produção em RS256 não cria chave nem troca o padrão', async () => {
-    const result = await runReconcile({ ...reconciledRealm, targetEnvironment: 'production' })
+  test('ambiente em RS256 não cria chave nem troca o padrão', async () => {
+    const result = await runReconcile({
+      ...reconciledRealm,
+      signatureAlgorithms: { staging: 'RS256' },
+    })
 
     expect(result.exitCode).toBe(0)
     expect(result.signingWrites).toEqual([])
@@ -836,7 +849,7 @@ describe('contrato de reconciliação — assinatura EdDSA', () => {
         defaultSignatureAlgorithm: 'EdDSA',
         keyProviders: ['rsa-generated', 'eddsa-generated'],
       },
-      targetEnvironment: 'production',
+      signatureAlgorithms: { staging: 'RS256' },
     })
 
     expect(result.exitCode).toBe(0)
