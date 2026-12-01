@@ -1760,3 +1760,12 @@ saída em `tmp/ops/saidas/`. No Sentry, o evento "Erro de teste do Sentry (nao e
 **Fronts (spec do Sentry nos navegadores):** `transportada-frontend` recebe `SENTRY_DSN` (DSN do `transportada-web`) e `SENTRY_ENVIRONMENT`;
 `driver`, `client` e `landing` recebem as duas por referência `${{transportada-frontend.*}}`. Mudou o valor: reiniciar o serviço basta (o DSN é
 entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir `/runtime-config.js`, que deve trazer `sentryEnvironment` certo.
+
+## 5.60 Bot cumprimentou "Andréia" quem marcou no grupo do Duylen (30/11/2026)
+
+- **Sintoma:** Anderson marcou o bot no grupo e ouviu "Bom dia, Andréia!". O WhatsApp mandou o nome certo (`pushName` "Anderson Fernandes"), mas o bot usa o **nome do cadastro** do telefone (`findRegisteredPerson`: `fleet_drivers.phone` ativo e, depois, `user_whatsapp_phones` verificado), nunca o do perfil.
+- **Causa (dado, não código):** o telefone 16993056772, que o WhatsApp informa como o de Anderson (`participantAlt` 5516993056772), está na ficha ativa da motorista Andréia Ulisses Procópio (`fleet_drivers`), e não há `user_whatsapp_phones` para ele. O bot trata Anderson como a motorista Andréia (nome, perfil de motorista e, no grupo dela, o pedido nasce com esse dono).
+- **Conferir (somente leitura):** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-quem-e-o-telefone-do-anderson.sh` (`scripts/ops/` se for reaproveitado): motoristas pelo telefone, `user_whatsapp_phones` pela chave `551693056772` e motoristas com "andr" no nome.
+- **Correção:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-corrigir-telefone-andreia.sh` (`scripts/ops/`; simulação por padrão, `--confirm` grava; só altera a linha que ainda tem o número antigo): telefone da ficha da Andréia de `16993056772` para `16991709852` (informado pelo Anderson em 30/11/2026). Depois, verificar o WhatsApp do Anderson no painel para ele ser reconhecido como escritório.
+- **Mensagem "já tem um pedido aberto":** a segunda pessoa que marca com pedido aberto recebe o aviso; desde o PR #1002 (staging) ele diz quem está com o pedido.
+- **Marcações sem resposta (11:04 e 11:16):** só a das 11:17 chegou à API (junto com a da Deisy); o webhook das anteriores não aparece nos logs da API, compatível com a sessão do WhatsApp fora do ar e entrega tardia. Não confirmado no log de conexão do Evolution.
