@@ -787,6 +787,11 @@ export default defineRailway((ctx) => {
        * vazia, a foto some e o anexo não sobe, sem erro de rede nenhum.
        */
       VITE_STORAGE_URL: preserve(),
+      /**
+       * Origem do mapa próprio (spec 348, ADR-0050 §5): o mesmo `map-tiles` que o painel lê. Inlinada
+       * no build, entra só em `connect-src`; vazia, o portal fica na grade desenhada por nós.
+       */
+      VITE_MAP_TILES_URL: preserve(),
       /** Sentry do navegador (`transportada-web`): lido pelo `server.ts` em tempo de execução, nunca compilado. */
       SENTRY_DSN: preserve(),
       SENTRY_ENVIRONMENT: preserve(),

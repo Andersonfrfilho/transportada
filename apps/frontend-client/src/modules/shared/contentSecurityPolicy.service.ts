@@ -7,8 +7,10 @@
  * importam código uma da outra. A diferença não é acidental e é o ponto da separação (ADR-0050 §1):
  * **o portal do cliente não tem destino externo nenhum.** O painel tem quatro (BrasilAPI, Photon,
  * IBGE); aqui o `connect-src` é a própria origem, a API, o Keycloak e — desde a spec 183, para o
- * anexo da conversa — o bucket da própria instalação, e ponto. O cliente não busca
- * CEP, não busca rua e não carrega mapa de terceiro — o mapa é desenhado por nós (ADR-0050 §5).
+ * anexo da conversa — o bucket da própria instalação — e, desde a spec 348, a origem do mapa
+ * próprio do produto (`map-tiles`, o mesmo PMTiles do painel), e ponto. O cliente não busca CEP,
+ * não busca rua e não carrega mapa de terceiro: as ruas vêm do nosso serviço, nunca de provedor de
+ * tile (ADR-0050 §5, atualizada em 01/12/2026).
  */
 
 const SELF = "'self'"
@@ -36,6 +38,42 @@ export const ERROR_TRACKING_CONNECT_ORIGIN = ['https://*.ingest.us.sentry.io'] a
 /** Origem que o bundle nomeia sem nunca buscar — o link do rodapé é navegação, não `fetch`. */
 export const NON_FETCH_ORIGIN = ['https://adatechnology.com.br'] as const
 
+/**
+ * Provedores de tile, estilo e glifo que um mapa "pronto" puxaria por hábito. O mapa do portal vem
+ * do nosso `map-tiles` (spec 348 D1); `VITE_MAP_TILES_URL` apontando para um destes derruba o build,
+ * em vez de abrir a CSP a um terceiro que veria a região onde a carga do cliente está.
+ */
+export const THIRD_PARTY_MAP_HOSTS = [
+  'arcgisonline.com',
+  'basemaps.cartocdn.com',
+  'cartocdn.com',
+  'demotiles.maplibre.org',
+  'maps.googleapis.com',
+  'mapbox.com',
+  'maptiler.com',
+  'openstreetmap.fr',
+  'openstreetmap.org',
+  'protomaps.com',
+  'stadiamaps.com',
+  'thunderforest.com',
+] as const
+
+/** Origem do mapa próprio; recusa provedor de terceiro pelo host (o próprio ou subdomínio). */
+function toMapTilesOrigin(value: string | undefined): string | undefined {
+  const origin = toOrigin(value)
+  if (origin === undefined) return undefined
+  const { hostname } = new URL(origin)
+  const thirdParty = THIRD_PARTY_MAP_HOSTS.find(
+    (host) => hostname === host || hostname.endsWith(`.${host}`),
+  )
+  if (thirdParty !== undefined) {
+    throw new Error(
+      `VITE_MAP_TILES_URL aponta para provedor de mapa de terceiro (${thirdParty}); o portal só lê o map-tiles próprio (ADR-0050 §5).`,
+    )
+  }
+  return origin
+}
+
 type ContentSecurityPolicyParams = {
   readonly allowsInlineScript: boolean
   readonly apiBaseUrl: string | undefined
@@ -46,6 +84,16 @@ type ContentSecurityPolicyParams = {
    * foto quebrada sem nenhum erro de rede. Origem só; nada de `data:`/`blob:` genérico.
    */
   readonly storageBaseUrl?: string | undefined
+  /**
+   * Spec 348 T1 (ADR-0050 §5, 01/12/2026): o mapa de ruas do portal é o mesmo do painel — MapLibre
+   * lendo **o nosso** PMTiles (`VITE_MAP_TILES_URL`, serviço `map-tiles` da Railway) por faixa de
+   * bytes, com os glifos no mesmo domínio. Entra **só** em `connect-src`: o MapLibre busca telha e
+   * glifo por `fetch`, e o worker dele é arquivo nosso (`worker-src 'self'`). Nada de `img-src`,
+   * `frame-src` ou `worker-src` ganha a origem, e provedor de tile de terceiro não entra nunca.
+   *
+   * Ausente, nada entra — o portal continua na grade desenhada por nós (fallback da spec 348 D3).
+   */
+  readonly mapTilesUrl?: string | undefined
 }
 
 /**
@@ -61,11 +109,14 @@ export function buildContentSecurityPolicy({
   allowsInlineScript,
   apiBaseUrl,
   keycloakUrl,
+  mapTilesUrl,
   storageBaseUrl,
 }: ContentSecurityPolicyParams): string {
-  const configured = [toOrigin(apiBaseUrl), toOrigin(keycloakUrl)].filter(
-    (origin): origin is string => origin !== undefined,
-  )
+  const configured = [
+    toOrigin(apiBaseUrl),
+    toOrigin(keycloakUrl),
+    toMapTilesOrigin(mapTilesUrl),
+  ].filter((origin): origin is string => origin !== undefined)
   const storageOrigin = toOrigin(storageBaseUrl)
   const storage = storageOrigin === undefined ? [] : [storageOrigin]
   /**
@@ -99,7 +150,8 @@ export function buildContentSecurityPolicy({
     `object-src ${NONE}`,
     `script-src ${scriptSource}`,
     /**
-     * `'unsafe-inline'` existe **só** em `style-src`, pelo atributo `style` do mapa — `style-src-attr`
+     * `'unsafe-inline'` existe **só** em `style-src`, pelo atributo `style` do mapa (o SVG de hoje e
+     * o canvas do MapLibre da spec 348) — `style-src-attr`
      * é ignorado pelo Safari < 15.4, e o portal é aberto no celular do cliente antes de qualquer
      * outro lugar.
      */

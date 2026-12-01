@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import {
   EXTERNAL_CONNECT_ORIGIN,
   NON_FETCH_ORIGIN,
+  THIRD_PARTY_MAP_HOSTS,
   buildContentSecurityPolicy,
 } from '../../src/modules/shared/contentSecurityPolicy.service'
 
@@ -89,6 +90,102 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
     expect(policy).toContain("media-src 'self';")
   })
 
+  /**
+   * Spec 348 T1 (ADR-0050 §5, atualizada em 01/12/2026): o mapa de ruas do portal é o PMTiles do
+   * próprio produto (serviço `map-tiles`), lido por faixa de bytes. A origem dele entra **só** em
+   * `connect-src` — nunca em `img-src`, `frame-src`, `worker-src` ou `media-src` —, e o caminho do
+   * arquivo é cortado: a diretiva leva origem, não URL.
+   */
+  test('a origem do mapa próprio entra em connect-src, e só lá', () => {
+    const policy = buildContentSecurityPolicy({
+      ...ORIGINS,
+      allowsInlineScript: false,
+      mapTilesUrl: 'https://mapa.exemplo.test/map-tiles/area.pmtiles',
+    })
+
+    expect(directiveOf(policy, 'connect-src')).toBe(
+      "connect-src 'self' https://*.ingest.us.sentry.io https://api.exemplo.test https://auth.exemplo.test https://mapa.exemplo.test",
+    )
+    const others = policy.split('; ').filter((directive) => !directive.startsWith('connect-src '))
+    expect(others.filter((directive) => directive.includes('mapa.exemplo.test'))).toEqual([])
+    expect(policy).not.toContain('/map-tiles/area.pmtiles')
+    expect(directiveOf(policy, 'worker-src')).toBe("worker-src 'self'")
+    expect(directiveOf(policy, 'img-src')).toBe("img-src 'self'")
+    expect(policy).toContain("frame-src 'none'")
+    expect(EXTERNAL_CONNECT_ORIGIN).toEqual([])
+  })
+
+  test('sem a origem do mapa declarada, nada entra (o portal fica na grade)', () => {
+    const withoutMap = buildContentSecurityPolicy({ ...ORIGINS, allowsInlineScript: false })
+    const emptyMap = buildContentSecurityPolicy({
+      ...ORIGINS,
+      allowsInlineScript: false,
+      mapTilesUrl: '  ',
+    })
+
+    expect(emptyMap).toBe(withoutMap)
+  })
+
+  /**
+   * O contrato que recusa host externo: a CSP inteira, com todas as origens nossas declaradas, não
+   * aceita nenhum provedor de mapa de terceiro nem curinga. A lista é dos provedores que um "mapa de
+   * verdade" puxaria por hábito — se algum aparecer, alguém trocou o mapa próprio por terceiro.
+   */
+  test('recusa host externo de mapa e curinga em qualquer diretiva', () => {
+    const policy = buildContentSecurityPolicy({
+      ...ORIGINS,
+      allowsInlineScript: false,
+      mapTilesUrl: 'https://mapa.exemplo.test/map-tiles/area.pmtiles',
+      storageBaseUrl: 'https://objetos.exemplo.test/bucket',
+    })
+    const sources = policy.split('; ').flatMap((directive) => directive.split(' ').slice(1))
+    const allowedOrigins = new Set([
+      'https://*.ingest.us.sentry.io',
+      'https://api.exemplo.test',
+      'https://auth.exemplo.test',
+      'https://mapa.exemplo.test',
+      'https://objetos.exemplo.test',
+    ])
+
+    for (const source of sources) {
+      if (!/^(https?:|\*$|wss?:)/u.test(source)) continue
+      expect(allowedOrigins.has(source)).toBe(true)
+    }
+    for (const thirdParty of THIRD_PARTY_MAP_HOSTS) expect(policy).not.toContain(thirdParty)
+    expect(sources).not.toContain('*')
+    expect(sources).not.toContain('https:')
+    expect(sources).not.toContain('http:')
+  })
+
+  /** A variável do mapa apontando para provedor de terceiro derruba o build, não abre a CSP. */
+  test('VITE_MAP_TILES_URL de terceiro é recusada', () => {
+    for (const url of [
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      'https://api.maptiler.com/tiles/v3/tiles.json',
+      'https://a.basemaps.cartocdn.com/dark_all',
+      'https://api.mapbox.com/styles/v1',
+      'https://build.protomaps.com/20240101.pmtiles',
+    ]) {
+      expect(() =>
+        buildContentSecurityPolicy({ ...ORIGINS, allowsInlineScript: false, mapTilesUrl: url }),
+      ).toThrow('provedor de mapa de terceiro')
+    }
+  })
+
+  /** O código do portal não nomeia provedor de mapa de terceiro, nem em estilo nem em glifo. */
+  test('nenhum host de mapa de terceiro no código do portal', async () => {
+    const files = await listSourceFiles('src')
+
+    for (const file of files) {
+      /** A lista de recusa mora no serviço da CSP, que é quem a aplica. */
+      if (file.endsWith('contentSecurityPolicy.service.ts')) continue
+      const source = await readFile(file, 'utf8')
+      for (const thirdParty of THIRD_PARTY_MAP_HOSTS) {
+        if (source.includes(thirdParty)) throw new Error(`${file} cita ${thirdParty}`)
+      }
+    }
+  })
+
   /** `'unsafe-inline'` existe **só** em `style-src`, e o script inline só no servidor de dev. */
   test('não permite script inline no bundle servido', () => {
     const served = buildContentSecurityPolicy({ ...ORIGINS, allowsInlineScript: false })
@@ -118,6 +215,10 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
     }
   })
 })
+
+function directiveOf(policy: string, name: string): string | undefined {
+  return policy.split('; ').find((directive) => directive.startsWith(`${name} `))
+}
 
 async function listSourceFiles(directory: string): Promise<readonly string[]> {
   const entries = await readdir(directory, { withFileTypes: true })
