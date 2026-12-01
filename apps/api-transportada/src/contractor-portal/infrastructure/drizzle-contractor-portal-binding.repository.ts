@@ -6,12 +6,14 @@ import { and, eq } from 'drizzle-orm'
 
 import { contractorPortalBindings } from '../../database/client-portal.schema.js'
 import { contractors } from '../../database/delivery-client.schema.js'
+import { userInvitations } from '../../database/user-invitation.schema.js'
 import {
   identityUserProfiles,
   membershipRoles,
   userCompanyMemberships,
 } from '../../database/database.schema.js'
 import { ContractorNotFoundError } from '../../delivery-clients/domain/delivery-client.error.js'
+import { deriveCompanyUserStatus } from '../../identity/domain/company-user.policy.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type {
   ContractorPortalBinding,
@@ -29,10 +31,45 @@ const BINDING_COLUMNS = {
   conversationEnabled: contractorPortalBindings.conversationEnabled,
   email: identityUserProfiles.email,
   id: contractorPortalBindings.id,
+  invitationExpiresAt: userInvitations.expiresAt,
   membershipId: contractorPortalBindings.membershipId,
+  membershipStatus: userCompanyMemberships.status,
   name: identityUserProfiles.name,
+  phone: identityUserProfiles.phone,
   userId: userCompanyMemberships.userId,
 } as const
+
+type BindingRow = {
+  readonly contractorId: string
+  readonly conversationEnabled: boolean
+  readonly email: string
+  readonly id: string
+  readonly invitationExpiresAt: Date | null
+  readonly membershipId: string
+  readonly membershipStatus: string
+  readonly name: string
+  readonly phone: string
+  readonly userId: string
+}
+
+/** Spec 348 T9: a situação da conta é a mesma regra da tela de usuários, nunca uma segunda. */
+function toBinding(row: BindingRow): ContractorPortalBinding {
+  return {
+    contractorId: row.contractorId,
+    conversationEnabled: row.conversationEnabled,
+    email: row.email,
+    id: row.id,
+    invitationExpiresAt: row.invitationExpiresAt?.toISOString() ?? null,
+    membershipId: row.membershipId,
+    name: row.name,
+    phone: row.phone,
+    status: deriveCompanyUserStatus({
+      hasPendingInvitation: row.invitationExpiresAt !== null,
+      membershipStatus: row.membershipStatus === 'active' ? 'active' : 'disabled',
+    }),
+    userId: row.userId,
+  }
+}
 
 export class DrizzleContractorPortalBindingRepository
   implements ContractorPortalBindingRepositoryPort
@@ -166,7 +203,7 @@ export class DrizzleContractorPortalBindingRepository
     contractorId: string,
     membershipId?: string,
   ): Promise<readonly ContractorPortalBinding[]> {
-    return this.database
+    const rows = await this.database
       .select(BINDING_COLUMNS)
       .from(contractorPortalBindings)
       .innerJoin(
@@ -180,6 +217,16 @@ export class DrizzleContractorPortalBindingRepository
         identityUserProfiles,
         eq(identityUserProfiles.userId, userCompanyMemberships.userId),
       )
+      // Um convite pendente por pessoa e empresa (índice parcial `..._pending_unique`): o left
+      // join não duplica a linha.
+      .leftJoin(
+        userInvitations,
+        and(
+          eq(userInvitations.companyId, userCompanyMemberships.companyId),
+          eq(userInvitations.userId, userCompanyMemberships.userId),
+          eq(userInvitations.status, 'pending'),
+        ),
+      )
       .where(
         and(
           eq(contractorPortalBindings.companyId, companyId),
@@ -189,5 +236,7 @@ export class DrizzleContractorPortalBindingRepository
             : [eq(contractorPortalBindings.membershipId, membershipId)]),
         ),
       )
+
+    return rows.map(toBinding)
   }
 }

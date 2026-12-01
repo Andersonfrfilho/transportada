@@ -184,5 +184,53 @@
       "CONTRACTOR_OCCURRENCE_GROUP_TEST_FAILED": "A mensagem de teste não chegou ao grupo. Confira se o WhatsApp está conectado e se o bot está no grupo.",
       "VALIDATION_ERROR": "Confira o grupo e o número informados."
     }
+  },
+  "portalAccess": {
+    "title": "Acesso ao portal",
+    "hint": "Quem desta contratante entra no portal para acompanhar as entregas. O convite chega por e-mail com um código para criar a senha.",
+    "contractorConversationLabel": "Pode conversar e tratar ocorrências pelo portal",
+    "contractorConversationOn": "Ligado para a contratante. Em cada conta, marque quem pode conversar e decidir ocorrências.",
+    "contractorConversationOff": "Desligado: as contas só acompanham as entregas, sem conversa nem decisão de ocorrência, mesmo as marcadas abaixo.",
+    "loading": "Carregando as contas do portal…",
+    "listLabel": "Contas com acesso",
+    "empty": "Ninguém desta contratante tem acesso ao portal ainda.",
+    "emailLabel": "E-mail",
+    "phoneLabel": "Telefone",
+    "noPhone": "Sem telefone",
+    "invitationExpiresLabel": "O convite vale até",
+    "status": {
+      "active": "Ativa",
+      "invited": "Convite enviado",
+      "suspended": "Suspensa"
+    },
+    "accountConversationLabel": "Pode conversar e tratar ocorrências",
+    "accountConversationBlocked": "Marcada, mas só vale quando a contratante também estiver liberada acima.",
+    "resend": "Reenviar convite",
+    "resent": "Convite reenviado para {{name}}.",
+    "remove": "Remover acesso",
+    "removeQuestion": "Remover o acesso de {{name}} ao portal?",
+    "removeConfirm": "Sim, remover",
+    "cancel": "Cancelar",
+    "inviteTitle": "Dar acesso a uma pessoa",
+    "inviteHint": "A pessoa recebe o convite no e-mail e passa a ver só as notas desta contratante.",
+    "nameLabel": "Nome",
+    "namePlaceholder": "Nome completo",
+    "emailPlaceholder": "pessoa@empresa.com.br",
+    "whatsappLabel": "Telefone com WhatsApp",
+    "phonePlaceholder": "(16) 90000-0000",
+    "invite": "Enviar convite",
+    "invited": "Convite enviado para {{email}}.",
+    "draftErrors": {
+      "nameRequired": "Informe o nome.",
+      "emailInvalid": "Informe um e-mail válido.",
+      "phoneInvalid": "Informe o telefone com DDD (10 ou 11 dígitos) ou deixe em branco."
+    },
+    "errors": {
+      "COMPANY_USER_CONTACT_TAKEN": "Esse e-mail já tem conta no sistema. Confira na tela de Usuários antes de convidar de novo.",
+      "CONTRACTOR_PORTAL_BINDING_NOT_FOUND": "Essa conta já não tinha acesso a esta contratante. A lista foi atualizada.",
+      "FORBIDDEN": "Só quem administra usuários pode dar ou tirar acesso ao portal.",
+      "REQUEST_FAILED": "Não foi possível falar com o servidor. Tente de novo.",
+      "generic": "Não foi possível concluir: {{code}}"
+    }
   }
 }

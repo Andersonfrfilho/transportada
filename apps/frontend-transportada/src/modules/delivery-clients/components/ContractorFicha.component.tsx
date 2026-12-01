@@ -14,12 +14,15 @@ import styles from '../styles/contractorDirectory.module.css'
 import { ContractorContactsPanel } from './ContractorContactsPanel.component'
 import { ContractorOccurrenceChannelPanel } from './ContractorOccurrenceChannelPanel.component'
 import { ContractorOccurrenceWatchers } from './ContractorOccurrenceWatchers.component'
+import { ContractorPortalAccessPanel } from './ContractorPortalAccessPanel.component'
 import { ContractorDetailsForm } from './ContractorDetailsForm.component'
 import { PreviewEmailPanel } from './PreviewEmailPanel.component'
 import { ReceivingProfileForm } from './ReceivingProfileForm.component'
 
 type ContractorFichaProps = Readonly<{
   canManage: boolean
+  /** Spec 348 T9: dar acesso ao portal é `users.manage`, não `settings.manage`. */
+  canManagePortalAccess: boolean
   contractor: Contractor
   onClose: () => void
 }>
@@ -27,6 +30,7 @@ type ContractorFichaProps = Readonly<{
 /** A ficha abre abaixo da lista, como a do cliente: dados do contratante e o perfil de recebimento dele. */
 export function ContractorFicha({
   canManage,
+  canManagePortalAccess,
   contractor,
   onClose,
 }: ContractorFichaProps): JSX.Element {
@@ -81,6 +85,13 @@ export function ContractorFicha({
       {canManage ? <ContractorOccurrenceChannelPanel contractorId={contractor.id} /> : null}
 
       {canManage ? <PreviewEmailPanel contractorId={contractor.id} /> : null}
+
+      {canManagePortalAccess ? (
+        <ContractorPortalAccessPanel
+          contractorId={contractor.id}
+          conversationEnabled={contractor.portalConversationEnabled === true}
+        />
+      ) : null}
     </section>
   )
 }

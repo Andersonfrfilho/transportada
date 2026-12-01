@@ -184,5 +184,53 @@
       "CONTRACTOR_OCCURRENCE_GROUP_TEST_FAILED": "The test message did not reach the group. Check that WhatsApp is connected and the bot is in the group.",
       "VALIDATION_ERROR": "Check the group and the number entered."
     }
+  },
+  "portalAccess": {
+    "title": "Portal access",
+    "hint": "Who from this contractor signs in to the portal to follow deliveries. The invitation arrives by email with a code to set the password.",
+    "contractorConversationLabel": "Can chat and handle occurrences in the portal",
+    "contractorConversationOn": "On for this contractor. On each account, mark who can chat and decide occurrences.",
+    "contractorConversationOff": "Off: accounts only follow deliveries, without chat or occurrence decisions, even the ones marked below.",
+    "loading": "Loading portal accounts…",
+    "listLabel": "Accounts with access",
+    "empty": "Nobody from this contractor has portal access yet.",
+    "emailLabel": "Email",
+    "phoneLabel": "Phone",
+    "noPhone": "No phone",
+    "invitationExpiresLabel": "Invitation valid until",
+    "status": {
+      "active": "Active",
+      "invited": "Invitation sent",
+      "suspended": "Suspended"
+    },
+    "accountConversationLabel": "Can chat and handle occurrences",
+    "accountConversationBlocked": "Marked, but it only applies when the contractor is also enabled above.",
+    "resend": "Resend invitation",
+    "resent": "Invitation resent to {{name}}.",
+    "remove": "Remove access",
+    "removeQuestion": "Remove {{name}}'s portal access?",
+    "removeConfirm": "Yes, remove",
+    "cancel": "Cancel",
+    "inviteTitle": "Give access to a person",
+    "inviteHint": "The person gets the invitation by email and sees only this contractor's invoices.",
+    "nameLabel": "Name",
+    "namePlaceholder": "Full name",
+    "emailPlaceholder": "person@company.com",
+    "whatsappLabel": "Phone with WhatsApp",
+    "phonePlaceholder": "(16) 90000-0000",
+    "invite": "Send invitation",
+    "invited": "Invitation sent to {{email}}.",
+    "draftErrors": {
+      "nameRequired": "Enter the name.",
+      "emailInvalid": "Enter a valid email.",
+      "phoneInvalid": "Enter the phone with area code (10 or 11 digits) or leave it blank."
+    },
+    "errors": {
+      "COMPANY_USER_CONTACT_TAKEN": "This email already has an account. Check the Users screen before inviting again.",
+      "CONTRACTOR_PORTAL_BINDING_NOT_FOUND": "This account no longer had access to this contractor. The list was refreshed.",
+      "FORBIDDEN": "Only user administrators can give or remove portal access.",
+      "REQUEST_FAILED": "Could not reach the server. Try again.",
+      "generic": "Could not finish: {{code}}"
+    }
   }
 }
