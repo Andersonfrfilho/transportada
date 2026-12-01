@@ -36,6 +36,7 @@ export function buildDeliveryClient(
     defaultServiceTimeMinutes: null,
     deliveryFeeAmount: null,
     id: overrides.taxId,
+    needsNfeXml: false,
     notes: '',
     requiresScheduling: false,
     status: 'active',

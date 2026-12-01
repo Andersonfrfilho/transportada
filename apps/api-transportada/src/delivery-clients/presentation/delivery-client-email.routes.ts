@@ -8,7 +8,7 @@ import { defineRoute } from '../../http/router.service.js'
 import { parseUuidPathIdentifier } from '../../http/request-parsing.service.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import { API_DELIVERY_CLIENTS_PATH, JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
-import type { DeliveryClientEmailPurpose } from '../../shared/delivery-client-email.constant.js'
+import type { DeliveryClientContactPurpose } from '../../shared/delivery-client-email.constant.js'
 import type {
   DeliveryClientEmail,
   DeliveryClientEmailActor,
@@ -34,14 +34,14 @@ export type DeliveryClientEmailRoutesDependencies = {
       readonly actor: DeliveryClientEmailActor
       readonly address: string
       readonly label: string
-      readonly purpose: DeliveryClientEmailPurpose
+      readonly purpose: DeliveryClientContactPurpose
       readonly taxId: string
     }): Promise<DeliveryClientEmail>
   }
   readonly listEmails: {
     execute(input: {
       readonly companyId: string
-      readonly purpose?: DeliveryClientEmailPurpose
+      readonly purpose?: DeliveryClientContactPurpose
       readonly taxId: string
     }): Promise<readonly DeliveryClientEmail[]>
   }
@@ -80,7 +80,7 @@ export function createDeliveryClientEmailRoutes(
   }
 
   return [
-    defineRoute<{ readonly purpose?: DeliveryClientEmailPurpose; readonly taxId: string }>({
+    defineRoute<{ readonly purpose?: DeliveryClientContactPurpose; readonly taxId: string }>({
       async handle({ context, input }): Promise<Response> {
         const emails = await dependencies.listEmails.execute({
           companyId: context.scope.companyId,
@@ -103,7 +103,7 @@ export function createDeliveryClientEmailRoutes(
       RequestMeta & {
         readonly address: string
         readonly label: string
-        readonly purpose: DeliveryClientEmailPurpose
+        readonly purpose: DeliveryClientContactPurpose
         readonly taxId: string
       }
     >({

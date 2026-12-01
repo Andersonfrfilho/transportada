@@ -153,6 +153,26 @@ describe('as rotas dos e-mails do cliente de entrega (spec 279 T2)', () => {
     ])
   })
 
+  test('o tipo nfe_xml (spec 349, quem recebe o XML) é cadastro e filtro válidos', async () => {
+    const fixture = createFixture()
+
+    const added = await fixture.handle(
+      jsonRequest({
+        body: { address: 'xml@mercado.test', label: '', purpose: 'nfe_xml' },
+        method: 'POST',
+        path: EMAILS_PATH,
+      }),
+    )
+    const filtered = await fixture.handle(
+      jsonRequest({ method: 'GET', path: `${EMAILS_PATH}?type=nfe_xml` }),
+    )
+
+    expect(added.status).toBe(201)
+    expect(filtered.status).toBe(200)
+    expect(fixture.calls.add?.[0]).toMatchObject({ purpose: 'nfe_xml' })
+    expect(fixture.calls.list?.[0]).toMatchObject({ purpose: 'nfe_xml' })
+  })
+
   test.each([
     ['sem arroba', 'contasmercado.test'],
     ['com vírgula', 'a@mercado.test,b@mercado.test'],

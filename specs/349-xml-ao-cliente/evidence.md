@@ -247,3 +247,29 @@ vínculo tardio de nota (spec 257). Substitui o "na criação da viagem" de D12.
 - O gatilho roda no processo da API depois do commit; se o processo cair entre o commit e o envio, a nota fica sem o
   automático (sem varredura). O botão do motorista e do escritório continua valendo.
 - Marcar a parada depois do despacho não envia sozinho (D12: só despacho e vínculo tardio).
+
+### T6 — "enviar xml" pelo bot (01/12/2026)
+
+- Fluxo `apps/api-transportada/src/whatsapp/application/whatsapp-group-nfe-xml.service.ts`, passos `xml.choose`,
+  `xml.confirm`, `xml.address`, `xml.merge` no registro do roteador do grupo (o 1:1 é o mesmo fluxo, 308 D1). Portas em
+  `whatsapp/infrastructure/whatsapp-group-nfe-xml.adapter.ts`: notas vivas da viagem atual (`readCurrent`, a mesma do
+  alcance do envio), estado por `ReadNfeXmlDeliveryState` e envio por `SendNfeXmlToClient` com
+  `requester { kind: 'driver', channel: 'whatsapp' }` em nome da conta do motorista dono do pedido. Chave
+  `whatsapp-nfe-xml:<pedido>`.
+- Comando: "enviar xml 17234", "mandar xml da nota 17234 para o cliente", "reenviar xml 17234" (`resend: true`, D7). Sem
+  número: a parada atual com uma nota só usa ela; senão lista numerada (acima de 10 notas, pede o número). Menu ganha
+  "Enviar XML ao cliente" quando o fluxo está montado. No 1:1 de quem importa XML (308 D2.4), "enviar xml" sem número
+  nem "cliente" continua sendo o menu de sempre.
+- Confirmação (D9): "Mando o XML da NF 17234 para a\*\*\*@loja.com.br? 1 Sim · 2 Outro e-mail · 3 Cancelar". Sem e-mail
+  nenhum, pede o e-mail. E-mail digitado com cadastro existente diferente pergunta 1 Cadastrado e o novo · 2 Só o novo ·
+  3 Só o cadastrado (D13); nada sai antes da resposta. O e-mail digitado não é guardado no cliente pelo bot
+  (`saveToClient: false`).
+- Resposta no mesmo chat, uma mensagem: enviados, "já recebeu às HH:MM" (Brasília) com a dica "enviar xml de novo",
+  "não enviado: motivo" com frase por código (`GROUP_NFE_XML_REASON_TEXT`, paridade com `NFE_XML_DELIVERY_REASONS` no
+  teste). Recusas: nota fora da viagem atual (CA07), cancelada/denegada, teto diário, falha.
+- Expiração: resposta mais de 10 min depois do pedido não envia ("O pedido do XML expirou").
+- Testes: `test/whatsapp/group-nfe-xml.contract.ts` (16 casos, CA04 de ponta a ponta pelo roteador); API `bun run test`
+  16 224 pass / 0 fail; typecheck, lint e prettier limpos.
+
+**Fica para depois:** "todas" as notas da parada num pedido só; guardar pelo bot o e-mail digitado no cadastro do
+cliente; o fluxo antigo do 1:1 da Meta (`whatsapp-commands`) não ganhou o comando (o 1:1 do Evolution, sim).

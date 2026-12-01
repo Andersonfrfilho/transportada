@@ -111,7 +111,7 @@ describe('e-mails do cliente de entrega contra Postgres (spec 279 T2)', () => {
       await withDisposableDatabase(async (database) => {
         await seed(database)
         const emails = useCase(database)
-        const add = (address: string, purpose: 'boleto' | 'invoice' = 'boleto') =>
+        const add = (address: string, purpose: 'boleto' | 'invoice' | 'nfe_xml' = 'boleto') =>
           emails.add({ actor: actorOf(), address, label: '', purpose, taxId: TAX_ID })
 
         const first = await add('a@mercado.test')
@@ -130,6 +130,13 @@ describe('e-mails do cliente de entrega contra Postgres (spec 279 T2)', () => {
         })
         // Outro tipo do mesmo cliente segue livre.
         await add('onze@mercado.test', 'invoice')
+        // Spec 349: o tipo do XML tem o próprio limite e aparece no filtro do cadastro.
+        await add('xml@mercado.test', 'nfe_xml')
+        expect(
+          (await emails.list({ companyId: COMPANY_ID, purpose: 'nfe_xml', taxId: TAX_ID })).map(
+            (email) => email.purpose,
+          ),
+        ).toEqual(['nfe_xml'])
       })
     },
   )

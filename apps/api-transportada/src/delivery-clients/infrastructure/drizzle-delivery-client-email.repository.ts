@@ -11,8 +11,8 @@ import { maskEmailAddress } from '../../shared/email-address-mask.policy.js'
 import {
   DELIVERY_CLIENT_CONTACT_CHANNEL,
   DELIVERY_CLIENT_EMAIL_MAX_PER_PURPOSE,
-  DELIVERY_CLIENT_EMAIL_PURPOSES,
-  type DeliveryClientEmailPurpose,
+  DELIVERY_CLIENT_CONTACT_PURPOSES,
+  type DeliveryClientContactPurpose,
 } from '../../shared/delivery-client-email.constant.js'
 import type {
   DeliveryClientEmail,
@@ -48,7 +48,7 @@ export class DrizzleDeliveryClientEmailRepository implements DeliveryClientEmail
     readonly actor: DeliveryClientEmailActor
     readonly address: string
     readonly label: string
-    readonly purpose: DeliveryClientEmailPurpose
+    readonly purpose: DeliveryClientContactPurpose
     readonly taxId: string
   }): Promise<DeliveryClientEmail | null> {
     const { actor } = input
@@ -115,7 +115,7 @@ export class DrizzleDeliveryClientEmailRepository implements DeliveryClientEmail
 
   public async list(input: {
     readonly companyId: string
-    readonly purpose?: DeliveryClientEmailPurpose
+    readonly purpose?: DeliveryClientContactPurpose
     readonly taxId: string
   }): Promise<readonly DeliveryClientEmail[] | null> {
     const [client] = await this.database
@@ -244,24 +244,18 @@ function emailMatch(
   )
 }
 
-/**
- * Spec 281 D12: a tabela guarda também o WhatsApp; esta tela é só de e-mail.
- *
- * Spec 349 T1: e só dos quatro tipos da 279. O contato `nfe_xml` (quem recebe o XML) mora na mesma tabela, mas o painel
- * publicado recusa a lista inteira com um tipo que não conhece (`deliveryClientEmailsFromApi`); ele só aparece aqui
- * quando a T4 abrir o tipo no painel e nesta rota juntos (painel antes da API, ADR-0081 §9).
- */
+/** Spec 281 D12: a tabela guarda também o WhatsApp; esta tela é só de e-mail (todos os tipos, o `nfe_xml` da 349 inclusive). */
 function isEmail() {
   return and(
     eq(deliveryClientContacts.channel, DELIVERY_CLIENT_CONTACT_CHANNEL.EMAIL),
-    inArray(deliveryClientContacts.purpose, [...DELIVERY_CLIENT_EMAIL_PURPOSES]),
+    inArray(deliveryClientContacts.purpose, [...DELIVERY_CLIENT_CONTACT_PURPOSES]),
   )
 }
 
-function toEmailPurpose(purpose: EmailRow['purpose']): DeliveryClientEmailPurpose {
-  const found = DELIVERY_CLIENT_EMAIL_PURPOSES.find((value) => value === purpose)
+function toEmailPurpose(purpose: EmailRow['purpose']): DeliveryClientContactPurpose {
+  const found = DELIVERY_CLIENT_CONTACT_PURPOSES.find((value) => value === purpose)
   if (found === undefined)
-    throw new Error('Delivery client contact purpose outside the 279 e-mail types')
+    throw new Error('Delivery client contact purpose outside the known types')
   return found
 }
 

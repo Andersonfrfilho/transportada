@@ -869,6 +869,11 @@ import {
   type GroupBoletoResendPorts,
 } from './whatsapp/application/whatsapp-group-boleto-resend.service.js'
 import { createGroupBoletoResendPorts } from './whatsapp/infrastructure/whatsapp-group-boleto-resend.adapter.js'
+import { createGroupNfeXmlPorts } from './whatsapp/infrastructure/whatsapp-group-nfe-xml.adapter.js'
+import {
+  createGroupNfeXmlFlow,
+  type GroupNfeXmlPorts,
+} from './whatsapp/application/whatsapp-group-nfe-xml.service.js'
 import { createOccurrenceContractorReplyRoutes } from './occurrence-conversation/presentation/occurrence-contractor-reply.routes.js'
 import { createReadNfeXmlDeliveryStateUseCase } from './nfe-xml-delivery/application/read-nfe-xml-delivery-state.use-case.js'
 import { createSendNfeXmlToClientUseCase } from './nfe-xml-delivery/application/send-nfe-xml-to-client.use-case.js'
@@ -1590,6 +1595,28 @@ export function bootstrap(): Bun.Server<undefined> {
     database: database.db,
     logger,
     resend: (input) => groupBoletoResendUseCase.resend(input),
+  })
+  /** Spec 349 T6: "enviar xml" ao cliente pelo bot, pelos mesmos casos de uso do app (viagem atual, canal whatsapp). */
+  const nfeXmlCurrentTrips = new DrizzleCurrentDriverTripRepository(database.db, logger)
+  const nfeXmlFindCurrentTripId = async (input: {
+    readonly companyId: string
+    readonly driverId: string
+  }) => (await nfeXmlCurrentTrips.readCurrent(input))?.tripId ?? null
+  const whatsappGroupNfeXml = createGroupNfeXmlPorts({
+    database: database.db,
+    findCurrentTripId: nfeXmlFindCurrentTripId,
+    logger,
+    readState: createReadNfeXmlDeliveryStateUseCase({
+      clock: () => new Date(),
+      findCurrentTripId: nfeXmlFindCurrentTripId,
+      unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database.db),
+    }),
+    send: createSendNfeXmlToClientUseCase({
+      clock: () => new Date(),
+      findCurrentTripId: nfeXmlFindCurrentTripId,
+      newId: () => crypto.randomUUID(),
+      unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database.db),
+    }),
   })
   const automaticOccurrenceMail = createAutomaticOccurrenceMailHook({
     logger,
@@ -2692,6 +2719,7 @@ export function bootstrap(): Bun.Server<undefined> {
       whatsappCommandHook,
       whatsappGroupAudio,
       whatsappGroupBoletoResend,
+      whatsappGroupNfeXml,
       whatsappGroupDelivery,
       whatsappGroupOccurrence,
       whatsappGroupReminder,
@@ -2926,6 +2954,8 @@ type CreateAnonymousRoutesParams = {
   readonly whatsappGroupDelivery: GroupDeliveryWiring
   /** Spec 292 T7: "pedir boleto de novo" no grupo. */
   readonly whatsappGroupBoletoResend: GroupBoletoResendPorts
+  /** Spec 349 T6: "enviar xml" ao cliente no grupo e no 1:1. */
+  readonly whatsappGroupNfeXml: GroupNfeXmlPorts
 }
 
 /** Sem `companyId` de ambiente a rota de arranque fica morta (ADR-0022) — nenhuma rota anônima existe. */
@@ -2961,6 +2991,8 @@ function createEvolutionWebhook(input: {
   readonly groupDelivery?: GroupDeliveryWiring
   /** Spec 292 T7: "pedir boleto de novo" no grupo; ausente, o texto segue para a ocorrência. */
   readonly groupBoletoResend?: GroupBoletoResendPorts
+  /** Spec 349 T6: "enviar xml" ao cliente; ausente, a frase segue como antes. */
+  readonly groupNfeXml?: GroupNfeXmlPorts
   /** Spec 299: o áudio do grupo, criado na composição; usado só pela instância que atende o grupo. */
   readonly groupAudio?: WhatsAppBotAudio<GroupAudioContext>
   /** Spec 299: o turno do grupo, criado na composição; ausente, a instância cria o próprio. */
@@ -3127,6 +3159,9 @@ function createEvolutionWebhook(input: {
                   ...(input.groupBoletoResend === undefined
                     ? {}
                     : { boletoResend: createGroupBoletoResend(input.groupBoletoResend) }),
+                  ...(input.groupNfeXml === undefined
+                    ? {}
+                    : { nfeXml: createGroupNfeXmlFlow(input.groupNfeXml) }),
                   ...(input.groupDelivery === undefined
                     ? {}
                     : { delivery: createGroupDeliveryFlow(input.groupDelivery.flow) }),
@@ -3396,6 +3431,7 @@ function createAnonymousRoutes({
   evolutionAssistantFactory,
   whatsappCommandHook,
   whatsappGroupBoletoResend,
+  whatsappGroupNfeXml,
   whatsappGroupDelivery,
   whatsappGroupOccurrence,
   whatsappGroupReminder,
@@ -3515,6 +3551,7 @@ function createAnonymousRoutes({
       envelopeProvider: createSecretEnvelopeProvider(config.cryptography.envelopeKeyRing),
       groupDelivery: whatsappGroupDelivery,
       groupBoletoResend: whatsappGroupBoletoResend,
+      groupNfeXml: whatsappGroupNfeXml,
       groupOccurrence: whatsappGroupOccurrence,
       groupReminder: whatsappGroupReminder,
       groupReturn: whatsappGroupReturn,

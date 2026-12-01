@@ -11,6 +11,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { TripStopNfeXmlAction } from '@/modules/delivery-clients/components/TripStopNfeXmlAction.component'
 import { NfseEmissionAction } from '@/modules/nfse-invoice/components/NfseEmissionAction.component'
 import { canOpenWorkspace } from '@/modules/shared/workspaceAccess.service'
 
@@ -159,6 +160,8 @@ export type TripStopDocumentActions = Readonly<{
 type TripStopListProps = Readonly<{
   actions: TripStopDocumentActions
   canReorder: boolean
+  /** Spec 349 T4: o XML da nota por parada. Ausente, a parada não mostra o bloco (quem não é a viagem em tela). */
+  nfeXml?: Readonly<{ canEdit: boolean; tripId: string }> | undefined
   onReorder: (stopIds: readonly string[]) => void
   selection: TripDocumentSelectionController
   stops: readonly TripStopDetail[]
@@ -169,6 +172,7 @@ type TripStopListProps = Readonly<{
 export function TripStopList({
   actions,
   canReorder,
+  nfeXml,
   onReorder,
   selection,
   stops,
@@ -200,6 +204,7 @@ export function TripStopList({
           actions={actions}
           canReorder={canReorder}
           key={stop.id}
+          nfeXml={nfeXml}
           onOpenArrival={setArrivalStopId}
           onOpenOccurrence={setOccurrenceStopId}
           selection={selection}
@@ -270,6 +275,7 @@ export function TripStopList({
 type TripStopCardProps = Readonly<{
   actions: TripStopDocumentActions
   canReorder: boolean
+  nfeXml: Readonly<{ canEdit: boolean; tripId: string }> | undefined
   /** Spec 180: abre o `TripArrivalDialog` único da lista, marcado para esta parada. */
   onOpenArrival: (stopId: string) => void
   /** Spec 180: abre o `TripStopOccurrenceDialog` único da lista, marcado para esta parada. */
@@ -282,6 +288,7 @@ type TripStopCardProps = Readonly<{
 function TripStopCard({
   actions,
   canReorder,
+  nfeXml,
   onOpenArrival,
   onOpenOccurrence,
   selection,
@@ -435,6 +442,10 @@ function TripStopCard({
           </div>
         ) : null}
       </div>
+
+      {nfeXml === undefined ? null : (
+        <TripStopNfeXmlAction canEdit={nfeXml.canEdit} stopId={stop.id} tripId={nfeXml.tripId} />
+      )}
 
       {visibleDocumentIds !== undefined && shownDocuments.length === 0 ? (
         <p className={styles.hint}>{t('deadlineFilter.stopEmpty')}</p>

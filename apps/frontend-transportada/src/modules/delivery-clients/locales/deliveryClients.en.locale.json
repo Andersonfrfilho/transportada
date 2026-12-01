@@ -172,6 +172,8 @@
     "notes": "Notes",
     "requiresScheduling": "Requires an appointment",
     "requiresSchedulingHint": "A trip with a stop for this client is not dispatched while the appointment is pending or refused.",
+    "needsNfeXml": "Needs to receive the invoice XML",
+    "needsNfeXmlHint": "The e-mails that receive the XML are kept under \"Client e-mails\", in the \"Invoice XML\" type. A route stop is born marked, and whoever builds the route can change it for that stop only.",
     "save": "Save",
     "saving": "Saving…",
     "serviceTime": "Service time (minutes)",
@@ -243,7 +245,8 @@
       "boleto": "Boleto",
       "invoice": "Invoice",
       "finance": "Finance",
-      "general": "General"
+      "general": "General",
+      "nfe_xml": "Invoice XML"
     },
     "failure": {
       "addressInvalid": "Enter a single e-mail address, with no comma, semicolon or space.",
@@ -279,5 +282,26 @@
     "openOccurrence": "Open occurrence",
     "clear": "Clear the flag",
     "clearFailed": "Could not clear the flag. Try again."
+  },
+  "stopXml": {
+    "title": "Invoice XML to the client",
+    "on": "Sends the XML",
+    "off": "Does not send the XML",
+    "onlyThisRoute": "this route only",
+    "edit": "Edit",
+    "required": "Client needs to receive the XML",
+    "recipients": "E-mails that receive the XML",
+    "noRecipients": "No e-mail registered for the XML. Add one below.",
+    "noRecipientsWarning": "No e-mail for the XML. The route saves like this, and the driver enters one on the spot.",
+    "addField": "Add e-mail",
+    "addPlaceholder": "name@company.com",
+    "limit": "At most {{max}} e-mails per stop.",
+    "removeOf": "Remove {{address}}",
+    "saveToClient": "Save this choice to the client record",
+    "failure": {
+      "closed": "The trip has already left: the XML of this stop can no longer change.",
+      "limit": "The client record already has the maximum of XML e-mails.",
+      "generic": "Could not save. Try again."
+    }
   }
 }

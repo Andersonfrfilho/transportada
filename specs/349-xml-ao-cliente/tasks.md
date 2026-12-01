@@ -9,6 +9,6 @@ Cada etapa abre numa thread com o modelo indicado (regra de modelo por spec). Co
 - [x] **T3** Modelo `nfe.xml-cliente` no módulo de notificações (HTML + assunto) com teste da régua de variáveis; script de staging com simulação primeiro (`--confirm` grava versão nova). — Modelo: sonnet
 - [ ] **T4** Painel: cadastro do cliente (marca + e-mails `nfe_xml`) e criação/edição da rota (marca e e-mails por parada, "guardar no cadastro"); componentes padrão; pt-BR/en; prints claro/escuro, desktop/celular (CA08). — Modelo: sonnet
 - [ ] **T5** App do motorista: botão e folha de envio, estado enviado, destaque na parada marcada, fila offline; componentes padrão; prints (CA08). — Modelo: sonnet
-- [ ] **T6** Bot: comando "enviar xml", escolha da nota, confirmação, resposta no grupo e no 1:1, expiração; testes CA04. — Modelo: opus
+- [x] **T6** Bot: comando "enviar xml", escolha da nota, confirmação, resposta no grupo e no 1:1, expiração; testes CA04. — Modelo: opus
 - [ ] **T7** Revisão independente (subagente separado) dos prints reais de T4 e T5 contra o design system e outra tela existente. — Modelo: sonnet
 - [ ] **T8** Staging: marcar cliente, criar rota, enviar pelo app e pelo bot, conferir CA01–CA10 no Mailpit; runbook. Produção só com o ok do Anderson. — Modelo: sonnet

@@ -47,6 +47,7 @@ function toClient(value: unknown): DeliveryClient {
     deliveryFeeAmount: readNullableString(value.deliveryFeeAmount),
     displayName: readOptionalText(value.displayName),
     id: readString(value.id),
+    needsNfeXml: value.needsNfeXml === true,
     notes: readOptionalText(value.notes),
     requiresScheduling: value.requiresScheduling,
     status: readString(value.status) === 'inactive' ? 'inactive' : 'active',
