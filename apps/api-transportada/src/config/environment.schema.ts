@@ -59,6 +59,8 @@ const environmentSchema = z.object({
   /** Origem do painel: dela saem as marcas do rodapé do e-mail da ocorrência. Ausente, o rodapé é só texto. */
   APP_BASE_URL: optionalUrl('APP_BASE_URL'),
   APP_ENV: z.string().trim().min(1).default('local'),
+  /** Spec 348 T6: o endereço do portal da contratante, citado pelo bot do WhatsApp. Ausente, a resposta sai sem o link. */
+  CONTRACTOR_PORTAL_URL: optionalUrl('CONTRACTOR_PORTAL_URL'),
   APP_PORT: z.coerce.number().int().min(0).max(65_535).default(53_001),
   // Não declarar é a forma de manter a rota de arranque morta; declarar em branco é engano de
   // configuração e derruba o boot. Nunca `.trim()`: espaço faz parte do segredo comparado.
@@ -568,6 +570,7 @@ export function parseEnvironment(environment: Record<string, string | undefined>
           }),
     },
     appBaseUrl: parsed.APP_BASE_URL,
+    contractorPortalUrl: parsed.CONTRACTOR_PORTAL_URL,
     port: parsed.APP_PORT,
     routingMatrixUrl: parsed.ROUTING_MATRIX_URL,
     postalCodeProviders: {

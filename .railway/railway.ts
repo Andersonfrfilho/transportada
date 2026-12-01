@@ -94,6 +94,8 @@ export default defineRailway((ctx) => {
       BOOTSTRAP_TOKEN: preserve(),
       /** Spec 268: só fora de produção. `true` manda o e-mail de ocorrência da contratante ao Mailpit; exige `EMAIL_FROM`, e produção recusa no boot. */
       CONTRACTOR_MAIL_SANDBOX_SMTP: preserve(),
+      /** Spec 348 T6: o portal da contratante citado pelo bot do WhatsApp; ausente, a resposta sai sem o link. */
+      CONTRACTOR_PORTAL_URL: preserve(),
       DATABASE_URL: preserve(),
       /**
        * Gravada pelo `.github/scripts/railway-deploy.sh` a cada deploy. Precisa estar declarada em

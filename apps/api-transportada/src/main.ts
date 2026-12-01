@@ -1227,6 +1227,8 @@ import { createContractorExtraChargesUseCase } from './contractor-portal/applica
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
+import { createContractorWhatsAppQueries } from './contractor-portal/application/contractor-whatsapp-query.service.js'
+import { createContractorWhatsAppQueryRepository } from './contractor-portal/infrastructure/contractor-whatsapp-query.repository.js'
 import { DrizzleContractorPortalBindingRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal-binding.repository.js'
 import { createDecideOccurrenceCaseUseCase } from './contractor-portal/application/decide-occurrence-case.use-case.js'
 import { createContractorOccurrenceRoutes } from './contractor-portal/presentation/contractor-occurrence.routes.js'
@@ -2901,6 +2903,11 @@ function createEvolutionWebhook(input: {
   readonly groupTurns?: WhatsAppTurnReplies
   readonly logger: ApiLogger
   readonly resolveActor?: ReturnType<typeof createResolveWhatsAppActorUseCase>
+  /**
+   * Spec 348 T6: o bot responde à contratante verificada no 1:1 (só leitura). Ausente (a rota do dono), o desvio não
+   * existe; `portalUrl` ausente, a resposta sai sem o link.
+   */
+  readonly contractorQueries?: { readonly portalUrl: string | undefined }
 }) {
   const { database, envelopeProvider, logger } = input
   const gateway = createEvolutionConnectionGateway()
@@ -3107,10 +3114,36 @@ function createEvolutionWebhook(input: {
   const xmlReceiptRepository = createDrizzleWhatsAppXmlReceiptRepository(database)
   /** Um só: o cache do número do bot e dos `@lid` do grupo serve ao fluxo do motorista e ao recebimento de XML. */
   const groupIdentity = createEvolutionGroupIdentity({ gateway })
+  /** Spec 348 T6: a mesma consulta do portal, pelos vínculos da conta; resposta pelo mesmo remetente do 1:1. */
+  const contractorQueryRepository = createContractorWhatsAppQueryRepository(database)
+  const readContractorDeliveriesForBot = createReadContractorDeliveriesUseCase({
+    repository: new DrizzleContractorPortalRepository(database),
+  })
+  const contractorQueries =
+    input.contractorQueries === undefined || input.resolveActor === undefined
+      ? undefined
+      : createContractorWhatsAppQueries({
+          audit: { record: (entry) => contractorQueryRepository.record(entry) },
+          clock: () => new Date(),
+          findTemplate: (lookup) => contractorQueryRepository.findTemplate(lookup),
+          logger,
+          portalUrl: input.contractorQueries.portalUrl,
+          rateLimiter: createRateLimiter(),
+          readDeliveries: (lookup) => readContractorDeliveriesForBot(lookup),
+          resolveActor: input.resolveActor,
+          send: async ({ companyId, phone, text }) => {
+            await groupReplies.send({
+              companyId,
+              groupJid: `${phone}@s.whatsapp.net`,
+              texts: [text],
+            })
+          },
+        })
   return createWhatsAppEvolutionWebhookUseCase({
     apiKeySecrets,
     apiPublicUrl: input.apiPublicUrl,
     chatTakeover,
+    ...(contractorQueries === undefined ? {} : { contractorQueries }),
     ...(directAssistant === undefined ? {} : { directAssistant }),
     ...(tripDispatchApproval === undefined ? {} : { dispatchApproval: tripDispatchApproval }),
     gateway,
@@ -3422,6 +3455,7 @@ function createAnonymousRoutes({
       directAssistant: evolutionAssistantFactory,
       groupAudio: whatsappGroupAudio,
       groupTurns: whatsappGroupTurns,
+      contractorQueries: { portalUrl: config.contractorPortalUrl },
       logger,
       // Sem o ator o desvio do 1:1 (`findDirectExpenseLauncher`) nunca existia: o financeiro que também é motorista
       // caía sempre no fluxo do motorista.
