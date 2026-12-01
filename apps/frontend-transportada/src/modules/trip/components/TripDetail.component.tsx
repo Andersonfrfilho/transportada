@@ -1401,6 +1401,7 @@ export function TripDetail({
         <TripStopList
           actions={documentActions}
           canReorder={canManage && isEditable}
+          nfeXml={{ canEdit: canManage && isEditable, tripId: trip.id }}
           onReorder={handleReorderStops}
           selection={selection}
           stops={trip.stops}
