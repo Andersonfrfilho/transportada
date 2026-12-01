@@ -347,7 +347,7 @@ describe('authentication contract', () => {
     })
     expect(verify).toHaveBeenCalledWith(TOKEN)
     expect(receivedConfig).toEqual({
-      algorithms: ['RS256'],
+      algorithms: ['RS256', 'EdDSA'],
       audience: 'transportada-api',
       issuer: ISSUER,
       jwksUri: `${ISSUER}/protocol/openid-connect/certs`,
