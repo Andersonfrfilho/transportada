@@ -418,10 +418,13 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
   const DELIVERY: ContractorDelivery = {
     accessKey: `3526${'1'.repeat(40)}`,
     deliveredAt: null,
+    destinationCity: 'Ribeirão Preto',
+    destinationState: 'SP',
     documentId: '00000000-0000-4000-8000-000000000901',
     estimatedArrivalAt: '2026-08-28T13:00:00.000Z',
     issuedAt: '2026-08-27T09:00:00.000Z',
     number: '900001',
+    recipientName: 'Loja Exemplo',
     returnReason: null,
     separationStatus: 'loaded',
     series: '1',

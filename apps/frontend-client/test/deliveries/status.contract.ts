@@ -12,9 +12,12 @@ function delivery(overrides: Partial<Delivery> = {}): Delivery {
   return {
     accessKey: `3526${'1'.repeat(40)}`,
     deliveredAt: null,
+    destinationCity: null,
+    destinationState: null,
     estimatedArrivalAt: null,
     issuedAt: '2026-08-27T09:00:00.000Z',
     number: '900001',
+    recipientName: null,
     returnReason: null,
     separationStatus: null,
     series: '1',

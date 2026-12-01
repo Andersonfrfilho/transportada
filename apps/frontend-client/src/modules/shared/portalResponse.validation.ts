@@ -44,9 +44,12 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
   return payload.data.filter(isRecord).map((row) => ({
     accessKey: readString(row, 'accessKey'),
     deliveredAt: readNullableString(row, 'deliveredAt'),
+    destinationCity: readNullableString(row, 'destinationCity'),
+    destinationState: readNullableString(row, 'destinationState'),
     estimatedArrivalAt: readNullableString(row, 'estimatedArrivalAt'),
     issuedAt: readString(row, 'issuedAt'),
     number: readString(row, 'number'),
+    recipientName: readNullableString(row, 'recipientName'),
     returnReason: readNullableString(row, 'returnReason'),
     separationStatus: readNullableString(row, 'separationStatus'),
     series: readString(row, 'series'),

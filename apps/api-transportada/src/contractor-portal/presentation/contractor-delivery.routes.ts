@@ -229,9 +229,12 @@ function serialize(delivery: ContractorDelivery): Record<string, unknown> {
   return {
     accessKey: delivery.accessKey,
     deliveredAt: delivery.deliveredAt,
+    destinationCity: delivery.destinationCity,
+    destinationState: delivery.destinationState,
     estimatedArrivalAt: delivery.estimatedArrivalAt,
     issuedAt: delivery.issuedAt,
     number: delivery.number,
+    recipientName: delivery.recipientName,
     returnReason: delivery.returnReason,
     separationStatus: delivery.separationStatus,
     series: delivery.series,
