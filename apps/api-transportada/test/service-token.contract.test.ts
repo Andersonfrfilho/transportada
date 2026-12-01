@@ -13,6 +13,7 @@ import { createHttpRouterFixture } from './fixtures/http-router.fixture'
 
 const AUDIENCE = 'transportada-api'
 const KEY_ID = 'contract-signing-key'
+const EDDSA_KEY_ID = 'contract-eddsa-signing-key'
 const SERVICE_SUBJECT = 'service-account-transportada-worker'
 const HUMAN_SUBJECT = 'keycloak-human-user'
 const SERVICE_USER_ID = '00000000-0000-4000-8000-0000000000a1'
@@ -34,6 +35,7 @@ describe('service token contract (ADR-0047, emenda 2026-11-05)', () => {
   let server: ReturnType<typeof Bun.serve>
   let issuer: string
   let privateKey: CryptoKey
+  let eddsaPrivateKey: CryptoKey
 
   beforeAll(async () => {
     const keyPair = await crypto.subtle.generateKey(
@@ -48,7 +50,16 @@ describe('service token contract (ADR-0047, emenda 2026-11-05)', () => {
     )
     privateKey = keyPair.privateKey
     const publicJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey)
-    const jwks = { keys: [{ ...publicJwk, alg: 'RS256', kid: KEY_ID, use: 'sig' }] }
+    // Spec 347: durante a convivência o realm publica a chave RSA (passiva) e a Ed25519 (ativa).
+    const eddsaKeyPair = await generateEd25519KeyPair()
+    eddsaPrivateKey = eddsaKeyPair.privateKey
+    const eddsaPublicJwk = await crypto.subtle.exportKey('jwk', eddsaKeyPair.publicKey)
+    const jwks = {
+      keys: [
+        { ...publicJwk, alg: 'RS256', kid: KEY_ID, use: 'sig' },
+        { ...eddsaPublicJwk, alg: 'EdDSA', kid: EDDSA_KEY_ID, use: 'sig' },
+      ],
+    }
     server = Bun.serve({ fetch: () => Response.json(jwks), hostname: '127.0.0.1', port: 0 })
     issuer = `http://127.0.0.1:${server.port}/realms/contract`
   })
@@ -59,6 +70,13 @@ describe('service token contract (ADR-0047, emenda 2026-11-05)', () => {
 
   function sign(claims: Readonly<Record<string, unknown>>): Promise<string> {
     return signJwt({ claims, privateKey })
+  }
+
+  function signEddsa(
+    claims: Readonly<Record<string, unknown>>,
+    keyId: string = EDDSA_KEY_ID,
+  ): Promise<string> {
+    return signJwt({ algorithm: 'EdDSA', claims, keyId, privateKey: eddsaPrivateKey })
   }
 
   function serviceClaims(overrides: Readonly<Record<string, unknown>> = {}) {
@@ -279,6 +297,33 @@ describe('service token contract (ADR-0047, emenda 2026-11-05)', () => {
     expect(response.status).toBe(401)
   })
 
+  test('service token signed with EdDSA (Keycloak eddsa-generated) is accepted', async () => {
+    const response = await call({
+      companyHeader: MEMBER_COMPANY,
+      token: await signEddsa(serviceClaims()),
+    })
+
+    expect(response.status).toBe(200)
+  })
+
+  test('human token signed with EdDSA keeps the human permissions', async () => {
+    const response = await call({
+      pathname: '/trips/probe/manage',
+      token: await signEddsa(humanClaims()),
+    })
+
+    expect(response.status).toBe(200)
+  })
+
+  test('EdDSA token pointing at the RSA key id is 401', async () => {
+    const response = await call({
+      companyHeader: MEMBER_COMPANY,
+      token: await signEddsa(serviceClaims(), KEY_ID),
+    })
+
+    expect(response.status).toBe(401)
+  })
+
   test('alg none is 401', async () => {
     const header = base64Url(JSON.stringify({ alg: 'none', typ: 'JWT' }))
     const payload = base64Url(JSON.stringify(serviceClaims()))
@@ -443,6 +488,12 @@ describe('service token contract (ADR-0047, emenda 2026-11-05)', () => {
   })
 })
 
+async function generateEd25519KeyPair(): Promise<CryptoKeyPair> {
+  const generated = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])
+  if (!('privateKey' in generated)) throw new Error('Ed25519 must generate a key pair')
+  return generated
+}
+
 function nowSeconds(): number {
   return Math.floor(Date.now() / 1_000)
 }
@@ -453,13 +504,18 @@ function base64Url(input: ArrayBuffer | string): string {
 }
 
 async function signJwt(input: {
+  readonly algorithm?: 'EdDSA' | 'RS256'
   readonly claims: Readonly<Record<string, unknown>>
+  readonly keyId?: string
   readonly privateKey: CryptoKey
 }): Promise<string> {
-  const header = base64Url(JSON.stringify({ alg: 'RS256', kid: KEY_ID, typ: 'JWT' }))
+  const algorithm = input.algorithm ?? 'RS256'
+  const header = base64Url(
+    JSON.stringify({ alg: algorithm, kid: input.keyId ?? KEY_ID, typ: 'JWT' }),
+  )
   const payload = base64Url(JSON.stringify(input.claims))
   const signature = await crypto.subtle.sign(
-    'RSASSA-PKCS1-v1_5',
+    algorithm === 'EdDSA' ? 'Ed25519' : 'RSASSA-PKCS1-v1_5',
     input.privateKey,
     new TextEncoder().encode(`${header}.${payload}`),
   )

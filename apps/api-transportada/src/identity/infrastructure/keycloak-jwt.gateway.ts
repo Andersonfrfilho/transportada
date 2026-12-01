@@ -38,6 +38,12 @@ const defaultDependencies: KeycloakAccessTokenVerifierDependencies = {
  * lê a configuração do realm no banco, então cai junto com a dependência que interessa.
  */
 const DISCOVERY_PATH = '/.well-known/openid-configuration'
+/**
+ * Convivência RS256 → EdDSA (Ed25519), spec 347: o realm passa a assinar com `eddsa-generated` e o
+ * `rsa-generated` fica passivo até o último token antigo expirar. A API aceita os dois só durante essa
+ * janela; a lista fechada sai do código, nunca do cabeçalho do token.
+ */
+export const ACCEPTED_ACCESS_TOKEN_ALGORITHMS = ['RS256', 'EdDSA'] as const
 /** Identidade lenta pendurando o healthcheck vira timeout no monitor, que é ruído — não `down`. */
 const READINESS_TIMEOUT_MS = 2_000
 
@@ -54,7 +60,7 @@ export function createKeycloakAccessTokenVerifier(
    * claim continua obrigatória para gente em `AuthenticationService`, o único lugar dessa regra.
    */
   const verifier = dependencies.createVerifier({
-    algorithms: ['RS256'],
+    algorithms: [...ACCEPTED_ACCESS_TOKEN_ALGORITHMS],
     audience: config.audience,
     issuer: config.issuer,
     jwksUri: config.jwksUri,
