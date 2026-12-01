@@ -47,6 +47,8 @@ describe('argumentos de build do portal do contratante', () => {
     const read = new Set([...configuration, ...deployment, ...build])
 
     expect(build.has('VITE_STORAGE_URL')).toBe(true)
+    // Spec 348 T1: a origem do mapa próprio entra na CSP pelo build, igual ao bucket.
+    expect(build.has('VITE_MAP_TILES_URL')).toBe(true)
     expect(read.size).toBeGreaterThan(0)
     expect(read.has('VITE_APP_ENV')).toBe(true)
     expect([...read].filter((name) => !declared.has(name))).toEqual([])

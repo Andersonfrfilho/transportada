@@ -40,13 +40,16 @@ separador). O provedor de autenticação é cópia do painel **menos** o bypass 
 falha por nome se ele voltar. O mapa é desenho nosso em SVG (projeção equirretangular corrigida pelo
 cosseno da latitude, janela de meio grau) — ⚠️ **sem a malha do IBGE que a ADR previa**: o payload
 mínimo não carrega cidade nem UF, e alargá-lo para desenhar contorno trocaria privacidade por
-enfeite.
+enfeite. **Spec 348 (ADR-0050 §5, 01/12/2026):** o mapa de ruas passa a ser o
+mesmo do painel (MapLibre + PMTiles do nosso `map-tiles`). A origem de `VITE_MAP_TILES_URL` entra
+**só** em `connect-src`; provedor de tile de terceiro nessa variável derruba o build
+(`THIRD_PARTY_MAP_HOSTS`), e sem ela o portal fica na grade em SVG.
 
 ⚠️ Esta app **não tem design system nem Playwright**: CSS próprio curto com os tokens copiados por
 valor, campos nativos (inclusive `datetime-local`, que o painel proíbe), e nenhum teste de tela — o
 que se prova é serviço puro e texto de fonte. Crescer a app é decidir isso de novo, por escrito.
 Envs: `VITE_API_URL`, `VITE_APP_ENV`, `VITE_CLIENT_APP_URL`, `VITE_IDENTIFIER_FIRST_LOGIN`,
-`VITE_KEYCLOAK_*`, `VITE_STORAGE_URL`. `VITE_APP_ENV` (`local`·`staging`·`production`, ausente/desconhecido cai em
+`VITE_KEYCLOAK_*`, `VITE_MAP_TILES_URL`, `VITE_STORAGE_URL`. `VITE_APP_ENV` (`local`·`staging`·`production`, ausente/desconhecido cai em
 `production`) liga a faixa de ambiente no topo e o ícone 🚧 na aba — cópia por valor do painel, e
 `environment-banner.contract.ts` compara o texto da faixa com o dele.
 

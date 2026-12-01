@@ -22,6 +22,9 @@ ARG VITE_IDENTIFIER_FIRST_LOGIN
 ARG VITE_KEYCLOAK_CLIENT_ID
 ARG VITE_KEYCLOAK_REALM
 ARG VITE_KEYCLOAK_URL
+# Origem do mapa próprio (serviço `map-tiles`, spec 348): a CSP nasce no build com ela em
+# `connect-src`. Sem o ARG o MapLibre seria bloqueado e o portal ficaria na grade, sem erro nenhum.
+ARG VITE_MAP_TILES_URL
 # Origem do bucket: a CSP nasce no build com ela (foto da 164, anexo e áudio da 183). Sem o ARG a
 # variável do serviço nunca chegava ao `vite build`, e a CSP saía sem o bucket.
 ARG VITE_STORAGE_URL
