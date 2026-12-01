@@ -184,8 +184,24 @@ destinatário fora da lista do ambiente → `recipient_not_allowed`, resto → `
 
 **Fica para depois:**
 
-- A frase na linha do tempo (`document.nfe_xml_sent`): o vocabulário da API tem contrato de paridade com a lista do
-  painel, então o kind entra num PR próprio com a frase do painel (regra do revisor). T2 fica aberta por isso.
 - `bounced` (e-mail que volta depois de aceito) ainda não fecha o registro: o webhook do Resend não toca
   `nfe_xml_deliveries`.
 - Fila que morre por erro passageiro esgotado deixa o registro em `queued` (mesmo limite das entregas da 248).
+
+### T2 — a frase na linha do tempo (01/12/2026)
+
+- API: kind `document.nfe_xml_sent` (prioridade 8, último do vocabulário), fonte
+  `trips/infrastructure/trip-timeline-nfe-xml.query.ts` (uma linha por destinatário de `nfe_xml_deliveries`, filtrada
+  por `company_id` e `trip_id`, sem ponto). O item leva `nfeXmlDelivery { addressMasked, reason, status }`: o endereço só
+  sai por `maskEmailAddress`. Canal: app → `driver_app`, bot → `whatsapp`, painel → `backoffice`, automático → `null`
+  com `isSystemActor`.
+- Painel: o kind, a chave exata `nfeXmlDelivery` (recusada em qualquer outro kind), estados e motivos como cópia por
+  valor das listas da API (paridade em `test/trip/timeline-nfe-xml.contract.ts`), frase pt-BR/en por estado
+  ("Nota 456/1: XML enviado para c**_@c_**.com.br", "na fila", "não enviado (motivo)"), ícone `send`, tom feito /
+  andamento / problema, fora do mapa. A linha reaproveita o componente da linha do tempo, sem tela nova.
+- Testes: API contratos `trip-schema` + `trip-application` 560 pass / 0 fail; integração
+  `nfe-xml-delivery-send.integration.ts` (a linha do tempo mostra os dois destinatários mascarados, outra empresa não
+  vê) + `trip-timeline.integration.ts` + `trip-retire-stop.integration.ts`: 49 pass / 0 fail. Painel `bun run test`
+  9064 + 1502 pass / 0 fail; typecheck e lint limpos.
+- Prints (1440 e 375, claro e escuro): `prints/timeline-xml-*.png`, gerados por
+  `apps/frontend-transportada/test/nfe-xml-timeline-prints.smoke.spec.ts` (fora do smoke da CI).

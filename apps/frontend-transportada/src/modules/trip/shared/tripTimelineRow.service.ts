@@ -23,6 +23,7 @@ const ICON_BY_KIND = {
   crew_transfer: 'workspace-users',
   'document.canhoto_photo': 'camera',
   'document.delivered': 'check',
+  'document.nfe_xml_sent': 'send',
   'document.occurrence': 'alert',
   'document.released': 'remove',
   'document.returned': 'refresh',

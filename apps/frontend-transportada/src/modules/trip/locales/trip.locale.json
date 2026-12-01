@@ -1005,7 +1005,24 @@
       "unknownOccurrenceType": "não informado",
       "unknownStatus": "não informada",
       "documentReleased": "Nota {{document}} retirada da viagem",
-      "documentsAdded": "Notas acrescentadas"
+      "documentsAdded": "Notas acrescentadas",
+      "nfeXml": {
+        "unknownRecipient": "o cliente",
+        "sent": "{{document}}: XML enviado para {{address}}",
+        "queued": "{{document}}: XML na fila para {{address}}",
+        "notSent": "{{document}}: XML não enviado para {{address}} ({{reason}})",
+        "reason": {
+          "no_recipient": "nenhum e-mail cadastrado",
+          "xml_unavailable": "XML indisponível",
+          "attachment_too_large": "XML grande demais para anexar",
+          "mail_not_ready": "e-mail da transportadora não configurado",
+          "recipient_not_allowed": "destinatário fora da lista permitida",
+          "document_not_authorized": "nota cancelada ou denegada",
+          "send_failed": "falha no envio",
+          "bounced": "e-mail devolvido",
+          "unknown": "motivo não informado"
+        }
+      }
     },
     "loadMore": "Carregar mais",
     "loading": "Carregando a linha do tempo",

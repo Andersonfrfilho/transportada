@@ -188,6 +188,7 @@ import { hasCrewTransferForKind } from './tripTimelineCrewTransfer.validation'
 import {
   hasDocumentReleaseForKind,
   hasDocumentsAddedForKind,
+  hasNfeXmlDeliveryForKind,
 } from './tripTimelineDocumentsAdded.validation'
 import { readTolerantList, readTolerantRecord } from './tripTolerance.service'
 import {
@@ -1769,6 +1770,7 @@ function isTimelineItem(value: unknown): value is TripTimelineItem {
     hasCrewTransferForKind(value) &&
     hasDocumentReleaseForKind(value) &&
     hasDocumentsAddedForKind(value) &&
+    hasNfeXmlDeliveryForKind(value) &&
     (value.isSystemActor === undefined || isBoolean(value.isSystemActor)) &&
     (value.location === null || isTimelineLocation(value.location)) &&
     (value.locationState === null || isOneOf(value.locationState, TRIP_TIMELINE_LOCATION_STATES)) &&

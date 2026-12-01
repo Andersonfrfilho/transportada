@@ -28,6 +28,8 @@ export const TIMELINE_MAP_CATEGORY_BY_KIND: Readonly<
   documents_added: null,
   /** A nota retirada não tem ponto e não é lugar por onde a viagem passou. */
   'document.released': null,
+  /** Spec 349: o envio do XML ao cliente não tem ponto e não é lugar por onde a viagem passou. */
+  'document.nfe_xml_sent': null,
   /**
    * Spec 228 T4.1: a foto é parte da entrega — mesma cor, e pinos do mesmo lugar viram um. Sozinha
    * ela leva o glifo e o rótulo próprios (`TIMELINE_MAP_PHOTO_*`) e não conta na legenda de entregas.
