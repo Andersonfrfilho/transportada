@@ -1799,3 +1799,19 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
   `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-csp-staging.sh` (só leitura): a CSP de
   `cliente.staging.fernandes-transportadora.com.br` passou a ter a origem em `connect-src` e nada mais mudou.
 - **Produção:** ainda não feita (só com ok do Anderson, depois de staging conferido).
+
+## 5.62 Modelo do e-mail do XML ao cliente, `nfe.xml-cliente` (01/12/2026, spec 349 T3) — staging
+
+- **O que é:** o e-mail que leva o XML da NF-e ao cliente de entrega mora no módulo de notificação (Notificações,
+  editável sem deploy), chave `nfe.xml-cliente`, canal e-mail, pt-BR. Arquivo-fonte:
+  `apps/api-transportada/src/nfe-xml-delivery/nfe-xml-mail-templates/xml-cliente.html` (assunto na linha 1, área
+  `<!-- mensagem -->`). Régua em `nfe-xml-mail-template.constant.ts`/`.policy.ts`: `nota`, `emitente`, `motorista`, `data`,
+  `valor`, `chaveAcesso`, `transportadora`, `contatoEscritorio` (todas texto, sem HTML do sistema).
+- **Publicar em staging:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/staging-349-publica-modelo-nfe-xml-cliente.sh`
+  (cópia em `/mnt/project-files/349-xml-ao-cliente/`) só **simula** e mostra `create`/`same`/`differs`. Com `--confirm`
+  grava a v1; `--overwrite` cria versão nova se o texto ativo for diferente (editado na tela). Nunca `UPDATE`. A saída
+  vai para `tmp/ops/saidas/staging-349-publica-modelo-nfe-xml-cliente-<modo>-<data>.txt` e o script imprime só o caminho.
+- **Alternativa:** o publicador do repositório (`scripts/occurrence-mail-templates-publish.ts --company <uuid>`) também
+  lê este modelo (a imagem da API copia a pasta), mas aplica `create` de **todas** as chaves pendentes; o script acima
+  grava só esta.
+- **Produção:** não publicado. Só depois de staging conferido e com ok do Anderson.

@@ -12,6 +12,7 @@ import {
   readAddressCorrectionMailTemplateFile,
   readContractorWhatsAppTemplateFiles,
   readExpenseTemplateFiles,
+  readNfeXmlTemplateFiles,
   readOccurrenceMailTemplateFiles,
   readOccurrenceWhatsappTemplateFiles,
   type PublicationPlan,
@@ -66,6 +67,7 @@ async function main(): Promise<void> {
         ...readOccurrenceWhatsappTemplateFiles(),
         ...readExpenseTemplateFiles(),
         ...readContractorWhatsAppTemplateFiles(),
+        ...readNfeXmlTemplateFiles(),
       ],
     })
 
