@@ -18,3 +18,13 @@
   - JWKS depois da troca: `OKP/Ed25519/sig`, `RSA/RS256/sig` e `RSA/RSA-OAEP/enc`.
   - `@adatechnology/keycloak-jwt` 0.2.0 contra o JWKS real, audiência `transportada-api`: com `['RS256', 'EdDSA']` o token do worker emitido antes da troca (RS256) e o de depois (EdDSA) são válidos; com só `['RS256']` (a API sem #1013) o EdDSA é recusado com `TOKEN_ALGORITHM_REJECTED`. Por isso a troca de cada ambiente vem depois do deploy da API.
 - `bun run typecheck` e `eslint` do contrato: limpos.
+
+## T004 (2026-12-01)
+
+- Deploy de staging do #1016 (run 46558550840, verde). O passo "Reconciliar realm" registrou: `criando a chave eddsa-generated (Ed25519)`, `defaultSignatureAlgorithm 'RS256' → 'EdDSA'`, `assina com EdDSA` (com o JWKS conferido no ar) e o tema de login intacto.
+- O log HTTP da API de staging (Railway) mostra o `/health/ready` em 200. O worker recebe 401 a cada 5 min em `/driver-stop-reminders/*` e `/trips/*/proof/review/automatic`, **igual antes da troca** (desde pelo menos 01:05 UTC). Não é desta spec e ficou registrado para investigar à parte.
+
+## T006 (2026-12-01)
+
+- Aprovado pelo Anderson em duas etapas: (1) a API com EdDSA na `main` (#1017, cherry-pick do #1013) e (2) `"production": "EdDSA"` depois de a API estar no ar.
+- O contrato do reconcile passa a exercitar a volta a RS256 por um arquivo próprio (`KEYCLOAK_SIGNATURE_ALGORITHM_FILE`), sem depender do que os ambientes declaram: 31 pass.
