@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { getClientEnvironment } from './environment.config'
+import { solveLoginChallenge } from './loginChallenge.service'
 
 /**
  * Cópia por valor de `loginHintClient.service.ts` do painel. A etapa é anônima e **não tem
@@ -8,8 +9,11 @@ import { getClientEnvironment } from './environment.config'
  * aqui a interpretar como "não encontrado".
  */
 export async function resolveLoginHint(identifier: string): Promise<string> {
-  const response = await fetch(`${getClientEnvironment().apiBaseUrl}/login-hints`, {
-    body: JSON.stringify({ identifier }),
+  const { apiBaseUrl } = getClientEnvironment()
+  /** Spec 348 D27: sem a prova de trabalho o servidor devolve o texto digitado, sem resolver. */
+  const proof = await solveLoginChallenge(apiBaseUrl)
+  const response = await fetch(`${apiBaseUrl}/login-hints`, {
+    body: JSON.stringify(proof === undefined ? { identifier } : { identifier, proof }),
     headers: { 'content-type': 'application/json' },
     method: 'POST',
   })

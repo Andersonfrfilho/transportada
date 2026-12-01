@@ -1296,6 +1296,11 @@ import { DrizzlePasswordResetDeliveryOutboxRepository } from './identity/infrast
 import { DrizzlePasswordResetRepository } from './identity/infrastructure/drizzle-password-reset.repository'
 import { createLoginHintRoutes } from './identity/presentation/login-hint.routes'
 import { createResolveLoginHintUseCase } from './identity/application/resolve-login-hint.use-case'
+import {
+  createLoginChallengeService,
+  LOGIN_CHALLENGE_SPENT_SCOPE,
+} from './identity/application/login-challenge.service'
+import { deriveLoginChallengeKey } from './identity/domain/login-challenge.policy'
 import { createDrizzleLoginIdentifierRepository } from './identity/infrastructure/drizzle-login-identifier.repository'
 import { createPasswordResetRoutes } from './identity/presentation/password-reset.routes'
 import { DrizzleInvitationDeliveryOutboxRepository } from './identity/infrastructure/drizzle-invitation-delivery-outbox.repository'
@@ -3304,7 +3309,28 @@ function createAnonymousRoutes({
    * Primeira etapa do login. Ela existe sempre: sem ela a pessoa só entra pelo login canônico, e o
    * documento e o telefone — que o provedor não sabe procurar — deixariam de ser caminho.
    */
+  /**
+   * Spec 348 D27: o captcha do login é prova de trabalho nossa. A chave deriva da chave do
+   * limitador, e o "já usado" e o teto por identificador moram em `rate_limit_windows`, em HMAC.
+   */
+  const loginRateLimitSubjects = createRateLimitSubjectService({
+    key: config.cryptography.rateLimitSubjectHmacKey,
+  })
+  const loginRateLimitWindows = new DrizzleRateLimiterRepository(database)
   const loginHintRoutes = createLoginHintRoutes({
+    challengeRateLimit: config.identityRateLimits.loginChallengesIp,
+    consumeIdentifierLimit: (target) =>
+      loginRateLimitWindows.consume({
+        ...config.identityRateLimits.loginHintsTarget,
+        scope: 'login-hints-target',
+        subjectKey: loginRateLimitSubjects.forTarget({ scope: 'login-hints-target', target }),
+      }),
+    loginChallenge: createLoginChallengeService({
+      key: deriveLoginChallengeKey(config.cryptography.rateLimitSubjectHmacKey),
+      spentSubjectKey: (salt) =>
+        loginRateLimitSubjects.forTarget({ scope: LOGIN_CHALLENGE_SPENT_SCOPE, target: salt }),
+      spentWindows: loginRateLimitWindows,
+    }),
     rateLimit: config.identityRateLimits.loginHintsIp,
     resolveLoginHint: createResolveLoginHintUseCase({
       repository: createDrizzleLoginIdentifierRepository(database),
