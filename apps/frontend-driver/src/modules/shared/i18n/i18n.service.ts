@@ -18,6 +18,8 @@ import conversationLocale from '@/modules/conversation/locales/conversation.loca
 import conversationEnglishLocale from '@/modules/conversation/locales/conversation.en.locale.json'
 import driverTripLocale from '@/modules/driver-trip/locales/driverTrip.locale.json'
 import driverTripEnglishLocale from '@/modules/driver-trip/locales/driverTrip.en.locale.json'
+import nfeXmlLocale from '@/modules/nfe-xml/locales/nfeXml.locale.json'
+import nfeXmlEnglishLocale from '@/modules/nfe-xml/locales/nfeXml.en.locale.json'
 import identityLocale from '@/modules/identity/locales/identity.locale.json'
 import identityEnglishLocale from '@/modules/identity/locales/identity.en.locale.json'
 
@@ -33,6 +35,7 @@ void i18n.use(initReactI18next).init({
       conversation: conversationEnglishLocale,
       driverTrip: driverTripEnglishLocale,
       identity: identityEnglishLocale,
+      nfeXml: nfeXmlEnglishLocale,
     },
     'pt-BR': {
       clientEmail: clientEmailLocale,
@@ -41,6 +44,7 @@ void i18n.use(initReactI18next).init({
       conversation: conversationLocale,
       driverTrip: driverTripLocale,
       identity: identityLocale,
+      nfeXml: nfeXmlLocale,
     },
   },
 })

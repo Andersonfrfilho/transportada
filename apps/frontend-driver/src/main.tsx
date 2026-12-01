@@ -10,6 +10,7 @@ import { registerSW } from 'virtual:pwa-register'
 
 import { useClientEmailOutboxFlush } from '@/modules/client-email/hooks/useClientEmailOutboxFlush.hook'
 import { useClientWhatsAppOutboxFlush } from '@/modules/client-whatsapp/hooks/useClientWhatsAppOutboxFlush.hook'
+import { useNfeXmlOutboxFlush } from '@/modules/nfe-xml/hooks/useNfeXmlOutboxFlush.hook'
 import { useConversationOutboxFlush } from '@/modules/conversation/hooks/useConversationOutboxFlush.hook'
 import { DriverConversationsPage } from '@/modules/conversation/pages/DriverConversations.page'
 import { discardOrphanedConversationOutboxFor } from '@/modules/conversation/shared/driverConversationOutboxCleanup.service'
@@ -239,6 +240,7 @@ function DriverShell({ session }: DriverShellProps): ReactNode {
   useConversationOutboxFlush(session.canSync)
   useClientEmailOutboxFlush(session.canSync)
   useClientWhatsAppOutboxFlush(session.canSync)
+  useNfeXmlOutboxFlush(session.canSync)
   useDriverPushRegistration(session.canSync)
 
   useEffect(() => subscribeDriverRoute(setSection), [])

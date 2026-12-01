@@ -1,0 +1,75 @@
+{
+  "add": {
+    "address": "Outro e-mail do cliente",
+    "button": "Adicionar outro e-mail",
+    "invalid": "Confira o e-mail: ele precisa ter o formato nome@dominio.com.",
+    "modeLabel": "O que fazer com este e-mail?",
+    "registeredWarning": "O cliente já tem e-mail cadastrado. Marque acima se o XML também vai para ele.",
+    "saveAndSend": "Enviar e guardar para o cliente",
+    "sendOnly": "Só enviar"
+  },
+  "error": {
+    "failed": "Não foi possível enviar. Toque para tentar de novo.",
+    "invalid": "O sistema recusou o e-mail. Confira o endereço e tente de novo.",
+    "unavailable": "Não é possível enviar o XML desta nota agora."
+  },
+  "menu": {
+    "itemAria": "Enviar o XML da {{note}} ao cliente",
+    "label": "Mais ações",
+    "resend": "Enviar o XML de novo",
+    "send": "Enviar XML ao cliente"
+  },
+  "pending": {
+    "discard": "Descartar",
+    "failed": "Um envio foi recusado e não saiu.",
+    "queued_one": "{{count}} envio de XML na fila: sai quando houver sinal.",
+    "queued_other": "{{count}} envios de XML na fila: saem quando houver sinal.",
+    "retry": "Tentar de novo"
+  },
+  "reason": {
+    "attachment_too_large": "o XML é grande demais para o e-mail",
+    "bounced": "o e-mail voltou",
+    "document_not_authorized": "a nota não está autorizada",
+    "generic": "o escritório foi avisado",
+    "mail_not_ready": "o envio de e-mail da empresa não está pronto",
+    "no_recipient": "o cliente não tem e-mail",
+    "recipient_not_allowed": "este e-mail não pode receber agora",
+    "send_failed": "o e-mail não saiu",
+    "xml_unavailable": "o XML não foi encontrado"
+  },
+  "result": {
+    "already_sent": "Já tinha sido enviado",
+    "queued": "Enviado",
+    "queuedOffline": "Na fila: o XML sai para os e-mails escolhidos quando houver sinal.",
+    "skipped": "Não enviado"
+  },
+  "sheet": {
+    "cancel": "Fechar",
+    "close": "Fechar",
+    "empty": "Este cliente ainda não tem e-mail para o XML. Adicione um.",
+    "offlineHint": "Sem sinal: o envio entra na fila e sai quando a conexão voltar.",
+    "resendHint": "O XML já foi enviado. Este novo envio vai de novo para os e-mails escolhidos.",
+    "savedTitle": "E-mails do cliente",
+    "send_one": "Enviar para {{count}} e-mail",
+    "send_other": "Enviar para {{count}} e-mails",
+    "sending": "Enviando…",
+    "title": "Enviar o XML da {{note}} ao cliente"
+  },
+  "source": {
+    "client": "Cadastro do cliente",
+    "nfe": "E-mail da nota",
+    "stop": "Marcado na rota"
+  },
+  "state": {
+    "failed": "XML não enviado: {{reason}}.",
+    "queued_one": "XML na fila para {{count}} e-mail.",
+    "queued_other": "XML na fila para {{count}} e-mails.",
+    "sent_one": "XML enviado às {{time}} para {{count}} e-mail.",
+    "sent_other": "XML enviado às {{time}} para {{count}} e-mails.",
+    "skipped": "XML não enviado: {{reason}}."
+  },
+  "stopNotice": {
+    "label": "XML da nota",
+    "text": "O cliente desta parada precisa receber o XML da nota. Envie em Mais ações, na nota."
+  }
+}

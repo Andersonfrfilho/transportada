@@ -9,6 +9,8 @@ import { Icon, type IconName } from '@/components/ui/icon'
 import { Select } from '@/components/ui/select'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DocumentConversationSlot } from '@/modules/conversation/components/DocumentConversationSlot.component'
+import { NfeXmlMoreActions } from '@/modules/nfe-xml/components/NfeXmlMoreActions.component'
+import { NfeXmlStopNotice } from '@/modules/nfe-xml/components/NfeXmlStopNotice.component'
 
 import { DriverContractorReplyStatus } from './DriverContractorReplyStatus.component'
 import type { DriverCanhotoPickupOutcome } from '../hooks/useDriverTrip.hook'
@@ -619,6 +621,7 @@ export function DriverStopCard({
           <DriverChargeSealNotice seal={stop.clientChargeSeal} />
         )}
         <DriverHolidayNotice nowMs={readCorrectedNowMs()} warnings={stop.holidayWarnings} />
+        <NfeXmlStopNotice documentIds={stop.documents.map((document) => document.id)} />
       </>
 
       {notice === undefined ? null : (
@@ -1399,6 +1402,11 @@ function DocumentDetails({ document }: DocumentDetailsProps) {
         </p>
       ) : null}
       <DriverContractorReplyStatus occurrences={document.registeredOccurrences} />
+      {/* Spec 349 T5: o envio do XML mora em "Mais ações", longe dos botões de entrega. */}
+      <NfeXmlMoreActions
+        documentId={document.id}
+        noteLabel={t('loadSheet.note', { number: document.number, series: document.series })}
+      />
       <DocumentConversationSlot
         contextLabel={t('loadSheet.note', { number: document.number, series: document.series })}
         documentId={document.id}
