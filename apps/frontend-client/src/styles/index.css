@@ -295,7 +295,7 @@ select {
   width: 100%;
 }
 
-.occurrence-photo-button {
+.ui-button.occurrence-photo-button {
   background: transparent;
   border: 0;
   cursor: pointer;

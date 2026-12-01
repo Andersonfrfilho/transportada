@@ -211,9 +211,10 @@ function OccurrencePhoto({ attachment, onRetry }: OccurrencePhotoProps) {
 
   return (
     <div>
-      <button
+      <Button
         aria-label={`Ver foto ${attachment.position} em tamanho original`}
         className="occurrence-photo-button"
+        variant="ghost"
         onClick={() => setIsOpen((current) => !current)}
         type="button"
       >
@@ -224,7 +225,7 @@ function OccurrencePhoto({ attachment, onRetry }: OccurrencePhotoProps) {
           onLoad={() => setStatus('loaded')}
           src={attachment.thumbnailUrl}
         />
-      </button>
+      </Button>
       {isOpen && (
         <OccurrenceOriginalPhoto
           attachment={attachment}
