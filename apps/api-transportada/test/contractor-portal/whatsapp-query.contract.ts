@@ -45,10 +45,13 @@ function delivery(overrides: Partial<ContractorDelivery> = {}): ContractorDelive
   return {
     accessKey: '35261212345678000190550010000482131000482131',
     deliveredAt: null,
+    destinationCity: null,
+    destinationState: null,
     documentId: 'doc-48213',
     estimatedArrivalAt: null,
     issuedAt: '2026-11-30T10:00:00.000Z',
     number: '48213',
+    recipientName: null,
     returnReason: null,
     separationStatus: null,
     series: '1',
