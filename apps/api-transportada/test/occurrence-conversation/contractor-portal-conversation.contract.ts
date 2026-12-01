@@ -668,6 +668,7 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
     } as never)
     const body = (await response.json()) as {
       readonly data: readonly {
+        readonly conversationAllowed: boolean
         readonly conversationRef: null | string
         readonly conversationUnreadCount: number
       }[]
@@ -678,11 +679,7 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
       [null, 0],
     ])
     /** Spec 348 D21: a tela sabe por ocorrência se pode conversar e decidir. */
-    expect(
-      (body.data as readonly { readonly conversationAllowed: boolean }[]).map(
-        (item) => item.conversationAllowed,
-      ),
-    ).toEqual([true, false])
+    expect(body.data.map((item) => item.conversationAllowed)).toEqual([true, false])
     expect(refCalls).toEqual([
       { context: CONTEXT, occurrenceIds: [OCCURRENCE_ID, CONVERSATION_ID] },
     ])
