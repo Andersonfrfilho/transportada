@@ -101,6 +101,8 @@ async function setup(
     }
     /** Spec 308: a citação casa numa conversa do painel. */
     quotesPanel?: boolean
+    /** Spec 348 T6: os telefones que o bot da contratante atende; ausente, o webhook não tem o desvio. */
+    contractorAnswers?: readonly string[]
     gatewayFails?: boolean
     instanceName?: string
     registeredAt?: Date | null
@@ -132,6 +134,7 @@ async function setup(
     observed: [] as { chatJid: string; message: WhatsAppChatHeldMessage }[],
     limitCalls: 0,
     assistant: [] as { kind: 'handle' | 'start'; phone: string; text: null | string }[],
+    contractorQueries: [] as { phone: string; text: string }[],
     direct: [] as Parameters<NonNullable<EvolutionGroupInbound['receiveDirect']>>[0][],
     importerReplies: [] as string[],
     findCalls: 0,
@@ -207,6 +210,18 @@ async function setup(
     apiKeySecrets,
     apiPublicUrl: 'apiPublicUrl' in options ? options.apiPublicUrl : API_PUBLIC_URL,
     ...(options.takenOver === undefined ? {} : { chatTakeover }),
+    ...(options.contractorAnswers === undefined
+      ? {}
+      : {
+          contractorQueries: {
+            async answer(input: { readonly phone: string; readonly text: string }) {
+              state.contractorQueries.push({ phone: input.phone, text: input.text })
+              return options.contractorAnswers?.includes(input.phone) === true
+                ? ('answered' as const)
+                : ('not_handled' as const)
+            },
+          },
+        }),
     ...(options.directAssistant === undefined
       ? {}
       : {
@@ -1093,5 +1108,95 @@ describe('o assistente de contas no 1:1 do Evolution', () => {
 
     expect(state.assistant).toEqual([])
     expect(state.direct.map(({ canLaunchExpenses }) => canLaunchExpenses)).toEqual([undefined])
+  })
+})
+
+describe('spec 348 T6: a contratante pergunta da nota no 1:1', () => {
+  const directBody = (overrides: { remoteJid?: string; replyTo?: string; text?: string } = {}) =>
+    upsert({
+      key: { fromMe: false, id: 'C1', remoteJid: overrides.remoteJid ?? `${PHONE}@s.whatsapp.net` },
+      message:
+        overrides.replyTo === undefined
+          ? { conversation: overrides.text ?? 'cadê a nota 48213?' }
+          : {
+              extendedTextMessage: {
+                contextInfo: { stanzaId: overrides.replyTo },
+                text: overrides.text ?? 'cadê a nota 48213?',
+              },
+            },
+    })
+
+  test('o bot respondeu: a mensagem não vai à caixa do escritório', async () => {
+    const { state, useCase } = await setup({ contractorAnswers: [PHONE], directDrivers: [] })
+
+    await useCase.receive(receiveWith({ rawBody: directBody() }))
+
+    expect(state.contractorQueries).toEqual([{ phone: PHONE, text: 'cadê a nota 48213?' }])
+    expect(state.messages).toEqual([])
+    expect(
+      state.logs.find((log) => log.message === 'whatsapp_evolution.direct_message')?.fields,
+    ).toMatchObject({ outcome: 'contractor_query' })
+    expect(JSON.stringify(state.logs)).not.toContain(PHONE)
+  })
+
+  test('o bot não respondeu (não é pergunta, não é contratante verificada): segue para a caixa como antes', async () => {
+    const { state, useCase } = await setup({ contractorAnswers: [], directDrivers: [] })
+
+    await useCase.receive(receiveWith({ rawBody: directBody({ text: 'obrigado' }) }))
+
+    expect(state.contractorQueries).toHaveLength(1)
+    expect(state.messages.map(({ message }) => message.text)).toEqual(['obrigado'])
+  })
+
+  test('a resposta que cita a conversa da ocorrência é da conversa, nunca do bot', async () => {
+    const { state, useCase } = await setup({
+      contractorAnswers: [PHONE],
+      directDrivers: [],
+      quotesPanel: true,
+    })
+
+    await useCase.receive(receiveWith({ rawBody: directBody({ replyTo: 'SENT-1' }) }))
+
+    expect(state.contractorQueries).toEqual([])
+    expect(state.messages).toHaveLength(1)
+  })
+
+  test('motorista ativo segue no fluxo dele, sem passar pelo bot da contratante', async () => {
+    const { state, useCase } = await setup({ contractorAnswers: [PHONE], directDrivers: [PHONE] })
+
+    await useCase.receive(receiveWith({ rawBody: directBody() }))
+
+    expect(state.contractorQueries).toEqual([])
+    expect(state.direct).toHaveLength(1)
+  })
+
+  test('nunca em grupo (D9): a mensagem de grupo não chega ao bot da contratante', async () => {
+    const { state, useCase } = await setup({ contractorAnswers: [PHONE] })
+
+    await useCase.receive(
+      receiveWith({
+        rawBody: upsert({
+          key: {
+            fromMe: false,
+            id: 'G1',
+            participant: `${PHONE}@s.whatsapp.net`,
+            remoteJid: '120363000000000000@g.us',
+          },
+          message: { conversation: 'cadê a nota 48213?' },
+        }),
+      }),
+    )
+
+    expect(state.contractorQueries).toEqual([])
+    expect(state.groupMessages).toHaveLength(1)
+  })
+
+  test('sem o fluxo do motorista (rota do dono), o bot da contratante ainda atende o 1:1', async () => {
+    const { state, useCase } = await setup({ contractorAnswers: [PHONE] })
+
+    await useCase.receive(receiveWith({ rawBody: directBody() }))
+
+    expect(state.contractorQueries).toHaveLength(1)
+    expect(state.messages).toEqual([])
   })
 })

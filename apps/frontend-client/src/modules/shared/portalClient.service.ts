@@ -14,6 +14,7 @@ import type {
   PortalProfile,
   PortalConversation,
   PortalConversationMessageInput,
+  PortalSupport,
   ScheduleInput,
   WhatsAppPhoneState,
   WhatsAppVerification,
@@ -32,10 +33,12 @@ import {
   toOccurrences,
   toPickupRequests,
   toSinglePickupRequest,
+  toSupport,
   toSingleChargeBatch,
 } from './portalResponse.validation'
 
 const DELIVERIES_PATH = '/client/me/deliveries'
+const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
 const OCCURRENCES_PATH = '/client/me/occurrences'
@@ -78,6 +81,8 @@ export type PortalClient = Readonly<{
   readConversation: (ref: string) => Promise<PortalConversation>
   readEvents: (accessKey: string) => Promise<DeliveryEvents>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
+  /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
+  readSupport: () => Promise<PortalSupport>
   /** Spec 183 T702b: a URL de subida do anexo, pela referência da conversa. */
   requestConversationUpload: (input: {
     readonly contentType: string
@@ -239,6 +244,9 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/events`,
         }),
       )
+    },
+    async readSupport() {
+      return toSupport(await request({ method: 'GET', path: SUPPORT_PATH }))
     },
     async readLocation(accessKey) {
       return toDeliveryLocation(

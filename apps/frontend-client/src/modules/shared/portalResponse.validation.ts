@@ -21,6 +21,7 @@ import type {
   WhatsAppPhoneState,
   WhatsAppPhoneStatus,
   WhatsAppVerification,
+  PortalSupport,
   PortalConversationMessage,
 } from './portal.types'
 
@@ -48,14 +49,27 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
   return payload.data.filter(isRecord).map((row) => ({
     accessKey: readString(row, 'accessKey'),
     deliveredAt: readNullableString(row, 'deliveredAt'),
+    destinationCity: readNullableString(row, 'destinationCity'),
+    destinationState: readNullableString(row, 'destinationState'),
     estimatedArrivalAt: readNullableString(row, 'estimatedArrivalAt'),
     issuedAt: readString(row, 'issuedAt'),
     number: readString(row, 'number'),
+    recipientName: readNullableString(row, 'recipientName'),
     returnReason: readNullableString(row, 'returnReason'),
     separationStatus: readNullableString(row, 'separationStatus'),
     series: readString(row, 'series'),
     tripStatus: readNullableString(row, 'tripStatus'),
   }))
+}
+
+const WHATSAPP_DIGITS = /^\d{12,13}$/u
+
+/** Número que não é 12–13 dígitos vira ausência: link quebrado é pior que botão escondido. */
+export function toSupport(payload: unknown): PortalSupport {
+  if (!isRecord(payload) || !isRecord(payload.data)) return { whatsapp: null }
+  const number = readNullableString(payload.data, 'whatsapp')
+
+  return { whatsapp: number !== null && WHATSAPP_DIGITS.test(number) ? number : null }
 }
 
 /** `data: null` é ausência de posição agora — e é o caso normal, não erro. */

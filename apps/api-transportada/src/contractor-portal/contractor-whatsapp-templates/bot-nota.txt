@@ -1,0 +1,5 @@
+📦 *Nota {{numeroNota}}*
+*Situação:* {{situacao}}
+🕒 *Previsão de entrega:* {{previsao}}
+✅ *Entregue em:* {{entregueEm}}
+🔗 Acompanhe pelo portal: {{linkPortal}}

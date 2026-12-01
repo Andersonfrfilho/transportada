@@ -35,8 +35,11 @@ export const EXTERNAL_CONNECT_ORIGIN: readonly string[] = []
  */
 export const ERROR_TRACKING_CONNECT_ORIGIN = ['https://*.ingest.us.sentry.io'] as const
 
-/** Origem que o bundle nomeia sem nunca buscar — o link do rodapé é navegação, não `fetch`. */
-export const NON_FETCH_ORIGIN = ['https://adatechnology.com.br'] as const
+/**
+ * Origem que o bundle nomeia sem nunca buscar — o link do rodapé e o botão de WhatsApp (spec 348 T5)
+ * são navegação em aba nova, não `fetch`; a CSP não ganha origem por isso.
+ */
+export const NON_FETCH_ORIGIN = ['https://adatechnology.com.br', 'https://wa.me'] as const
 
 /**
  * Provedores de tile, estilo e glifo que um mapa "pronto" puxaria por hábito. O mapa do portal vem

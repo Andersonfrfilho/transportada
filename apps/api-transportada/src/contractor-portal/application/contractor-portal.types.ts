@@ -15,10 +15,13 @@ import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 export type ContractorDelivery = {
   readonly accessKey: string
   readonly deliveredAt: string | null
+  readonly destinationCity: string | null
+  readonly destinationState: string | null
   readonly documentId: string
   readonly estimatedArrivalAt: string | null
   readonly issuedAt: string
   readonly number: string
+  readonly recipientName: string | null
   readonly returnReason: string | null
   readonly separationStatus: string | null
   readonly series: string

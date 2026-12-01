@@ -161,3 +161,32 @@ Os detalhes medidos, com arquivo e linha, estão em `spec.md § Problema`.
 - **O link do e-mail do convite continua levando ao painel para todos os papéis.** Mudar isso é
   follow-up.
 - **Três cópias das telas públicas, e das molduras, para manter em paridade.**
+
+## Emenda de 01/12/2026 — captcha próprio no `login-hints` (spec 348 D27)
+
+O remédio previsto no §3 para o oráculo do `login-hints` chegou, mas não pelo Turnstile do §11: o
+Anderson escolheu (01/12/2026) a **prova de trabalho própria**, sem terceiro e sem origem nova na CSP
+das três apps.
+
+- **`POST /login-challenges`** (anônima, teto por IP `login-challenges-ip`) devolve um desafio no
+  formato do Altcha: `salt` com o prazo (`?expires=`, 5 min), `challenge = sha256(salt + número)` e a
+  assinatura HMAC do `challenge`. O número sorteado (até 20 000) nunca sai. A chave do HMAC é
+  derivada de `RATE_LIMIT_SUBJECT_HMAC_KEY` com domínio próprio: nenhum segredo novo.
+- **`POST /login-hints` só resolve com a solução** (`proof: { number, salt, signature }`). Sem
+  `proof`, devolve o texto digitado sem procurar ninguém — a mesma resposta de quem não existe, e o
+  e-mail continua entrando porque o Keycloak o procura sozinho. Prova inválida, vencida ou já usada é
+  `403`. Falha fechada, como o `turnstile.service.ts`.
+- **Uso único:** o `salt` resgatado vira linha em `rate_limit_windows` (escopo
+  `login-challenge-spent`, em HMAC, janela de 10 min). Na virada da janela a mesma solução pode valer
+  duas vezes; o trabalho já foi pago uma e os tetos seguem contando.
+- **Revisão do §3 — o `login-hints` passa a ter teto por identificador** (`login-hints-target`, 20 em
+  10 min, `RATE_LIMIT_LOGIN_HINTS_TARGET_*`), contado **só depois da prova válida**, dentro do
+  `handle` e não pelo `target` do roteador. O motivo do §3 segue de pé, e é por ele que a ordem
+  importa: contado antes da prova, qualquer um trancaria de graça a resolução do CPF de outra pessoa.
+  Depois da prova, trancar custa um desafio resolvido por tentativa, e o que se tranca é só a
+  resolução de documento e telefone — o e-mail entra direto no Keycloak.
+- **Os três clientes** (painel, portal e motorista) resolvem o desafio no navegador com
+  `crypto.subtle`, sem nada a clicar, por um arquivo idêntico nas três apps
+  (`loginChallenge.service.ts`; o teste do portal compara as três cópias). Desafio indisponível: o
+  login segue sem prova.
+- O Turnstile do §11 continua pronto e desligado para o autoatendimento; esta emenda não o liga.

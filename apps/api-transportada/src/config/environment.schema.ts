@@ -59,6 +59,8 @@ const environmentSchema = z.object({
   /** Origem do painel: dela saem as marcas do rodapé do e-mail da ocorrência. Ausente, o rodapé é só texto. */
   APP_BASE_URL: optionalUrl('APP_BASE_URL'),
   APP_ENV: z.string().trim().min(1).default('local'),
+  /** Spec 348 T6: o endereço do portal da contratante, citado pelo bot do WhatsApp. Ausente, a resposta sai sem o link. */
+  CONTRACTOR_PORTAL_URL: optionalUrl('CONTRACTOR_PORTAL_URL'),
   APP_PORT: z.coerce.number().int().min(0).max(65_535).default(53_001),
   // Não declarar é a forma de manter a rota de arranque morta; declarar em branco é engano de
   // configuração e derruba o boot. Nunca `.trim()`: espaço faz parte do segredo comparado.
@@ -153,6 +155,18 @@ const environmentSchema = z.object({
     .default(3_600),
   // Spec 191 RF12: teto e janela das rotas anônimas de identidade, contados por IP (e, na
   // recuperação, também pelo alvo) no Postgres. Escopo e store são literais da rota.
+  RATE_LIMIT_LOGIN_CHALLENGES_IP_MAX: rateLimitMaxRequests(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginChallengesIp.maxRequests,
+  ),
+  RATE_LIMIT_LOGIN_CHALLENGES_IP_WINDOW_SECONDS: rateLimitWindowSeconds(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginChallengesIp.windowSeconds,
+  ),
+  RATE_LIMIT_LOGIN_HINTS_TARGET_MAX: rateLimitMaxRequests(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginHintsTarget.maxRequests,
+  ),
+  RATE_LIMIT_LOGIN_HINTS_TARGET_WINDOW_SECONDS: rateLimitWindowSeconds(
+    IDENTITY_RATE_LIMIT_DEFAULTS.loginHintsTarget.windowSeconds,
+  ),
   RATE_LIMIT_LOGIN_HINTS_IP_MAX: rateLimitMaxRequests(
     IDENTITY_RATE_LIMIT_DEFAULTS.loginHintsIp.maxRequests,
   ),
@@ -481,6 +495,14 @@ export function parseEnvironment(environment: Record<string, string | undefined>
     emailChannelEnabled: parsed.EMAIL_CHANNEL_ENABLED,
     frontendOrigins: parsed.FRONTEND_ORIGIN,
     identityRateLimits: {
+      loginChallengesIp: {
+        maxRequests: parsed.RATE_LIMIT_LOGIN_CHALLENGES_IP_MAX,
+        windowSeconds: parsed.RATE_LIMIT_LOGIN_CHALLENGES_IP_WINDOW_SECONDS,
+      },
+      loginHintsTarget: {
+        maxRequests: parsed.RATE_LIMIT_LOGIN_HINTS_TARGET_MAX,
+        windowSeconds: parsed.RATE_LIMIT_LOGIN_HINTS_TARGET_WINDOW_SECONDS,
+      },
       loginHintsIp: {
         maxRequests: parsed.RATE_LIMIT_LOGIN_HINTS_IP_MAX,
         windowSeconds: parsed.RATE_LIMIT_LOGIN_HINTS_IP_WINDOW_SECONDS,
@@ -548,6 +570,7 @@ export function parseEnvironment(environment: Record<string, string | undefined>
           }),
     },
     appBaseUrl: parsed.APP_BASE_URL,
+    contractorPortalUrl: parsed.CONTRACTOR_PORTAL_URL,
     port: parsed.APP_PORT,
     routingMatrixUrl: parsed.ROUTING_MATRIX_URL,
     postalCodeProviders: {
