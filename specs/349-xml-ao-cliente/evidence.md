@@ -206,6 +206,48 @@ destinatário fora da lista do ambiente → `recipient_not_allowed`, resto → `
 - Prints (1440 e 375, claro e escuro): `prints/timeline-xml-*.png`, gerados por
   `apps/frontend-transportada/test/nfe-xml-timeline-prints.smoke.spec.ts` (fora do smoke da CI).
 
+## T2b — envio automático no despacho e no vínculo tardio (01/12/2026)
+
+**Decisão do Anderson (01/12):** o automático sai no **despacho** da viagem, nunca no rascunho (a rota ainda muda), e no
+vínculo tardio de nota (spec 257). Substitui o "na criação da viagem" de D12.
+
+**Feito (API):**
+
+- `nfe-xml-delivery/application/send-automatic-nfe-xml.service.ts`: `onTripDispatched` (todas as notas vivas da viagem,
+  `released_at is null`) e `onDocumentsLinked` (só as que entraram). Cada nota é um `SendNfeXmlToClient` da automação
+  (`recipients: []`, canal `auto`, sem usuário), em série, com a chave `nfe-xml-auto:<trip_documents.id>`: despacho
+  repetido, gatilho repetido e vínculo tardio da mesma nota devolvem o primeiro envio. Nunca lança: falha de uma nota vai
+  a log `nfe_xml_automatic_delivery_failed` só com ids e código, e as outras seguem.
+- `SendNfeXmlToClient`: a automação só age em nota **viva** de parada **marcada** (`trip_stops.nfe_xml_required`, senão
+  `delivery_clients.needs_nfe_xml`, D1/D2). Fora disso devolve `results: []` sem gravar nada, nem a idempotência (não é
+  "não enviado": não havia o que enviar). Marcada sem e-mail nenhum: `skipped`/`no_recipient` (CA08). App, painel e bot
+  não dependem da marca (D4).
+- Gancho do despacho: `DrizzleTripRouteRepository` ganhou `hooks.afterDispatch`, chamado **depois do commit** e só por
+  quem despachou (a corrida perdida, `DispatchAlreadySettledSignal`, não chama). Todo despacho passa por ali (botão do
+  escritório, app do motorista, aprovação pelo WhatsApp, despacho sozinho da spec 185), e as três instâncias do
+  `main.ts` recebem o gancho. Dispara e esquece: a resposta do despacho não espera o e-mail.
+- Vínculo tardio: `createTripUseCase` ganhou `onDocumentsLinkedAfterDispatch`, chamado depois da escrita com os
+  `tripDocumentId` de `link.linked` (lote todo pulado não chama). Cobre também a nota de canhoto retido que muda de
+  viagem já despachada (spec 321).
+
+**Testes:**
+
+- Contratos: `test/nfe-xml-delivery/automatic-delivery.contract.ts` (despacho, vínculo tardio sem repetir, falha isolada
+  com log sem mensagem), `send-use-case.contract.ts` (+2: automação só em parada marcada, override da parada vence o
+  cadastro, nota solta não grava, escritório não depende da marca) e `trip-application/trip-use-case.contract.ts`
+  (vínculo tardio chama só com notas que entraram). Suíte completa da API: 16198 pass / 0 fail.
+- Integração (Postgres descartável): `test/integration/nfe-xml-automatic-delivery.integration.ts` — o `dispatch` real do
+  repositório com o gancho: cliente marcado com e-mail sai uma vez (`queued`, `auto`, `automation`, 1 outbox), marcado
+  sem e-mail fica `skipped`/`no_recipient`, cliente sem marca e nota solta não gravam, segundo despacho não chama o
+  gatilho, gatilho e vínculo tardio repetidos não duplicam. Rodados junto: `nfe-xml-delivery-send`, `trip-auto-dispatch`,
+  `trip-lifecycle`, `trip-dispatch-load-remaining` (30 pass).
+
+**Limites conhecidos:**
+
+- O gatilho roda no processo da API depois do commit; se o processo cair entre o commit e o envio, a nota fica sem o
+  automático (sem varredura). O botão do motorista e do escritório continua valendo.
+- Marcar a parada depois do despacho não envia sozinho (D12: só despacho e vínculo tardio).
+
 ### T6 — "enviar xml" pelo bot (01/12/2026)
 
 - Fluxo `apps/api-transportada/src/whatsapp/application/whatsapp-group-nfe-xml.service.ts`, passos `xml.choose`,

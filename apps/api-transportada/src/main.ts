@@ -877,7 +877,15 @@ import {
 import { createOccurrenceContractorReplyRoutes } from './occurrence-conversation/presentation/occurrence-contractor-reply.routes.js'
 import { createReadNfeXmlDeliveryStateUseCase } from './nfe-xml-delivery/application/read-nfe-xml-delivery-state.use-case.js'
 import { createSendNfeXmlToClientUseCase } from './nfe-xml-delivery/application/send-nfe-xml-to-client.use-case.js'
-import { createDrizzleNfeXmlDeliveryUnitOfWork } from './nfe-xml-delivery/infrastructure/drizzle-nfe-xml-delivery.repository.js'
+import {
+  createDrizzleNfeXmlAutomaticDocuments,
+  createDrizzleNfeXmlDeliveryUnitOfWork,
+} from './nfe-xml-delivery/infrastructure/drizzle-nfe-xml-delivery.repository.js'
+import {
+  createNfeXmlAutomaticDelivery,
+  type NfeXmlAutomaticDelivery,
+} from './nfe-xml-delivery/application/send-automatic-nfe-xml.service.js'
+import type { TripRouteRepositoryHooks } from './trips/infrastructure/drizzle-trip-route.repository.js'
 import { createNfeXmlDeliveryRoutes } from './nfe-xml-delivery/presentation/nfe-xml-delivery.routes.js'
 import { createCanhotoDismissRoutes } from './trips/presentation/canhoto-dismiss.routes.js'
 import { createCanhotoMoveRoutes } from './trips/presentation/canhoto-move.routes.js'
@@ -2211,7 +2219,11 @@ export function bootstrap(): Bun.Server<undefined> {
    */
   const whatsappTripDocumentRepository = new DrizzleTripDocumentRepository(database.db)
   const whatsappTripDocumentBatchRepository = new DrizzleTripDocumentBatchRepository(database.db)
-  const whatsappTripRouteRepository = new DrizzleTripRouteRepository(database.db)
+  const whatsappTripRouteRepository = new DrizzleTripRouteRepository(
+    database.db,
+    undefined,
+    nfeXmlAutomaticDispatchHooks(createNfeXmlAutomaticDeliveryFor(database.db, logger)),
+  )
   const whatsappWarehouseTripRepository = new DrizzleWarehouseTripRepository(database.db)
   /** Spec 294 RF21: o atendente direto com o bot — mesmas funções do escritório (baixa e encerrar viagem). */
   const attendantWhatsAppFlowActions = createAttendantFieldFlowActions({
@@ -2874,6 +2886,38 @@ export function bootstrap(): Bun.Server<undefined> {
   return server
 }
 
+/**
+ * Spec 349 T2b (D12): o envio automático do XML ao cliente, no despacho e no vínculo tardio. Um por composição; a
+ * idempotência é do banco (`nfe-xml-auto:<vínculo>`), então duas instâncias no mesmo processo não mandam duas vezes.
+ * Sem `findCurrentTripId`: a automação nunca alcança a nota pela viagem atual do motorista.
+ */
+function createNfeXmlAutomaticDeliveryFor(
+  database: Parameters<typeof createDrizzleNfeXmlDeliveryUnitOfWork>[0],
+  logger: { error(message: string, metadata?: Record<string, unknown>): void },
+): NfeXmlAutomaticDelivery {
+  return createNfeXmlAutomaticDelivery({
+    documents: createDrizzleNfeXmlAutomaticDocuments(database),
+    logger,
+    send: createSendNfeXmlToClientUseCase({
+      clock: () => new Date(),
+      findCurrentTripId: async () => null,
+      newId: () => crypto.randomUUID(),
+      unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database),
+    }),
+  })
+}
+
+/** Spec 349 T2b: o gancho do despacho comitado. Dispara e esquece; `onTripDispatched` nunca lança. */
+function nfeXmlAutomaticDispatchHooks(
+  automatic: NfeXmlAutomaticDelivery,
+): TripRouteRepositoryHooks {
+  return {
+    afterDispatch: (input) => {
+      void automatic.onTripDispatched(input)
+    },
+  }
+}
+
 function createApiLogger(
   config: Pick<ApiEnvironment, 'appEnv' | 'logLevel' | 'logSinkUrl'>,
 ): ReturnType<typeof createLogger> {
@@ -3009,7 +3053,11 @@ function createEvolutionWebhook(input: {
    * "Saí"/"cheguei" em viagem planejada: o bot pergunta ao responsável do escritório (quem planejou) se pode despachar,
    * despacha pelo caso de uso do painel e lança o que o motorista mandou. A resposta chega pelo 1:1 do responsável.
    */
-  const tripDispatchRouteRepository = new DrizzleTripRouteRepository(database)
+  const tripDispatchRouteRepository = new DrizzleTripRouteRepository(
+    database,
+    undefined,
+    nfeXmlAutomaticDispatchHooks(createNfeXmlAutomaticDeliveryFor(database, logger)),
+  )
   const tripDispatchApproval =
     input.groupStop?.tripDispatchBridge === undefined || input.resolveActor === undefined
       ? undefined
@@ -4107,7 +4155,12 @@ function createApplicationRoutes({
   )
   const tripDocumentRepository = new DrizzleTripDocumentRepository(database)
   const tripDocumentBatchRepository = new DrizzleTripDocumentBatchRepository(database)
-  const tripRouteRepository = new DrizzleTripRouteRepository(database, cargoLayoutLeaseOptions)
+  const nfeXmlAutomaticDelivery = createNfeXmlAutomaticDeliveryFor(database, logger)
+  const tripRouteRepository = new DrizzleTripRouteRepository(
+    database,
+    cargoLayoutLeaseOptions,
+    nfeXmlAutomaticDispatchHooks(nfeXmlAutomaticDelivery),
+  )
   const tripStopLookupRepository = new DrizzleTripStopLookupRepository(database)
   const deliveryAddressOverrideRepository = new DrizzleDeliveryAddressOverrideRepository(
     database,
@@ -4569,6 +4622,9 @@ function createApplicationRoutes({
   })
   const trips = createTripUseCase({
     stopOrderer: draftStopOrderer,
+    onDocumentsLinkedAfterDispatch: (input) => {
+      void nfeXmlAutomaticDelivery.onDocumentsLinked(input)
+    },
     /**
      * A coluna de valores de `/trips`: uma consulta para as notas da página inteira, e a busca de
      * regra de frete memoizada por chave. Ver `readTripRevenueTotals` — chamar `readTripValuation`

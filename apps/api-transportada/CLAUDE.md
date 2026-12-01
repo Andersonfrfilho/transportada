@@ -183,7 +183,9 @@ injetado (`clock` em `DrizzleTripRepository`, só em `main.ts`); sem ele o campo
 **O XML da NF-e ao cliente** (spec 349 T2): `SendNfeXmlToClient` (`nfe-xml-delivery/`) é a porta única de app, painel, bot e
 automação. Cada destinatário é um e-mail próprio pela fila da contratante (`contractor_mail_threads.subject_type = 'nfe_xml_delivery'`,
 sem contratante) e uma linha de `nfe_xml_deliveries`; o worker anexa o XML pelo registro e fecha `sent`/`failed`. O que não sai é
-`skipped` com motivo, nunca silêncio. `GET` no caminho do `POST` dá opções mascaradas e histórico. Detalhe: `specs/349-*/evidence.md` § T2.
+`skipped` com motivo, nunca silêncio. `GET` no caminho do `POST` dá opções mascaradas e histórico. **Automático (T2b):** depois do
+commit do despacho (`DrizzleTripRouteRepository` `hooks.afterDispatch`) e do vínculo tardio (`onDocumentsLinkedAfterDispatch`),
+chave `nfe-xml-auto:<vínculo>`, só nota viva de parada marcada; nunca no rascunho. Detalhe: `specs/349-*/evidence.md` § T2 e § T2b.
 
 ## O nome da empresa tem uma escolha só (display_name_mode)
 
