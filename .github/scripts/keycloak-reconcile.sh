@@ -118,6 +118,100 @@ else
     --data "$declared_remember_me"
 fi
 
+# Algoritmo de assinatura do access token (spec 347): RSA está a caminho da aposentadoria (NIST IR
+# 8547: depreciado em 2030, proibido em 2035) e Ed25519 é a curva com menos armadilha de
+# implementação. A troca é por ambiente, declarada em `realm/signature-algorithm.json`.
+#
+# ⚠️ **Acrescenta, nunca remove**, a mesma regra dos callbacks: a chave RSA continua no JWKS para os
+# tokens já emitidos validarem até expirar. Removê-la é decisão manual (T007), não efeito de deploy.
+readonly SIGNATURE_ALGORITHM_FILE="$REPOSITORY_ROOT/realm/signature-algorithm.json"
+declared_algorithm="$(jq -r --arg env "$TARGET_ENVIRONMENT" '.[$env] // empty' "$SIGNATURE_ALGORITHM_FILE")"
+
+case "$declared_algorithm" in
+  RS256 | EdDSA) ;;
+  *)
+    echo "::error::$SIGNATURE_ALGORITHM_FILE declara '${declared_algorithm:-nada}' para $TARGET_ENVIRONMENT; só RS256 ou EdDSA"
+    exit 1
+    ;;
+esac
+
+if [ "$declared_algorithm" = "EdDSA" ]; then
+  realm_id="$(curl --silent --show-error --fail --max-time 30 \
+    --header "Authorization: Bearer $token" \
+    "$base_url/admin/realms/$REALM" | jq -r '.id')"
+  eddsa_providers="$(curl --silent --show-error --fail --max-time 30 \
+    --header "Authorization: Bearer $token" \
+    --get "$base_url/admin/realms/$REALM/components" \
+    --data-urlencode 'type=org.keycloak.keys.KeyProvider' \
+    | jq '[.[] | select(.providerId == "eddsa-generated")] | length')"
+
+  if [ "$eddsa_providers" -gt 0 ]; then
+    echo "realm $REALM: a chave eddsa-generated já existe"
+  else
+    echo "realm $REALM: criando a chave eddsa-generated (Ed25519)"
+    # Prioridade acima da `rsa-generated` (100): com as duas ativas, o Keycloak assina com a maior.
+    curl --silent --show-error --fail --max-time 30 \
+      --request POST "$base_url/admin/realms/$REALM/components" \
+      --header "Authorization: Bearer $token" \
+      --header 'content-type: application/json' \
+      --data "$(jq --null-input --arg parent "$realm_id" '{
+        name: "eddsa-generated",
+        providerId: "eddsa-generated",
+        providerType: "org.keycloak.keys.KeyProvider",
+        parentId: $parent,
+        config: {
+          priority: ["200"],
+          enabled: ["true"],
+          active: ["true"],
+          eddsaEllipticCurveKey: ["Ed25519"]
+        }
+      }')"
+  fi
+fi
+
+current_algorithm="$(curl --silent --show-error --fail --max-time 30 \
+  --header "Authorization: Bearer $token" \
+  "$base_url/admin/realms/$REALM" \
+  | jq -r '.defaultSignatureAlgorithm // "RS256"')"
+
+if [ "$current_algorithm" = "$declared_algorithm" ]; then
+  echo "realm $REALM: defaultSignatureAlgorithm já é $declared_algorithm"
+else
+  echo "realm $REALM: defaultSignatureAlgorithm '$current_algorithm' → '$declared_algorithm'"
+  curl --silent --show-error --fail --max-time 30 \
+    --request PUT "$base_url/admin/realms/$REALM" \
+    --header "Authorization: Bearer $token" \
+    --header 'content-type: application/json' \
+    --data "$(jq --null-input --arg alg "$declared_algorithm" '{defaultSignatureAlgorithm: $alg}')"
+fi
+
+# Confere no ar: o padrão gravado e, para EdDSA, a chave publicada no JWKS. Padrão EdDSA sem chave
+# Ed25519 ativa faz o Keycloak falhar ao emitir token — ninguém entra.
+stored_algorithm="$(curl --silent --show-error --fail --max-time 30 \
+  --header "Authorization: Bearer $token" \
+  "$base_url/admin/realms/$REALM" \
+  | jq -r '.defaultSignatureAlgorithm // "RS256"')"
+
+if [ "$stored_algorithm" != "$declared_algorithm" ]; then
+  echo "::error::o realm $REALM ficou com defaultSignatureAlgorithm '$stored_algorithm', não '$declared_algorithm'"
+  exit 1
+fi
+
+published_keys="$(curl --silent --show-error --fail --max-time 30 \
+  "$base_url/realms/$REALM/protocol/openid-connect/certs")"
+
+if [ "$declared_algorithm" = "EdDSA" ] \
+  && [ "$(printf '%s' "$published_keys" | jq '[.keys[] | select(.kty == "OKP" and .crv == "Ed25519" and .use == "sig")] | length')" -eq 0 ]; then
+  echo "::error::o JWKS do realm $REALM não publica chave Ed25519 de assinatura"
+  exit 1
+fi
+
+if [ "$(printf '%s' "$published_keys" | jq '[.keys[] | select(.kty == "RSA" and .use == "sig")] | length')" -eq 0 ]; then
+  echo "::warning::o JWKS do realm $REALM não publica mais chave RSA: tokens RS256 ainda válidos deixam de validar"
+fi
+
+echo "realm $REALM: assina com $declared_algorithm"
+
 # `redirectUris` não era gerenciado por lugar nenhum: o `realm.json` versionado só tem localhost, e
 # staging e produção foram configurados à mão. O portal do contratante nasceu sem login por causa
 # disso — o Keycloak recusou com `Invalid parameter: redirect_uri`, e nada no repositório dizia que
