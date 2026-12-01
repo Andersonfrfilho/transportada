@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useDeliveries, useOccurrences } from '@/modules/deliveries/queries/portal.query'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -47,7 +48,7 @@ export function ReportsPage({ client }: ReportsPageProps) {
         <label className="panel__label" htmlFor="report-from">
           De
         </label>
-        <input
+        <Input
           id="report-from"
           onChange={(event) => setFrom(event.target.value)}
           type="date"
@@ -56,7 +57,7 @@ export function ReportsPage({ client }: ReportsPageProps) {
         <label className="panel__label" htmlFor="report-to">
           Até
         </label>
-        <input
+        <Input
           id="report-to"
           onChange={(event) => setTo(event.target.value)}
           type="date"

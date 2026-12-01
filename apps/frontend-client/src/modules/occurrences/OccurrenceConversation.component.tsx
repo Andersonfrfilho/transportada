@@ -3,6 +3,7 @@ import { DateDivider, MessageText, type MessagePayload } from '@adatechnology/co
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
+import { Input, Textarea } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
@@ -265,7 +266,7 @@ export function OccurrenceConversation({
               Mensagem para a transportadora
             </label>
             {/* Spec 183 T903 (F13): o sucesso limpa a caixa — digitar durante o envio perderia o texto. */}
-            <textarea
+            <Textarea
               disabled={send.isPending}
               id={fieldId}
               onChange={(event) => setDraft(event.target.value)}
@@ -276,7 +277,7 @@ export function OccurrenceConversation({
             <label className="panel__label" htmlFor={fileFieldId}>
               Anexos (opcional, até {PORTAL_ATTACHMENTS_PER_MESSAGE})
             </label>
-            <input
+            <Input
               accept={PORTAL_ATTACHMENT_ACCEPT}
               disabled={send.isPending || files.length >= PORTAL_ATTACHMENTS_PER_MESSAGE}
               id={fileFieldId}

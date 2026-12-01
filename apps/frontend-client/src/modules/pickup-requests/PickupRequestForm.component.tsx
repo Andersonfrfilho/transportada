@@ -10,6 +10,7 @@ import {
   type PickupFormErrors,
   type PickupRequestForm,
 } from './pickupRequestForm.validation'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 
@@ -31,7 +32,7 @@ function Field({ error, label, onChange, type, value }: FieldProps): ReactNode {
   return (
     <label>
       <span className="panel__label">{label}</span>
-      <input
+      <Input
         aria-invalid={error !== undefined}
         onChange={(event) => onChange(event.target.value)}
         type={type ?? 'text'}

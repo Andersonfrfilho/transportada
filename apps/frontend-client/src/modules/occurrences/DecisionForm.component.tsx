@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Textarea } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { OccurrenceDecisionKind } from '@/modules/shared/portal.types'
 
@@ -67,7 +68,7 @@ export function DecisionForm({ isSubmitting, onSubmit }: DecisionFormProps) {
       {requiresNote && (
         <label>
           <span className="panel__label">Motivo</span>
-          <textarea
+          <Textarea
             aria-invalid={requiresNote && note.trim() === ''}
             onChange={(event) => setNote(event.target.value)}
             value={note}

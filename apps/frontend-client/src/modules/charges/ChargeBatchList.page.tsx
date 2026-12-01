@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useChargeBatches, useDecideBatch } from '@/modules/deliveries/queries/portal.query'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -143,7 +144,7 @@ function ChargeRow({ item, onApprove, onReasonChange, onReject, reason }: Charge
         <>
           <label>
             <span className="panel__label">Motivo, se for recusar</span>
-            <input onChange={(event) => onReasonChange(event.target.value)} value={reason} />
+            <Input onChange={(event) => onReasonChange(event.target.value)} value={reason} />
           </label>
           <div className="nav">
             <Button onClick={onApprove} type="button">

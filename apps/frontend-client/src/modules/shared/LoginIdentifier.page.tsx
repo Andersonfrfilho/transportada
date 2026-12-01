@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useState } from 'react'
 
+import { Input } from '@/components/ui/input'
 import { ApplicationFooter } from '@/components/ApplicationFooter.component'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -57,7 +58,7 @@ export function LoginIdentifierPage() {
 
         <label className={styles.field}>
           <span>Identificador</span>
-          <input
+          <Input
             autoComplete="username"
             autoFocus
             onChange={(event) => setIdentifier(event.target.value)}

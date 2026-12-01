@@ -168,10 +168,10 @@ body {
   justify-content: space-between;
 }
 
+/* Rótulo do campo no padrão do painel: tamanho do campo, tinta normal, sem caixa alta. */
 .panel__label {
-  color: var(--color-slate);
-  font-size: 0.85rem;
-  text-transform: uppercase;
+  color: var(--color-fog);
+  font-size: var(--field-font-size);
 }
 
 .panel__value {
@@ -648,8 +648,8 @@ button:has([data-count-badge]) {
 }
 
 .field__label {
-  color: var(--color-slate);
-  font-size: var(--field-font-size-compact);
+  color: var(--color-fog);
+  font-size: var(--field-font-size);
 }
 
 /* Tabela do painel (`.workspace-table`), para a lista da T2b. */
