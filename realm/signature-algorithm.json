@@ -1,0 +1,16 @@
+{
+  "_comment": [
+    "Algoritmo com que o Keycloak assina o access token, por ambiente (spec 347). Fica fora de",
+    "deploy/keycloak/ de propósito: mudança ali redeploya o Keycloak, e trocar o algoritmo não precisa.",
+    "",
+    "EdDSA cria (se faltar) a chave eddsa-generated (Ed25519, prioridade 200) e torna EdDSA o padrão",
+    "do realm. A chave rsa-generated NUNCA é removida por aqui: ela segue no JWKS para validar os",
+    "tokens já emitidos. Tirá-la é a T007, decisão manual.",
+    "",
+    "A API precisa aceitar EdDSA ANTES de o ambiente trocar (PR #1013). O reconcile roda antes do",
+    "deploy da API no mesmo job, então a troca de um ambiente vai num PR separado e posterior.",
+    "Produção só troca com aprovação humana. Voltar é pôr RS256 de novo."
+  ],
+  "production": "RS256",
+  "staging": "EdDSA"
+}

@@ -36,6 +36,8 @@ type FakeKeycloak = {
   readonly usernameWrites: boolean[]
   /** Cada PUT do "Continuar conectado", com os três campos que ele leva juntos. */
   readonly rememberMeWrites: RememberMeSettings[]
+  /** Cada escrita de chave ou de algoritmo, e todo DELETE recebido (nenhum é esperado). */
+  readonly signingWrites: SigningWrite[]
   /**
    * Cada PUT de callback, como chegou — é nele que se lê se algo foi removido, e agora também se
    * `pkce.code.challenge.method` sobreviveu: um PUT parcial de atributos apagaria a flag, e o
@@ -61,6 +63,24 @@ type RememberMeSettings = {
   readonly ssoSessionMaxLifespan: number
   readonly ssoSessionIdleTimeoutRememberMe: number
   readonly ssoSessionMaxLifespanRememberMe: number
+}
+
+/** Estado de assinatura do realm no duplo. Sem nada, é o realm de hoje: só `rsa-generated`. */
+type SigningSettings = {
+  readonly defaultSignatureAlgorithm?: string
+  readonly keyProviders?: readonly string[]
+  /** Keycloak que responde 204 ao PUT e não grava — o caso que só a conferência no ar pega. */
+  readonly ignoreAlgorithmWrites?: boolean
+  /** Keycloak que aceita o POST da chave e não a publica no JWKS. */
+  readonly ignoreKeyCreation?: boolean
+}
+
+type SigningWrite = {
+  readonly config?: Readonly<Record<string, readonly string[]>>
+  readonly defaultSignatureAlgorithm?: string
+  readonly deleted?: true
+  readonly parentId?: string
+  readonly providerId?: string
 }
 
 /** O padrão do Keycloak: desligado, e prazos zerados (que caem nos da sessão comum). */
@@ -89,6 +109,7 @@ function startFakeKeycloak(input: {
   readonly storedLoginTheme: string | undefined
   readonly storedEditUsernameAllowed?: boolean
   readonly storedRememberMe?: RememberMeSettings
+  readonly signing?: SigningSettings
 }): FakeKeycloak {
   const state: {
     loginThemeInHtml: string | undefined
@@ -100,7 +121,11 @@ function startFakeKeycloak(input: {
     storedLoginTheme: string | undefined
     storedEditUsernameAllowed: boolean
     storedRememberMe: RememberMeSettings
+    defaultSignatureAlgorithm: string | undefined
+    keyProviders: string[]
   } = {
+    defaultSignatureAlgorithm: input.signing?.defaultSignatureAlgorithm,
+    keyProviders: [...(input.signing?.keyProviders ?? ['rsa-generated'])],
     loginThemeInHtml: input.loginThemeInHtml,
     spaClient: {
       attributes: input.spaClient?.attributes ?? DEFAULT_SPA_CLIENT_ATTRIBUTES,
@@ -119,6 +144,7 @@ function startFakeKeycloak(input: {
     readonly redirectUris: readonly string[]
     readonly webOrigins: readonly string[]
   }[] = []
+  const signingWrites: SigningWrite[] = []
 
   let discoveryFailuresLeft = input.discoveryFailuresBeforeReady ?? 0
   const server = Bun.serve({
@@ -146,6 +172,13 @@ function startFakeKeycloak(input: {
             readonly ssoSessionMaxLifespan?: number
             readonly ssoSessionIdleTimeoutRememberMe?: number
             readonly ssoSessionMaxLifespanRememberMe?: number
+            readonly defaultSignatureAlgorithm?: string
+          }
+          if (body.defaultSignatureAlgorithm !== undefined) {
+            signingWrites.push({ defaultSignatureAlgorithm: body.defaultSignatureAlgorithm })
+            if (input.signing?.ignoreAlgorithmWrites !== true) {
+              state.defaultSignatureAlgorithm = body.defaultSignatureAlgorithm
+            }
           }
           /** Cada ajuste manda o campo dele: um PUT com o outro campo apagaria o que não foi tocado. */
           if (body.loginTheme !== undefined) {
@@ -170,11 +203,48 @@ function startFakeKeycloak(input: {
           return new Response(null, { status: 204 })
         }
         return Response.json({
+          ...(state.defaultSignatureAlgorithm === undefined
+            ? {}
+            : { defaultSignatureAlgorithm: state.defaultSignatureAlgorithm }),
           editUsernameAllowed: state.storedEditUsernameAllowed,
+          id: 'realm-uuid',
           realm: REALM,
           ...state.storedRememberMe,
           ...(state.storedLoginTheme === undefined ? {} : { loginTheme: state.storedLoginTheme }),
         })
+      }
+      /**
+       * Chaves do realm: o duplo guarda os provedores que existem e publica no JWKS só o que eles
+       * gerariam — um JWKS fixo deixaria o teste cego para "padrão EdDSA sem chave Ed25519".
+       */
+      if (pathname === `/admin/realms/${REALM}/components`) {
+        if (request.method === 'POST') {
+          const body = (await request.json()) as SigningWrite
+          signingWrites.push(body)
+          if (body.providerId !== undefined && input.signing?.ignoreKeyCreation !== true) {
+            state.keyProviders.push(body.providerId)
+          }
+          return new Response(null, { status: 201 })
+        }
+        if (request.method === 'DELETE') {
+          signingWrites.push({ deleted: true })
+          return new Response(null, { status: 204 })
+        }
+        return Response.json(
+          state.keyProviders.map((providerId, index) => ({ id: `key-${index}`, providerId })),
+        )
+      }
+      if (pathname === `/realms/${REALM}/protocol/openid-connect/certs`) {
+        const keys = state.keyProviders.map((providerId) =>
+          providerId === 'eddsa-generated'
+            ? { alg: 'EdDSA', crv: 'Ed25519', kid: 'ed', kty: 'OKP', use: 'sig', x: 'AA' }
+            : { alg: 'RS256', e: 'AQAB', kid: 'rsa', kty: 'RSA', n: 'AA', use: 'sig' },
+        )
+        return Response.json({ keys })
+      }
+      if (request.method === 'DELETE') {
+        signingWrites.push({ deleted: true })
+        return new Response(null, { status: 204 })
       }
       if (pathname.endsWith('/protocol/openid-connect/auth')) {
         /**
@@ -237,6 +307,7 @@ function startFakeKeycloak(input: {
       await server.stop(true)
     },
     rememberMeWrites,
+    signingWrites,
     usernameWrites,
     get storedLoginTheme() {
       return state.storedLoginTheme
@@ -254,6 +325,7 @@ type RunResult = {
   }[]
   readonly output: string
   readonly rememberMeWrites: readonly RememberMeSettings[]
+  readonly signingWrites: readonly SigningWrite[]
   readonly usernameWrites: readonly boolean[]
   readonly writes: readonly string[]
 }
@@ -270,6 +342,8 @@ async function runReconcile(input: {
     readonly webOrigins: readonly string[]
   }
   readonly storedLoginTheme: string | undefined
+  readonly signing?: SigningSettings
+  readonly targetEnvironment?: string
 }): Promise<RunResult> {
   const keycloak = startFakeKeycloak(input)
   const home = await mkdtemp(join(tmpdir(), 'keycloak-reconcile-'))
@@ -285,7 +359,7 @@ async function runReconcile(input: {
     env: {
       HOME: home,
       PATH: `${binaryDirectory}:${Bun.env.PATH ?? ''}`,
-      TARGET_ENVIRONMENT: 'staging',
+      TARGET_ENVIRONMENT: input.targetEnvironment ?? 'staging',
       KEYCLOAK_READY_INTERVAL_SECONDS: '1',
       KEYCLOAK_READY_TIMEOUT_SECONDS: String(input.readyTimeoutSeconds ?? 30),
     },
@@ -301,6 +375,7 @@ async function runReconcile(input: {
   const writes = [...keycloak.writes]
   const usernameWrites = [...keycloak.usernameWrites]
   const rememberMeWrites = [...keycloak.rememberMeWrites]
+  const signingWrites = [...keycloak.signingWrites]
   await keycloak.stop()
   await rm(home, { force: true, recursive: true })
 
@@ -309,6 +384,7 @@ async function runReconcile(input: {
     exitCode,
     output: `${stdout}${stderr}`,
     rememberMeWrites,
+    signingWrites,
     usernameWrites,
     writes,
   }
@@ -680,5 +756,115 @@ describe('o diretório de import do Keycloak só recebe realm', () => {
     expect(compose).toInclude(
       './realm/transportada-local-realm.json:/opt/keycloak/data/import/transportada-local-realm.json',
     )
+  })
+})
+
+const SIGNATURE_ALGORITHM_PATH = new URL(
+  '../../../../realm/signature-algorithm.json',
+  import.meta.url,
+)
+
+/**
+ * Spec 347: o access token passa de RS256 para EdDSA (Ed25519), ambiente por ambiente. A troca é
+ * aditiva — a chave RSA fica no JWKS para os tokens já emitidos — e conferida no ar, porque padrão
+ * EdDSA sem chave Ed25519 ativa deixa o Keycloak sem como emitir token: ninguém entra.
+ */
+describe('contrato de reconciliação — assinatura EdDSA', () => {
+  const reconciledRealm = { loginThemeInHtml: LOGIN_THEME, storedLoginTheme: LOGIN_THEME }
+
+  test('produção segue em RS256 até alguém trocar o arquivo com aprovação', async () => {
+    const declared = (await Bun.file(SIGNATURE_ALGORITHM_PATH).json()) as Record<string, unknown>
+
+    expect(declared.production).toBe('RS256')
+    expect(declared.staging).toBe('EdDSA')
+  })
+
+  test('staging sem a chave Ed25519: cria a chave acima da RSA e troca o padrão', async () => {
+    const result = await runReconcile(reconciledRealm)
+
+    expect(result.exitCode).toBe(0)
+    expect(result.signingWrites).toEqual([
+      {
+        config: {
+          active: ['true'],
+          eddsaEllipticCurveKey: ['Ed25519'],
+          enabled: ['true'],
+          priority: ['200'],
+        },
+        name: 'eddsa-generated',
+        parentId: 'realm-uuid',
+        providerId: 'eddsa-generated',
+        providerType: 'org.keycloak.keys.KeyProvider',
+      } as SigningWrite,
+      { defaultSignatureAlgorithm: 'EdDSA' },
+    ])
+    expect(result.output).toContain('assina com EdDSA')
+  })
+
+  test('staging já em EdDSA não escreve nada', async () => {
+    const result = await runReconcile({
+      ...reconciledRealm,
+      signing: {
+        defaultSignatureAlgorithm: 'EdDSA',
+        keyProviders: ['rsa-generated', 'eddsa-generated'],
+      },
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.signingWrites).toEqual([])
+  })
+
+  test('a chave RSA nunca é removida pelo deploy', async () => {
+    const result = await runReconcile(reconciledRealm)
+
+    expect(result.signingWrites.filter((write) => write.deleted === true)).toEqual([])
+    expect(result.output).not.toContain('não publica mais chave RSA')
+  })
+
+  test('produção em RS256 não cria chave nem troca o padrão', async () => {
+    const result = await runReconcile({ ...reconciledRealm, targetEnvironment: 'production' })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.signingWrites).toEqual([])
+    expect(result.output).toContain('assina com RS256')
+  })
+
+  test('voltar para RS256 regrava o padrão e mantém a chave Ed25519', async () => {
+    const result = await runReconcile({
+      ...reconciledRealm,
+      signing: {
+        defaultSignatureAlgorithm: 'EdDSA',
+        keyProviders: ['rsa-generated', 'eddsa-generated'],
+      },
+      targetEnvironment: 'production',
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.signingWrites).toEqual([{ defaultSignatureAlgorithm: 'RS256' }])
+  })
+
+  test('Keycloak que aceita o PUT e não grava o padrão reprova o deploy', async () => {
+    const result = await runReconcile({
+      ...reconciledRealm,
+      signing: { ignoreAlgorithmWrites: true },
+    })
+
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain("ficou com defaultSignatureAlgorithm 'RS256', não 'EdDSA'")
+  })
+
+  test('chave Ed25519 que não aparece no JWKS reprova o deploy', async () => {
+    const result = await runReconcile({ ...reconciledRealm, signing: { ignoreKeyCreation: true } })
+
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('não publica chave Ed25519')
+  })
+
+  test('ambiente sem algoritmo declarado reprova antes de escrever', async () => {
+    const result = await runReconcile({ ...reconciledRealm, targetEnvironment: 'homologacao' })
+
+    expect(result.exitCode).not.toBe(0)
+    expect(result.output).toContain('só RS256 ou EdDSA')
+    expect(result.signingWrites).toEqual([])
   })
 })
