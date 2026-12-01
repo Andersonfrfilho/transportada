@@ -283,3 +283,31 @@ export type PickupRequestInput = Readonly<{
   windowEnd: string
   windowStart: string
 }>
+
+/** Spec 348 T10 (D26): as empresas a que a conta está ligada — somente leitura. */
+export type ProfileCompany = Readonly<{
+  displayName: string
+  taxId: string
+}>
+
+/** `chatAuthorized` é `null` enquanto o servidor não tem a autorização por cliente (T4b). */
+export type PortalProfile = Readonly<{
+  chatAuthorized: boolean | null
+  companies: readonly ProfileCompany[]
+}>
+
+export type WhatsAppPhoneStatus = 'expired' | 'none' | 'pending' | 'verified'
+
+/** Espelha `GET /me/whatsapp-phone`: o código nunca vem aqui, só no pedido de verificação. */
+export type WhatsAppPhoneState = Readonly<{
+  expiresAt: string | undefined
+  phone: string | undefined
+  status: WhatsAppPhoneStatus
+  verifiedAt: string | undefined
+}>
+
+export type WhatsAppVerification = Readonly<{
+  code: string
+  companyNumber: string
+  expiresAt: string
+}>

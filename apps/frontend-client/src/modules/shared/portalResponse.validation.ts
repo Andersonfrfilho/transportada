@@ -21,6 +21,10 @@ import type {
   PickupRequest,
   PickupRequestAddress,
   PickupRequestStatus,
+  PortalProfile,
+  WhatsAppPhoneState,
+  WhatsAppPhoneStatus,
+  WhatsAppVerification,
   PortalSupport,
   PortalConversationMessage,
 } from './portal.types'
@@ -397,4 +401,56 @@ export function toPickupRequests(payload: unknown): readonly PickupRequest[] {
 
 export function toSinglePickupRequest(payload: unknown): PickupRequest | null {
   return isRecord(payload) ? toPickupRequest(payload.data) : null
+}
+
+/** Spec 348 T10. Resposta que não bate com o contrato é erro: perfil vazio esconderia o defeito. */
+export function toPortalProfile(payload: unknown): PortalProfile {
+  const data = isRecord(payload) ? payload.data : undefined
+  if (!isRecord(data) || !Array.isArray(data.companies)) {
+    throw new Error('PROFILE_RESPONSE_INVALID')
+  }
+
+  return {
+    chatAuthorized: typeof data.chatAuthorized === 'boolean' ? data.chatAuthorized : null,
+    companies: data.companies.filter(isRecord).map((row) => ({
+      displayName: readString(row, 'displayName'),
+      taxId: readString(row, 'taxId'),
+    })),
+  }
+}
+
+const WHATSAPP_STATUSES: readonly WhatsAppPhoneStatus[] = ['expired', 'none', 'pending', 'verified']
+
+function readOptionalString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key]
+  return typeof value === 'string' ? value : undefined
+}
+
+export function toWhatsAppPhoneState(payload: unknown): WhatsAppPhoneState {
+  const data = isRecord(payload) ? payload.data : undefined
+  const status = isRecord(data) ? (data.status as WhatsAppPhoneStatus) : undefined
+  if (!isRecord(data) || status === undefined || !WHATSAPP_STATUSES.includes(status)) {
+    throw new Error('WHATSAPP_RESPONSE_INVALID')
+  }
+
+  return {
+    expiresAt: readOptionalString(data, 'expiresAt'),
+    phone: readOptionalString(data, 'phone'),
+    status,
+    verifiedAt: readOptionalString(data, 'verifiedAt'),
+  }
+}
+
+export function toWhatsAppVerification(payload: unknown): WhatsAppVerification {
+  const data = isRecord(payload) ? payload.data : undefined
+  if (
+    !isRecord(data) ||
+    typeof data.code !== 'string' ||
+    typeof data.companyNumber !== 'string' ||
+    typeof data.expiresAt !== 'string'
+  ) {
+    throw new Error('WHATSAPP_RESPONSE_INVALID')
+  }
+
+  return { code: data.code, companyNumber: data.companyNumber, expiresAt: data.expiresAt }
 }
