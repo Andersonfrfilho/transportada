@@ -14,6 +14,20 @@ export const DELIVERY_CLIENT_EMAIL_PURPOSE = {
 export const DELIVERY_CLIENT_EMAIL_PURPOSES = ['boleto', 'invoice', 'finance', 'general'] as const
 export type DeliveryClientEmailPurpose = (typeof DELIVERY_CLIENT_EMAIL_PURPOSES)[number]
 
+/**
+ * Spec 349 D1: quem recebe o XML da NF-e é um contato a mais do cliente, `purpose = 'nfe_xml'`, na mesma tabela e com o
+ * mesmo limite de 10. ⚠️ Fica **fora** de `DELIVERY_CLIENT_EMAIL_PURPOSES` de propósito: aquela lista alimenta
+ * `CLIENT_EMAIL_TYPES` (o tipo de ocorrência escolhe para qual tipo de e-mail vai o boleto), e um tipo de ocorrência
+ * nunca manda boleto para o e-mail do XML. O cadastro do cliente e a CHECK do banco leem
+ * `DELIVERY_CLIENT_CONTACT_PURPOSES`; a ocorrência continua lendo `DELIVERY_CLIENT_EMAIL_PURPOSES`.
+ */
+export const DELIVERY_CLIENT_NFE_XML_PURPOSE = 'nfe_xml'
+export const DELIVERY_CLIENT_CONTACT_PURPOSES = [
+  ...DELIVERY_CLIENT_EMAIL_PURPOSES,
+  DELIVERY_CLIENT_NFE_XML_PURPOSE,
+] as const
+export type DeliveryClientContactPurpose = (typeof DELIVERY_CLIENT_CONTACT_PURPOSES)[number]
+
 /** Quem guardou o endereço: o escritório (painel) ou o motorista (app). */
 export const DELIVERY_CLIENT_EMAIL_AUTHOR_KINDS = ['office', 'driver'] as const
 export type DeliveryClientEmailAuthorKind = (typeof DELIVERY_CLIENT_EMAIL_AUTHOR_KINDS)[number]

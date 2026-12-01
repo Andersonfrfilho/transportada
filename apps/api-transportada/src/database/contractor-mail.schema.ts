@@ -285,8 +285,23 @@ export const CONTRACTOR_MAIL_THREAD_SUBJECT_TYPES = [
   /** Spec 287: o fio do cliente (e-mail livre do chat do cliente); a resposta cai na conversa `client`, não na da contratante. */
   'client_document_occurrence',
   'client_stop_occurrence',
+  /**
+   * Spec 349: o envio do XML da NF-e ao cliente de entrega. Uma conversa por envio (`subject_id` = id da mensagem do
+   * envio, como a correção de endereço), **sem contratante**: o destinatário é o cliente, e a resposta dele não cai em
+   * conversa nenhuma (o corpo do e-mail leva o contato do escritório).
+   */
+  'nfe_xml_delivery',
 ] as const
 export type ContractorMailThreadSubjectType = (typeof CONTRACTOR_MAIL_THREAD_SUBJECT_TYPES)[number]
+
+/**
+ * A conversa sem contratante: o e-mail de teste vai ao próprio administrador (spec 150) e o XML da nota vai ao cliente de
+ * entrega (spec 349). Todo o resto tem contratante, e a CHECK amarra nos dois sentidos.
+ */
+export const CONTRACTOR_MAIL_THREAD_SUBJECT_TYPES_WITHOUT_CONTRACTOR = [
+  'setup_test',
+  'nfe_xml_delivery',
+] as const satisfies readonly ContractorMailThreadSubjectType[]
 
 export const CONTRACTOR_MAIL_THREAD_STATUSES = ['open', 'closed'] as const
 export type ContractorMailThreadStatus = (typeof CONTRACTOR_MAIL_THREAD_STATUSES)[number]
@@ -337,7 +352,7 @@ export const contractorMailThreads = pgTable(
     ),
     check(
       'contractor_mail_threads_contractor_setup_test_check',
-      sql`(${table.subjectType} = 'setup_test') = (${table.contractorId} is null)`,
+      sql`(${table.subjectType} in (${sql.raw(inList(CONTRACTOR_MAIL_THREAD_SUBJECT_TYPES_WITHOUT_CONTRACTOR))})) = (${table.contractorId} is null)`,
     ),
     check(
       'contractor_mail_threads_reply_token_hash_check',

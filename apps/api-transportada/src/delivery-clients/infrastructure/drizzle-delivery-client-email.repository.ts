@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 
 import { deliveryClientContacts } from '../../database/delivery-client-contact.schema.js'
 import { deliveryClients } from '../../database/delivery-client.schema.js'
@@ -11,6 +11,7 @@ import { maskEmailAddress } from '../../shared/email-address-mask.policy.js'
 import {
   DELIVERY_CLIENT_CONTACT_CHANNEL,
   DELIVERY_CLIENT_EMAIL_MAX_PER_PURPOSE,
+  DELIVERY_CLIENT_EMAIL_PURPOSES,
   type DeliveryClientEmailPurpose,
 } from '../../shared/delivery-client-email.constant.js'
 import type {
@@ -243,9 +244,25 @@ function emailMatch(
   )
 }
 
-/** Spec 281 D12: a tabela guarda também o WhatsApp; esta tela é só de e-mail. */
+/**
+ * Spec 281 D12: a tabela guarda também o WhatsApp; esta tela é só de e-mail.
+ *
+ * Spec 349 T1: e só dos quatro tipos da 279. O contato `nfe_xml` (quem recebe o XML) mora na mesma tabela, mas o painel
+ * publicado recusa a lista inteira com um tipo que não conhece (`deliveryClientEmailsFromApi`); ele só aparece aqui
+ * quando a T4 abrir o tipo no painel e nesta rota juntos (painel antes da API, ADR-0081 §9).
+ */
 function isEmail() {
-  return eq(deliveryClientContacts.channel, DELIVERY_CLIENT_CONTACT_CHANNEL.EMAIL)
+  return and(
+    eq(deliveryClientContacts.channel, DELIVERY_CLIENT_CONTACT_CHANNEL.EMAIL),
+    inArray(deliveryClientContacts.purpose, [...DELIVERY_CLIENT_EMAIL_PURPOSES]),
+  )
+}
+
+function toEmailPurpose(purpose: EmailRow['purpose']): DeliveryClientEmailPurpose {
+  const found = DELIVERY_CLIENT_EMAIL_PURPOSES.find((value) => value === purpose)
+  if (found === undefined)
+    throw new Error('Delivery client contact purpose outside the 279 e-mail types')
+  return found
 }
 
 function snapshot(row: EmailRow) {
@@ -285,6 +302,6 @@ function toEmail(row: EmailRow): DeliveryClientEmail {
     createdByKind: row.createdByKind,
     id: row.id,
     label: row.label,
-    purpose: row.purpose,
+    purpose: toEmailPurpose(row.purpose),
   }
 }

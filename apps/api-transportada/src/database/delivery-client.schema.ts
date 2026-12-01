@@ -72,6 +72,11 @@ export const deliveryClients = pgTable(
      */
     receivingChargeFlaggedAt: timestamp('receiving_charge_flagged_at', { withTimezone: true }),
     receivingChargeSourceStopOccurrenceId: uuid('receiving_charge_source_stop_occurrence_id'),
+    /**
+     * Spec 349 D1: "este cliente precisa receber o XML da NF-e". Padrão do cadastro; a parada da rota pode mudar só para
+     * ela (`trip_stops.nfe_xml_required`). Os e-mails são os contatos `purpose = 'nfe_xml'` em `delivery_client_contacts`.
+     */
+    needsNfeXml: boolean('needs_nfe_xml').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

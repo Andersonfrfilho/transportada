@@ -13,6 +13,7 @@ import { createContractorPreviewEmailRoutes } from '../src/cargo-receiving/prese
 import { createHolidayProviderSettingsRoutes } from '../src/business-calendar/presentation/holiday-provider-settings.routes'
 import { createContractorMailSettingsRoutes } from '../src/contractor-mail/presentation/contractor-mail-settings.routes'
 import { createClientOccurrenceConversationRoutes } from '../src/occurrence-conversation/presentation/client-occurrence-conversation.routes'
+import { createNfeXmlDeliveryRoutes } from '../src/nfe-xml-delivery/presentation/nfe-xml-delivery.routes.js'
 import { createMeClientBoletoEmailsRoutes } from '../src/occurrence-conversation/presentation/me-client-boleto-emails.routes.js'
 import { createMeClientBoletoWhatsAppRoutes } from '../src/occurrence-conversation/presentation/me-client-boleto-whatsapp.routes.js'
 import { createMeOccurrenceConversationRoutes } from '../src/occurrence-conversation/presentation/me-occurrence-conversation.routes'
@@ -537,6 +538,33 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
   })
 
   /** Spec 279 T4: enviar o boleto ao cliente pelo app do motorista tem balde próprio; listar segue sem teto. */
+  test('o envio do XML da nota ao cliente, do app e do painel, divide um balde no Postgres (spec 349)', () => {
+    const unused = unusedDependencies() as never
+    const routes = createNfeXmlDeliveryRoutes({
+      resolveDriverId: unused,
+      sendNfeXmlToClient: unused,
+    })
+    const bucket = {
+      maxRequests: 30,
+      scope: 'nfe-xml-delivery',
+      store: 'postgres',
+      windowSeconds: 300,
+    } as const
+
+    expect(
+      routes.map((route) => ({
+        rateLimit: route.rateLimit,
+        signature: `${route.method} ${route.pathname}`,
+      })),
+    ).toEqual([
+      {
+        rateLimit: bucket,
+        signature: 'POST /me/trips/current/documents/:documentId/nfe-xml-delivery',
+      },
+      { rateLimit: bucket, signature: 'POST /trips/:id/documents/:documentId/nfe-xml-delivery' },
+    ])
+  })
+
   test('o envio do boleto ao cliente pelo motorista conta no Postgres', () => {
     const routes = createMeClientBoletoEmailsRoutes(unusedDependencies() as never)
 
@@ -828,6 +856,7 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'identity/presentation/password-reset.routes.ts',
       'identity/presentation/user-activation.routes.ts',
       'integration-api/presentation/integration-api.routes.ts',
+      'nfe-xml-delivery/presentation/nfe-xml-delivery.routes.ts',
       'occurrence-conversation/presentation/client-occurrence-conversation.routes.ts',
       'occurrence-conversation/presentation/contractor-occurrence-channel.routes.ts',
       'occurrence-conversation/presentation/me-client-boleto-emails.routes.ts',

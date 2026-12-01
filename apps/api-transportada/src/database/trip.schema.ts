@@ -1014,6 +1014,16 @@ export const tripStops = pgTable(
     estimatedArrivalAt: timestamp('estimated_arrival_at', { withTimezone: true }),
     distanceFromPreviousMeters: bigint('distance_from_previous_meters', { mode: 'number' }),
     durationFromPreviousSeconds: bigint('duration_from_previous_seconds', { mode: 'number' }),
+    /**
+     * Spec 349 D2: o override da rota para "o cliente desta parada precisa do XML". **Nulo segue o cadastro**
+     * (`delivery_clients.needs_nfe_xml`); `true`/`false` vale só para esta parada. Os e-mails do override moram em
+     * `trip_stop_nfe_xml_recipients`.
+     *
+     * ⚠️ A parada é derivada (ADR-0043) e a reconciliação a apaga e recria ao vincular/desvincular nota ou desviar o
+     * endereço: o override **vale enquanto a parada existir** (decisão 3 do evidence da T0) e a tela avisa. A parada
+     * que nasce de novo herda do cadastro.
+     */
+    nfeXmlRequired: boolean('nfe_xml_required'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
