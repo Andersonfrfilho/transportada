@@ -1962,7 +1962,7 @@ escolha da ocorrência; "cancelar" sem pedido responde `nothingToCancel` também
 66 commits (specs 349, 348, 347, 346, 279 e a correção do bot da 5.66); 4 migrations aditivas
 (`whatsapp_outage_states`, `contractor_address_change_requests`, `contractor_portal_conversation`,
 `nfe_xml_delivery`). O PR nasceu em conflito porque a `main` tinha cherry-picks (Sentry, EdDSA) com outro SHA: a
-`main` foi mesclada na `staging` com `-X ours` (`9fbd7726f`, árvore idêntica à da `staging`, conferido com
+`main` foi mesclada na `staging` com `-X ours` (`e53b4964b`, árvore idêntica à da `staging`, conferido com
 `git diff --quiet`) antes de mesclar. Sem erro nos logs de api e worker nos 20 min seguintes.
 
 Pendente em produção (a feature fica desligada até lá, sem quebrar):
