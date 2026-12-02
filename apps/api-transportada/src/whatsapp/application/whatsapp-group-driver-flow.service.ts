@@ -56,6 +56,12 @@ import { GROUP_RETURN_STEP } from './whatsapp-group-return-flow.service.js'
 import type { createGroupReturnFlow } from './whatsapp-group-return-flow.service.js'
 import type { GroupBoletoResend } from './whatsapp-group-boleto-resend.service.js'
 import { GROUP_NFE_XML_STEP, type GroupNfeXmlFlow } from './whatsapp-group-nfe-xml.service.js'
+import {
+  GROUP_CORRECTION_LETTER_MENU_ACTION,
+  GROUP_CORRECTION_LETTER_STEP,
+  GROUP_CORRECTION_LETTER_STEP_PREFIX,
+} from './whatsapp-group-correction-letter.constant.js'
+import type { GroupCorrectionLetterFlow } from './whatsapp-group-correction-letter.service.js'
 import type { createGroupDeliveryFlow } from './whatsapp-group-delivery-flow.service.js'
 import type { createGroupTripCloseFlow } from './whatsapp-group-trip-close-flow.service.js'
 import type { createGroupStopFlow } from './whatsapp-group-stop-flow.service.js'
@@ -68,6 +74,8 @@ import {
 
 export const GROUP_DRIVER_STEP = {
   closePrefix: 'close.',
+  /** Spec 350 D5: a carta de correção da nota (escolha da nota). */
+  correctionLetterPrefix: GROUP_CORRECTION_LETTER_STEP_PREFIX,
   deliveryPrefix: 'delivery.',
   journeyPrefix: 'journey.',
   menu: 'menu',
@@ -84,6 +92,7 @@ export const GROUP_ROUTE_STEP = { offer: 'offer' } as const
 
 export type GroupStepOwner =
   | 'close'
+  | 'correctionLetter'
   | 'delivery'
   | 'journey'
   | 'menu'
@@ -133,6 +142,12 @@ export const GROUP_STEP_REGISTRY: readonly {
     owner: 'nfeXml',
     prefix: GROUP_DRIVER_STEP.nfeXmlPrefix,
     steps: Object.values(GROUP_NFE_XML_STEP),
+  },
+  /** Spec 350 D5: a carta de correção da nota ao motorista. */
+  {
+    owner: 'correctionLetter',
+    prefix: GROUP_DRIVER_STEP.correctionLetterPrefix,
+    steps: Object.values(GROUP_CORRECTION_LETTER_STEP),
   },
 ]
 
@@ -187,6 +202,8 @@ type MenuItem =
   | { readonly kind: 'xml'; readonly icon: string; readonly action: string }
   /** Spec 349 T6 (D9): o XML da nota ao cliente de entrega, por e-mail. */
   | { readonly kind: 'nfe_xml'; readonly icon: string; readonly action: string }
+  /** Spec 350 D5: o PDF e o XML da carta de correção da nota, no chat. */
+  | { readonly kind: 'correction_letter'; readonly icon: string; readonly action: string }
   /** Só no chat direto de quem tem `expenses.manage`: entrega a conversa ao assistente de contas. */
   | { readonly kind: 'expenses'; readonly icon: string; readonly action: string }
 
@@ -206,6 +223,11 @@ export const GROUP_DRIVER_MENU: readonly MenuItem[] = [
 
 const XML_MENU_ITEM: MenuItem = { action: 'Enviar XML das notas', icon: '📄', kind: 'xml' }
 const NFE_XML_MENU_ITEM: MenuItem = { action: 'Enviar XML ao cliente', icon: '📧', kind: 'nfe_xml' }
+const CORRECTION_LETTER_MENU_ITEM: MenuItem = {
+  action: GROUP_CORRECTION_LETTER_MENU_ACTION,
+  icon: '📝',
+  kind: 'correction_letter',
+}
 const EXPENSES_MENU_ITEM: MenuItem = { action: 'Lançar conta', icon: '💰', kind: 'expenses' }
 
 const MENU_TITLE = '*O que você quer lançar?*'
@@ -224,6 +246,8 @@ export const GROUP_DRIVER_TEXT = {
 export function createGroupDriverFlow(flows: {
   /** Spec 292 T7: "pedir boleto de novo"; ausente, o texto segue para o fluxo de ocorrência como antes. */
   readonly boletoResend?: GroupBoletoResend
+  /** Spec 350 D5: ausente, a opção "Carta de correção" não existe. */
+  readonly correctionLetter?: GroupCorrectionLetterFlow
   /** Spec 293 T15: ausente, "entreguei" segue para o fluxo de ocorrência como antes. */
   readonly delivery?: ReturnType<typeof createGroupDeliveryFlow>
   /** "Lançar conta" do menu do 1:1: entrega a conversa ao assistente de contas; ausente, a opção não existe. */
@@ -258,7 +282,8 @@ export function createGroupDriverFlow(flows: {
   const withDeliveryPrefix = prefixed(GROUP_DRIVER_STEP.deliveryPrefix)
   const { delivery, tripClose } = flows
   const withClosePrefix = prefixed(GROUP_DRIVER_STEP.closePrefix)
-  const { nfeXml } = flows
+  const { correctionLetter, nfeXml } = flows
+  const withCorrectionLetterPrefix = prefixed(GROUP_DRIVER_STEP.correctionLetterPrefix)
   const withNfeXmlPrefix = prefixed(GROUP_DRIVER_STEP.nfeXmlPrefix)
   /** Spec 294 RF8–RF10: a baixa que fechou a parada oferece a próxima rota no mesmo pedido (RNF1). */
   async function settleDelivery(
@@ -429,6 +454,7 @@ export function createGroupDriverFlow(flows: {
     ...menu,
     ...(turn.canImportXml === true ? [XML_MENU_ITEM] : []),
     ...(nfeXml === undefined ? [] : [NFE_XML_MENU_ITEM]),
+    ...(correctionLetter === undefined ? [] : [CORRECTION_LETTER_MENU_ITEM]),
     ...(offersExpenses(turn) ? [EXPENSES_MENU_ITEM] : []),
   ]
   /** Contas é do chat direto (a conversa do grupo é da viagem e todos a leem), mesmo que a bandeira venha ligada. */
@@ -450,6 +476,10 @@ export function createGroupDriverFlow(flows: {
     if (item.kind === 'nfe_xml') {
       if (nfeXml === undefined) return notUnderstoodMenu(turn)
       return withNfeXmlPrefix(await nfeXml.begin(turn, { documentNumber: null, resend: false }))
+    }
+    if (item.kind === 'correction_letter') {
+      if (correctionLetter === undefined) return notUnderstoodMenu(turn)
+      return withCorrectionLetterPrefix(await correctionLetter.begin(turn))
     }
     if (item.kind === 'expenses') {
       // O assistente responde sozinho (a conversa de contas não é um pedido do grupo): este pedido só se fecha.
@@ -527,6 +557,9 @@ export function createGroupDriverFlow(flows: {
           if (nfeXml !== undefined && isXmlOption(turn.text)) {
             return choose(turn, NFE_XML_MENU_ITEM)
           }
+          if (correctionLetter?.interpret(turn.text) === true) {
+            return choose(turn, CORRECTION_LETTER_MENU_ITEM)
+          }
           if (offersExpenses(turn) && isExpensesOption(turn.text)) {
             return choose(turn, EXPENSES_MENU_ITEM)
           }
@@ -560,6 +593,11 @@ export function createGroupDriverFlow(flows: {
         case 'nfeXml':
           if (nfeXml === undefined) return notUnderstoodMenu(turn)
           return withNfeXmlPrefix(await nfeXml.answer(inner(turn, GROUP_DRIVER_STEP.nfeXmlPrefix)))
+        case 'correctionLetter':
+          if (correctionLetter === undefined) return notUnderstoodMenu(turn)
+          return withCorrectionLetterPrefix(
+            await correctionLetter.answer(inner(turn, GROUP_DRIVER_STEP.correctionLetterPrefix)),
+          )
         case 'close':
           if (tripClose === undefined) return notUnderstoodMenu(turn)
           return withClosePrefix(await tripClose.answer(inner(turn, GROUP_DRIVER_STEP.closePrefix)))
@@ -617,6 +655,9 @@ export function createGroupDriverFlow(flows: {
         (xmlAsked.mentionsClient || xmlAsked.documentNumber !== null || turn.canImportXml !== true)
       ) {
         return withNfeXmlPrefix(await nfeXml.begin(turn, xmlAsked))
+      }
+      if (correctionLetter?.interpret(turn.text) === true) {
+        return withCorrectionLetterPrefix(await correctionLetter.begin(turn))
       }
       const resend = flows.boletoResend?.interpret(turn.text) ?? null
       if (resend !== null && flows.boletoResend !== undefined) {
