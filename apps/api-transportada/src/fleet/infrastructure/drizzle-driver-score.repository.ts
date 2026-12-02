@@ -33,6 +33,7 @@ import {
   resolveProofSettingsForRecipient,
   type ProofSettingsLookup,
 } from '../../trips/domain/delivery-proof-settings.policy.js'
+import { readProofPunctuality } from '../../trips/domain/delivery-proof-punctuality.policy.js'
 import { loadCanhotoRetainedNfeDocumentIds } from '../../trips/infrastructure/canhoto-pickup.query.js'
 import type { DriverScorePort } from '../application/driver-score.port.js'
 import { MILLISECONDS_PER_DAY } from '../../shared/time.constant.js'
@@ -65,8 +66,10 @@ type DeliveryRow = {
   readonly deliveredAt: Date
   readonly documentNumber: string | null
   readonly driverId: string
+  readonly hasDeliveryEventPosition: boolean
+  readonly hasPhotoPosition: boolean
   readonly nfeDocumentId: string | null
-  readonly punctuality: DriverScoreDelivery['photoPunctuality'] | null
+  readonly punctuality: NonNullable<DriverScoreDelivery['photoPunctuality']> | null
   readonly recipientTaxId: string | null
   readonly recordedAt: Date
   readonly tripDocumentId: string
@@ -154,6 +157,8 @@ export class DrizzleDriverScoreRepository implements DriverScorePort {
         deliveredAt: lastDelivery.deliveredAt,
         documentNumber: nfeDocuments.number,
         driverId,
+        hasDeliveryEventPosition: lastDelivery.hasPosition,
+        hasPhotoPosition: sql<boolean>`(${tripDeliveryProofs.latitude} is not null and ${tripDeliveryProofs.longitude} is not null)`,
         nfeDocumentId: tripDocuments.nfeDocumentId,
         punctuality: tripDeliveryProofs.punctuality,
         recipientTaxId: nfeParticipants.taxId,
@@ -240,6 +245,10 @@ function buildLastDeliverySubquery(input: ReadScoresInput & { readonly database:
       channel: tripStopEvents.channel,
       deliveredAt: deliveredMomentSql(tripStopEvents).as('delivered_at'),
       eventId: tripStopEvents.id,
+      hasPosition:
+        sql<boolean>`(${tripStopEvents.latitude} is not null and ${tripStopEvents.longitude} is not null)`.as(
+          'has_position',
+        ),
       onBehalfOfDriverId: tripStopEvents.onBehalfOfDriverId,
       recordedAt: tripStopEvents.recordedAt,
       reportedByDriverId: tripStopEvents.reportedByDriverId,
@@ -373,7 +382,14 @@ function groupDeliveriesByDriver(input: {
       deliveryReceivedAt: row.recordedAt,
       documentNumber: row.documentNumber ?? '',
       photoMode: settings.photo,
-      photoPunctuality: row.punctuality ?? undefined,
+      photoPunctuality:
+        row.punctuality === null
+          ? undefined
+          : readProofPunctuality({
+              hasDeliveryEventPosition: row.hasDeliveryEventPosition,
+              hasPhotoPosition: row.hasPhotoPosition,
+              stored: row.punctuality,
+            }),
       tripDocumentId: row.tripDocumentId,
     }
     const deliveries = deliveriesByDriver.get(row.driverId) ?? []

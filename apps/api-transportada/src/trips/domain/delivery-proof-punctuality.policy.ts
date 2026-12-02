@@ -62,12 +62,6 @@ export type ClassifyProofPunctualityParams = {
    * (futuro, velha demais) mantém o piso. Sem posição na entrega (D4b) a correção é ignorada.
    */
   readonly hasCorrectedClock?: boolean
-  /**
-   * Spec 234 D4c: o evento de entrega foi registrado pelo app do motorista (o canal que coleta posição).
-   * Sem posição, essa entrega conta como longe em todo cliente; a baixa do escritório e a entrega pelo
-   * WhatsApp nunca têm posição e não punem. Ausente, vale a regra anterior (só a D4b pune).
-   */
-  readonly isDeliveryRecordedByDriver?: boolean
 }
 
 /**
@@ -109,11 +103,12 @@ function isLate(params: ClassifyProofPunctualityParams, timeReference: Date): bo
 
 /**
  * RF6: sem posição da foto, conta como longe — o motorista precisa compartilhar a localização para
- * provar que estava no local. Sem posição no evento de entrega, decide `isDeliveryWithoutPositionAway`.
+ * provar que estava no local. Spec 351: sem posição no evento de entrega não há distância para medir,
+ * então a foto com posição nunca é longe (só o horário a julga), seja qual for o canal da entrega.
  */
 function isAway(params: ClassifyProofPunctualityParams): boolean {
   if (params.photoPosition === undefined) return true
-  if (params.deliveryEventPosition === undefined) return isDeliveryWithoutPositionAway(params)
+  if (params.deliveryEventPosition === undefined) return false
 
   const distance = distanceInMetres(params.photoPosition, params.deliveryEventPosition)
   if (distance === null) return false
@@ -124,14 +119,6 @@ function isAway(params: ClassifyProofPunctualityParams): boolean {
    */
   const accuracy = Math.min(params.photoPosition.accuracyMeters ?? 0, params.proofRadiusMeters)
   return distance > params.proofRadiusMeters + accuracy
-}
-
-/**
- * Spec 234 D4c: a entrega do app do motorista sem posição é longe (GPS desligado), alegue ou não o
- * relógio corrigido; a do escritório e a do WhatsApp não. Sem o canal, vale a D4b: só o relógio corrigido sem posição pune.
- */
-function isDeliveryWithoutPositionAway(params: ClassifyProofPunctualityParams): boolean {
-  return params.isDeliveryRecordedByDriver ?? params.hasCorrectedClock === true
 }
 
 const LATE_PUNCTUALITIES: ReadonlySet<ProofPunctuality> = new Set([
@@ -182,4 +169,23 @@ export function classifyProofPunctuality(params: ClassifyProofPunctualityParams)
   if (late) return PROOF_PUNCTUALITY.late
   if (away) return PROOF_PUNCTUALITY.away
   return PROOF_PUNCTUALITY.onTime
+}
+
+export type ReadProofPunctualityParams = {
+  readonly stored: ProofPunctuality
+  readonly hasPhotoPosition: boolean
+  readonly hasDeliveryEventPosition: boolean
+}
+
+/**
+ * Spec 351: foto gravada como `away` antes da regra nova continua assim no banco (nada é regravado).
+ * Na leitura, `away` só vale quando a foto não tem posição ou a entrega tem posição para comparar;
+ * foto com posição e entrega sem posição perde o `away` e fica só com o horário.
+ */
+export function readProofPunctuality(params: ReadProofPunctualityParams): ProofPunctuality {
+  const isAwayWithoutDistance = params.hasPhotoPosition && !params.hasDeliveryEventPosition
+  if (!isAwayWithoutDistance) return params.stored
+  if (params.stored === PROOF_PUNCTUALITY.away) return PROOF_PUNCTUALITY.onTime
+  if (params.stored === PROOF_PUNCTUALITY.lateAndAway) return PROOF_PUNCTUALITY.late
+  return params.stored
 }

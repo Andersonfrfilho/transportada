@@ -69,8 +69,10 @@ type DeliveryInput = {
   readonly actorUserId: string
   readonly deliveredAgo: number
   readonly channel?: TripFieldChannel
+  readonly eventHasPosition?: boolean
   readonly onBehalfOfDriverId?: string
   readonly photo?: TripDeliveryProofPunctuality
+  readonly photoHasPosition?: boolean
   /** Spec 234 D5: a entrega foi tocada em `deliveredAgo` (captured_at) e recebida em `receivedAgo` (recorded_at). */
   readonly receivedAgo?: number
   readonly recipientTaxId?: string
@@ -473,6 +475,80 @@ async function seedDriver(database: TestDatabase, companyId: string): Promise<Dr
 }
 
 /** Uma nota vinculada e entregue — o evento `delivered` e, se pedida, a foto com a pontualidade. */
+
+const POSITION = { latitude: '-23.5500000', longitude: '-46.6300000' } as const
+
+describe('foto com posição e entrega sem posição não pesa como longe (spec 351)', () => {
+  async function readScoreOf(
+    database: TestDatabase,
+    company: Company,
+    driverId: string,
+  ): Promise<number | null> {
+    const scores = await new DrizzleDriverScoreRepository(database.db).readScores({
+      companyId: company.companyId,
+      driverIds: [driverId],
+      now: NOW,
+    })
+
+    return scores.get(driverId) ?? null
+  }
+
+  testWithPostgres('histórico gravado como away: sem posição na entrega, não pesa', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database)
+      const driver = await seedDriver(database, company.companyId)
+      const delivery = { actorUserId: driver.userId, company, deliveredAgo: 2 * DAY }
+      await seedDelivery(database, { ...delivery, photo: 'away', photoHasPosition: true })
+      await seedDelivery(database, { ...delivery, photo: 'late_and_away', photoHasPosition: true })
+
+      // away vira on_time (0) e late_and_away vira late (5 do padrão)
+      expect(await readScoreOf(database, company, driver.driverId)).toBe(95)
+    })
+  })
+
+  testWithPostgres(
+    'o away segue pesando sem posição na foto ou com posição na entrega',
+    async () => {
+      await withDisposableDatabase(async (database) => {
+        const company = await seedCompany(database)
+        const driver = await seedDriver(database, company.companyId)
+        const delivery = { actorUserId: driver.userId, company, deliveredAgo: 2 * DAY }
+        await seedDelivery(database, { ...delivery, photo: 'away' })
+        await seedDelivery(database, {
+          ...delivery,
+          photo: 'away',
+          photoHasPosition: true,
+          eventHasPosition: true,
+        })
+
+        expect(await readScoreOf(database, company, driver.driverId)).toBe(90)
+      })
+    },
+  )
+
+  testWithPostgres('as penalidades do painel seguem a mesma leitura', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database)
+      const driver = await seedDriver(database, company.companyId)
+      await seedDelivery(database, {
+        actorUserId: driver.userId,
+        company,
+        deliveredAgo: 2 * DAY,
+        photo: 'away',
+        photoHasPosition: true,
+      })
+
+      const result = await new DrizzleDriverScoreRepository(database.db).readPenalties({
+        companyId: company.companyId,
+        driverId: driver.driverId,
+        now: NOW,
+      })
+
+      expect(result).toMatchObject({ penalties: [], score: 100 })
+    })
+  })
+})
+
 async function seedDelivery(
   database: TestDatabase,
   input: DeliveryInput,
@@ -514,6 +590,9 @@ async function seedEvent(
     createdAt: at,
     id: eventId,
     kind: 'delivered',
+    ...(input.eventHasPosition === true
+      ? { latitude: POSITION.latitude, locationState: 'captured', longitude: POSITION.longitude }
+      : {}),
     onBehalfOfDriverId: input.onBehalfOfDriverId ?? null,
     recordedAt: input.receivedAgo === undefined ? at : new Date(NOW.getTime() - input.receivedAgo),
     reportedByDriverId: input.reportedByDriverId ?? null,
@@ -527,6 +606,7 @@ async function seedEvent(
     actorUserId: input.actorUserId,
     companyId: input.company.companyId,
     kind: 'photo',
+    ...(input.photoHasPosition === true ? { ...POSITION, locationState: 'captured' as const } : {}),
     objectId,
     punctuality: input.photo,
     stopEventId: eventId,

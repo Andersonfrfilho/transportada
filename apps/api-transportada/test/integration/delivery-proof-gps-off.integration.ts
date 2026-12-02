@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 234 D4c contra o Postgres de verdade: o canal gravado em `trip_stop_events.channel` é o que
+ * Spec 234 D4c (revista pela 351) contra o Postgres de verdade: o canal gravado em `trip_stop_events.channel` é o que
  * separa a entrega do app do motorista sem GPS (conta como longe, em todo cliente) da baixa do
  * escritório e da entrega pelo WhatsApp, que nunca têm posição e não punem por isso. A foto é do app do motorista nos três casos, sem relógio
  * corrigido (cliente antigo), no lugar e 10 min depois do momento da entrega.
@@ -142,9 +142,9 @@ async function attachDriverPhotoTenMinutesLater(world: World) {
   }
 }
 
-describe('GPS desligado pune em todo cliente, a baixa do escritório não (spec 234 D4c)', () => {
+describe('entrega sem posição não pune a foto com posição, em nenhum canal (spec 351)', () => {
   testWithPostgres(
-    'entrega do app do motorista sem posição: a foto pontual vira away',
+    'entrega do app do motorista sem posição: a foto com posição, no prazo, é on_time (spec 351)',
     async () => {
       await withDisposableDatabase(async (database) => {
         const world = await seedWorld(database, AN_HOUR_AGO())
@@ -153,8 +153,8 @@ describe('GPS desligado pune em todo cliente, a baixa do escritório não (spec 
         expect(await attachDriverPhotoTenMinutesLater(world)).toEqual({
           channel: 'driver_app',
           isDeliveryRecordedByDriver: true,
-          punctuality: 'away',
-          stored: 'away',
+          punctuality: 'on_time',
+          stored: 'on_time',
         })
       })
     },

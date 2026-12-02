@@ -714,6 +714,12 @@ notas dos motoristas pedidos, e `computeDriverScore` decide os pontos. O motoris
 substituta fica com a pior pontualidade; a do escritório não classifica (spec 159 T11). ⚠️ Posição da
 foto nunca sai nessas respostas — só motivo, pontos e datas — e cai aos 90 dias pelo expurgo do worker.
 
+⚠️ **Entrega sem posição não desconta a foto que tem posição** (spec 351, revoga a D4c da 234): `isAway` só é verdadeiro sem posição
+na **foto** ou com as duas posições longe; sem posição no **evento** não há distância, e a foto só é julgada pelo horário
+(`on_time`/`late`), em qualquer canal. Foto sem posição continua `away`. O histórico não é regravado: a nota lê
+`readProofPunctuality`, que tira o `away` da linha gravada quando a foto tem posição e o evento não; os selos de pontualidade das telas
+seguem lendo a coluna e mostram "longe" nas fotos antigas.
+
 ⚠️ **O momento do evento do motorista é `tappedAt + clockOffsetMs`, só com posição e só quando
 `resolveOccurredAt` devolve `corrected`** (spec 234). Relógio ruim (futuro, mais de 30 dias, campo
 faltando) **descarta a correção e NUNCA recusa o evento** — recusar vira `422` e o app deixa o motorista
