@@ -404,6 +404,18 @@
 .stopXmlChip {
   align-items: center;
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  min-width: 0;
+}
+
+.stopXmlChip > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stopXmlChip > :not(:first-child) {
+  flex: 0 0 auto;
 }

@@ -23,8 +23,7 @@ type NfeXmlMoreActionsProps = Readonly<{
 /**
  * Spec 349 T5 (D10): o envio do XML mora num menu "Mais ações" da nota, longe de Entreguei/Não entreguei, para não ser
  * tocado por acidente. O primeiro toque só abre a lista; o item abre a folha; só o botão "Enviar" da folha envia.
- * Vale em qualquer estado da nota (D4). Depois de enviado o item vira o estado ("XML enviado às 14:32"), sem botão
- * chamativo — só um link discreto para enviar de novo.
+ * Vale em qualquer estado da nota (D4). Depois de enviado o estado ("XML enviado às 14:32") aparece como texto e o botão passa a "Enviar o XML de novo".
  */
 export function NfeXmlMoreActions(props: NfeXmlMoreActionsProps) {
   // Sem provedor de consulta (teste de renderização estática) não há o que perguntar.
@@ -83,15 +82,16 @@ function NfeXmlMoreActionsMenu({ documentId, noteLabel }: NfeXmlMoreActionsProps
               <span>{t('pending.queued', { count: queuedCount })}</span>
             </p>
           ) : null}
-          <button
+          <Button
             aria-label={t('menu.itemAria', { note: noteLabel })}
             className={styles.moreItem}
             onClick={() => setSheet(isDelivered ? 'resend' : 'send')}
             type="button"
+            variant="secondary"
           >
-            <Icon aria-hidden="true" name="share" size="sm" />
+            <Icon aria-hidden="true" name="send" size="sm" />
             <span>{isDelivered ? t('menu.resend') : t('menu.send')}</span>
-          </button>
+          </Button>
         </div>
       ) : null}
       {/* No `body`: o cartão da nota pode ter `opacity` quando resolvida, e isso prende o `fixed` da folha dentro dele. */}

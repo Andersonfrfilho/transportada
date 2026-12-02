@@ -3,9 +3,7 @@
     "address": "E-mail do cliente",
     "button": "Adicionar e-mail",
     "invalid": "Confira o e-mail: ele precisa ter o formato nome@dominio.com.",
-    "modeLabel": "O que fazer com este e-mail?",
-    "saveAndSend": "Enviar e guardar para o cliente",
-    "sendOnly": "Só enviar"
+    "saveToClient": "Guardar este e-mail no cadastro do cliente"
   },
   "button": {
     "ariaLabel": "Enviar o boleto ao cliente · {{context}}",

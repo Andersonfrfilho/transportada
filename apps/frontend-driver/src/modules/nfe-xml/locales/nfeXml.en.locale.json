@@ -3,10 +3,8 @@
     "address": "Another client email",
     "button": "Add another email",
     "invalid": "Check the email: it needs the format name@domain.com.",
-    "modeLabel": "What to do with this email?",
     "registeredWarning": "The client already has a registered email. Tick it above if the XML should go there too.",
-    "saveAndSend": "Send and save for the client",
-    "sendOnly": "Just send"
+    "saveToClient": "Save this email on the client's record"
   },
   "error": {
     "failed": "Could not send. Tap to try again.",
