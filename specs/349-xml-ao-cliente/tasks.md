@@ -11,4 +11,4 @@ Cada etapa abre numa thread com o modelo indicado (regra de modelo por spec). Co
 - [x] **T5** App do motorista: botão e folha de envio, estado enviado, destaque na parada marcada, fila offline; componentes padrão; prints (CA08). — Modelo: sonnet
 - [x] **T6** Bot: comando "enviar xml", escolha da nota, confirmação, resposta no grupo e no 1:1, expiração; testes CA04. — Modelo: opus
 - [ ] **T7** Revisão independente (subagente separado) dos prints reais de T4 e T5 contra o design system e outra tela existente. — Modelo: sonnet
-- [ ] **T8** Staging: marcar cliente, criar rota, enviar pelo app e pelo bot, conferir CA01–CA10 no Mailpit; runbook. Produção só com o ok do Anderson. — Modelo: sonnet
+- [ ] **T8** (02/12: CA01–CA03 e CA05–CA09 passaram em staging; falta CA04 pelo bot, que não tem simulador, e CA10 pela T7; ver evidence.md) Staging: marcar cliente, criar rota, enviar pelo app e pelo bot, conferir CA01–CA10 no Mailpit; runbook. Produção só com o ok do Anderson. — Modelo: sonnet

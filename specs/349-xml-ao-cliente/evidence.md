@@ -291,3 +291,39 @@ cd apps/frontend-driver && PLAYWRIGHT_DRIVER_PORT=53112 VITE_DRIVER_APP_URL=http
 ```
 
 Os dois specs ficam fora do smoke da CI. O do painel precisa de algo respondendo `/health/live` na porta da API do Playwright (ou `PLAYWRIGHT_REUSE_EXISTING_API_SERVER=true` com a API de pé). A revisão independente (T7) ainda é um passo à parte.
+
+## T8 — staging (02/12/2026)
+
+Validado em **staging** pela API real (deploy de `7c12bbf4f`, T2b incluso) com fixtures fictícias `TESTE-349` (3 clientes e
+2 de cadastro, 9 notas, 4 viagens, 2 usuários Keycloak de teste). Método, armadilhas e script: `docs/runbooks/producao.md`
+5.63. Saídas em `tmp/ops/saidas/`: `349-t8-staging-run-20261202T002606Z.txt` (CA01–CA03, CA06–CA09),
+`349-t8-staging-observe-20261202T002636Z.txt` (CA05), `349-t8-worker-diag-20261202T002645Z.txt` (anexo no bucket),
+`349-t8-staging-cleanup-20261202T002700Z.txt` (limpeza). O e-mail não passa pelo Mailpit: sai pelo Resend e só chega ao
+endereço de `EMAIL_ALLOWED_RECIPIENTS` (o de teste do Anderson); a prova é `delivery_status = sent` + `provider_email_id`.
+
+| CA   | Resultado                     | Prova                                                                                                                                                                                                                                          |
+| ---- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CA01 | passou                        | `GET /trips/:id/nfe-xml-stops`: parada do cliente marcado com `effectiveRequired: true` e o e-mail do cadastro (mascarado)                                                                                                                     |
+| CA02 | passou                        | `PUT` com `saveToClient:false`: cliente continua sem marca e sem contato, 1 override na parada; com `saveToClient:true`: contato gravado no cadastro                                                                                           |
+| CA03 | passou                        | `POST /me/trips/current/documents/:id/nfe-xml-delivery` (motorista): `201 queued`, depois `sent`; o `GET` mostra a linha `app` com o estado                                                                                                    |
+| CA04 | **não exercitado em staging** | só existe o contrato (`group-nfe-xml.contract.ts`, 16 casos, CI). O bot só fala pelo webhook do Evolution (token por empresa) e responde a um número de WhatsApp real; não há simulador. Fica para teste manual do Anderson com o celular dele |
+| CA05 | passou                        | worker conferiu o anexo e enviou (`sent`, `provider_email_id`, modelo `nfe.xml-cliente v1`); `xml_sha256` do registro igual ao da nota; leitura direta do bucket: 8.935 bytes e sha256 iguais ao registrado                                    |
+| CA06 | passou                        | mesma chave devolve o mesmo `requestId` (1 linha no banco); chave nova com o mesmo destinatário devolve `200 already_sent`; depois de "não enviado" (sem e-mail) o motorista envia digitando e-mail (`201`)                                    |
+| CA07 | passou                        | outra viagem: `404` (envio e leitura); nota cancelada: `409 NFE_XML_DOCUMENT_NOT_AUTHORIZED` no app e no painel; 0 envios indevidos                                                                                                            |
+| CA08 | passou                        | despacho: cliente marcado com e-mail = 1 envio `auto`/`automation` (`sent`); marcado sem e-mail = `skipped` / `no_recipient`; cliente sem marca e nota cancelada = nada; segundo despacho não duplica                                          |
+| CA09 | passou                        | escritório enviou em viagem `completed` (`201`); motorista enviou com a viagem `dispatched`; nenhum bloqueio por status                                                                                                                        |
+| CA10 | **pendente (T7)**             | prints reais do painel e do app existem (T4/T5); falta a revisão independente da T7                                                                                                                                                            |
+
+**Bugs de produto encontrados:** nenhum (sem PR de correção). Observações, não bloqueantes:
+
+- Worker: o `catch` do consumidor de e-mail registra só `reason=transient`, sem a causa. Na primeira tentativa a causa
+  (bucket de produção inexistente em staging) só apareceu reproduzindo a leitura à mão. Vale logar o código do erro.
+- Repetir o `POST` com a **mesma** chave devolve a resposta guardada, com o mesmo `201` e `queued` da primeira vez
+  (não `200`); o contrato diz que o `200` é "todos já tinham recebido", que só vale para chave nova.
+
+**Limpeza (feita):** entregas, mensagens e fila de e-mail, chaves de idempotência, viagens, paradas, notas, clientes e contatos
+de teste, motorista, vínculos e identidades, usuários `teste349-*` no Keycloak e `directAccessGrantsEnabled` do
+`transportada-spa` de volta a `false`. Contagem de linhas por tabela da empresa idêntica à de antes
+(`snapshot_diferencas_apos_limpeza: []`). Viagem despachada e `audit_logs` exigiram a transação com
+`session_replication_role = replica` só nos ids das fixtures (5.63, item 4). Quatro e-mails de teste foram entregues ao
+endereço permitido; nenhum a cliente.
