@@ -67,6 +67,8 @@ export type NfeXmlDeliveryRecipientResult = Readonly<{
 export type SendNfeXmlToClientResult = Readonly<{
   documentId: string
   requestId: string
+  /** Só o caso de uso põe: a mesma chave de idempotência devolveu o pedido guardado (as portas HTTP respondem 200). */
+  replayed?: true
   results: readonly NfeXmlDeliveryRecipientResult[]
 }>
 

@@ -1469,5 +1469,5 @@ automático sai no **despacho** e no vínculo tardio, nunca no rascunho. Registr
 por nota e endereço **sem a parada** (`deriveNfeXmlDeliveryBaseKey`); nota cancelada ou denegada é 409. A lista de propósitos de
 contato (`DELIVERY_CLIENT_CONTACT_PURPOSES`, com `nfe_xml`) é separada da de tipos de ocorrência (`CLIENT_EMAIL_TYPES`):
 os leitores da 279 filtram `DELIVERY_CLIENT_EMAIL_PURPOSES` até o painel aceitar `nfe_xml` (T4). A thread de e-mail
-`nfe_xml_delivery` não tem contratante. Na T1 as rotas existem mas **não estão no `main.ts`** (T2). Detalhe em
+`nfe_xml_delivery` não tem contratante. Repetir o POST com a **mesma** chave de idempotência devolve `200` com o pedido guardado (`replayed` no caso de uso, retirado do corpo); `201` só na primeira criação. Na T1 as rotas existem mas **não estão no `main.ts`** (T2). Detalhe em
 `specs/349-xml-ao-cliente/`.

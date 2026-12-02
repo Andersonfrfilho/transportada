@@ -7,6 +7,10 @@
  * indisponível, e o envio falha em vez de sair sem o arquivo.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
+import {
+  OBJECT_STORAGE_ERROR_CODES,
+  ObjectStorageError,
+} from '@adatechnology/object-storage-provider'
 import { and, asc, eq, sql } from 'drizzle-orm'
 
 import type { ContractorMailOutboundAttachmentsPort } from '../../contractor-mail/application/send-contractor-mail-outbound-message.use-case.js'
@@ -20,6 +24,15 @@ import type { NfeStorageGateway } from '../../storage/infrastructure/nfe-storage
 
 /** Spec 349 T2: o XML da NF-e sai como veio da SEFAZ, sem reescrever (D3). */
 const NFE_XML_ATTACHMENT_CONTENT_TYPE = 'application/xml'
+
+/** Bucket ou chave que o provedor recusa antes da rede: repetir não muda nada. */
+function isPermanentLocationError(error: unknown): boolean {
+  return (
+    error instanceof ObjectStorageError &&
+    (error.code === OBJECT_STORAGE_ERROR_CODES.invalidBucket ||
+      error.code === OBJECT_STORAGE_ERROR_CODES.invalidKey)
+  )
+}
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -131,10 +144,15 @@ export function createContractorMailOutboundAttachments(dependencies: {
     },
 
     async read(location) {
-      const head = await dependencies.storage.headObject(location)
-      if (head === undefined) return undefined
-      const stream = await dependencies.storage.getObjectStream(location)
-      return new Uint8Array(await new Response(stream).arrayBuffer())
+      try {
+        const head = await dependencies.storage.headObject(location)
+        if (head === undefined) return undefined
+        const stream = await dependencies.storage.getObjectStream(location)
+        return new Uint8Array(await new Response(stream).arrayBuffer())
+      } catch (error) {
+        if (isPermanentLocationError(error)) return undefined
+        throw error
+      }
     },
   }
 }

@@ -252,7 +252,8 @@ describe('SendNfeXmlToClient (spec 349 T2)', () => {
     const first = await fake.send(driverInput([{ contactId: CONTACT_ID, kind: 'contact' }]))
 
     const replay = await fake.send(driverInput([{ contactId: CONTACT_ID, kind: 'contact' }]))
-    expect(replay).toEqual(first)
+    expect(replay).toEqual({ ...first, replayed: true })
+    expect(first.replayed).toBeUndefined()
 
     const again = await fake.send(
       driverInput([{ address: 'COMPRAS@cliente.com.br', kind: 'address', saveToClient: false }], {

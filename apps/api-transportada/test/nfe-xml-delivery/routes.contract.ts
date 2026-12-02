@@ -153,6 +153,18 @@ describe('motorista: POST /me/trips/current/documents/:documentId/nfe-xml-delive
     ])
   })
 
+  test('a mesma chave de novo responde 200 com o pedido existente, sem expor o marcador de replay', async () => {
+    const harness = buildHarness({
+      permissions: DRIVER_PERMISSIONS,
+      send: async () => ({ ...result('queued'), replayed: true }),
+    })
+
+    const response = await harness.post(DRIVER_PATH, VALID_BODY)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: result('queued') })
+  })
+
   test('CA06: o mesmo pedido de novo responde 200 com "já enviado"', async () => {
     const harness = buildHarness({
       permissions: DRIVER_PERMISSIONS,

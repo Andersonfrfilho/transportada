@@ -11,7 +11,7 @@
  *   01/12: a permissão que já manda mensagem ao cliente; nenhuma permissão nova). Vale em qualquer status (D4, CA09).
  *
  * `:documentId` é `trip_documents.id`. Resposta `{ data: { documentId, requestId, results[] } }`, `201` quando algum
- * destinatário entrou na fila agora e `200` quando todos já tinham recebido (CA06); sempre `no-store`.
+ * destinatário entrou na fila agora e `200` quando todos já tinham recebido ou a mesma chave de idempotência repetiu o pedido (CA06); sempre `no-store`.
  *
  * T2 (RF3/RF7): a leitura do estado no mesmo caminho, `GET` — motorista com `trip.read` (a viagem atual, como o envio),
  * painel com `fleet.read`. Resposta `{ data: NfeXmlDeliveryState }`, `no-store`; endereço só mascarado.
@@ -66,8 +66,10 @@ function stateResponse(state: NfeXmlDeliveryState): Response {
 }
 
 function jsonResponse(result: SendNfeXmlToClientResult): Response {
-  const queued = result.results.some((recipient) => recipient.outcome === 'queued')
-  return new Response(JSON.stringify({ data: result }), {
+  const { replayed, ...data } = result
+  const queued =
+    replayed !== true && data.results.some((recipient) => recipient.outcome === 'queued')
+  return new Response(JSON.stringify({ data }), {
     headers: { 'cache-control': 'no-store', 'content-type': JSON_CONTENT_TYPE },
     status: queued ? 201 : 200,
   })
