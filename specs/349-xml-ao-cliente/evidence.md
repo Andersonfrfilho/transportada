@@ -273,3 +273,21 @@ vínculo tardio de nota (spec 257). Substitui o "na criação da viagem" de D12.
 
 **Fica para depois:** "todas" as notas da parada num pedido só; guardar pelo bot o e-mail digitado no cadastro do
 cliente; o fluxo antigo do 1:1 da Meta (`whatsapp-commands`) não ganhou o comando (o 1:1 do Evolution, sim).
+
+## Prints T4 e T5 (T7)
+
+Prints reais (dados fictícios, API simulada) em 1440 e 375, claro e escuro, em `specs/349-xml-ao-cliente/prints/`:
+
+- Painel, cadastro do cliente (marca "Precisa receber o XML da nota" e e-mails do tipo "XML da nota"): `painel-cliente-xml-{desktop,mobile}-{light,dark}.png`.
+- Painel, parada da rota (marca, e-mails): `painel-rota-parada-xml-{desktop,mobile}-{light,dark}.png`; editando, com e-mail digitado e "Guardar esta escolha no cadastro do cliente": `painel-rota-parada-xml-editando-{desktop,mobile}-{light,dark}.png`.
+- App do motorista: parada destacada com o menu "Mais ações" aberto (`motorista-xml-menu-*`), folha de envio aberta (`motorista-xml-folha-*`) e estado enviado (`motorista-xml-enviado-*`), todos `-{desktop,mobile}-{light,dark}.png`.
+- Linha do tempo (T2): `timeline-xml-*`.
+
+Como gerar (a partir da raiz do repositório, com o `.env` carregado):
+
+```bash
+cd apps/frontend-transportada && VITE_SMOKE_AUTH_BYPASS=true PLAYWRIGHT_TEST_MATCH=spec-349-panel-prints.smoke.spec.ts bunx playwright test
+cd apps/frontend-driver && PLAYWRIGHT_DRIVER_PORT=53112 VITE_DRIVER_APP_URL=http://localhost:53112 VITE_SMOKE_AUTH_BYPASS=true PLAYWRIGHT_TEST_MATCH=nfe-xml-prints.smoke.spec.ts bunx playwright test
+```
+
+Os dois specs ficam fora do smoke da CI. O do painel precisa de algo respondendo `/health/live` na porta da API do Playwright (ou `PLAYWRIGHT_REUSE_EXISTING_API_SERVER=true` com a API de pé). A revisão independente (T7) ainda é um passo à parte.

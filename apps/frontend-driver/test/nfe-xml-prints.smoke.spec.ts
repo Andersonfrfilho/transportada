@@ -2,8 +2,8 @@
 /**
  * Prints da revisão de design (`web.md` §15) do envio do XML ao cliente (spec 349 T5): o menu "Mais ações" da nota com
  * o aviso da parada, a folha de envio e o estado "XML enviado". Fora do smoke da CI — roda com
- * `PLAYWRIGHT_TEST_MATCH=nfe-xml-prints.smoke.spec.ts`, o bypass de fumaça e `PRINTS_DIR` (por padrão `prints/`).
- * Três cenas × claro/escuro × 375/1280. A API do XML é dublê: a T2 ainda não está publicada.
+ * `PLAYWRIGHT_TEST_MATCH=nfe-xml-prints.smoke.spec.ts`, o bypass de fumaça e `PRINTS_DIR` (por padrão `specs/349-xml-ao-cliente/prints/`).
+ * Três cenas × claro/escuro × 375/1440. A API do XML é dublê.
  */
 import { resolve } from 'node:path'
 
@@ -14,9 +14,10 @@ import { registerInstallationBrandMock } from './installation-brand-smoke.helper
 import { registerNotificationMocks } from './notification-smoke.helper'
 import { mockDriverTripApi } from './driver-trip-smoke.helper'
 
-const PRINTS_DIRECTORY = process.env.PRINTS_DIR ?? resolve(process.cwd(), 'prints')
+const PRINTS_DIRECTORY =
+  process.env.PRINTS_DIR ?? resolve(process.cwd(), '../../specs/349-xml-ao-cliente/prints')
 const VIEWPORTS = {
-  desktop: { height: 800, width: 1280 },
+  desktop: { height: 900, width: 1440 },
   mobile: { height: 812, width: 375 },
 } as const
 const KEYCLOAK = 'http://localhost:58080'
@@ -211,7 +212,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
         }
         await page.screenshot({
           animations: 'disabled',
-          path: resolve(PRINTS_DIRECTORY, `xml-${scene}-${theme}-${viewportName}.png`),
+          path: resolve(PRINTS_DIRECTORY, `motorista-xml-${scene}-${viewportName}-${theme}.png`),
         })
         await expect
           .poll(() => page.evaluate(() => document.body.scrollWidth <= document.body.clientWidth))
