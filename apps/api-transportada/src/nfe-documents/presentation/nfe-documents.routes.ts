@@ -3,6 +3,7 @@
  */
 import type { DocumentOutputClassification } from '../../cte-profiles/domain/document-output.policy.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
+import type { CorrectionLetterBadge } from '../../nfe-correction-letters/domain/nfe-correction-letter.types.js'
 import { defineRoute } from '../../http/router.service.js'
 import { invalidRequest } from '../../http/request-parsing.service.js'
 import { API_NFE_DOCUMENTS_PATH, JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
@@ -40,6 +41,8 @@ const XML_EXTENSION = '.xml'
 
 type NfeDocumentSummary = {
   readonly accessKey: string
+  /** Spec 350 D4: a carta de correção vigente da nota, ou `null`. */
+  readonly correctionLetter: CorrectionLetterBadge | null
   readonly cteBlockReason: string | null
   readonly documentOutput: DocumentOutputClassification
   readonly nfseBlockReason: string | null
@@ -306,6 +309,7 @@ function serializeDocument(input: {
   const document = input.document
   const serialized: NfeDocumentSummary = {
     accessKey: document.accessKey,
+    correctionLetter: document.correctionLetter === null ? null : { ...document.correctionLetter },
     cteBlockReason: document.cteBlockReason,
     documentOutput: { ...document.documentOutput },
     nfseBlockReason: document.nfseBlockReason,
@@ -361,6 +365,7 @@ function serializeDocument(input: {
  */
 const NFE_DOCUMENT_FIELD_POLICY = {
   accessKey: 'safe',
+  correctionLetter: 'safe',
   cteBlockReason: 'safe',
   documentOutput: 'safe',
   nfseBlockReason: 'safe',

@@ -6,7 +6,7 @@ Contrato antes do código. Tudo para `staging`; nada para `main` sem o ok do And
 
 > 🤖 Modelo: `sonnet` (T1.1 é 🧠: desenho fechado no plan.md por `opus`)
 
-- [ ] **T1.1** [contrato primeiro] Consulta da carta vigente (D1), mapper do XML do evento, use case de leitura, rotas do
+- [x] **T1.1** [contrato primeiro] Consulta da carta vigente (D1), mapper do XML do evento, use case de leitura, rotas do
       painel e do motorista (JSON, XML, PDF stub), `correctionLetter` na listagem e no retrato; testes CA02, CA03, CA04 (404 de
       outra viagem), CA06; OpenAPI. — Modelo: sonnet
 - [ ] **T1.2** DACCE em PDF (`dacce-layout.policy.ts` + gateway sobre `drawFiscalSheet`), ligado às rotas `/pdf`; teste do

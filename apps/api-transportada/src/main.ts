@@ -1394,6 +1394,14 @@ import { DrizzleNfeDocumentRepository } from './nfe-documents/infrastructure/dri
 import { DrizzleNfeDocumentEventRepository } from './nfe-documents/infrastructure/drizzle-nfe-document-event.repository'
 import { createListNfeDocumentEvents } from './nfe-documents/application/list-nfe-document-events.use-case'
 import { createNfeDocumentRoutes } from './nfe-documents/presentation/nfe-documents.routes'
+import { createReadCorrectionLetterUseCase } from './nfe-correction-letters/application/read-correction-letter.use-case.js'
+import { createCorrectionLetterXmlReaderGateway } from './nfe-correction-letters/infrastructure/correction-letter-xml-reader.gateway.js'
+import {
+  createDrizzleCorrectionLetterSource,
+  loadCorrectionLetterBadgesByAccessKey,
+} from './nfe-correction-letters/infrastructure/drizzle-nfe-correction-letter.query.js'
+import { NfeCorrectionLetterNotFoundError } from './nfe-correction-letters/domain/nfe-correction-letter.error.js'
+import { createNfeCorrectionLetterRoutes } from './nfe-correction-letters/presentation/nfe-correction-letter.routes.js'
 import { createCheckAccessKeysUseCase } from './nfe-documents/application/check-access-keys.use-case.js'
 import { DrizzleNfeDocumentAccessKeyCheckRepository } from './nfe-documents/infrastructure/drizzle-nfe-document-access-key-check.repository.js'
 import { createNfeDocumentAccessKeyCheckRoutes } from './nfe-documents/presentation/nfe-document-access-key-checks.routes.js'
@@ -4183,6 +4191,16 @@ function createApplicationRoutes({
     logger,
     reader: new DrizzleDriverDocumentContractorReplyRepository(database),
   }
+  /** Spec 350 D4: o ícone da carta de correção nas notas de `GET /me/trips/current` — só a rota do app o recebe. */
+  const driverCorrectionLetters = {
+    logger,
+    reader: {
+      listByAccessKey: (input: {
+        readonly accessKeys: readonly string[]
+        readonly companyId: string
+      }) => loadCorrectionLetterBadgesByAccessKey(database, input),
+    },
+  }
   /** Spec 317 (E7, RF13): o selo "possível cobrança" nas paradas de `GET /me/trips/current` — só a rota do app o recebe. */
   const driverChargeSeal = {
     logger,
@@ -4958,6 +4976,17 @@ function createApplicationRoutes({
     renderer: createDamdfePdfGateway(),
     source: createMdfeDocumentSource(database),
     xmlReader: createMdfeXmlReaderGateway({ storage: storageGateway }),
+  })
+  const readCorrectionLetter = createReadCorrectionLetterUseCase({
+    logger,
+    reachable: { findReachableDocument: (query) => findDriverReachableDocument(database, query) },
+    renderer: {
+      render: async () => {
+        throw new NfeCorrectionLetterNotFoundError()
+      },
+    },
+    source: createDrizzleCorrectionLetterSource(database),
+    xmlReader: createCorrectionLetterXmlReaderGateway({ storage: storageGateway }),
   })
   const renderDacte = createRenderDacteUseCase({
     logos: dacteLogoGateway,
@@ -6741,6 +6770,7 @@ function createApplicationRoutes({
           ...input,
           chargeSeal: driverChargeSeal,
           contractorReplies: driverContractorReplies,
+          correctionLetters: driverCorrectionLetters,
           holidayWarnings: driverHolidayWarnings,
           now: new Date(),
           repository: currentDriverTripRepository,
@@ -7964,6 +7994,10 @@ function createApplicationRoutes({
       checkAccessKeys: createCheckAccessKeysUseCase({
         reader: new DrizzleNfeDocumentAccessKeyCheckRepository(database),
       }),
+    }),
+    ...createNfeCorrectionLetterRoutes({
+      readCorrectionLetter,
+      resolveDriverId: (context) => currentDriverTripRepository.findDriverIdByMembership(context),
     }),
     ...createNfeDocumentRoutes({
       downloadDocumentXml: { execute: (input) => nfeDocumentRepository.downloadXml(input) },

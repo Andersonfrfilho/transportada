@@ -55,6 +55,7 @@ export type ReprocessImportCall = {
 
 export type NfeDocumentSummary = {
   readonly accessKey: string
+  readonly correctionLetter: { readonly occurredAt: string; readonly sequence: number } | null
   readonly cteBlockReason: string | null
   readonly documentOutput: DocumentOutputClassification
   readonly nfseBlockReason: string | null
