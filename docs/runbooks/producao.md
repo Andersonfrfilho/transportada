@@ -1815,3 +1815,36 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
   lê este modelo (a imagem da API copia a pasta), mas aplica `create` de **todas** as chaves pendentes; o script acima
   grava só esta.
 - **Produção:** não publicado. Só depois de staging conferido e com ok do Anderson.
+
+## 5.63 Validação do XML ao cliente em staging, CA01–CA09 (02/12/2026, spec 349 T8) — staging
+
+- **Como o e-mail sai em staging (a spec supunha Mailpit; não é):** o envio do XML usa o e-mail transacional da
+  contratante (`contractor_mail_*`, transporte `resend`, remetente `ocorrencias@resposta.staging…`). O worker de staging só
+  entrega a quem está em `EMAIL_ALLOWED_RECIPIENTS` (ver "Staging: e-mail só chega a quem está…" na seção 5), hoje só o
+  endereço de teste do Anderson. O Mailpit de staging (`mailpit.staging…`) é do `SMTP_URL` das contas, não deste caminho
+  (`CONTRACTOR_MAIL_SANDBOX_SMTP=false` na api e no worker). Prova de entrega: `contractor_mail_messages.delivery_status =
+'sent'` com `provider_email_id` e `nfe_xml_deliveries.status = 'sent'`.
+- **Script:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/349-t8-staging.sh` (`MODE=run` cria e testa,
+  `KEEP=1` mantém as fixtures; `MODE=observe` espera o worker e confere o hash; `MODE=cleanup` limpa tudo e compara a
+  contagem de linhas por tabela com a de antes). Roda dentro do container da `api`, chama a API real em `127.0.0.1:$PORT`
+  com tokens do Keycloak de dois usuários `teste349-*` (escritório = `company-admin` + `separator`, motorista = `driver`)
+  e deixa tudo `TESTE-349`. Só imprime o caminho da saída (`tmp/ops/saidas/349-t8-staging-*.txt`);
+  `tmp/ops/349-t8-worker-diag.sh` é a leitura do worker (fila de e-mail e o anexo no bucket).
+- **Armadilhas do ambiente (valem para qualquer teste autenticado em staging):**
+  1. O token só abre a API com a claim `company_id`: o atributo `company_id` do usuário do Keycloak é obrigatório.
+  2. Nenhum client do realm aceita senha direta; o script liga `directAccessGrantsEnabled` no `transportada-spa` e
+     desliga na limpeza (estado original: `false`, conferido ao final).
+  3. **Metade do XML de staging não existe no bucket de staging:** 2.640 de 3.029 notas apontam para o bucket de
+     **produção** (cópia do banco sem os objetos). Enviar o XML dessas notas faz o worker falhar ao ler o anexo, e o log
+     só mostra `contractor_mail_failed reason=transient` (a causa real é engolida pelo `catch`), com retentativa. As
+     fixtures usam um objeto do bucket de staging (`transportada-staging-%`).
+  4. Viagem despachada não se apaga: `trip_dispatch_snapshots` e `audit_logs` são append-only e têm FK `RESTRICT`. A limpeza
+     do script faz, só para os ids das fixtures, uma transação com `session_replication_role = replica` (o banco de staging
+     permite) e apaga as linhas filhas descobertas pelas FKs. Nunca usar isso fora de staging.
+  5. A chave de idempotência do automático (`nfe-xml-auto:<vínculo>`) sobrevive à limpeza das entregas e faz o despacho
+     seguinte devolver "nada novo" sem gravar; a limpeza apaga essas chaves.
+- **Resultado:** CA01, CA02, CA03, CA05, CA06, CA07, CA08 e CA09 passaram. CA04 (bot) não foi exercitado em staging e CA10
+  depende da T7; ver `specs/349-xml-ao-cliente/evidence.md`, "T8 — staging". Fixtures e usuários de teste removidos; a
+  contagem de linhas por tabela da empresa voltou ao valor de antes. Quatro e-mails de teste chegaram ao endereço de teste
+  permitido.
+- **Produção:** nada feito. Só depois do ok do Anderson.
