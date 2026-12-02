@@ -198,7 +198,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
           await dialog.getByLabel('Outro e-mail do cliente').fill('recebimento@bompreco.com.br')
         }
         if (scene === 'enviado') {
-          await expect(page.getByText(/XML enviado às 14:32 para 2 e-mails/u).first()).toBeVisible()
+          await expect(page.getByText(/XML enviado às 14:32 para 2 e‑mails/u).first()).toBeVisible()
         }
         await page.mouse.move(0, 0)
         /** A splash só some por transição de opacidade (`animations: 'disabled'` a devolve ao início): o print a esconde de vez. */

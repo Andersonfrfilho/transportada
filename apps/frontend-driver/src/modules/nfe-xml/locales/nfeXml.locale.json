@@ -60,10 +60,10 @@
   },
   "state": {
     "failed": "XML não enviado: {{reason}}.",
-    "queued_one": "XML na fila para {{count}} e-mail.",
-    "queued_other": "XML na fila para {{count}} e-mails.",
-    "sent_one": "XML enviado às {{time}} para {{count}} e-mail.",
-    "sent_other": "XML enviado às {{time}} para {{count}} e-mails.",
+    "queued_one": "XML na fila para {{count}} e‑mail.",
+    "queued_other": "XML na fila para {{count}} e‑mails.",
+    "sent_one": "XML enviado às {{time}} para {{count}} e‑mail.",
+    "sent_other": "XML enviado às {{time}} para {{count}} e‑mails.",
     "skipped": "XML não enviado: {{reason}}."
   },
   "stopNotice": {

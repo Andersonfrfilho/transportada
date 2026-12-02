@@ -192,6 +192,11 @@ export function NfeXmlSendSheet({
 
             {isAdding ? (
               <div className={styles.addBox}>
+                {showRegisteredWarning ? (
+                  <p className={styles.note} role="status">
+                    {t('add.registeredWarning')}
+                  </p>
+                ) : null}
                 <label className={styles.addLabel} htmlFor={addressId}>
                   {t('add.address')}
                 </label>
@@ -207,11 +212,6 @@ export function NfeXmlSendSheet({
                 {showInvalid ? (
                   <p className={styles.error} role="alert">
                     {t('add.invalid')}
-                  </p>
-                ) : null}
-                {showRegisteredWarning ? (
-                  <p className={styles.note} role="status">
-                    {t('add.registeredWarning')}
                   </p>
                 ) : null}
                 <label className={styles.modeItem}>

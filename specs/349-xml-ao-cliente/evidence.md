@@ -345,6 +345,16 @@ Prints regenerados: `motorista-xml-*` (12), `painel-rota-parada-xml-*` e `painel
 
 Pendente: no spec de prints da 279, três cenários já falhavam antes desta correção e seguem iguais (cartão com 4 botões em vez de 2; tipo `off`; faixa da conversa) — seus prints não foram regenerados. Ainda na mobile, o endereço truncado fica curto ao lado da pílula larga.
 
+### T7 — segunda rodada
+
+Nova revisão visual pediu três ajustes, todos corrigidos e com os prints regenerados:
+
+- Painel, mobile: o e-mail digitado só nesta rota aparecia truncado (`compr…`). Agora o endereço ocupa a linha inteira (quebra com `overflow-wrap: anywhere`) e a pílula "Só nesta rota" e a lixeira ficam na linha de baixo; a lixeira tem alvo de toque de 44×44 px. A partir de 40rem (desktop) a linha continua única, como antes.
+- App do motorista, estado enviado: "e-mails" não quebra mais no hífen (hífen não separável U+2011 nas quatro frases `state.queued_*` e `state.sent_*`; o spec de prints usa o mesmo caractere).
+- App do motorista, folha de envio: o aviso "O cliente já tem e-mail cadastrado…" saiu de cima da caixa "Guardar este e-mail no cadastro do cliente" e fica logo abaixo da lista de e-mails do cliente, antes de "Outro e-mail do cliente".
+
+Prints regenerados: `painel-rota-parada-xml-editando-{desktop,mobile}-{light,dark}.png`, `motorista-xml-folha-{desktop,mobile}-{light,dark}.png`, `motorista-xml-enviado-mobile-{light,dark}.png` (o desktop do enviado não mudou).
+
 ## Pendências fora da 349
 
 Pré-existentes, achadas na revisão T7, fora do escopo desta spec:
