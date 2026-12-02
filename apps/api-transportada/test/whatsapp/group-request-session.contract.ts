@@ -314,7 +314,7 @@ describe('pedido no grupo: cancelar e tentativas', () => {
     expect(memory.requests[1]?.status).toBe('cancelled')
   })
 
-  test('no privado, "sair" sem pedido aberto não abre outro; no grupo, nada muda', async () => {
+  test('"sair" sem pedido aberto não abre outro, no privado e no grupo', async () => {
     const { memory, message, said, sessions } = setup()
     const direct = '5516988887777@s.whatsapp.net'
 
@@ -328,11 +328,12 @@ describe('pedido no grupo: cancelar e tentativas', () => {
     await said()
     await sessions.handle(message({ groupJid: direct, text: 'sair', via: 'owner_reply' }))
     expect(memory.requests[0]?.status).toBe('cancelled')
+    await said()
 
-    // O grupo segue como antes: marcar o bot com "cancelar" sem pedido aberto abre o pedido.
-    await sessions.handle(message({ text: 'sair' }))
-    expect(memory.requests).toHaveLength(2)
-    expect(memory.requests[1]?.groupJid).toBe(GROUP)
+    // No grupo também: "@bot cancelar" sem pedido abria a ocorrência e segurava o grupo por 10 min (02/12/2026).
+    await sessions.handle(message({ text: 'cancelar' }))
+    expect(memory.requests).toHaveLength(1)
+    expect(await said()).toEqual([GROUP_REQUEST_TEXT.nothingToCancel])
   })
 
   test('"cancelar" vai ao fluxo dono do passo, que encerra do jeito dele', async () => {

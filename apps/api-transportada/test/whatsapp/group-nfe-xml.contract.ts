@@ -449,7 +449,7 @@ describe('spec 349 T6: o roteador do grupo e do 1:1', () => {
     })
   })
 
-  test('sem o fluxo montado, a frase segue como antes (ocorrência)', async () => {
+  test('sem o fluxo montado, a frase não abre a ocorrência: abre o menu', async () => {
     const started: string[] = []
     const flow = createGroupDriverFlow({
       occurrence: {
@@ -462,7 +462,10 @@ describe('spec 349 T6: o roteador do grupo e do 1:1', () => {
       },
       stop: { answer: unexpected, begin: unexpected } as never,
     })
-    await flow.start({ ...TURN, text: 'enviar xml 17234' })
-    expect(started).toEqual(['enviar xml 17234'])
+    expect(await flow.start({ ...TURN, text: 'enviar xml 17234' })).toMatchObject({
+      kind: 'continue',
+      step: 'menu',
+    })
+    expect(started).toEqual([])
   })
 })

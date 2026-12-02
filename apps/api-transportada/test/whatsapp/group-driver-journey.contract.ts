@@ -361,22 +361,27 @@ describe('grupo: "não entreguei" sem a nota guardada (revisão do #552)', () =>
 describe('privado: a primeira frase abre o menu, não a ocorrência', () => {
   const DIRECT = '5516988887777@s.whatsapp.net'
 
-  test('frase solta sem nota no privado mostra o menu; no grupo segue para a ocorrência', async () => {
+  test('frase solta sem nota mostra o menu, no privado e no grupo', async () => {
     const direct = setup(ROUTE, { groupJid: DIRECT })
     const outcome = await direct.start('Sair')
     expect(outcome).toMatchObject({ kind: 'continue', step: 'menu' })
     expect(outcome.kind === 'continue' ? outcome.replies[0] : '').not.toContain('ocorrência Sair')
 
+    // No grupo também: a frase solta abria "Qual ocorrência?" e travava o motorista (02/12/2026).
     const group = setup()
-    expect(await group.start('Sair')).toEqual({ kind: 'done', replies: ['ocorrência Sair'] })
+    expect(await group.start('Sair')).toMatchObject({ kind: 'continue', step: 'menu' })
   })
 
-  test('no privado, comando e nota digitada seguem o caminho de sempre', async () => {
+  test('no privado, o comando segue o caminho de sempre; nota sem pedir ocorrência abre o menu', async () => {
     const direct = setup(ROUTE, { groupJid: DIRECT })
     expect(await direct.start('cheguei')).toMatchObject({ step: 'journey.actions' })
-    expect(await direct.start('problema na nota 899840')).toEqual({
+    expect(await direct.start('problema na nota 899840')).toMatchObject({
+      kind: 'continue',
+      step: 'menu',
+    })
+    expect(await direct.start('ocorrência na nota 899840')).toEqual({
       kind: 'done',
-      replies: ['ocorrência problema na nota 899840'],
+      replies: ['ocorrência ocorrência na nota 899840'],
     })
   })
 })

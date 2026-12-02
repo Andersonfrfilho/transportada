@@ -54,9 +54,13 @@ function setup(stops: readonly GroupStopCandidate[], extraPorts: Partial<GroupSt
     },
   }
   const occurrenceCalls: string[] = []
-  const occurrence: GroupRequestFlow = {
+  const occurrence: GroupRequestFlow & {
+    isOccurrenceRequest(turn: { readonly text: string }): Promise<boolean>
+  } = {
     answer: async () => ({ kind: 'done', replies: ['occ-answer'] }),
     initialStep: 'start',
+    // O nome do tipo no texto, como o fluxo de verdade decide pelos tipos da nota.
+    isOccurrenceRequest: async (turn) => /prorroga/iu.test(turn.text),
     start: async (turn) => {
       occurrenceCalls.push(turn.text)
       return { kind: 'done', replies: ['occ-start'] }

@@ -926,6 +926,12 @@ pasta (formato do `drizzle-orm` 1.0) e rodam por `runMetaWhatsAppSchemaMigration
   fecha (a lista "Qual nota você entregou?" só deixa o pedido fechar; a entrega em preparo é encerrada); no individual,
   o motorista sai de qualquer nó do fluxo com "Certo, cancelei e não registrei nada." As matrizes de isolamento
   (`test/whatsapp/group-{flow,inbound}-isolation.contract.ts`) iteram o registro, então passo novo já é cobrado.
+  "Cancelar" sem pedido aberto responde "Não há nada em andamento" no grupo e no privado, sem abrir pedido.
+- **Frase sem comando abre o menu, não a ocorrência** (02/12/2026), no grupo e no privado: a ocorrência só abre pela
+  frase quando ela diz "ocorrência" ou o nome de um tipo da nota (`isOccurrenceRequest` do fluxo de ocorrência).
+  "iniciar", "parada 3" e "chegou 22949" viravam "Qual ocorrência?" e travavam o motorista até a 3ª tentativa. Um
+  comando ("cheguei", "entreguei 22949") na escolha da nota ou do tipo da ocorrência é pedido novo, não tipo errado.
+  Prova: `test/whatsapp/group-free-text-menu.contract.ts`.
 - **Toda `FlowAction` de negócio passa por `withAuthorizedActor`**, que re-resolve o ator a cada
   chamada contra o mesmo `AuthorizationService` do HTTP; `registerWhatsAppFlowActions` é o único
   caminho de registro.
