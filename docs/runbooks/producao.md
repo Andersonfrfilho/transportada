@@ -1839,7 +1839,7 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
   `ARG`); a CSP só ganhou a origem depois de um deploy de staging do `client` pelo `deploy.yml`. Conferir com
   `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-csp-staging.sh` (só leitura): a CSP de
   `cliente.staging.fernandes-transportadora.com.br` passou a ter a origem em `connect-src` e nada mais mudou.
-- **Produção:** ainda não feita (só com ok do Anderson, depois de staging conferido).
+- **Produção (02/12/2026, ok do Anderson):** mesmo valor do painel de produção (`https://map-tiles-production-production.up.railway.app/map-tiles/area.pmtiles`), conferido antes com `Range` → `206`, `access-control-allow-origin: *` e início `PMTiles`. Gravado no `client` de produção; o rebuild (deployment `7570c0d8`) saiu da fonte da `main` já com o `ARG`, e a CSP de `cliente.fernandes-transportadora.com.br` passou a ter a origem em `connect-src`.
 
 ## 5.62 Modelo do e-mail do XML ao cliente, `nfe.xml-cliente` (01/12/2026, spec 349 T3) — staging
 
@@ -1855,7 +1855,7 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
 - **Alternativa:** o publicador do repositório (`scripts/occurrence-mail-templates-publish.ts --company <uuid>`) também
   lê este modelo (a imagem da API copia a pasta), mas aplica `create` de **todas** as chaves pendentes; o script acima
   grava só esta.
-- **Produção:** não publicado. Só depois de staging conferido e com ok do Anderson.
+- **Produção (02/12/2026, ok do Anderson):** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-349-publica-modelo-nfe-xml-cliente.sh` (cópia do de staging com o texto gerado do `.html` do repositório; mesmo uso e flags). Gravou a v1 na AFR Fernandes; nova simulação responde `same`. Antes de gravar: 0 clientes com `needs_nfe_xml`, 0 paradas com `nfe_xml_required` e 0 envios — o envio automático só começa quando alguém marcar um cliente.
 
 ## 5.63 Validação do XML ao cliente em staging, CA01–CA09 (02/12/2026, spec 349 T8) — staging
 
@@ -1965,7 +1965,4 @@ escolha da ocorrência; "cancelar" sem pedido responde `nothingToCancel` também
 `main` foi mesclada na `staging` com `-X ours` (`e53b4964b`, árvore idêntica à da `staging`, conferido com
 `git diff --quiet`) antes de mesclar. Sem erro nos logs de api e worker nos 20 min seguintes.
 
-Pendente em produção (a feature fica desligada até lá, sem quebrar):
-
-- publicar o modelo `nfe.xml-cliente` (§ 5.62; sem ele o envio do XML ao cliente é recusado com `template_missing`);
-- `VITE_MAP_TILES_URL` do portal (`frontend-client`) de produção (§ 5.61), só com ok do Anderson (sem ela o portal não mostra mapa).
+Os dois passos que ficaram pendentes foram feitos no mesmo dia com ok do Anderson: o modelo `nfe.xml-cliente` (§ 5.62) e o mapa do portal (§ 5.61).
