@@ -107,6 +107,8 @@ export type DocumentOutput = Readonly<{
 
 export type NfeDocumentListItem = Readonly<{
   accessKey: string
+  /** Spec 350: a carta de correção vigente. Ausente enquanto a API anterior serve o corpo antigo. */
+  correctionLetter?: null | Readonly<{ occurredAt: string; sequence: number }>
   cteBlockReason: null | string
   /** Ausente enquanto a API anterior serve o corpo antigo — a API sobe primeiro. */
   documentOutput?: DocumentOutput
@@ -419,10 +421,16 @@ function isDocumentOutput(value: unknown): value is DocumentOutput {
   )
 }
 
+function isCorrectionLetterBadge(value: unknown): boolean {
+  if (value === undefined || value === null) return true
+  return isRecord(value) && typeof value.sequence === 'number' && isString(value.occurredAt)
+}
+
 function isNfeDocumentListItem(value: unknown): value is NfeDocumentListItem {
   return (
     isRecord(value) &&
     isString(value.accessKey) &&
+    isCorrectionLetterBadge(value.correctionLetter) &&
     isNullableString(value.cteBlockReason) &&
     (value.documentOutput === undefined || isDocumentOutput(value.documentOutput)) &&
     isNullableString(value.nfseBlockReason) &&

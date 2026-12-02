@@ -32,6 +32,7 @@ import {
   type SortDirection,
 } from '../hooks/useNfeDocumentTable.hook'
 import { useCteEmissionDialog } from '../hooks/useCteEmissionDialog.hook'
+import { useNfeCorrectionLetterDialog } from '../hooks/useNfeCorrectionLetterDialog.hook'
 import { useNfeDocumentEventHistory } from '../hooks/useNfeDocumentEventHistory.hook'
 import { useTableViewPreferences } from '../hooks/useTableViewPreferences.hook'
 import {
@@ -49,6 +50,7 @@ import { navigateToTrip, navigateToTripCreation } from '@/modules/trip/shared/tr
 
 import { CopyButton } from '@/components/ui/copy-button'
 import { CteEmissionDialog } from './CteEmissionDialog.component'
+import { NfeCorrectionLetterDialog } from './NfeCorrectionLetterDialog.component'
 import { NfeDocumentEventHistoryDrawer } from './NfeDocumentEventHistoryDrawer.component'
 
 type NfeDocumentTableProps = Readonly<{
@@ -176,6 +178,10 @@ export function NfeDocumentTable({
     permissions,
   })
   const eventHistory = useNfeDocumentEventHistory({
+    ...(companyId === undefined ? {} : { companyId }),
+  })
+
+  const correctionLetter = useNfeCorrectionLetterDialog({
     ...(companyId === undefined ? {} : { companyId }),
   })
 
@@ -591,6 +597,7 @@ export function NfeDocumentTable({
 
       <CteEmissionDialog dialog={cteEmission} />
       <NfeDocumentEventHistoryDrawer controller={eventHistory} />
+      <NfeCorrectionLetterDialog controller={correctionLetter} />
 
       {documents.length === 0 ? (
         loading ? (
@@ -721,6 +728,25 @@ export function NfeDocumentTable({
                             <Icon name="clock" />
                           </button>
                         </Tooltip>
+                        {(document.correctionLetter ?? null) !== null && (
+                          <Tooltip label={t('documents.correctionLetterButton')}>
+                            <button
+                              aria-label={t('documents.correctionLetterButton')}
+                              className={styles.iconAction}
+                              onClick={() =>
+                                correctionLetter.open({
+                                  accessKey: document.accessKey,
+                                  documentId: document.id,
+                                  number: document.number,
+                                  series: document.series,
+                                })
+                              }
+                              type="button"
+                            >
+                              <Icon name="document" />
+                            </button>
+                          </Tooltip>
+                        )}
                         <Tooltip
                           label={
                             downloading
