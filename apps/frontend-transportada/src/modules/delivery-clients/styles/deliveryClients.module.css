@@ -158,7 +158,7 @@
 }
 
 .windowRow > * {
-  min-height: 2.75rem;
+  min-height: var(--touch-target);
 }
 
 /*
@@ -404,16 +404,39 @@
 .stopXmlChip {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .stopXmlChip > :first-child {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.stopXmlChip > button {
+  margin-inline-start: auto;
+  min-height: var(--touch-target);
+  min-width: var(--touch-target);
+}
+
+@media (min-width: 40rem) {
+  .stopXmlChip {
+    flex-wrap: nowrap;
+  }
+
+  .stopXmlChip > :first-child {
+    flex: 1 1 auto;
+    overflow: hidden;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stopXmlChip > button {
+    margin-inline-start: 0;
+  }
 }
 
 .stopXmlChip > :not(:first-child) {
