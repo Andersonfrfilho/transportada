@@ -188,9 +188,9 @@
   "portalAccess": {
     "title": "Acesso ao portal",
     "hint": "Quem desta contratante entra no portal para acompanhar as entregas. O convite chega por e-mail com um código para criar a senha.",
-    "contractorConversationLabel": "Pode conversar e tratar ocorrências pelo portal",
-    "contractorConversationOn": "Ligado para a contratante. Em cada conta, marque quem pode conversar e decidir ocorrências.",
-    "contractorConversationOff": "Desligado: as contas só acompanham as entregas, sem conversa nem decisão de ocorrência, mesmo as marcadas abaixo.",
+    "contractorConversationLabel": "Chave geral da contratante: liberar conversa e ocorrências no portal",
+    "contractorConversationOn": "Chave geral ligada. Agora marque, em cada pessoa, quem pode conversar e decidir ocorrências.",
+    "contractorConversationOff": "Chave geral desligada: ninguém desta contratante conversa nem decide ocorrência, mesmo quem estiver marcado na própria conta. Todos só acompanham as entregas.",
     "loading": "Carregando as contas do portal…",
     "listLabel": "Contas com acesso",
     "empty": "Ninguém desta contratante tem acesso ao portal ainda.",
@@ -203,8 +203,8 @@
       "invited": "Convite enviado",
       "suspended": "Suspensa"
     },
-    "accountConversationLabel": "Pode conversar e tratar ocorrências",
-    "accountConversationBlocked": "Marcada, mas só vale quando a contratante também estiver liberada acima.",
+    "accountConversationLabel": "Esta pessoa pode conversar e tratar ocorrências",
+    "accountConversationBlocked": "Marcada, mas só vale depois de ligar a chave geral da contratante, lá em cima.",
     "resend": "Reenviar convite",
     "resent": "Convite reenviado para {{name}}.",
     "remove": "Remover acesso",
