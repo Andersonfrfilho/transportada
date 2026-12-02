@@ -60,8 +60,15 @@ INVALID_REQUEST` (zod).
   `taxId`/`contractorId`, tenant-safety por texto de fonte.
 - Integração (Postgres): resumo, nota antiga em andamento visível, nota do vizinho fora, ordem e 3 páginas de 2.
 
-## Dúvidas
+- **Cursor sem estado.** O cursor guarda só a posição (grupo, emissão, chave). Se uma nota muda de grupo entre dois
+  cliques em "Carregar mais" (ex.: foi entregue), ela pode vir em duas páginas ou ser pulada até a próxima abertura;
+  o portal remove a repetição pela chave de acesso. A chave aceita o formato alfanumérico do CNPJ (`CHAVE_PATTERN`).
+- **Precisão da emissão.** `nfe_documents.issued_at` não tem default no banco: vem do XML (`dhEmi`, segundos) ou de
+  `Date` do JavaScript (milissegundos), então o cursor em milissegundos não perde precisão.
 
-- Nota antiga ainda aguardando saída (nunca entrou em viagem) some fora do período — aceitável, ou também deve ficar
-  sempre visível? (D2)
-- `late` das entregues usa o período; confirmar que "Atrasadas" não deve contar entregas atrasadas de meses atrás.
+## Decisões sobre as dúvidas (padrão proposto, sem objeção do dono até 02/12)
+
+1. Nota antiga ainda aguardando saída segue o período (some fora dele).
+2. "Atrasadas" conta só dentro do período, inclusive as entregues atrasadas.
+3. Página de Relatórios: spec própria depois.
+4. Consulta do bot do WhatsApp: inalterada.

@@ -3,11 +3,12 @@
  */
 import { z } from 'zod'
 
+import { CHAVE_PATTERN } from '../../shared/tax-id.service.js'
 import type { ContractorDeliveryPosition } from '../application/contractor-portal.types.js'
 
 const cursorSchema = z
   .object({
-    accessKey: z.string().regex(/^\d{44}$/u),
+    accessKey: z.string().regex(CHAVE_PATTERN),
     issuedAt: z.string().datetime({ offset: true }),
     rank: z.number().int().min(0).max(2),
   })

@@ -25,6 +25,7 @@ import type { DeliveryStatusFilter } from './shared/deliveryList.service'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import type { Delivery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
 import { deliveriesToCsv } from '@/modules/reports/deliveryReport.service'
@@ -46,6 +47,17 @@ const COLUMN_LABELS: Record<DeliveryColumn, string> = {
   status: 'Situação',
 }
 
+/** O cursor é sem estado: a nota que muda de grupo entre dois cliques pode vir em duas páginas. */
+function dedupeByAccessKey(deliveries: readonly Delivery[]): readonly Delivery[] {
+  const seen = new Set<string>()
+
+  return deliveries.filter((delivery) => {
+    if (seen.has(delivery.accessKey)) return false
+    seen.add(delivery.accessKey)
+    return true
+  })
+}
+
 type DeliveryListPageProps = Readonly<{
   client: PortalClient
   onPeriodChange: (period: DeliveryPeriod) => void
@@ -65,7 +77,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
 
   const inPeriod = useMemo(
-    () => deliveries.data?.pages.flatMap((page) => page.deliveries) ?? [],
+    () => dedupeByAccessKey(deliveries.data?.pages.flatMap((page) => page.deliveries) ?? []),
     [deliveries.data],
   )
   const counters = useMemo(() => countDeliveries(inPeriod, now), [inPeriod, now])

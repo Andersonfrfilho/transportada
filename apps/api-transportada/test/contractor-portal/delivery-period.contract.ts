@@ -70,6 +70,14 @@ describe('o cursor das entregas do portal (spec 353)', () => {
     expect(Buffer.from(cursor, 'base64url').toString()).not.toContain('Id')
   })
 
+  test('aceita chave alfanumérica (CNPJ novo), senão a página 2 daria 400', () => {
+    const alphanumeric = { ...position, accessKey: `351234AB12CD34EF56${'7'.repeat(26)}` }
+
+    expect(decodeContractorDeliveryCursor(encodeContractorDeliveryCursor(alphanumeric))).toEqual(
+      alphanumeric,
+    )
+  })
+
   test.each([
     ['lixo'],
     [Buffer.from('{"rank":9}').toString('base64url')],
