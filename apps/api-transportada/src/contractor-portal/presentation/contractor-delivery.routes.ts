@@ -19,10 +19,19 @@ import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type {
   ContractorDelivery,
   ContractorDeliveryEvents,
+  ContractorDeliveryPage,
+  ContractorDeliveryPosition,
+  ContractorDeliverySummary,
 } from '../application/contractor-portal.types.js'
+import { decodeContractorDeliveryCursor } from '../domain/contractor-delivery-cursor.policy.js'
+import {
+  resolveContractorDeliveryPeriod,
+  type ContractorDeliveryPeriod,
+} from '../domain/contractor-delivery-period.policy.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 
+const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_SCHEDULE_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/schedule`
 const DELIVERY_EVENTS_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/events`
 const DELIVERY_LOCATION_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/location`
@@ -70,7 +79,17 @@ export type ContractorDeliveryRoutesDependencies = {
     }): Promise<TripStopSchedule>
   }
   readonly listDeliveries: {
-    execute(input: { readonly context: CompanyContext }): Promise<readonly ContractorDelivery[]>
+    execute(input: {
+      readonly after: ContractorDeliveryPosition | undefined
+      readonly context: CompanyContext
+      readonly period: ContractorDeliveryPeriod
+    }): Promise<ContractorDeliveryPage>
+  }
+  readonly readDeliverySummary: {
+    execute(input: {
+      readonly context: CompanyContext
+      readonly period: ContractorDeliveryPeriod
+    }): Promise<ContractorDeliverySummary>
   }
 }
 
@@ -78,19 +97,53 @@ export function createContractorDeliveryRoutes(
   dependencies: ContractorDeliveryRoutesDependencies,
 ): readonly ReturnType<typeof defineRoute>[] {
   return [
-    defineRoute<Record<string, never>>({
-      async handle({ context }): Promise<Response> {
-        const deliveries = await dependencies.listDeliveries.execute({ context: context.scope })
+    defineRoute<{
+      readonly after: ContractorDeliveryPosition | undefined
+      readonly period: ContractorDeliveryPeriod
+    }>({
+      async handle({ context, input }): Promise<Response> {
+        const page = await dependencies.listDeliveries.execute({
+          after: input.after,
+          context: context.scope,
+          period: input.period,
+        })
 
-        return new Response(JSON.stringify({ data: deliveries.map(serialize) }), {
-          headers: { 'content-type': JSON_CONTENT_TYPE },
+        return new Response(
+          JSON.stringify({
+            data: page.deliveries.map(serialize),
+            pagination: { nextCursor: page.nextCursor },
+          }),
+          { headers: { 'content-type': JSON_CONTENT_TYPE }, status: 200 },
+        )
+      },
+      method: 'GET',
+      /** Período e cursor são tudo o que a query aceita; documento e filtro de dono nunca. */
+      parse: ({ request }) => {
+        const query = new URL(request.url).searchParams
+        const cursor = query.get('cursor')
+        const after = cursor === null ? undefined : decodeContractorDeliveryCursor(cursor)
+        if (cursor !== null && after === null) throw new ApiError(HTTP_ERROR.invalidRequest)
+
+        return { after: after ?? undefined, period: parsePeriod(query) }
+      },
+      pathname: API_CLIENT_DELIVERIES_PATH,
+      policy: TRACK_POLICY,
+    }),
+    defineRoute<{ readonly period: ContractorDeliveryPeriod }>({
+      async handle({ context, input }): Promise<Response> {
+        const summary = await dependencies.readDeliverySummary.execute({
+          context: context.scope,
+          period: input.period,
+        })
+
+        return new Response(JSON.stringify({ data: summary }), {
+          headers: { 'cache-control': 'no-store', 'content-type': JSON_CONTENT_TYPE },
           status: 200,
         })
       },
       method: 'GET',
-      /** Nem query: filtrar por documento é a única coisa que esta rota nunca vai oferecer. */
-      parse: () => ({}) as Record<string, never>,
-      pathname: API_CLIENT_DELIVERIES_PATH,
+      parse: ({ request }) => ({ period: parsePeriod(new URL(request.url).searchParams) }),
+      pathname: DELIVERY_SUMMARY_PATH,
       policy: TRACK_POLICY,
     }),
     defineRoute<{
@@ -205,6 +258,16 @@ function serializeSchedule(schedule: TripStopSchedule): Record<string, unknown> 
     scheduledAt: schedule.scheduledAt,
     status: schedule.status,
   }
+}
+
+function parsePeriod(query: URLSearchParams): ContractorDeliveryPeriod {
+  const period = resolveContractorDeliveryPeriod(
+    { from: query.get('from') ?? undefined, to: query.get('to') ?? undefined },
+    new Date(),
+  )
+  if (period === null) throw new ApiError(HTTP_ERROR.invalidRequest)
+
+  return period
 }
 
 /** Canonicaliza antes de conferir, como a listagem de notas: a etiqueta chega na caixa que imprimiu. */

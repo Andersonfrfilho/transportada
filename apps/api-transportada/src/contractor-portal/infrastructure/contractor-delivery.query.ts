@@ -2,13 +2,19 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import type { SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { nfeAddresses, nfeDocuments, nfeParticipants } from '../../database/nfe.schema.js'
 import { tripDocuments, tripStops, trips } from '../../database/trip.schema.js'
-import type { ContractorDelivery } from '../application/contractor-portal.types.js'
+import type {
+  ContractorDelivery,
+  ContractorDeliveryPosition,
+} from '../application/contractor-portal.types.js'
+import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import { PRIORITY_RANK, buildPeriodCondition } from './contractor-delivery-stage.support.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -31,6 +37,72 @@ export async function listContractorDeliveries(
     readonly scope: ContractorScope
   },
 ): Promise<readonly ContractorDelivery[]> {
+  const rows = await readDeliveryRows(database, { ...input, order: [desc(nfeDocuments.issuedAt)] })
+
+  return dedupe(rows).map(toContractorDelivery)
+}
+
+/**
+ * Lista priorizada e paginada por cursor: em andamento, depois aguardando, depois entregues e
+ * devolvidas; dentro de cada grupo, a emissão mais recente primeiro. Só entra a nota do período.
+ */
+export async function listContractorDeliveryPage(
+  database: Database,
+  input: {
+    readonly after: ContractorDeliveryPosition | undefined
+    readonly companyId: string
+    readonly limit: number
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  },
+): Promise<{
+  readonly deliveries: readonly ContractorDelivery[]
+  readonly last: ContractorDeliveryPosition | undefined
+}> {
+  const rows = await readDeliveryRows(database, {
+    companyId: input.companyId,
+    limit: input.limit + 1,
+    order: [asc(PRIORITY_RANK), desc(nfeDocuments.issuedAt), desc(nfeDocuments.accessKey)],
+    scope: input.scope,
+    where: [
+      buildPeriodCondition(input.period),
+      ...(input.after === undefined ? [] : [buildAfterCondition(input.after)]),
+    ],
+  })
+  const unique = dedupe(rows)
+  const page = unique.slice(0, input.limit)
+  const lastRow = page.at(-1)
+  const hasMore = rows.length > input.limit
+
+  return {
+    deliveries: page.map(toContractorDelivery),
+    last:
+      hasMore && lastRow !== undefined
+        ? {
+            accessKey: lastRow.accessKey,
+            issuedAt: lastRow.issuedAt.toISOString(),
+            rank: lastRow.priorityRank,
+          }
+        : undefined,
+  }
+}
+
+function buildAfterCondition(after: ContractorDeliveryPosition): SQL {
+  const issuedAt = sql`${after.issuedAt}::timestamptz`
+
+  return sql`(${PRIORITY_RANK} > ${after.rank} or (${PRIORITY_RANK} = ${after.rank} and (${nfeDocuments.issuedAt} < ${issuedAt} or (${nfeDocuments.issuedAt} = ${issuedAt} and ${nfeDocuments.accessKey} < ${after.accessKey}))))`
+}
+
+async function readDeliveryRows(
+  database: Database,
+  input: {
+    readonly companyId: string
+    readonly limit: number
+    readonly order: readonly SQL[]
+    readonly scope: ContractorScope
+    readonly where?: readonly SQL[]
+  },
+) {
   /** Spec 348 D17: o destinatário da nota (nome e cidade/UF), sem endereço completo. */
   const recipient = alias(nfeParticipants, 'delivery_recipient')
 
@@ -50,6 +122,7 @@ export async function listContractorDeliveries(
       recipientTradeName: recipient.tradeName,
       destinationCity: nfeAddresses.city,
       destinationState: nfeAddresses.state,
+      priorityRank: PRIORITY_RANK.mapWith(Number),
     })
     .from(nfeDocuments)
     .innerJoin(
@@ -104,34 +177,42 @@ export async function listContractorDeliveries(
         ),
       ),
     )
-    .where(eq(nfeDocuments.companyId, input.companyId))
-    .orderBy(desc(nfeDocuments.issuedAt))
+    .where(and(eq(nfeDocuments.companyId, input.companyId), ...(input.where ?? [])))
+    .orderBy(...input.order)
     .limit(input.limit)
 
+  return rows
+}
+
+type DeliveryRow = Awaited<ReturnType<typeof readDeliveryRows>>[number]
+
+function dedupe(rows: readonly DeliveryRow[]): readonly DeliveryRow[] {
   const seen = new Set<string>()
 
-  return rows
-    .filter((row) => {
-      // Uma nota com mais de um endereço no destinatário não pode virar duas linhas na lista.
-      if (seen.has(row.documentId)) return false
-      seen.add(row.documentId)
-      return true
-    })
-    .map((row) => ({
-      accessKey: row.accessKey,
-      destinationCity: row.destinationCity?.trim() || null,
-      destinationState: row.destinationState?.trim() || null,
-      recipientName: (row.recipientLegalName ?? row.recipientTradeName)?.trim() || null,
-      deliveredAt: row.deliveredAt?.toISOString() ?? null,
-      documentId: row.documentId,
-      estimatedArrivalAt: row.estimatedArrivalAt?.toISOString() ?? null,
-      issuedAt: row.issuedAt.toISOString(),
-      number: row.number,
-      returnReason: row.returnReason ?? null,
-      separationStatus: row.separationStatus ?? null,
-      series: row.series,
-      tripStatus: row.tripStatus ?? null,
-    }))
+  return rows.filter((row) => {
+    // Uma nota com mais de um endereço no destinatário não pode virar duas linhas na lista.
+    if (seen.has(row.documentId)) return false
+    seen.add(row.documentId)
+    return true
+  })
+}
+
+function toContractorDelivery(row: DeliveryRow): ContractorDelivery {
+  return {
+    accessKey: row.accessKey,
+    destinationCity: row.destinationCity?.trim() || null,
+    destinationState: row.destinationState?.trim() || null,
+    recipientName: (row.recipientLegalName ?? row.recipientTradeName)?.trim() || null,
+    deliveredAt: row.deliveredAt?.toISOString() ?? null,
+    documentId: row.documentId,
+    estimatedArrivalAt: row.estimatedArrivalAt?.toISOString() ?? null,
+    issuedAt: row.issuedAt.toISOString(),
+    number: row.number,
+    returnReason: row.returnReason ?? null,
+    separationStatus: row.separationStatus ?? null,
+    series: row.series,
+    tripStatus: row.tripStatus ?? null,
+  }
 }
 
 /**

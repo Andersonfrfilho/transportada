@@ -10,7 +10,9 @@ import type {
   DeliveryEventKind,
   DeliveryEvents,
   DeliveryLocation,
+  DeliveryPage,
   DeliverySchedule,
+  DeliverySummaryCounts,
   Occurrence,
   OccurrenceAttachment,
   OccurrenceDecisionKind,
@@ -64,6 +66,36 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
     series: readString(row, 'series'),
     tripStatus: readNullableString(row, 'tripStatus'),
   }))
+}
+
+/** Servidor antigo não manda `pagination`: sem cursor é página única. */
+export function toDeliveryPage(payload: unknown): DeliveryPage {
+  const pagination =
+    isRecord(payload) && isRecord(payload.pagination) ? payload.pagination : undefined
+
+  return {
+    deliveries: toDeliveries(payload),
+    nextCursor: pagination === undefined ? null : readNullableString(pagination, 'nextCursor'),
+  }
+}
+
+function readCount(record: Record<string, unknown>, key: string): number {
+  const value = record[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+export function toDeliverySummary(payload: unknown): DeliverySummaryCounts {
+  const data = isRecord(payload) && isRecord(payload.data) ? payload.data : {}
+
+  return {
+    delivered: readCount(data, 'delivered'),
+    inTransit: readCount(data, 'inTransit'),
+    late: readCount(data, 'late'),
+    openOccurrences: readCount(data, 'openOccurrences'),
+    returned: readCount(data, 'returned'),
+    total: readCount(data, 'total'),
+    waiting: readCount(data, 'waiting'),
+  }
 }
 
 const WHATSAPP_DIGITS = /^\d{12,13}$/u

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
+import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 
 /**
@@ -60,7 +61,51 @@ export type ContractorScheduleTarget = {
   readonly tripId: string
 }
 
+/** Posição da última nota entregue: a próxima página começa logo depois dela. */
+export type ContractorDeliveryPosition = {
+  readonly accessKey: string
+  readonly issuedAt: string
+  readonly rank: number
+}
+
+/** Contagens do período, calculadas no banco sobre todas as notas do contratante. */
+export type ContractorDeliverySummaryCounts = {
+  readonly delivered: number
+  readonly inTransit: number
+  readonly late: number
+  readonly returned: number
+  readonly total: number
+  readonly waiting: number
+}
+
+export type ContractorDeliverySummary = ContractorDeliverySummaryCounts & {
+  readonly openOccurrences: number
+  readonly period: { readonly from: string; readonly until: string }
+}
+
+export type ContractorDeliveryPage = {
+  readonly deliveries: readonly ContractorDelivery[]
+  /** Nulo na última página. */
+  readonly nextCursor: string | null
+}
+
 export type ContractorPortalRepositoryPort = {
+  summarizeDeliveries(input: {
+    readonly context: CompanyContext
+    readonly now: Date
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorDeliverySummary>
+  listDeliveryPage(input: {
+    readonly after: ContractorDeliveryPosition | undefined
+    readonly context: CompanyContext
+    readonly limit: number
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<{
+    readonly deliveries: readonly ContractorDelivery[]
+    readonly last: ContractorDeliveryPosition | undefined
+  }>
   /** `null` quando a chave não é de nota dele, não existe, ou a nota ainda não entrou em viagem. */
   findScheduleTarget(input: {
     readonly accessKey: string

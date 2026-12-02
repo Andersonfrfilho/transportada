@@ -13,7 +13,7 @@
  * daqui — ver o rodapé do `plan.md` da spec 164.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, exists, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, exists, inArray, isNull } from 'drizzle-orm'
 import type { AnyColumn, SQLWrapper } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -257,6 +257,47 @@ export async function findContractorPortalAudience(
     contractorId: emitter.contractorId,
     userIds: [...new Set(accounts.map((account) => account.userId))],
   }
+}
+
+/** Quantas ocorrências visíveis ao portal seguem sem decisão — a mesma fronteira da listagem. */
+export async function countContractorOpenOccurrences(
+  database: Database,
+  input: { readonly companyId: string; readonly scope: ContractorScope },
+): Promise<number> {
+  const [row] = await database
+    .select({ total: count() })
+    .from(tripDocumentOccurrences)
+    .innerJoin(
+      tripOccurrenceCases,
+      and(
+        eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
+        eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
+        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
+        isNull(tripOccurrenceCases.decidedAt),
+      ),
+    )
+    .leftJoin(
+      tripDocuments,
+      and(
+        eq(tripDocuments.companyId, tripDocumentOccurrences.companyId),
+        eq(tripDocuments.id, tripDocumentOccurrences.tripDocumentId),
+      ),
+    )
+    .leftJoin(
+      cargoArrivalDocuments,
+      and(
+        eq(cargoArrivalDocuments.companyId, tripDocumentOccurrences.companyId),
+        eq(cargoArrivalDocuments.id, tripDocumentOccurrences.cargoArrivalDocumentId),
+      ),
+    )
+    .where(
+      and(
+        eq(tripDocumentOccurrences.companyId, input.companyId),
+        buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),
+      ),
+    )
+
+  return row?.total ?? 0
 }
 
 export async function listContractorOccurrences(
