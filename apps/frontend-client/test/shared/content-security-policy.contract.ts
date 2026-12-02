@@ -56,7 +56,7 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
       storageBaseUrl: 'https://objetos.exemplo.test/bucket/qualquer',
     })
 
-    expect(policy).toContain("img-src 'self' https://objetos.exemplo.test")
+    expect(policy).toContain("img-src 'self' https://api.exemplo.test https://objetos.exemplo.test")
     expect(policy).not.toContain('img-src data:')
     expect(policy).not.toContain('img-src blob:')
   })
@@ -110,7 +110,7 @@ describe('a CSP do portal do contratante (spec 063 T009)', () => {
     expect(others.filter((directive) => directive.includes('mapa.exemplo.test'))).toEqual([])
     expect(policy).not.toContain('/map-tiles/area.pmtiles')
     expect(directiveOf(policy, 'worker-src')).toBe("worker-src 'self'")
-    expect(directiveOf(policy, 'img-src')).toBe("img-src 'self'")
+    expect(directiveOf(policy, 'img-src')).toBe("img-src 'self' https://api.exemplo.test")
     expect(policy).toContain("frame-src 'none'")
     expect(EXTERNAL_CONNECT_ORIGIN).toEqual([])
   })
