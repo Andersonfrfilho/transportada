@@ -119,7 +119,7 @@ describe('a renderização do modelo nfe.xml-cliente (spec 349 T3)', () => {
     expect(mail.html).not.toContain('entregue por')
     expect(mail.html).toContain(FACTS.accessKey)
     expect(mail.html).not.toContain('{{')
-    expect(mail.text).toContain(
+    expect(mail.text.replace(/\s+/gu, ' ')).toContain(
       'Segue em anexo o XML da NF-e 17234, da carga transportada por Transportes <Exemplo> & Cia. Enviado em 01/12/2026.',
     )
     expect(mail.text).toContain('Transportes <Exemplo> & Cia')
