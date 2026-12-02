@@ -4,7 +4,7 @@
  * Spec 350 D5/D6 (CA05, CA06): a "Carta de correção" do menu do grupo — a lista só das notas com carta, o atalho de uma
  * nota só, o PDF e depois o XML com nome e legenda certos, a frase sem carta, a carta que não monta e a expiração.
  */
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, mock, test } from 'bun:test'
 
 import { createGroupDriverFlow } from '../../src/whatsapp/application/whatsapp-group-driver-flow.service.js'
 import {
@@ -223,5 +223,26 @@ describe('spec 350 D5: o roteador do grupo', () => {
     })
     const bareMenu = await bare.start({ ...TURN, text: '' })
     expect(JSON.stringify(bareMenu)).not.toContain('Carta de correção')
+  })
+
+  test('uma frase de comando da rota com "carta de correção" no meio segue o comando; "cce" sozinho abre a carta', async () => {
+    const t = harness({ documents: [letter('100', 1), letter('200', 3)] })
+    const resend = mock(async () => ({ kind: 'done', replies: ['BOLETO'] }) as never)
+    const flow = createGroupDriverFlow({
+      correctionLetter: t.flow,
+      occurrence: { answer: unexpected, initialStep: 'start', start: unexpected },
+      boletoResend: {
+        interpret: (text: string) => (text.includes('boleto') ? { documentNumber: '123' } : null),
+        run: resend,
+      } as never,
+      stop: { answer: unexpected, begin: unexpected } as never,
+    })
+    const atMenu = { ...TURN, request: { ...TURN.request, state: {}, step: 'start' } }
+
+    await flow.start({ ...atMenu, text: 'pedir boleto 123, tem carta de correção' })
+    expect(resend).toHaveBeenCalledTimes(1)
+
+    expect(await flow.start({ ...atMenu, text: 'cce' })).toMatchObject({ step: 'cce.choose' })
+    expect(resend).toHaveBeenCalledTimes(1)
   })
 })

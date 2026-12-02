@@ -1,18 +1,27 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm'
 
 import { nfeDocuments, nfeEvents } from '../../database/nfe.schema.js'
 import { storedObjects } from '../../database/storage.schema.js'
 import { tripDocuments } from '../../database/trip.schema.js'
 import type { TripQueryable } from '../../trips/infrastructure/trip-queryable.type.js'
 import type { CorrectionLetterSourcePort } from '../application/read-correction-letter.port.js'
-import { CORRECTION_LETTER_EVENT_TYPE } from '../domain/nfe-correction-letter.constant.js'
+import {
+  CORRECTION_LETTER_EVENT_TYPE,
+  CORRECTION_LETTER_REGISTERED_STATUS_CODES,
+} from '../domain/nfe-correction-letter.constant.js'
 import type {
   CorrectionLetterBadge,
   CorrectionLetterSource,
 } from '../domain/nfe-correction-letter.types.js'
+
+/** D1: carta rejeitada pela SEFAZ não vale; sem `status_code` (ainda sem retorno) segue valendo. */
+const isNotRejectedLetter = or(
+  isNull(nfeEvents.statusCode),
+  inArray(nfeEvents.statusCode, [...CORRECTION_LETTER_REGISTERED_STATUS_CODES]),
+)
 
 /**
  * D1: a carta da nota é a de **maior sequência** — ela consolida as anteriores. Usa o índice único
@@ -54,6 +63,7 @@ async function findCurrentByNfeDocumentId(
         eq(nfeDocuments.companyId, input.companyId),
         eq(nfeDocuments.id, input.nfeDocumentId),
         eq(nfeEvents.eventType, CORRECTION_LETTER_EVENT_TYPE),
+        isNotRejectedLetter,
       ),
     )
     .orderBy(desc(nfeEvents.eventSequence))
@@ -130,6 +140,7 @@ export async function loadCorrectionLetterBadgesByDocumentId(
         eq(nfeDocuments.companyId, input.companyId),
         inArray(nfeDocuments.id, [...input.documentIds]),
         eq(nfeEvents.eventType, CORRECTION_LETTER_EVENT_TYPE),
+        isNotRejectedLetter,
       ),
     )
     .orderBy(nfeDocuments.id, desc(nfeEvents.eventSequence))
@@ -159,6 +170,7 @@ export async function loadCorrectionLetterBadgesByAccessKey(
       and(
         eq(nfeEvents.companyId, input.companyId),
         eq(nfeEvents.eventType, CORRECTION_LETTER_EVENT_TYPE),
+        isNotRejectedLetter,
         inArray(nfeEvents.targetAccessKey, [...input.accessKeys]),
       ),
     )

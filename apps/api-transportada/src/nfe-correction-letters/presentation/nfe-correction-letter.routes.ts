@@ -10,7 +10,10 @@ import {
 } from '../../shared/api.constant.js'
 import { DriverNotRegisteredError } from '../../trips/domain/trip.error.js'
 import type { ReadCorrectionLetterUseCase } from '../application/read-correction-letter.use-case.js'
-import type { CorrectionLetterFile } from '../application/read-correction-letter.port.js'
+import type {
+  CorrectionLetterDocumentQuery as CorrectionLetterQuery,
+  CorrectionLetterFile,
+} from '../application/read-correction-letter.port.js'
 import {
   CORRECTION_LETTER_PDF_CONTENT_TYPE,
   CORRECTION_LETTER_XML_CONTENT_TYPE,
@@ -36,124 +39,75 @@ type CorrectionLetterRoutesDependencies = {
 }
 
 type DocumentInput = { readonly documentId: string }
+type RouteScope = { readonly companyId: string; readonly membershipId: string }
+type ParseInput = { readonly pathParameters: RouterPathParameters }
+
+type Audience = {
+  readonly parse: (input: ParseInput) => DocumentInput
+  readonly pathname: string
+  readonly policy: typeof INVOICES_READ_POLICY | typeof DRIVER_READ_POLICY
+  readonly resolveQuery: (scope: RouteScope, documentId: string) => Promise<CorrectionLetterQuery>
+}
+
+const FORMATS = [
+  {
+    respond: async (reader: ReadCorrectionLetterUseCase, query: CorrectionLetterQuery) =>
+      summaryResponse(await reader.readSummary(query)),
+    suffix: '',
+  },
+  {
+    respond: async (reader: ReadCorrectionLetterUseCase, query: CorrectionLetterQuery) =>
+      xmlResponse(await reader.readXml(query)),
+    suffix: XML_SUFFIX,
+  },
+  {
+    respond: async (reader: ReadCorrectionLetterUseCase, query: CorrectionLetterQuery) =>
+      pdfResponse(await reader.readPdf(query)),
+    suffix: PDF_SUFFIX,
+  },
+] as const
 
 export function createNfeCorrectionLetterRoutes(
   dependencies: CorrectionLetterRoutesDependencies,
 ): readonly ReturnType<typeof defineRoute>[] {
   const { readCorrectionLetter } = dependencies
 
-  async function resolveDriver(context: {
-    readonly companyId: string
-    readonly membershipId: string
-  }): Promise<string> {
-    const driverId = await dependencies.resolveDriverId(context)
-    if (driverId === null) throw new DriverNotRegisteredError()
+  const office: Audience = {
+    parse: ({ pathParameters }) => ({
+      documentId: parseUuidPathIdentifier(pathParameters.id ?? ''),
+    }),
+    pathname: OFFICE_PATH,
+    policy: INVOICES_READ_POLICY,
+    resolveQuery: async (scope, documentId) => ({ companyId: scope.companyId, documentId }),
+  }
+  const driver: Audience = {
+    parse: ({ pathParameters }) => ({
+      documentId: parseUuidPathIdentifier(pathParameters.documentId ?? ''),
+    }),
+    pathname: DRIVER_PATH,
+    policy: DRIVER_READ_POLICY,
+    async resolveQuery(scope, documentId) {
+      const driverId = await dependencies.resolveDriverId(scope)
+      if (driverId === null) throw new DriverNotRegisteredError()
 
-    return driverId
+      return { companyId: scope.companyId, documentId, driverId }
+    },
   }
 
-  const parseOffice = ({
-    pathParameters,
-  }: {
-    readonly pathParameters: RouterPathParameters
-  }): DocumentInput => ({ documentId: parseUuidPathIdentifier(pathParameters.id ?? '') })
-  const parseDriver = ({
-    pathParameters,
-  }: {
-    readonly pathParameters: RouterPathParameters
-  }): DocumentInput => ({ documentId: parseUuidPathIdentifier(pathParameters.documentId ?? '') })
-
-  return [
-    defineRoute<DocumentInput>({
-      async handle({ context, input }): Promise<Response> {
-        const summary = await readCorrectionLetter.readSummary({
-          companyId: context.scope.companyId,
-          documentId: input.documentId,
-        })
-        return summaryResponse(summary)
-      },
-      method: 'GET',
-      parse: parseOffice,
-      pathname: OFFICE_PATH,
-      policy: INVOICES_READ_POLICY,
-    }),
-    defineRoute<DocumentInput>({
-      async handle({ context, input }): Promise<Response> {
-        return xmlResponse(
-          await readCorrectionLetter.readXml({
-            companyId: context.scope.companyId,
-            documentId: input.documentId,
-          }),
-        )
-      },
-      method: 'GET',
-      parse: parseOffice,
-      pathname: `${OFFICE_PATH}${XML_SUFFIX}`,
-      policy: INVOICES_READ_POLICY,
-    }),
-    defineRoute<DocumentInput>({
-      async handle({ context, input }): Promise<Response> {
-        return pdfResponse(
-          await readCorrectionLetter.readPdf({
-            companyId: context.scope.companyId,
-            documentId: input.documentId,
-          }),
-        )
-      },
-      method: 'GET',
-      parse: parseOffice,
-      pathname: `${OFFICE_PATH}${PDF_SUFFIX}`,
-      policy: INVOICES_READ_POLICY,
-    }),
-    defineRoute<DocumentInput>({
-      async handle({ context, input }): Promise<Response> {
-        const driverId = await resolveDriver(context.scope)
-        return summaryResponse(
-          await readCorrectionLetter.readSummary({
-            companyId: context.scope.companyId,
-            documentId: input.documentId,
-            driverId,
-          }),
-        )
-      },
-      method: 'GET',
-      parse: parseDriver,
-      pathname: DRIVER_PATH,
-      policy: DRIVER_READ_POLICY,
-    }),
-    defineRoute<DocumentInput>({
-      async handle({ context, input }): Promise<Response> {
-        const driverId = await resolveDriver(context.scope)
-        return xmlResponse(
-          await readCorrectionLetter.readXml({
-            companyId: context.scope.companyId,
-            documentId: input.documentId,
-            driverId,
-          }),
-        )
-      },
-      method: 'GET',
-      parse: parseDriver,
-      pathname: `${DRIVER_PATH}${XML_SUFFIX}`,
-      policy: DRIVER_READ_POLICY,
-    }),
-    defineRoute<DocumentInput>({
-      async handle({ context, input }): Promise<Response> {
-        const driverId = await resolveDriver(context.scope)
-        return pdfResponse(
-          await readCorrectionLetter.readPdf({
-            companyId: context.scope.companyId,
-            documentId: input.documentId,
-            driverId,
-          }),
-        )
-      },
-      method: 'GET',
-      parse: parseDriver,
-      pathname: `${DRIVER_PATH}${PDF_SUFFIX}`,
-      policy: DRIVER_READ_POLICY,
-    }),
-  ]
+  return [office, driver].flatMap((audience) =>
+    FORMATS.map((format) =>
+      defineRoute<DocumentInput>({
+        async handle({ context, input }): Promise<Response> {
+          const query = await audience.resolveQuery(context.scope, input.documentId)
+          return format.respond(readCorrectionLetter, query)
+        },
+        method: 'GET',
+        parse: audience.parse,
+        pathname: `${audience.pathname}${format.suffix}`,
+        policy: audience.policy,
+      }),
+    ),
+  )
 }
 
 /** Nunca `xml_object_id`, bucket ou chave de storage — só o que o diálogo e o app mostram. */

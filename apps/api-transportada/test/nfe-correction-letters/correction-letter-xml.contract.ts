@@ -72,6 +72,12 @@ describe('parseCorrectionLetterXml', () => {
     ).toBe('homologation')
   })
 
+  test('does not claim production when the XML has no environment', () => {
+    const xml = buildSyntheticCorrectionLetterXml().replaceAll('<tpAmb>1</tpAmb>', '')
+
+    expect(parseCorrectionLetterXml(xml).environment).toBe('unknown')
+  })
+
   test('refuses what is not a well formed correction letter, naming only the element', () => {
     expect(() => parseCorrectionLetterXml('<procEventoNFe>')).toThrow(
       NfeCorrectionLetterXmlInvalidError,

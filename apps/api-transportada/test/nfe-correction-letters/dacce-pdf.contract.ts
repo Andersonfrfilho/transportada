@@ -66,6 +66,16 @@ describe('buildDacceSheet', () => {
     expect(bare.legend).toBeUndefined()
   })
 
+  test('prints no homologation legend when the environment is unknown', () => {
+    const unknown = buildDacceSheet(
+      parseCorrectionLetterXml(
+        buildSyntheticCorrectionLetterXml().replaceAll('<tpAmb>1</tpAmb>', ''),
+      ),
+    )
+
+    expect(unknown.legend).toBeUndefined()
+  })
+
   test('says out loud when the environment is homologation', () => {
     const homologation = buildDacceSheet(
       parseCorrectionLetterXml(buildSyntheticCorrectionLetterXml({ environment: '2' })),

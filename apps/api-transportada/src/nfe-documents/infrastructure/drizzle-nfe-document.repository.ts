@@ -5,6 +5,8 @@ import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { type SQL, and, desc, eq, inArray, isNull, sql, sum } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
+import { safeLogWarn } from '../../logging/safe-logger.service.js'
+import type { ApiLogger } from '../../shared/api.types.js'
 import { loadCorrectionLetterBadgesByDocumentId } from '../../nfe-correction-letters/infrastructure/drizzle-nfe-correction-letter.query.js'
 import type { CorrectionLetterBadge } from '../../nfe-correction-letters/domain/nfe-correction-letter.types.js'
 import { companyCargoSettings } from '../../database/company-cargo-settings.schema.js'
@@ -319,6 +321,7 @@ export class DrizzleNfeDocumentRepository
   public constructor(
     private readonly database: Database,
     private readonly storage: NfeStorageGateway,
+    private readonly logger?: ApiLogger,
   ) {}
 
   /**
@@ -506,6 +509,31 @@ export class DrizzleNfeDocumentRepository
     return row ?? null
   }
 
+  /** O selo é refinamento da listagem: falhar nele não derruba a página (só o selo some). */
+  private async loadCorrectionLetterBadgesOrEmpty(
+    scope: DocumentScope,
+  ): Promise<ReadonlyMap<string, CorrectionLetterBadge>> {
+    try {
+      return await loadCorrectionLetterBadgesByDocumentId(this.database, {
+        companyId: scope.companyId,
+        documentIds: scope.documentIds,
+      })
+    } catch (error) {
+      if (this.logger !== undefined) {
+        safeLogWarn({
+          logger: this.logger,
+          message: 'nfe_correction_letter_badges_unavailable',
+          metadata: {
+            companyId: scope.companyId,
+            documentCount: scope.documentIds.length,
+            errorName: error instanceof Error ? error.name : typeof error,
+          },
+        })
+      }
+      return new Map()
+    }
+  }
+
   private async loadBlockContext(scope: DocumentScope): Promise<DocumentBlockContext> {
     if (scope.documentIds.length === 0) return EMPTY_BLOCK_CONTEXT
     const [
@@ -568,10 +596,7 @@ export class DrizzleNfeDocumentRepository
         companyId: scope.companyId,
         nfeDocumentIds: scope.documentIds,
       }),
-      loadCorrectionLetterBadgesByDocumentId(this.database, {
-        companyId: scope.companyId,
-        documentIds: scope.documentIds,
-      }),
+      this.loadCorrectionLetterBadgesOrEmpty(scope),
     ])
 
     return {

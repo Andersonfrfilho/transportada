@@ -160,6 +160,7 @@ describe('read correction letter', () => {
     expect(logs[0]).toEqual({
       companyId: COMPANY_ID,
       documentId: NFE_DOCUMENT_ID,
+      errorName: 'Error',
       eventId: SOURCE.summary.eventId,
     })
   })

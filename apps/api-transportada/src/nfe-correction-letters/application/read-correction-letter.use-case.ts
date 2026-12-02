@@ -81,13 +81,17 @@ export function createReadCorrectionLetterUseCase(
       if (bytes.byteLength === 0) throw new NfeCorrectionLetterNotFoundError()
       return bytes
     } catch (error) {
-      logUnreadable(query, source)
+      logUnreadable(query, source, error)
       if (error instanceof NfeCorrectionLetterNotFoundError) throw error
       throw new NfeCorrectionLetterNotFoundError()
     }
   }
 
-  function logUnreadable(query: CorrectionLetterDocumentQuery, source: CorrectionLetterSource) {
+  function logUnreadable(
+    query: CorrectionLetterDocumentQuery,
+    source: CorrectionLetterSource,
+    error: unknown,
+  ) {
     if (dependencies.logger === undefined) return
     safeLogWarn({
       logger: dependencies.logger,
@@ -95,6 +99,7 @@ export function createReadCorrectionLetterUseCase(
       metadata: {
         companyId: query.companyId,
         documentId: query.documentId,
+        errorName: error instanceof Error ? error.name : typeof error,
         eventId: source.summary.eventId,
       },
     })
@@ -113,8 +118,8 @@ export function createReadCorrectionLetterUseCase(
             sequence: source.summary.sequence,
           }),
         }
-      } catch {
-        logUnreadable(query, source)
+      } catch (error) {
+        logUnreadable(query, source, error)
         throw new NfeCorrectionLetterNotFoundError()
       }
     },

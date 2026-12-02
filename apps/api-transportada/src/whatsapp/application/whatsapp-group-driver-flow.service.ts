@@ -656,9 +656,6 @@ export function createGroupDriverFlow(flows: {
       ) {
         return withNfeXmlPrefix(await nfeXml.begin(turn, xmlAsked))
       }
-      if (correctionLetter?.interpret(turn.text) === true) {
-        return withCorrectionLetterPrefix(await correctionLetter.begin(turn))
-      }
       const resend = flows.boletoResend?.interpret(turn.text) ?? null
       if (resend !== null && flows.boletoResend !== undefined) {
         return flows.boletoResend.run(turn, resend.documentNumber)
@@ -691,6 +688,10 @@ export function createGroupDriverFlow(flows: {
             return settleDelivery(turn, withDeliveryPrefix(answered))
           }
         }
+      }
+      // Depois dos comandos da rota: "entreguei a nota 123, tem carta de correção" é entrega, não pedido da carta.
+      if (correctionLetter?.interpret(turn.text) === true) {
+        return withCorrectionLetterPrefix(await correctionLetter.begin(turn))
       }
       // A frase sem comando só abre a ocorrência quando pede ocorrência (a palavra ou o nome do tipo); o resto
       // ("iniciar", "parada 3", "chegou 22949") abre o menu com todas as opções, no grupo e no privado.

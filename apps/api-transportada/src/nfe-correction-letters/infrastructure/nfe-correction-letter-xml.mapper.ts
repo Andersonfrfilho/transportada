@@ -50,7 +50,7 @@ export function parseCorrectionLetterXml(xml: string): CorrectionLetterDocument 
     authorTaxId: text(info, 'CNPJ') ?? text(info, 'CPF') ?? '',
     conditionsOfUse: text(detail, 'xCondUso') ?? '',
     correctionText: requiredText(detail ?? {}, 'xCorrecao'),
-    environment: text(info, 'tpAmb') === '2' ? 'homologation' : 'production',
+    environment: resolveEnvironment(text(info, 'tpAmb')),
     number: accessKey.slice(NUMBER_START, NUMBER_END).replace(/^0+(?=\d)/u, ''),
     occurredAt: requiredText(info, 'dhEvento'),
     protocol: text(returned, 'nProt') ?? '',
@@ -58,6 +58,12 @@ export function parseCorrectionLetterXml(xml: string): CorrectionLetterDocument 
     sequence: requiredText(info, 'nSeqEvento'),
     series: accessKey.slice(SERIES_START, NUMBER_START).replace(/^0+(?=\d)/u, ''),
   }
+}
+
+function resolveEnvironment(value: string | undefined): CorrectionLetterDocument['environment'] {
+  if (value === '2') return 'homologation'
+  if (value === '1') return 'production'
+  return 'unknown'
 }
 
 function asNode(value: unknown): XmlNode | undefined {

@@ -31,7 +31,7 @@ export type CorrectionLetterDocument = Readonly<{
   authorTaxId: string
   conditionsOfUse: string
   correctionText: string
-  environment: 'homologation' | 'production'
+  environment: 'homologation' | 'production' | 'unknown'
   number: string
   occurredAt: string
   protocol: string

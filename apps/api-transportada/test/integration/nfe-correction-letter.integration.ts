@@ -97,6 +97,61 @@ describe('nfe correction letter integration', () => {
   )
 
   testWithPostgres(
+    'a failing badge query does not take the listing down: the page comes back with no letter',
+    async () => {
+      await withDisposableDatabase(async (database) => {
+        const company = await seedCompany(database)
+        const failing = new Proxy(database.db, {
+          get(target, property, receiver) {
+            if (property !== 'selectDistinctOn') return Reflect.get(target, property, receiver)
+            return (columns: unknown, fields: Record<string, unknown>) => {
+              if ('sequence' in fields) throw new Error('badge query down')
+              return (target.selectDistinctOn as (...args: unknown[]) => unknown).call(
+                target,
+                columns,
+                fields,
+              )
+            }
+          },
+        })
+        const warnings: unknown[] = []
+        const logger = {
+          debug() {},
+          error() {},
+          info() {},
+          warn: (_message: string, metadata: unknown) => warnings.push(metadata),
+        }
+        const repository = new DrizzleNfeDocumentRepository(
+          failing as typeof database.db,
+          NOT_STORAGE,
+          logger as never,
+        )
+
+        const page = await repository.list({
+          accessKey: null,
+          context: {
+            companyId: company.companyId,
+            kind: 'company',
+            membershipId: crypto.randomUUID(),
+            permissions: new Set<never>(),
+            roles: [],
+            userId: company.userId,
+          },
+          cursor: null,
+          limit: 50,
+        })
+
+        expect(page.items.length).toBe(2)
+        expect(page.items.every((item) => item.correctionLetter === null)).toBe(true)
+        expect(warnings).toEqual([
+          { companyId: company.companyId, documentCount: 2, errorName: 'Error' },
+        ])
+      })
+    },
+    60_000,
+  )
+
+  testWithPostgres(
     'a note without a letter, another company and an unlinked trip note find nothing',
     async () => {
       await withDisposableDatabase(async (database) => {

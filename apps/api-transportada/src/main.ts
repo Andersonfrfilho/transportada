@@ -2494,7 +2494,11 @@ export function bootstrap(): Bun.Server<undefined> {
    * rotas de notas e de NFS-e montam em `createApplicationRoutes` (a mesma ordem de construção da
    * T016): a classificação passa pelo `mapSummary` da listagem, e a prévia de NFS-e é a do painel.
    */
-  const whatsappNfeDocuments = new DrizzleNfeDocumentRepository(database.db, whatsappStorageGateway)
+  const whatsappNfeDocuments = new DrizzleNfeDocumentRepository(
+    database.db,
+    whatsappStorageGateway,
+    logger,
+  )
   const whatsappNfseInvoiceRepository = new DrizzleNfseInvoiceRepository(database.db)
   const whatsappNfseInvoices = createNfseInvoiceUseCase({
     now: () => new Date(),
@@ -2672,11 +2676,6 @@ export function bootstrap(): Bun.Server<undefined> {
     secrets: reminderEvolutionSecrets,
   })
   /** Spec 350 D5: a carta de correção da nota pelo bot, no mesmo Evolution e ritmo do número. */
-  const correctionLetterStorage = createNfeStorageGatewayFromEnvironment({
-    environment: process.env,
-    finalBucket: resolveStorageBucket(process.env),
-    stagingBucket: resolveStorageBucket(process.env),
-  })
   const whatsappGroupCorrectionLetter = createGroupCorrectionLetterPorts({
     database: database.db,
     findCurrentTripId: nfeXmlFindCurrentTripId,
@@ -2689,7 +2688,7 @@ export function bootstrap(): Bun.Server<undefined> {
       },
       renderer: createDaccePdfGateway(),
       source: createDrizzleCorrectionLetterSource(database.db),
-      xmlReader: createCorrectionLetterXmlReaderGateway({ storage: correctionLetterStorage }),
+      xmlReader: createCorrectionLetterXmlReaderGateway({ storage: whatsappStorageGateway }),
     }),
     sendDocument: (input) => reminderDocumentSender.sendDocument(input),
   })
@@ -4531,7 +4530,7 @@ function createApplicationRoutes({
   const storedObjectRepository = new DrizzleStoredObjectRepository(database)
   /** Spec 179 T202: o link entre a URL assinada e a viagem, e a confirmação do objeto de verdade. */
   const occurrenceUploadRepository = new DrizzleOccurrenceUploadRepository(database)
-  const nfeDocumentRepository = new DrizzleNfeDocumentRepository(database, storageGateway)
+  const nfeDocumentRepository = new DrizzleNfeDocumentRepository(database, storageGateway, logger)
   /**
    * A prontidão da viagem classifica pela mesma porta da listagem de notas, e por isso nasce depois
    * dela: duas contas para o documento de saída fariam a viagem e a tela de notas discordarem.
