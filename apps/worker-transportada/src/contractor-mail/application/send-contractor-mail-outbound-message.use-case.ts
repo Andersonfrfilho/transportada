@@ -7,6 +7,7 @@ import {
   COMPANY_LOGO_CONTENT_ID,
   CONTRACTOR_MAIL_MAX_RECIPIENTS,
 } from '../domain/contractor-mail.constant.js'
+import { markHomologationMail } from '../domain/homologation-mail-marks.policy.js'
 import { sanitizeSenderDisplayName } from '../domain/sender-display-name.policy.js'
 import { safeLogWarn } from '../../logging/safe-logger.service.js'
 import {
@@ -71,6 +72,8 @@ export type SendContractorMailOutboundMessageDependencies = {
   readonly whiteLogo?: (bytes: Uint8Array) => Promise<Uint8Array>
   /** Spec 272: só `messageId` e motivo vão a log (nunca endereço, nome ou corpo). */
   readonly logger?: WorkerLogger
+  /** `APP_ENV` diferente de `production`: "[Teste]" no assunto e no remetente e a faixa de homologação no corpo. */
+  readonly homologationMarks?: boolean
   readonly mailGateway: ResendMailGateway
   readonly repository: ContractorMailOutboundWorkerRepository
   /**
@@ -225,20 +228,24 @@ export async function sendContractorMailOutboundMessage(
 
   const inlineLogo = await loadInlineLogo({ companyId, dependencies, message, messageId })
   const allAttachments = [...attachments, ...inlineLogo]
-  const displayName = resolveFromDisplayName(message)
+  const content = resolveContent({
+    fallbackSenderName: sanitizeSenderDisplayName(settings.senderName),
+    homologationMarks: dependencies.homologationMarks === true,
+    message,
+  })
 
   try {
     const sent = await dependencies.mailGateway.sendEmail({
       apiKey: secret.apiKey,
       ...(allAttachments.length === 0 ? {} : { attachments: allAttachments }),
       ...(copied.length === 0 ? {} : { cc: copied }),
-      from: `${displayName === undefined ? settings.senderName : `"${displayName}"`} <${settings.senderAddress}>`,
+      from: `${content.senderName === undefined ? settings.senderName : `"${content.senderName}"`} <${settings.senderAddress}>`,
       headers,
-      ...(message.bodyHtml === null ? {} : { html: message.bodyHtml }),
+      ...(content.html === null ? {} : { html: content.html }),
       idempotencyKey: messageId,
       ...(replyToAddress === undefined ? {} : { replyTo: replyToAddress }),
-      subject: message.subject,
-      text: message.bodyText,
+      subject: content.subject,
+      text: content.text,
       to: recipients,
     })
 
@@ -305,16 +312,23 @@ async function sendThroughSandbox(input: {
 
   const inlineLogo = await loadInlineLogo({ companyId, dependencies, message, messageId })
   const allAttachments = [...attachments, ...inlineLogo]
-  const displayName = resolveFromDisplayName(message)
+  const content = resolveContent({
+    fallbackSenderName: undefined,
+    homologationMarks: dependencies.homologationMarks === true,
+    message,
+  })
 
   try {
     const sent = await sandboxMailGateway.sendEmail({
       ...(allAttachments.length === 0 ? {} : { attachments: allAttachments }),
       ...(copied.length === 0 ? {} : { cc: copied }),
-      from: displayName === undefined ? fromAddress : { address: fromAddress, name: displayName },
-      ...(message.bodyHtml === null ? {} : { html: message.bodyHtml }),
-      subject: message.subject,
-      text: message.bodyText,
+      from:
+        content.senderName === undefined
+          ? fromAddress
+          : { address: fromAddress, name: content.senderName },
+      ...(content.html === null ? {} : { html: content.html }),
+      subject: content.subject,
+      text: content.text,
       to: recipients,
     })
     await dependencies.repository.markMessageSent({
@@ -334,6 +348,31 @@ async function sendThroughSandbox(input: {
     }
     throw error
   }
+}
+
+/** Assunto, corpo e nome do remetente que de fato saem; fora de produção, com as marcas de homologação. */
+function resolveContent(input: {
+  readonly fallbackSenderName: string | undefined
+  readonly homologationMarks: boolean
+  readonly message: ContractorMailOutboundMessageRecord
+}): {
+  readonly html: string | null
+  readonly senderName: string | undefined
+  readonly subject: string
+  readonly text: string
+} {
+  const { message } = input
+  const parts = {
+    html: message.bodyHtml,
+    senderName: resolveFromDisplayName(message),
+    subject: message.subject,
+    text: message.bodyText,
+  }
+  if (!input.homologationMarks) return parts
+  return markHomologationMail({
+    ...parts,
+    senderName: parts.senderName ?? input.fallbackSenderName,
+  })
 }
 
 /** Spec 272 (ADR-0110 §8): só `outbound` e só o que sobra do saneamento; `undefined` é o comportamento de antes. */

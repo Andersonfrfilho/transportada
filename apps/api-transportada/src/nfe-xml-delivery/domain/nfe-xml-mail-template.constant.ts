@@ -22,8 +22,7 @@ export type NfeXmlMailVariable = {
 export const NFE_XML_CLIENT_TEMPLATE_VARIABLES: readonly NfeXmlMailVariable[] = [
   { description: 'Número da NF-e, como na nota.', name: 'nota' },
   { description: 'Nome do emitente da nota (participante `emitter`).', name: 'emitente' },
-  { description: 'Primeiro nome do motorista que entregou.', name: 'motorista' },
-  { description: 'Data da entrega, "01/12/2026".', name: 'data' },
+  { description: 'Data do envio do e-mail, "01/12/2026".', name: 'data' },
   { description: 'Valor total da nota, "R$ 8.420,00".', name: 'valor' },
   { description: 'Chave de acesso, 44 dígitos.', name: 'chaveAcesso' },
   { description: 'Nome de exibição da transportadora.', name: 'transportadora' },

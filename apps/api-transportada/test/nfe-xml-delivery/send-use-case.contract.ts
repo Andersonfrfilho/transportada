@@ -39,7 +39,7 @@ const SHA = 'a'.repeat(64)
 const NOW = new Date('2026-12-01T17:32:00.000Z')
 
 const TEMPLATE: NfeXmlMailTemplate = {
-  body: '<html><!-- mensagem --><p>XML da NF-e {{nota}} de {{emitente}}, por {{motorista}} em {{data}}.</p><!-- /mensagem --></html>',
+  body: '<html><!-- mensagem --><p>XML da NF-e {{nota}} de {{emitente}}, enviado em {{data}}.</p><!-- /mensagem --></html>',
   key: 'nfe.xml-cliente',
   subject: 'NF-e {{nota}} — XML de {{emitente}}',
   version: 2,
@@ -230,7 +230,6 @@ describe('SendNfeXmlToClient (spec 349 T2)', () => {
     expect(mail?.toAddress).toBe('compras@cliente.com.br')
     expect(mail?.subject).toBe('NF-e 17234 — XML de Indústria <Ltda>')
     expect(mail?.bodyHtml).toContain('Indústria &lt;Ltda&gt;')
-    expect(mail?.bodyHtml).toContain('Rogério')
     expect(mail?.bodyHtml).toContain('01/12/2026')
     expect(mail?.templateVersion).toBe(2)
     expect(mail?.threadId).toBe(result.results[0]?.deliveryId ?? '')

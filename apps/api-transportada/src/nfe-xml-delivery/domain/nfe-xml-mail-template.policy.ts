@@ -69,7 +69,6 @@ export function assessNfeXmlClientMailTemplate(input: {
 export type NfeXmlClientMailFacts = {
   readonly accessKey: string
   readonly deliveredOn: string
-  readonly driverName: string
   readonly issuerName: string
   readonly number: string
   readonly officeContact: string
@@ -101,7 +100,6 @@ export function buildNfeXmlClientValues(
     contatoEscritorio: facts.officeContact,
     data: formatNfeXmlDateBr(facts.deliveredOn),
     emitente: facts.issuerName,
-    motorista: facts.driverName,
     nota: facts.number,
     transportadora: facts.companyDisplayName,
     valor: formatNfeXmlBrl(facts.totalValue),

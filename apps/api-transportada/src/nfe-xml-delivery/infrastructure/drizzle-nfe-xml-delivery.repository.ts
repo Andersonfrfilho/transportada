@@ -467,11 +467,16 @@ export function createNfeXmlDeliveryTransactionPort(
           asc(companyContacts.createdAt),
           asc(companyContacts.id),
         )
-      return (
+      const registered =
         rows.find((row) => row.kind === 'email')?.value ??
-        rows.find((row) => row.kind === 'phone')?.value ??
-        ''
-      )
+        rows.find((row) => row.kind === 'phone')?.value
+      if (registered !== undefined) return registered
+      const [settings] = await transaction
+        .select({ senderAddress: contractorMailSettings.senderAddress })
+        .from(contractorMailSettings)
+        .where(eq(contractorMailSettings.companyId, companyId))
+        .limit(1)
+      return settings?.senderAddress ?? ''
     },
 
     async findDriverName({ companyId, driverId, tripId }) {
