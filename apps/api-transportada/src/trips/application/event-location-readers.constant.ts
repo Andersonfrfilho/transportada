@@ -89,9 +89,10 @@ export const EVENT_LOCATION_READERS: readonly EventLocationReader[] = [
     reason: 'instante da chegada na viagem corrente do motorista',
   },
   {
-    columns: ['capturedAt'],
+    columns: ['capturedAt', 'latitude', 'longitude'],
     path: 'fleet/infrastructure/drizzle-driver-score.repository.ts',
-    reason: 'instante da chegada para a pontualidade do motorista',
+    reason:
+      'instante da chegada para a pontualidade do motorista; latitude e longitude só como "tem posição?" (351), o ponto nunca sai',
   },
   {
     columns: ['latitude', 'longitude'],
