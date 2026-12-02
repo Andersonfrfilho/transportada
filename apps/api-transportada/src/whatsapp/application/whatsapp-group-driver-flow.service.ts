@@ -44,7 +44,10 @@ import {
 import { DRIVER_STOP_REMINDER_CHOICE_ACTION as REMINDER_ACTION } from '../../driver-stop-reminders/domain/driver-stop-reminder.constant.js'
 import type { WhatsAppRouteContinuation } from '../../whatsapp-commands/application/whatsapp-delivery-preparation.service.js'
 import { GROUP_DELIVERY_STEP } from './whatsapp-group-delivery-flow.service.js'
-import { GROUP_OCCURRENCE_STEP } from './whatsapp-group-occurrence-flow.service.js'
+import {
+  GROUP_OCCURRENCE_STEP,
+  OCCURRENCE_REQUEST_WORDS,
+} from './whatsapp-group-occurrence-flow.service.js'
 import { GROUP_STOP_STEP } from './whatsapp-group-stop-flow.service.js'
 import { GROUP_TRIP_CLOSE_STEP } from './whatsapp-group-trip-close-flow.service.js'
 import { GROUP_REMINDER_STEP } from './whatsapp-group-reminder-flow.service.js'
@@ -229,7 +232,10 @@ export function createGroupDriverFlow(flows: {
   }
   /** Spec 349 T6: "enviar xml" ao cliente; ausente, a frase segue como antes e a opção do menu não existe. */
   readonly nfeXml?: GroupNfeXmlFlow
-  readonly occurrence: GroupRequestFlow
+  /** `isOccurrenceRequest` ausente (testes): só a palavra "ocorrência" abre a ocorrência pela frase. */
+  readonly occurrence: GroupRequestFlow & {
+    isOccurrenceRequest?(turn: GroupFlowTurn): Promise<boolean>
+  }
   /** Spec 299 RF14: o passo do lembrete da parada; ausente, a resposta a ele não é atendida. */
   readonly reminder?: GroupReminderFlow
   /** "Não entreguei"; ausente, o texto segue para o fluxo de ocorrência como antes. */
@@ -485,7 +491,18 @@ export function createGroupDriverFlow(flows: {
     if ((nfeXml?.interpret(text) ?? null) !== null) return true
     return normalizeDriverCommandText(text)
       .split(' ')
-      .some((word) => isWordOf(word, OCCURRENCE_WORDS))
+      .some((word) => isWordOf(word, OCCURRENCE_REQUEST_WORDS))
+  }
+
+  function asksOccurrence(turn: GroupFlowTurn): Promise<boolean> {
+    if (flows.occurrence.isOccurrenceRequest !== undefined) {
+      return flows.occurrence.isOccurrenceRequest(turn)
+    }
+    return Promise.resolve(
+      normalizeDriverCommandText(turn.text)
+        .split(' ')
+        .some((word) => isWordOf(word, OCCURRENCE_REQUEST_WORDS)),
+    )
   }
 
   const flow: GroupRequestFlow = {
@@ -516,7 +533,10 @@ export function createGroupDriverFlow(flows: {
           // Spec 292 T9: a frase inteira no lugar da opção ("ocorrência, prorrogação do boleto da nota
           // 899877", por texto ou pelo áudio confirmado) vale como o pedido direto, com nota e tipo.
           if (isFreeSentence(turn.text)) {
-            return isDirectRequest(turn.text) ? flow.start(turn) : notUnderstoodMenu(turn)
+            if (!isDirectRequest(turn.text)) return notUnderstoodMenu(turn)
+            const started = await flow.start(turn)
+            // A frase que o próprio menu mandaria abrir de novo conta como tentativa, não reabre o menu.
+            return isMenuReopened(started) ? notUnderstoodMenu(turn) : started
           }
           const item = pickMenuItem(menuFor(turn), turn.text)
           return item === undefined ? notUnderstoodMenu(turn) : choose(turn, item)
@@ -546,6 +566,9 @@ export function createGroupDriverFlow(flows: {
         case 'stop':
           return withStopPrefix(await flows.stop.answer(inner(turn, GROUP_DRIVER_STEP.stopPrefix)))
         case 'occurrence':
+          // "cheguei", "entreguei 22949" na escolha da nota ou do tipo é um pedido novo, nunca a resposta dela.
+          if (OCCURRENCE_CHOICE_STEPS.has(step) && isDriverCommand(turn.text))
+            return flow.start(turn)
           return flows.occurrence.answer(turn)
         default:
           return notUnderstoodMenu(turn)
@@ -628,17 +651,15 @@ export function createGroupDriverFlow(flows: {
           }
         }
       }
-      // No privado, o motorista também dá baixa e fala de outras coisas: a primeira frase sem comando nem nota
-      // abre o menu com todas as opções, não a pergunta da ocorrência. O grupo segue como sempre.
-      if (turn.request.groupJid.endsWith('@s.whatsapp.net') && !/\d/u.test(turn.text)) {
-        return {
-          kind: 'continue',
-          replies: [menuOf(menuFor(turn))],
-          state: {},
-          step: GROUP_DRIVER_STEP.menu,
-        }
+      // A frase sem comando só abre a ocorrência quando pede ocorrência (a palavra ou o nome do tipo); o resto
+      // ("iniciar", "parada 3", "chegou 22949") abre o menu com todas as opções, no grupo e no privado.
+      if (await asksOccurrence(turn)) return flows.occurrence.start(turn)
+      return {
+        kind: 'continue',
+        replies: [menuOf(menuFor(turn))],
+        state: {},
+        step: GROUP_DRIVER_STEP.menu,
       }
-      return flows.occurrence.start(turn)
     },
   }
   return flow
@@ -676,7 +697,15 @@ function isFreeSentence(text: string): boolean {
   return words.length >= 2
 }
 
-const OCCURRENCE_WORDS: ReadonlySet<string> = new Set(['ocorrencia', 'ocorrencias', 'ocorencia'])
+/** Os passos da ocorrência que esperam escolher a nota ou o tipo: um comando ali é pedido novo. */
+const OCCURRENCE_CHOICE_STEPS: ReadonlySet<string> = new Set([
+  GROUP_OCCURRENCE_STEP.document,
+  GROUP_OCCURRENCE_STEP.type,
+])
+
+function isMenuReopened(outcome: GroupFlowOutcome): boolean {
+  return outcome.kind === 'continue' && outcome.step === GROUP_DRIVER_STEP.menu
+}
 
 /** O número da opção, ou o nome dela ("cheguei", "entreguei", "ocorrência"). */
 function pickMenuItem(menu: readonly MenuItem[], text: string): MenuItem | undefined {
@@ -688,7 +717,7 @@ function pickMenuItem(menu: readonly MenuItem[], text: string): MenuItem | undef
   }
   if (normalized.startsWith('entreg')) return menu.find((item) => item.kind === 'deliver')
   if (normalized.startsWith('nao entreg')) return menu.find((item) => item.kind === 'return')
-  return isWordOf(normalized, OCCURRENCE_WORDS)
+  return isWordOf(normalized, OCCURRENCE_REQUEST_WORDS)
     ? menu.find((item) => item.kind === 'occurrence')
     : undefined
 }

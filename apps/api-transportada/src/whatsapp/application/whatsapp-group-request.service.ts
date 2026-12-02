@@ -365,8 +365,8 @@ export function createWhatsAppGroupRequestSessions(dependencies: {
       if (open === null) {
         // Resposta do dono a um pedido que venceu entre a T3 ler e chegar aqui: nada a fazer.
         if (message.via !== 'mention') return
-        // Só no privado: "sair"/"cancelar" sem nada aberto não pode abrir o menu da ocorrência.
-        if (message.groupJid.endsWith('@s.whatsapp.net') && isCancelText(message.text)) {
+        // "sair"/"cancelar" sem nada aberto não abre pedido: no grupo ele seguraria o grupo até vencer.
+        if (isCancelText(message.text)) {
           return say(message, [GROUP_REQUEST_TEXT.nothingToCancel])
         }
         const request = await repository.open({
