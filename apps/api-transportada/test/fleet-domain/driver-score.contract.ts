@@ -6,7 +6,16 @@ import { describe, expect, test } from 'bun:test'
 import { computeDriverScore } from '../../src/fleet/domain/driver-score.policy.js'
 
 const NOW = new Date('2026-09-18T12:00:00.000Z')
-const SETTINGS = { latePenaltyPoints: 5, missingAfterHours: 24, missingPenaltyPoints: 10 }
+/** Ganhos zerados: este contrato mede só as penalidades; os ganhos têm o contrato da spec 352. */
+const SETTINGS = {
+  appDeliveryBonusPoints: 0,
+  latePenaltyPoints: 5,
+  missingAfterHours: 24,
+  missingPenaltyPoints: 10,
+  orderedFlowBonusPoints: 0,
+  punctualPhotoBonusPoints: 0,
+  whatsappPunctualPhotoBonusPoints: 0,
+}
 
 function hoursAgo(hours: number): Date {
   return new Date(NOW.getTime() - hours * 60 * 60 * 1000)
@@ -195,7 +204,7 @@ describe('nota do motorista (spec 159 RF8-RF9)', () => {
       settings: SETTINGS,
     })
 
-    expect(result).toEqual({ penalties: [], score: null })
+    expect(result).toEqual({ gains: [], penalties: [], score: null })
   })
 
   test('entrega depois da ativação conta normalmente', () => {

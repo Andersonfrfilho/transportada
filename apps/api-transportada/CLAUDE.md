@@ -720,6 +720,19 @@ na **foto** ou com as duas posições longe; sem posição no **evento** não h�
 `readProofPunctuality`, que tira o `away` da linha gravada quando a foto tem posição e o evento não; os selos de pontualidade das telas
 seguem lendo a coluna e mostram "longe" nas fotos antigas. Ou seja: a foto antiga mantém o selo "longe" enquanto a nota já a perdoa (o selo lê a coluna gravada).
 
+⚠️ **A nota do motorista também ganha** (spec 352, empilhada na 351): `score = clamp(0, 100, 100 − penalidades + ganhos)`, o teto 100
+não muda. Ganhos por nota (mesma seleção de hoje: foto obrigatória, 90 dias, `score_effective_since`, nota não devolvida; valores por
+empresa em `company_delivery_proof_settings`, 0 a 20, padrão 1): `app_delivery` (entrega `driver_app`), `ordered_flow` (app, **fluxo na
+ordem**), `punctual_photo` (app, foto `on_time` após `readProofPunctuality` **e** com posição própria) e `whatsapp_punctual_photo`
+(WhatsApp, mesma foto; teto 1 contra 3 do app). **Fluxo na ordem** = na parada (`stop_id`) da última entrega há um `arrived` com
+`recorded_together = false`, nenhum evento da parada com `recorded_together = true` (cobre a confirmação de fora de ordem da 294, que não
+é gravada) e a entrega não é `late_registration` (`buildFlowInOrderSql`; veredito por parada). **Penalidade segue só do app**: a consulta
+lê `driver_app` e `whatsapp`, `computeDriverScore` só penaliza o app, e entrega só pelo WhatsApp não cria nota (`null`).
+`GET /fleet/drivers/:id/score` devolve `gains` (kind, nota, pontos, data) ao lado de `penalties`; `GET /fleet/drivers` e o snapshot do
+app seguem só com o número. ⚠️ **Painel antes da API** (a ficha antiga recusa a chave `gains`); o painel novo aceita a API com e sem
+os quatro campos de configuração e os `gains`. Nome de constraint do Postgres passa de 63 caracteres e é cortado em silêncio: os
+`CHECK` dos ganhos têm nomes curtos (`*_app_bonus_check` etc.).
+
 ⚠️ **O momento do evento do motorista é `tappedAt + clockOffsetMs`, só com posição e só quando
 `resolveOccurredAt` devolve `corrected`** (spec 234). Relógio ruim (futuro, mais de 30 dias, campo
 faltando) **descarta a correção e NUNCA recusa o evento** — recusar vira `422` e o app deixa o motorista

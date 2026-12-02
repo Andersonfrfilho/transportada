@@ -11,6 +11,7 @@ import type {
   TripStopEventKind,
 } from '../../database/trip.schema.js'
 
+export const ARRIVED_EVENT_KIND = 'arrived' satisfies TripStopEventKind
 export const DELIVERED_EVENT_KIND = 'delivered' satisfies TripStopEventKind
 export const DELIVERED_DOCUMENT_STATUS = 'delivered' satisfies TripDocumentSeparationStatus
 export const RETURNED_EVENT_KIND = 'returned' satisfies TripStopEventKind

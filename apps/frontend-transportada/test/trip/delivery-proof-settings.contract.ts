@@ -5,6 +5,7 @@ import { describe, expect, it } from 'bun:test'
 
 import { createTripClient } from '../../src/modules/trip/shared/tripClient.service'
 import {
+  DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS,
   DEFAULT_DELIVERY_PROOF_SETTINGS,
   isCompanyDeliveryProofSettings,
   isDeliveryProofFieldSettings,
@@ -167,7 +168,12 @@ describe('o cliente aceita a API anterior à foto da mercadoria (spec 220)', () 
 
   it('readDeliveryProofSettings e os dois PUT devolvem off/1', async () => {
     const client = clientRespondingWith(COMPANY_LEGACY)
-    const input = { ...COMPANY_LEGACY, cargo: 'required', cargoMinimumCount: 2 } as const
+    const input = {
+      ...COMPANY_LEGACY,
+      ...DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS,
+      cargo: 'required',
+      cargoMinimumCount: 2,
+    } as const
     for (const settings of [
       await client.readDeliveryProofSettings(),
       await client.saveDeliveryProofSettings(input),
@@ -175,6 +181,8 @@ describe('o cliente aceita a API anterior à foto da mercadoria (spec 220)', () 
     ]) {
       expect(settings.cargo).toBe('off')
       expect(settings.cargoMinimumCount).toBe(1)
+      // Spec 352: a API anterior também não devolve os ganhos — vale o padrão.
+      expect(settings.appDeliveryBonusPoints).toBe(1)
     }
   })
 

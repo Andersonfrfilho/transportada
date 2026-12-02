@@ -156,10 +156,15 @@ describe('o feriado não mexe na nota do motorista (spec 252 T4.3, CA16)', () =>
     'as mesmas notas entregues, antes e depois de a empresa cadastrar feriado: mesma nota, penalidades e fotos pendentes',
     async () => {
       await withCargoDatabase(async (database) => {
+        // Spec 352: ganhos zerados — este teste mede só as penalidades.
         await database.db.insert(companyDeliveryProofSettings).values({
+          appDeliveryBonusPoints: 0,
           companyId: COMPANY_ID,
           missingAfterHours: MISSING_AFTER_HOURS,
+          orderedFlowBonusPoints: 0,
           photo: 'required',
+          punctualPhotoBonusPoints: 0,
+          whatsappPunctualPhotoBonusPoints: 0,
           scoreEffectiveSince: new Date(NOW.getTime() - 200 * 24 * HOUR_MS),
         })
         const driver = await seedDriverAccount(database, COMPANY_ID)

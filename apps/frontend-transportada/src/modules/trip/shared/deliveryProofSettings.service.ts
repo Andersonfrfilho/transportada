@@ -178,13 +178,23 @@ export function isFieldDeliverySettings(value: unknown): value is FieldDeliveryS
   return isRecord(value) && typeof value['canhotoOcrEnabled'] === 'boolean'
 }
 
-/** Spec 159 RF7, ADR-0070 §7: os cinco parâmetros da nota do motorista, junto do comprovante. */
+/** Spec 352: o que a nota do motorista ganha — a API de antes não os devolve, então a leitura os completa. */
+export const DELIVERY_PROOF_GAIN_FIELDS = [
+  'appDeliveryBonusPoints',
+  'orderedFlowBonusPoints',
+  'punctualPhotoBonusPoints',
+  'whatsappPunctualPhotoBonusPoints',
+] as const
+export type DeliveryProofGainField = (typeof DELIVERY_PROOF_GAIN_FIELDS)[number]
+
+/** Spec 159 RF7, ADR-0070 §7: os parâmetros da nota do motorista (cinco de penalidade, quatro de ganho). */
 export const DELIVERY_PROOF_PUNCTUALITY_FIELDS = [
   'proofWindowMinutes',
   'proofRadiusMeters',
   'latePenaltyPoints',
   'missingPenaltyPoints',
   'missingAfterHours',
+  ...DELIVERY_PROOF_GAIN_FIELDS,
 ] as const
 export type DeliveryProofPunctualityField = (typeof DELIVERY_PROOF_PUNCTUALITY_FIELDS)[number]
 
@@ -196,20 +206,28 @@ export type DeliveryProofPunctualitySettings = Readonly<
 export const DELIVERY_PROOF_PUNCTUALITY_RANGES: Readonly<
   Record<DeliveryProofPunctualityField, Readonly<{ max: number; min: number }>>
 > = {
+  appDeliveryBonusPoints: { max: 20, min: 0 },
   latePenaltyPoints: { max: 100, min: 0 },
   missingAfterHours: { max: 168, min: 1 },
   missingPenaltyPoints: { max: 100, min: 0 },
+  orderedFlowBonusPoints: { max: 20, min: 0 },
   proofRadiusMeters: { max: 5000, min: 50 },
   proofWindowMinutes: { max: 1440, min: 5 },
+  punctualPhotoBonusPoints: { max: 20, min: 0 },
+  whatsappPunctualPhotoBonusPoints: { max: 20, min: 0 },
 }
 
-/** ADR-0070 §7: os padrões de fábrica — 60 min, 300 m, 5 e 10 pontos, 24 h. */
+/** ADR-0070 §7: os padrões de fábrica — 60 min, 300 m, 5 e 10 pontos, 24 h; spec 352: 1 ponto por ganho. */
 export const DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS: DeliveryProofPunctualitySettings = {
+  appDeliveryBonusPoints: 1,
   latePenaltyPoints: 5,
   missingAfterHours: 24,
   missingPenaltyPoints: 10,
+  orderedFlowBonusPoints: 1,
   proofRadiusMeters: 300,
   proofWindowMinutes: 60,
+  punctualPhotoBonusPoints: 1,
+  whatsappPunctualPhotoBonusPoints: 1,
 }
 
 /**
@@ -221,8 +239,24 @@ export type CompanyDeliveryProofSettings = DeliveryProofFieldSettings &
   Readonly<{ canhotoOcrEnabled: boolean }>
 
 export type CompanyDeliveryProofSettingsWire = DeliveryProofFieldSettingsWire &
-  DeliveryProofPunctualitySettings &
+  Omit<DeliveryProofPunctualitySettings, DeliveryProofGainField> &
+  Partial<Pick<DeliveryProofPunctualitySettings, DeliveryProofGainField>> &
   Readonly<{ canhotoOcrEnabled: boolean }>
+
+/** Spec 352: API anterior à spec não devolve os ganhos — vale o padrão de fábrica até ela publicar. */
+export function normalizeCompanyDeliveryProofSettings(
+  value: CompanyDeliveryProofSettingsWire,
+): CompanyDeliveryProofSettings {
+  const defaults = DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS
+  return {
+    ...normalizeDeliveryProofFieldSettings(value),
+    appDeliveryBonusPoints: value.appDeliveryBonusPoints ?? defaults.appDeliveryBonusPoints,
+    orderedFlowBonusPoints: value.orderedFlowBonusPoints ?? defaults.orderedFlowBonusPoints,
+    punctualPhotoBonusPoints: value.punctualPhotoBonusPoints ?? defaults.punctualPhotoBonusPoints,
+    whatsappPunctualPhotoBonusPoints:
+      value.whatsappPunctualPhotoBonusPoints ?? defaults.whatsappPunctualPhotoBonusPoints,
+  }
+}
 
 export function isDeliveryProofPunctualityValue(
   field: DeliveryProofPunctualityField,
@@ -248,15 +282,20 @@ export function resolvePunctualityFieldValue(input: {
   return Number.isFinite(parsed) ? parsed : Number.NaN
 }
 
+function isGainField(field: DeliveryProofPunctualityField): field is DeliveryProofGainField {
+  return DELIVERY_PROOF_GAIN_FIELDS.some((gainField) => gainField === field)
+}
+
 export function isDeliveryProofPunctualitySettings(
   value: unknown,
 ): value is DeliveryProofPunctualitySettings {
   return (
     isRecord(value) &&
-    DELIVERY_PROOF_PUNCTUALITY_FIELDS.every(
-      (field) =>
-        typeof value[field] === 'number' && isDeliveryProofPunctualityValue(field, value[field]),
-    )
+    DELIVERY_PROOF_PUNCTUALITY_FIELDS.every((field) => {
+      const fieldValue = value[field]
+      if (fieldValue === undefined && isGainField(field)) return true
+      return typeof fieldValue === 'number' && isDeliveryProofPunctualityValue(field, fieldValue)
+    })
   )
 }
 

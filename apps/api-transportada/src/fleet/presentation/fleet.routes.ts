@@ -394,6 +394,13 @@ function serializeScoredDriver(driver: ScoredFleetDriver): object {
 /** Posição da foto nunca sai daqui (ADR-0070, consequências): só o motivo, os pontos e as datas. */
 function serializeDriverScore(result: DriverScoreResult): object {
   return {
+    gains: result.gains.map((gain) => ({
+      deliveredAt: gain.deliveredAt.toISOString(),
+      documentNumber: gain.documentNumber,
+      kind: gain.kind,
+      points: gain.points,
+      tripDocumentId: gain.tripDocumentId,
+    })),
     penalties: result.penalties.map((penalty) => ({
       deliveredAt: penalty.deliveredAt.toISOString(),
       documentNumber: penalty.documentNumber,
