@@ -1022,6 +1022,7 @@
   },
   "driverScoreSectionHint": "A nota nasce das entregas com foto obrigatória nos últimos 90 dias: penalidades descem, ganhos sobem (de 0 a 100) e cada um expira depois desse prazo.",
   "driverGainsTitle": "Ganhos vigentes",
+  "driverGainsCapped": "A nota não passa de 100: parte destes ganhos não aparece na nota porque não há penalidade para compensar.",
   "driverGainsEmpty": "Nenhum ganho vigente.",
   "gainKind": {
     "app_delivery": "Entrega registrada pelo app",

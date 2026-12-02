@@ -209,3 +209,48 @@ describe('o cliente aceita a API anterior à foto da mercadoria (spec 220)', () 
     return expect(client.readDeliveryProofSettings()).rejects.toThrow('TRIP_RESPONSE_INVALID')
   })
 })
+
+/** Spec 352 (painel antes da API): a API anterior recusa as chaves de ganho no `PUT` (`.strict()`). */
+describe('o PUT só leva os ganhos quando a leitura os trouxe (spec 352)', () => {
+  const GAIN_KEYS = [
+    'appDeliveryBonusPoints',
+    'orderedFlowBonusPoints',
+    'punctualPhotoBonusPoints',
+    'whatsappPunctualPhotoBonusPoints',
+  ]
+
+  async function putBodyAfterRead(readData: unknown): Promise<Record<string, unknown>> {
+    let putBody = ''
+    const client = createTripClient({
+      apiUrl: 'https://api.example.test',
+      fetch: async (input, init) => {
+        const request = new Request(input, init)
+        if (request.method === 'PUT') putBody = await request.text()
+        return Response.json({ data: readData })
+      },
+      getAccessToken: () => Promise.resolve(SYNTHETIC_ACCESS_TOKEN),
+    })
+    await client.readDeliveryProofSettings()
+    await client.saveDeliveryProofSettings({
+      ...COMPANY_LEGACY,
+      ...DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS,
+      cargo: 'off',
+      cargoMinimumCount: 1,
+    })
+    return JSON.parse(putBody) as Record<string, unknown>
+  }
+
+  it('leitura sem os ganhos: o corpo do PUT não os leva', async () => {
+    const body = await putBodyAfterRead(COMPANY_LEGACY)
+    for (const key of GAIN_KEYS) expect(key in body).toBe(false)
+    expect(body.latePenaltyPoints).toBe(5)
+  })
+
+  it('leitura com os ganhos: o corpo do PUT os leva', async () => {
+    const body = await putBodyAfterRead({
+      ...COMPANY_LEGACY,
+      ...DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS,
+    })
+    for (const key of GAIN_KEYS) expect(body[key]).toBe(1)
+  })
+})

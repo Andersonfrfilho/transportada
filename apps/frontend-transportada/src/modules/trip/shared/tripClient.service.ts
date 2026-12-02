@@ -118,6 +118,7 @@ import {
   DELIVERY_PROOF_SETTINGS_PATH,
   FIELD_DELIVERY_SETTINGS_PATH,
   isCompanyDeliveryProofSettings,
+  hasGainFields,
   normalizeCompanyDeliveryProofSettings,
   normalizeDeliveryProofFieldSettings,
   isDeliveryProofSettingsContractorOverride,
@@ -649,6 +650,8 @@ function buildSearch(
 export function createTripClient(dependencies: ClientDependencies): TripClient {
   const adapters = createTripResponseAdapters()
   const reviewAdapters = createTripReviewAdapters()
+  /** Spec 352: só manda os ganhos no `PUT` depois de ler uma resposta que os trouxe (painel antes da API). */
+  let isGainSupported = false
 
   function documentPath(input: TripDocumentActionInput): string {
     return `${TRIPS_PATH}/${input.tripId}/documents/${input.documentId}`
@@ -1228,6 +1231,7 @@ export function createTripClient(dependencies: ClientDependencies): TripClient {
       })
       const data = readEnvelopeData(response)
       if (!isCompanyDeliveryProofSettings(data)) throw requestError(TRIP_ERROR.RESPONSE_INVALID)
+      isGainSupported = hasGainFields(data)
       return normalizeCompanyDeliveryProofSettings(data)
     },
     async readFieldDeliverySettings() {
@@ -1254,16 +1258,20 @@ export function createTripClient(dependencies: ClientDependencies): TripClient {
     async saveDeliveryProofSettings(input) {
       const response = await authorizedRequest({
         body: JSON.stringify({
-          appDeliveryBonusPoints: input.appDeliveryBonusPoints,
+          ...(isGainSupported
+            ? {
+                appDeliveryBonusPoints: input.appDeliveryBonusPoints,
+                orderedFlowBonusPoints: input.orderedFlowBonusPoints,
+                punctualPhotoBonusPoints: input.punctualPhotoBonusPoints,
+                whatsappPunctualPhotoBonusPoints: input.whatsappPunctualPhotoBonusPoints,
+              }
+            : {}),
           latePenaltyPoints: input.latePenaltyPoints,
           missingAfterHours: input.missingAfterHours,
           missingPenaltyPoints: input.missingPenaltyPoints,
-          orderedFlowBonusPoints: input.orderedFlowBonusPoints,
           photo: input.photo,
           proofRadiusMeters: input.proofRadiusMeters,
           proofWindowMinutes: input.proofWindowMinutes,
-          punctualPhotoBonusPoints: input.punctualPhotoBonusPoints,
-          whatsappPunctualPhotoBonusPoints: input.whatsappPunctualPhotoBonusPoints,
           receivedBy: input.receivedBy,
           receiverDocument: input.receiverDocument,
           receiverName: input.receiverName,
@@ -1275,6 +1283,7 @@ export function createTripClient(dependencies: ClientDependencies): TripClient {
       })
       const data = readEnvelopeData(response)
       if (!isCompanyDeliveryProofSettings(data)) throw requestError(TRIP_ERROR.RESPONSE_INVALID)
+      isGainSupported = hasGainFields(data)
       return normalizeCompanyDeliveryProofSettings(data)
     },
     async saveCanhotoOcrEnabled(input) {
@@ -1293,6 +1302,7 @@ export function createTripClient(dependencies: ClientDependencies): TripClient {
       })
       const data = readEnvelopeData(response)
       if (!isCompanyDeliveryProofSettings(data)) throw requestError(TRIP_ERROR.RESPONSE_INVALID)
+      isGainSupported = hasGainFields(data)
       return normalizeCompanyDeliveryProofSettings(data)
     },
     async listDeliveryProofOverrides() {

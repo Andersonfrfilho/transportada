@@ -32,6 +32,9 @@ export function DriverScoreSection({ driverId }: DriverScoreSectionProps) {
   const penalties = scoreQuery.data?.penalties ?? []
   const gainTotals = summarizeGainsByKind(scoreQuery.data?.gains ?? [])
   const totals = summarizePenaltiesByReason(penalties)
+  const gainPoints = gainTotals.reduce((sum, total) => sum + total.points, 0)
+  const penaltyPoints = totals.reduce((sum, total) => sum + total.points, 0)
+  const isCapped = gainPoints - penaltyPoints > 0
   const groups = groupPenaltiesByDay(penalties)
   const visibleGroups = showAll ? groups : groups.slice(0, DRIVER_PENALTY_GROUPS_VISIBLE)
   const hiddenDays = groups.length - visibleGroups.length
@@ -42,6 +45,7 @@ export function DriverScoreSection({ driverId }: DriverScoreSectionProps) {
       <p className={styles.hint}>{t('driverScoreSectionHint')}</p>
       <DriverScoreBadge score={scoreQuery.data?.score ?? null} />
       <h3 className={styles.penaltyTitle}>{t('driverGainsTitle')}</h3>
+      {isCapped ? <p className={styles.hint}>{t('driverGainsCapped')}</p> : null}
       {gainTotals.length === 0 ? (
         <p className={styles.hint}>{t('driverGainsEmpty')}</p>
       ) : (

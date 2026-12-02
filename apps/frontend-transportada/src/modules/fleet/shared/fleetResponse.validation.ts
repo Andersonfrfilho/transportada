@@ -289,9 +289,7 @@ function isDriverGain(value: unknown): value is FleetDriverGain {
   )
 }
 
-function isDriverScoreResult(
-  value: unknown,
-): value is Omit<FleetDriverScoreResult, 'gains'> & {
+function isDriverScoreResult(value: unknown): value is Omit<FleetDriverScoreResult, 'gains'> & {
   readonly gains?: readonly FleetDriverGain[]
 } {
   if (!isRecord(value)) return false

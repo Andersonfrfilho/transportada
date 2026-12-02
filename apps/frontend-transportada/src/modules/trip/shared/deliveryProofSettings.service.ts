@@ -258,6 +258,11 @@ export function normalizeCompanyDeliveryProofSettings(
   }
 }
 
+/** Spec 352: a API que já publicou os ganhos os devolve; a anterior recusa a chave no `PUT` (`.strict()`). */
+export function hasGainFields(value: CompanyDeliveryProofSettingsWire): boolean {
+  return DELIVERY_PROOF_GAIN_FIELDS.every((field) => value[field] !== undefined)
+}
+
 export function isDeliveryProofPunctualityValue(
   field: DeliveryProofPunctualityField,
   value: number,
