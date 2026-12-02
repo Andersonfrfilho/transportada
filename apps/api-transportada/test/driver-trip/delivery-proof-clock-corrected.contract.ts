@@ -428,8 +428,8 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
   })
 
   /**
-   * Spec 234 D4c: o caso de uso leva o canal do evento de entrega à política. Entrega do motorista sem
-   * posição é longe em todo cliente; a baixa do escritório (spec 223) nunca tem posição e não pune.
+   * Spec 351 (revoga a D4c da 234): entrega sem posição, de qualquer canal, não pune a foto com
+   * posição — só o horário a julga. Foto sem posição continua longe.
    */
   describe('entrega sem posição não pune a foto com posição (351, revoga a D4c): em nenhum canal', () => {
     const OLD_CLIENT_PHOTO: Partial<DeliveryProofUpload> = {

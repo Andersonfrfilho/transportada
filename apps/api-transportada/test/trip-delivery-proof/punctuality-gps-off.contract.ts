@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test'
 
 import {
   classifyProofPunctuality,
+  readProofPunctuality,
   type ClassifyProofPunctualityParams,
   type ProofPosition,
 } from '../../src/trips/domain/delivery-proof-punctuality.policy.js'
@@ -123,5 +124,36 @@ describe('o que não muda', () => {
     for (const photoMode of ['optional', 'off'] as const) {
       expect(classify({ deliveryEventPosition: undefined, photoMode })).toBe('not_required')
     }
+  })
+})
+
+describe('readProofPunctuality: o histórico gravado é lido pela regra nova (spec 351)', () => {
+  const read = (
+    stored: Parameters<typeof readProofPunctuality>[0]['stored'],
+    hasPhotoPosition: boolean,
+    hasDeliveryEventPosition: boolean,
+  ) => readProofPunctuality({ hasDeliveryEventPosition, hasPhotoPosition, stored })
+
+  test('foto com posição e entrega sem posição perde o away', () => {
+    expect(read('away', true, false)).toBe('on_time')
+    expect(read('late_and_away', true, false)).toBe('late')
+  })
+
+  test('late, on_time e not_required nunca mudam', () => {
+    for (const stored of ['late', 'on_time', 'not_required'] as const) {
+      expect(read(stored, true, false)).toBe(stored)
+      expect(read(stored, false, false)).toBe(stored)
+    }
+  })
+
+  test('foto sem posição mantém o away gravado', () => {
+    expect(read('away', false, false)).toBe('away')
+    expect(read('late_and_away', false, false)).toBe('late_and_away')
+  })
+
+  test('entrega com posição mantém o gravado', () => {
+    expect(read('away', true, true)).toBe('away')
+    expect(read('late_and_away', true, true)).toBe('late_and_away')
+    expect(read('away', false, true)).toBe('away')
   })
 })

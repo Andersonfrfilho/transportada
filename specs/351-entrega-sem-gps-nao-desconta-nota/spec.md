@@ -36,6 +36,11 @@ motorista foi punido por algo que a foto dele não provou nem desmentiu.
 - **D5 — Foto substituída.** A pontualidade gravada é a pior entre as fotos (spec 159 T11); a leitura da D2 olha a posição da
   foto atual. Uma foto antiga sem posição substituída por outra com posição pode ser perdoada na leitura. Aceito: caso raro e a
   favor do motorista.
+- **D6 — Limitações aceitas (revisão independente, 02/12/2026).** (M1) O motorista pode negar a localização no toque de
+  "entregue" e ainda enviar a foto com posição: a distância nunca é conferida nesse caso. (M2) A posição da foto vem do
+  aparelho e, sem posição no evento, não há contra o que compará-la. O dono aceitou a regra em 02/12/2026 sabendo que foto sem
+  posição continua penalizando. **Follow-up (não implementado aqui):** sinal de visibilidade sem punição — contagem, por
+  motorista, de entregas `driver_app` sem posição, no painel.
 
 ## Fora do escopo
 

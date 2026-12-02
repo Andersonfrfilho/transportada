@@ -474,8 +474,6 @@ async function seedDriver(database: TestDatabase, companyId: string): Promise<Dr
   return { driverId, userId }
 }
 
-/** Uma nota vinculada e entregue — o evento `delivered` e, se pedida, a foto com a pontualidade. */
-
 const POSITION = { latitude: '-23.5500000', longitude: '-46.6300000' } as const
 
 describe('foto com posição e entrega sem posição não pesa como longe (spec 351)', () => {
@@ -549,6 +547,7 @@ describe('foto com posição e entrega sem posição não pesa como longe (spec 
   })
 })
 
+/** Uma nota vinculada e entregue — o evento `delivered` e, se pedida, a foto com a pontualidade. */
 async function seedDelivery(
   database: TestDatabase,
   input: DeliveryInput,

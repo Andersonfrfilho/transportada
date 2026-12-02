@@ -28,3 +28,10 @@ casos novos (histórico `away` perdoado, controles que continuam pesando, penali
 - Selos de pontualidade da foto nas telas (viagem, revisão de canhoto) leem a coluna gravada e seguem mostrando "longe" nas fotos antigas.
 - `isDeliveryRecordedByDriver` continua na porta `findDeliveryContext`, sem efeito (limpeza separada).
 - Frontends não foram tocados; seus testes não foram rodados.
+
+## Revisão independente (02/12/2026)
+
+Sem bloqueios. Aplicado: D6 na spec (limitações M1/M2 e follow-up), contrato puro de `readProofPunctuality` em
+`punctuality-gps-off.contract.ts`, doc de `seedDelivery` de volta ao lugar, comentários da D4c atualizados, linha do selo no `CLAUDE.md`.
+
+- Revisão: typecheck e lint ok; contratos `trip-delivery-proof` + `driver-trip` 706 pass, 0 fail; integração (driver-score, delivery-proof-gps-off) 17 pass, 0 fail.

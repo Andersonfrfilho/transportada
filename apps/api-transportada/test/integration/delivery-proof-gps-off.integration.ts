@@ -1,10 +1,9 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 234 D4c (revista pela 351) contra o Postgres de verdade: o canal gravado em `trip_stop_events.channel` é o que
- * separa a entrega do app do motorista sem GPS (conta como longe, em todo cliente) da baixa do
- * escritório e da entrega pelo WhatsApp, que nunca têm posição e não punem por isso. A foto é do app do motorista nos três casos, sem relógio
- * corrigido (cliente antigo), no lugar e 10 min depois do momento da entrega.
+ * Spec 351 (revoga a D4c da 234) contra o Postgres de verdade: a foto do app do motorista, com posição, no lugar e
+ * 10 min depois da entrega, é `on_time` seja qual for o canal gravado em `trip_stop_events.channel` (app, escritório,
+ * WhatsApp) e tenha a entrega posição ou não. Sem relógio corrigido (cliente antigo).
  */
 import { describe, expect } from 'bun:test'
 import { and, eq } from 'drizzle-orm'

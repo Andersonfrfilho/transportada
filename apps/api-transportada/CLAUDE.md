@@ -718,7 +718,7 @@ foto nunca sai nessas respostas — só motivo, pontos e datas — e cai aos 90 
 na **foto** ou com as duas posições longe; sem posição no **evento** não há distância, e a foto só é julgada pelo horário
 (`on_time`/`late`), em qualquer canal. Foto sem posição continua `away`. O histórico não é regravado: a nota lê
 `readProofPunctuality`, que tira o `away` da linha gravada quando a foto tem posição e o evento não; os selos de pontualidade das telas
-seguem lendo a coluna e mostram "longe" nas fotos antigas.
+seguem lendo a coluna e mostram "longe" nas fotos antigas. Ou seja: a foto antiga mantém o selo "longe" enquanto a nota já a perdoa (o selo lê a coluna gravada).
 
 ⚠️ **O momento do evento do motorista é `tappedAt + clockOffsetMs`, só com posição e só quando
 `resolveOccurredAt` devolve `corrected`** (spec 234). Relógio ruim (futuro, mais de 30 dias, campo
