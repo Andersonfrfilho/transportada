@@ -32,6 +32,7 @@ Contrato antes do código. Tudo para `staging`; nada para `main` sem o ok do And
 
 - [x] **T4.1** Revisão independente (subagente separado) do código e dos prints (CA08). — Modelo: sonnet
 - [ ] **T4.2** Staging: carta real importada, conferir CA01–CA08; `apps/api-transportada/CLAUDE.md` e runbook. — Modelo: sonnet
+  - Painel e app do motorista verificados em staging em 02/12/2026 (evidence.md). **Pendente:** bot (CA05), prints em tema escuro e 375 px, `CLAUDE.md` da API e runbook.
 
 ## Prompt de execução
 
