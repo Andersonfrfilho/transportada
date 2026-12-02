@@ -1400,7 +1400,7 @@ import {
   createDrizzleCorrectionLetterSource,
   loadCorrectionLetterBadgesByAccessKey,
 } from './nfe-correction-letters/infrastructure/drizzle-nfe-correction-letter.query.js'
-import { NfeCorrectionLetterNotFoundError } from './nfe-correction-letters/domain/nfe-correction-letter.error.js'
+import { createDaccePdfGateway } from './nfe-correction-letters/infrastructure/dacce-pdf.gateway.js'
 import { createNfeCorrectionLetterRoutes } from './nfe-correction-letters/presentation/nfe-correction-letter.routes.js'
 import { createCheckAccessKeysUseCase } from './nfe-documents/application/check-access-keys.use-case.js'
 import { DrizzleNfeDocumentAccessKeyCheckRepository } from './nfe-documents/infrastructure/drizzle-nfe-document-access-key-check.repository.js'
@@ -4980,11 +4980,7 @@ function createApplicationRoutes({
   const readCorrectionLetter = createReadCorrectionLetterUseCase({
     logger,
     reachable: { findReachableDocument: (query) => findDriverReachableDocument(database, query) },
-    renderer: {
-      render: async () => {
-        throw new NfeCorrectionLetterNotFoundError()
-      },
-    },
+    renderer: createDaccePdfGateway(),
     source: createDrizzleCorrectionLetterSource(database),
     xmlReader: createCorrectionLetterXmlReaderGateway({ storage: storageGateway }),
   })
