@@ -5,6 +5,10 @@ import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { type SQL, and, desc, eq, inArray, isNull, sql, sum } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 
+import { safeLogWarn } from '../../logging/safe-logger.service.js'
+import type { ApiLogger } from '../../shared/api.types.js'
+import { loadCorrectionLetterBadgesByDocumentId } from '../../nfe-correction-letters/infrastructure/drizzle-nfe-correction-letter.query.js'
+import type { CorrectionLetterBadge } from '../../nfe-correction-letters/domain/nfe-correction-letter.types.js'
 import { companyCargoSettings } from '../../database/company-cargo-settings.schema.js'
 import { geocodedAddresses } from '../../database/geocoding.schema.js'
 import { buildStopAddressKey } from '../../trips/domain/stop-address-key.js'
@@ -205,6 +209,8 @@ type DocumentBlockContext = {
   readonly tripByDocumentId: ReadonlyMap<string, TripDocumentLink>
   /** Spec 321 (emenda): notas não entregues com canhoto retido aberto — livres para outra viagem. */
   readonly canhotoRetainedDocumentIds: ReadonlySet<string>
+  /** Spec 350 D4: a carta vigente por id da nota — uma consulta por página, nunca por nota. */
+  readonly correctionLetterByDocumentId: ReadonlyMap<string, CorrectionLetterBadge>
 }
 
 const EMPTY_BLOCK_CONTEXT: DocumentBlockContext = {
@@ -216,6 +222,7 @@ const EMPTY_BLOCK_CONTEXT: DocumentBlockContext = {
   nfseInvoiceByDocumentId: new Map(),
   tripByDocumentId: new Map(),
   canhotoRetainedDocumentIds: new Set(),
+  correctionLetterByDocumentId: new Map(),
 }
 
 export function buildDocumentGrossWeightFilters({
@@ -314,6 +321,7 @@ export class DrizzleNfeDocumentRepository
   public constructor(
     private readonly database: Database,
     private readonly storage: NfeStorageGateway,
+    private readonly logger?: ApiLogger,
   ) {}
 
   /**
@@ -501,62 +509,95 @@ export class DrizzleNfeDocumentRepository
     return row ?? null
   }
 
+  /** O selo é refinamento da listagem: falhar nele não derruba a página (só o selo some). */
+  private async loadCorrectionLetterBadgesOrEmpty(
+    scope: DocumentScope,
+  ): Promise<ReadonlyMap<string, CorrectionLetterBadge>> {
+    try {
+      return await loadCorrectionLetterBadgesByDocumentId(this.database, {
+        companyId: scope.companyId,
+        documentIds: scope.documentIds,
+      })
+    } catch (error) {
+      if (this.logger !== undefined) {
+        safeLogWarn({
+          logger: this.logger,
+          message: 'nfe_correction_letter_badges_unavailable',
+          metadata: {
+            companyId: scope.companyId,
+            documentCount: scope.documentIds.length,
+            errorName: error instanceof Error ? error.name : typeof error,
+          },
+        })
+      }
+      return new Map()
+    }
+  }
+
   private async loadBlockContext(scope: DocumentScope): Promise<DocumentBlockContext> {
     if (scope.documentIds.length === 0) return EMPTY_BLOCK_CONTEXT
-    const [volumeRows, defaultWeightRows, linkRows, nfseLinkRows, tripLinkRows, retainedRows] =
-      await Promise.all([
-        this.database
-          .select({
-            documentId: nfeVolumes.documentId,
-            grossWeight: sum(nfeVolumes.grossWeight),
-            quantity: sum(nfeVolumes.quantity),
-          })
-          .from(nfeVolumes)
-          .where(and(...buildDocumentGrossWeightFilters(scope)))
-          .groupBy(nfeVolumes.documentId),
-        this.database
-          .select({ defaultVolumeWeight: companyCargoSettings.defaultVolumeWeight })
-          .from(companyCargoSettings)
-          .where(eq(companyCargoSettings.companyId, scope.companyId))
-          .limit(1),
-        this.database
-          .selectDistinctOn([cteBatchItemDocuments.nfeDocumentId], {
-            batchId: cteBatchItemDocuments.batchId,
-            documentId: cteBatchItemDocuments.nfeDocumentId,
-          })
-          .from(cteBatchItemDocuments)
-          .innerJoin(
-            cteBatches,
-            and(
-              eq(cteBatches.companyId, cteBatchItemDocuments.companyId),
-              eq(cteBatches.id, cteBatchItemDocuments.batchId),
-            ),
-          )
-          .where(and(...buildDocumentBatchLinkFilters(scope)))
-          .orderBy(cteBatchItemDocuments.nfeDocumentId),
-        this.database
-          .selectDistinctOn([nfseServiceInvoiceDocuments.nfeDocumentId], {
-            documentId: nfseServiceInvoiceDocuments.nfeDocumentId,
-            invoiceId: nfseServiceInvoiceDocuments.invoiceId,
-            providerNumber: nfseServiceInvoices.providerNumber,
-          })
-          .from(nfseServiceInvoiceDocuments)
-          .innerJoin(
-            nfseServiceInvoices,
-            and(
-              eq(nfseServiceInvoices.companyId, nfseServiceInvoiceDocuments.companyId),
-              eq(nfseServiceInvoices.id, nfseServiceInvoiceDocuments.invoiceId),
-            ),
-          )
-          .where(and(...buildDocumentNfseLinkFilters(scope)))
-          .orderBy(nfseServiceInvoiceDocuments.nfeDocumentId),
-        // A mesma consulta que a composição do lote usa: um sinal só, num lugar só (spec 065 D4b).
-        findTripLinks(this.database, scope),
-        listMovableCanhotoRetainedLinks(this.database, {
-          companyId: scope.companyId,
-          nfeDocumentIds: scope.documentIds,
-        }),
-      ])
+    const [
+      volumeRows,
+      defaultWeightRows,
+      linkRows,
+      nfseLinkRows,
+      tripLinkRows,
+      retainedRows,
+      correctionLetterByDocumentId,
+    ] = await Promise.all([
+      this.database
+        .select({
+          documentId: nfeVolumes.documentId,
+          grossWeight: sum(nfeVolumes.grossWeight),
+          quantity: sum(nfeVolumes.quantity),
+        })
+        .from(nfeVolumes)
+        .where(and(...buildDocumentGrossWeightFilters(scope)))
+        .groupBy(nfeVolumes.documentId),
+      this.database
+        .select({ defaultVolumeWeight: companyCargoSettings.defaultVolumeWeight })
+        .from(companyCargoSettings)
+        .where(eq(companyCargoSettings.companyId, scope.companyId))
+        .limit(1),
+      this.database
+        .selectDistinctOn([cteBatchItemDocuments.nfeDocumentId], {
+          batchId: cteBatchItemDocuments.batchId,
+          documentId: cteBatchItemDocuments.nfeDocumentId,
+        })
+        .from(cteBatchItemDocuments)
+        .innerJoin(
+          cteBatches,
+          and(
+            eq(cteBatches.companyId, cteBatchItemDocuments.companyId),
+            eq(cteBatches.id, cteBatchItemDocuments.batchId),
+          ),
+        )
+        .where(and(...buildDocumentBatchLinkFilters(scope)))
+        .orderBy(cteBatchItemDocuments.nfeDocumentId),
+      this.database
+        .selectDistinctOn([nfseServiceInvoiceDocuments.nfeDocumentId], {
+          documentId: nfseServiceInvoiceDocuments.nfeDocumentId,
+          invoiceId: nfseServiceInvoiceDocuments.invoiceId,
+          providerNumber: nfseServiceInvoices.providerNumber,
+        })
+        .from(nfseServiceInvoiceDocuments)
+        .innerJoin(
+          nfseServiceInvoices,
+          and(
+            eq(nfseServiceInvoices.companyId, nfseServiceInvoiceDocuments.companyId),
+            eq(nfseServiceInvoices.id, nfseServiceInvoiceDocuments.invoiceId),
+          ),
+        )
+        .where(and(...buildDocumentNfseLinkFilters(scope)))
+        .orderBy(nfseServiceInvoiceDocuments.nfeDocumentId),
+      // A mesma consulta que a composição do lote usa: um sinal só, num lugar só (spec 065 D4b).
+      findTripLinks(this.database, scope),
+      listMovableCanhotoRetainedLinks(this.database, {
+        companyId: scope.companyId,
+        nfeDocumentIds: scope.documentIds,
+      }),
+      this.loadCorrectionLetterBadgesOrEmpty(scope),
+    ])
 
     return {
       batchIdByDocumentId: new Map(linkRows.map((row) => [row.documentId, row.batchId])),
@@ -577,6 +618,7 @@ export class DrizzleNfeDocumentRepository
       freightRules: await this.loadActiveFreightRules(scope.companyId),
       tripByDocumentId: new Map(tripLinkRows.map((row) => [row.documentId, row])),
       canhotoRetainedDocumentIds: new Set(retainedRows.map((row) => row.nfeDocumentId)),
+      correctionLetterByDocumentId,
     }
   }
 
@@ -917,6 +959,7 @@ function describeDocument(
 
   const summary: NfeDocumentSummary = {
     accessKey: document.accessKey,
+    correctionLetter: blockContext.correctionLetterByDocumentId.get(document.id) ?? null,
     cteBlockReason,
     documentOutput,
     nfseBlockReason,

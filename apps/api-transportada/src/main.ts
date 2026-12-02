@@ -473,6 +473,11 @@ import {
 import { createEvolutionSendPacer } from './whatsapp/application/evolution-send-pacer.service.js'
 import { createDrizzleEvolutionSendSlotClaimer } from './whatsapp/infrastructure/drizzle-evolution-send-slot.js'
 import { createEvolutionDocumentSender } from './whatsapp/infrastructure/evolution-document-sender.gateway.js'
+import { createGroupCorrectionLetterPorts } from './whatsapp/infrastructure/whatsapp-group-correction-letter.adapter.js'
+import {
+  createGroupCorrectionLetterFlow,
+  type GroupCorrectionLetterPorts,
+} from './whatsapp/application/whatsapp-group-correction-letter.service.js'
 import { createSendClientReplyUseCase } from './occurrence-conversation/application/send-client-reply.use-case.js'
 import { createDrizzleClientReplyRepository } from './occurrence-conversation/infrastructure/drizzle-client-reply.repository.js'
 import { readAllBytes } from './occurrence-conversation/application/conversation-attachment.service.js'
@@ -1394,6 +1399,14 @@ import { DrizzleNfeDocumentRepository } from './nfe-documents/infrastructure/dri
 import { DrizzleNfeDocumentEventRepository } from './nfe-documents/infrastructure/drizzle-nfe-document-event.repository'
 import { createListNfeDocumentEvents } from './nfe-documents/application/list-nfe-document-events.use-case'
 import { createNfeDocumentRoutes } from './nfe-documents/presentation/nfe-documents.routes'
+import { createReadCorrectionLetterUseCase } from './nfe-correction-letters/application/read-correction-letter.use-case.js'
+import { createCorrectionLetterXmlReaderGateway } from './nfe-correction-letters/infrastructure/correction-letter-xml-reader.gateway.js'
+import {
+  createDrizzleCorrectionLetterSource,
+  loadCorrectionLetterBadgesByAccessKey,
+} from './nfe-correction-letters/infrastructure/drizzle-nfe-correction-letter.query.js'
+import { createDaccePdfGateway } from './nfe-correction-letters/infrastructure/dacce-pdf.gateway.js'
+import { createNfeCorrectionLetterRoutes } from './nfe-correction-letters/presentation/nfe-correction-letter.routes.js'
 import { createCheckAccessKeysUseCase } from './nfe-documents/application/check-access-keys.use-case.js'
 import { DrizzleNfeDocumentAccessKeyCheckRepository } from './nfe-documents/infrastructure/drizzle-nfe-document-access-key-check.repository.js'
 import { createNfeDocumentAccessKeyCheckRoutes } from './nfe-documents/presentation/nfe-document-access-key-checks.routes.js'
@@ -2481,7 +2494,11 @@ export function bootstrap(): Bun.Server<undefined> {
    * rotas de notas e de NFS-e montam em `createApplicationRoutes` (a mesma ordem de construção da
    * T016): a classificação passa pelo `mapSummary` da listagem, e a prévia de NFS-e é a do painel.
    */
-  const whatsappNfeDocuments = new DrizzleNfeDocumentRepository(database.db, whatsappStorageGateway)
+  const whatsappNfeDocuments = new DrizzleNfeDocumentRepository(
+    database.db,
+    whatsappStorageGateway,
+    logger,
+  )
   const whatsappNfseInvoiceRepository = new DrizzleNfseInvoiceRepository(database.db)
   const whatsappNfseInvoices = createNfseInvoiceUseCase({
     now: () => new Date(),
@@ -2658,6 +2675,23 @@ export function bootstrap(): Bun.Server<undefined> {
     repository: new DrizzleWhatsAppEvolutionRepository(database.db),
     secrets: reminderEvolutionSecrets,
   })
+  /** Spec 350 D5: a carta de correção da nota pelo bot, no mesmo Evolution e ritmo do número. */
+  const whatsappGroupCorrectionLetter = createGroupCorrectionLetterPorts({
+    database: database.db,
+    findCurrentTripId: nfeXmlFindCurrentTripId,
+    loadBadges: (input) => loadCorrectionLetterBadgesByAccessKey(database.db, input),
+    logger,
+    readLetter: createReadCorrectionLetterUseCase({
+      logger,
+      reachable: {
+        findReachableDocument: (query) => findDriverReachableDocument(database.db, query),
+      },
+      renderer: createDaccePdfGateway(),
+      source: createDrizzleCorrectionLetterSource(database.db),
+      xmlReader: createCorrectionLetterXmlReaderGateway({ storage: whatsappStorageGateway }),
+    }),
+    sendDocument: (input) => reminderDocumentSender.sendDocument(input),
+  })
   const reminderSessions = new SessionRepository(database.db)
   const deliverDriverStopReminder = createDeliverDriverStopReminderUseCase({
     channelResolver: createDrizzleDriverReminderChannelResolver({
@@ -2720,6 +2754,7 @@ export function bootstrap(): Bun.Server<undefined> {
       whatsappGroupAudio,
       whatsappGroupBoletoResend,
       whatsappGroupNfeXml,
+      whatsappGroupCorrectionLetter,
       whatsappGroupDelivery,
       whatsappGroupOccurrence,
       whatsappGroupReminder,
@@ -2956,6 +2991,8 @@ type CreateAnonymousRoutesParams = {
   readonly whatsappGroupBoletoResend: GroupBoletoResendPorts
   /** Spec 349 T6: "enviar xml" ao cliente no grupo e no 1:1. */
   readonly whatsappGroupNfeXml: GroupNfeXmlPorts
+  /** Spec 350 D5: "Carta de correção" no grupo e no 1:1. */
+  readonly whatsappGroupCorrectionLetter: GroupCorrectionLetterPorts
 }
 
 /** Sem `companyId` de ambiente a rota de arranque fica morta (ADR-0022) — nenhuma rota anônima existe. */
@@ -2993,6 +3030,7 @@ function createEvolutionWebhook(input: {
   readonly groupBoletoResend?: GroupBoletoResendPorts
   /** Spec 349 T6: "enviar xml" ao cliente; ausente, a frase segue como antes. */
   readonly groupNfeXml?: GroupNfeXmlPorts
+  readonly groupCorrectionLetter?: GroupCorrectionLetterPorts
   /** Spec 299: o áudio do grupo, criado na composição; usado só pela instância que atende o grupo. */
   readonly groupAudio?: WhatsAppBotAudio<GroupAudioContext>
   /** Spec 299: o turno do grupo, criado na composição; ausente, a instância cria o próprio. */
@@ -3159,6 +3197,13 @@ function createEvolutionWebhook(input: {
                   ...(input.groupBoletoResend === undefined
                     ? {}
                     : { boletoResend: createGroupBoletoResend(input.groupBoletoResend) }),
+                  ...(input.groupCorrectionLetter === undefined
+                    ? {}
+                    : {
+                        correctionLetter: createGroupCorrectionLetterFlow(
+                          input.groupCorrectionLetter,
+                        ),
+                      }),
                   ...(input.groupNfeXml === undefined
                     ? {}
                     : { nfeXml: createGroupNfeXmlFlow(input.groupNfeXml) }),
@@ -3432,6 +3477,7 @@ function createAnonymousRoutes({
   whatsappCommandHook,
   whatsappGroupBoletoResend,
   whatsappGroupNfeXml,
+  whatsappGroupCorrectionLetter,
   whatsappGroupDelivery,
   whatsappGroupOccurrence,
   whatsappGroupReminder,
@@ -3552,6 +3598,7 @@ function createAnonymousRoutes({
       groupDelivery: whatsappGroupDelivery,
       groupBoletoResend: whatsappGroupBoletoResend,
       groupNfeXml: whatsappGroupNfeXml,
+      groupCorrectionLetter: whatsappGroupCorrectionLetter,
       groupOccurrence: whatsappGroupOccurrence,
       groupReminder: whatsappGroupReminder,
       groupReturn: whatsappGroupReturn,
@@ -4183,6 +4230,16 @@ function createApplicationRoutes({
     logger,
     reader: new DrizzleDriverDocumentContractorReplyRepository(database),
   }
+  /** Spec 350 D4: o ícone da carta de correção nas notas de `GET /me/trips/current` — só a rota do app o recebe. */
+  const driverCorrectionLetters = {
+    logger,
+    reader: {
+      listByAccessKey: (input: {
+        readonly accessKeys: readonly string[]
+        readonly companyId: string
+      }) => loadCorrectionLetterBadgesByAccessKey(database, input),
+    },
+  }
   /** Spec 317 (E7, RF13): o selo "possível cobrança" nas paradas de `GET /me/trips/current` — só a rota do app o recebe. */
   const driverChargeSeal = {
     logger,
@@ -4473,7 +4530,7 @@ function createApplicationRoutes({
   const storedObjectRepository = new DrizzleStoredObjectRepository(database)
   /** Spec 179 T202: o link entre a URL assinada e a viagem, e a confirmação do objeto de verdade. */
   const occurrenceUploadRepository = new DrizzleOccurrenceUploadRepository(database)
-  const nfeDocumentRepository = new DrizzleNfeDocumentRepository(database, storageGateway)
+  const nfeDocumentRepository = new DrizzleNfeDocumentRepository(database, storageGateway, logger)
   /**
    * A prontidão da viagem classifica pela mesma porta da listagem de notas, e por isso nasce depois
    * dela: duas contas para o documento de saída fariam a viagem e a tela de notas discordarem.
@@ -4958,6 +5015,13 @@ function createApplicationRoutes({
     renderer: createDamdfePdfGateway(),
     source: createMdfeDocumentSource(database),
     xmlReader: createMdfeXmlReaderGateway({ storage: storageGateway }),
+  })
+  const readCorrectionLetter = createReadCorrectionLetterUseCase({
+    logger,
+    reachable: { findReachableDocument: (query) => findDriverReachableDocument(database, query) },
+    renderer: createDaccePdfGateway(),
+    source: createDrizzleCorrectionLetterSource(database),
+    xmlReader: createCorrectionLetterXmlReaderGateway({ storage: storageGateway }),
   })
   const renderDacte = createRenderDacteUseCase({
     logos: dacteLogoGateway,
@@ -6741,6 +6805,7 @@ function createApplicationRoutes({
           ...input,
           chargeSeal: driverChargeSeal,
           contractorReplies: driverContractorReplies,
+          correctionLetters: driverCorrectionLetters,
           holidayWarnings: driverHolidayWarnings,
           now: new Date(),
           repository: currentDriverTripRepository,
@@ -7964,6 +8029,10 @@ function createApplicationRoutes({
       checkAccessKeys: createCheckAccessKeysUseCase({
         reader: new DrizzleNfeDocumentAccessKeyCheckRepository(database),
       }),
+    }),
+    ...createNfeCorrectionLetterRoutes({
+      readCorrectionLetter,
+      resolveDriverId: (context) => currentDriverTripRepository.findDriverIdByMembership(context),
     }),
     ...createNfeDocumentRoutes({
       downloadDocumentXml: { execute: (input) => nfeDocumentRepository.downloadXml(input) },

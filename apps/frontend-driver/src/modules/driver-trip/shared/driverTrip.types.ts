@@ -57,9 +57,23 @@ export type DriverRegisteredOccurrence = Readonly<{
   id: string
 }>
 
+/** Spec 350: o que o retrato da viagem diz da carta de correção de uma nota. */
+export type DriverCorrectionLetterSummary = Readonly<{ occurredAt: string; sequence: number }>
+
+/** Spec 350: o detalhe lido sob demanda; protocolo e texto podem faltar no XML do evento. */
+export type DriverCorrectionLetterDetail = Readonly<{
+  correctionText: string | null
+  occurredAt: string
+  protocol: string | null
+  registeredAt: string | null
+  sequence: number
+}>
+
 /** ⚠️ Cópia por valor do que a API devolve em `/me/trips/current` — o bundle não carrega código de lá. */
 export type DriverTripDocument = Readonly<{
   accessKey: string
+  /** Spec 350: a carta de correção vigente da nota. Ausente (API anterior ou consulta que falhou) = sem carta. */
+  correctionLetter?: DriverCorrectionLetterSummary
   deliveredAt: string | null
   /**
    * Spec 082 (revisão): a configuração do comprovante é do **documento** — a exceção muda nota a

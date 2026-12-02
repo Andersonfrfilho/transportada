@@ -287,7 +287,7 @@ export class DrizzleNfeImportConsumerRepository {
         companyId: item.companyId,
         tx,
       })
-      await tx
+      const [insertedObject] = await tx
         .insert(storedObjects)
         .values({
           bucket: finalObject.bucket,
@@ -309,6 +309,16 @@ export class DrizzleNfeImportConsumerRepository {
             storedObjects.objectKey,
           ],
         })
+        .returning({ id: storedObjects.id })
+      const xmlObjectId =
+        insertedObject?.id ??
+        (await findStoredObjectId({
+          bucket: finalObject.bucket,
+          companyId: item.companyId,
+          objectKey: finalObject.key,
+          provider: this.#storageProvider,
+          tx,
+        }))
 
       let result: NfeStatusWriteResult | null = null
       if (normalizedXml.kind === 'nfe-event') {
@@ -317,7 +327,7 @@ export class DrizzleNfeImportConsumerRepository {
           event: normalizedXml.event,
           provenance,
           tx,
-          xmlObjectId: finalObject.objectId,
+          xmlObjectId,
         })
       } else {
         const document = normalizedXml.document
@@ -358,7 +368,7 @@ export class DrizzleNfeImportConsumerRepository {
             source: importRow.source as NfeImportSource,
             status: initial.status,
             totalValue: document.totals.invoice,
-            xmlObjectId: finalObject.objectId,
+            xmlObjectId,
             xmlSha256: finalObject.sha256,
           })
           .onConflictDoNothing({ target: [nfeDocuments.companyId, nfeDocuments.accessKey] })
@@ -612,4 +622,27 @@ function resolveAccessKey(normalizedXml: ImportedNfeXml): string {
   return normalizedXml.kind === 'nfe-event'
     ? normalizedXml.event.accessKey
     : normalizedXml.document.accessKey
+}
+
+async function findStoredObjectId(params: {
+  readonly bucket: string
+  readonly companyId: string
+  readonly objectKey: string
+  readonly provider: string
+  readonly tx: Transaction
+}): Promise<string> {
+  const [existing] = await params.tx
+    .select({ id: storedObjects.id })
+    .from(storedObjects)
+    .where(
+      and(
+        eq(storedObjects.companyId, params.companyId),
+        eq(storedObjects.provider, params.provider),
+        eq(storedObjects.bucket, params.bucket),
+        eq(storedObjects.objectKey, params.objectKey),
+      ),
+    )
+    .limit(1)
+  if (existing === undefined) throw new Error('NFE_IMPORT_STORED_OBJECT_MISSING')
+  return existing.id
 }

@@ -2,10 +2,12 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { DocumentOutputClassification } from '../../cte-profiles/domain/document-output.policy.js'
+import type { CorrectionLetterBadge } from '../../nfe-correction-letters/domain/nfe-correction-letter.types.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 
 export type NfeDocumentSummary = {
   readonly accessKey: string
+  readonly correctionLetter: CorrectionLetterBadge | null
   readonly cteBlockReason: string | null
   /** Para qual documento fiscal a nota vai, pelo perfil que a rege (spec 144 D3). */
   readonly documentOutput: DocumentOutputClassification

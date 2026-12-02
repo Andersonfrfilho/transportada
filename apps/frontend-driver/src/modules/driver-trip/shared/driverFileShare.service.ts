@@ -83,7 +83,32 @@ export async function shareDriverFiles(
   const files = await Promise.all(
     params.files.map((file) => downloadFile({ dependencies, file, readUrl: params.readUrl })),
   )
-  const data: ShareData = { files, title: params.title }
+  return deliverDriverFiles({ dependencies, files, title: params.title })
+}
+
+/** Spec 350: arquivo que já está na memória (PDF lido com o token) — o `blob:` não passa pelo `connect-src`, então não há `fetch`. */
+export async function shareDriverBlobs(params: {
+  readonly dependencies?: DriverFileShareDependencies
+  readonly files: readonly Readonly<{ blob: Blob; fileName: string }>[]
+  readonly title: string
+}): Promise<DriverFileShareOutcome> {
+  const files = params.files.map(
+    ({ blob, fileName }) => new File([blob], fileName, { type: blob.type }),
+  )
+  return deliverDriverFiles({
+    dependencies: params.dependencies ?? buildDefaultDependencies(),
+    files,
+    title: params.title,
+  })
+}
+
+async function deliverDriverFiles(params: {
+  readonly dependencies: DriverFileShareDependencies
+  readonly files: readonly File[]
+  readonly title: string
+}): Promise<DriverFileShareOutcome> {
+  const { dependencies, files } = params
+  const data: ShareData = { files: [...files], title: params.title }
   if (dependencies.navigator.canShare?.(data) !== true) {
     for (const file of files) dependencies.save({ blob: file, fileName: file.name })
     return 'downloaded'
@@ -104,6 +129,33 @@ export function openDriverFileInNewTab(input: {
 }): void {
   const open = input.open ?? ((...args: [string, string, string]) => window.open(...args))
   open(input.url, '_blank', 'noopener')
+}
+
+export const DRIVER_OBJECT_URL_LIFETIME_MS = 60_000
+
+export type DriverPendingTab = {
+  close: () => void
+  opener: unknown
+  location: { href: string }
+}
+
+/** Tem de rodar síncrono no toque: depois de um `await` o iOS trata a aba como pop-up e a bloqueia. `undefined` = bloqueada. */
+export function openDriverPendingTab(
+  open: () => DriverPendingTab | null = () => window.open('', '_blank'),
+): DriverPendingTab | undefined {
+  return open() ?? undefined
+}
+
+export function showDriverBlobInPendingTab(input: {
+  readonly blob: Blob
+  readonly scheduleRevoke?: (callback: () => void, delayMs: number) => unknown
+  readonly tab: DriverPendingTab
+}): void {
+  const url = URL.createObjectURL(input.blob)
+  input.tab.opener = null
+  input.tab.location.href = url
+  const schedule = input.scheduleRevoke ?? setTimeout
+  schedule(() => URL.revokeObjectURL(url), DRIVER_OBJECT_URL_LIFETIME_MS)
 }
 
 /** O link assinado de um arquivo da ocorrência; viagem encerrada e arquivo ausente viram erro tipado. */

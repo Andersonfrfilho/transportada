@@ -18,6 +18,7 @@ import {
 import {
   isDriverOccurrenceType,
   PROOF_PUNCTUALITY_VALUES,
+  type DriverCorrectionLetterDetail,
   type DriverFieldReport,
   type DriverOccurrenceKind,
   type DriverOccurrencePhoto,
@@ -38,7 +39,11 @@ import {
   toDriverRouteOccurrenceList,
   toRouteOccurrenceFileUrl,
 } from './driverRouteOccurrenceResponse.validation'
-import { DriverTripResponseError, toDriverTripSnapshot } from './driverTripResponse.validation'
+import {
+  DriverTripResponseError,
+  toCorrectionLetterDetail,
+  toDriverTripSnapshot,
+} from './driverTripResponse.validation'
 import { LATE_REGISTRATION_FIELD_ENABLED } from './lateRegistration.constant'
 import { shouldSendLateRegistration } from './lateRegistration.service'
 import {
@@ -338,6 +343,10 @@ export type DriverTripClient = Readonly<{
    * assinada de cinco minutos que expirou no bolso não abre nada.
    */
   readManifestDamdfe: (manifestId: string) => Promise<DriverTripDocumentFile>
+  /** Spec 350: a carta de correção vigente da nota; `404 NFE_CORRECTION_LETTER_NOT_FOUND` sobe como `DriverTripRequestError`. */
+  readCorrectionLetter: (documentId: string) => Promise<DriverCorrectionLetterDetail>
+  /** Spec 350: o PDF da carta como bytes, pelo mesmo motivo do DAMDFE. */
+  readCorrectionLetterPdf: (documentId: string) => Promise<DriverTripDocumentFile>
   /** Já o XML sai por URL assinada — ele existe para ser repassado, não para ser lido na tela. */
   readManifestXml: (manifestId: string) => Promise<DriverTripManifestDownload>
   readCurrent: () => Promise<DriverTripSnapshot>
@@ -626,6 +635,21 @@ export function createDriverTripClient(dependencies: ClientDependencies): Driver
         dependencies,
         fallbackFileName: 'damdfe.pdf',
         path: `${CURRENT_TRIP_PATH}/manifests/${manifestId}/damdfe`,
+      })
+    },
+    async readCorrectionLetter(documentId) {
+      const payload = await request({
+        dependencies,
+        method: 'GET',
+        path: `${CURRENT_TRIP_PATH}/documents/${documentId}/correction-letter`,
+      })
+      return toCorrectionLetterDetail(payload)
+    },
+    async readCorrectionLetterPdf(documentId) {
+      return requestFile({
+        dependencies,
+        fallbackFileName: 'carta-de-correcao.pdf',
+        path: `${CURRENT_TRIP_PATH}/documents/${documentId}/correction-letter/pdf`,
       })
     },
     async readManifestXml(manifestId) {
