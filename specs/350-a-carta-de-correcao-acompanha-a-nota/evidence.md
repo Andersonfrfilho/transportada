@@ -97,3 +97,19 @@ Observação: este repositório não tem documento OpenAPI gerado nem teste "tod
 - Testes: removido `correction-letter-xml.contract.ts` e as asserções de layout (cobertas no pacote); `dacce-pdf.contract.ts` mantém PDF a partir do XML guardado e o mapeamento do erro.
 - Pacote 0.9.0: `CorrectionLetterDocument` ganhou `authorityCode` e `statusCode` (sem impacto na API).
 - Gates: typecheck da raiz 0 erros; API contrato 16295 pass / 0 fail / 26 skip; integração `nfe-correction-letter` + `whatsapp-group-correction-letter` 7 pass / 0 fail; lint da API limpo.
+
+## T4.2 — staging com carta sintética (02/12/2026, parcial)
+
+Staging não tinha carta de correção. Montada uma carta **sintética** (`procEventoNFe` 110110, sequência 1, cStat 135,
+protocolo `135269999999901`, texto "TESTE DE HOMOLOGACAO … sem valor fiscal") para a NF-e 170634/1, que está na única viagem
+`on_delivery_route` de staging, e importada pelo painel (Importações → Manual). Importação `completed`, item `imported`.
+
+- **Painel (CA01/CA02):** ícone "Carta de correção" na linha da NF 170634; janela com número 1, data 02/12/2026 15:00,
+  protocolo e texto; "Ver PDF" abre o DACCE em aba nova (título `DACCE <chave>`); "Baixar XML" entrega o `procEventoNFe`
+  original (`application/xml`, 1580 bytes).
+- **App do motorista (CA04):** selo "Carta de correção" na NF-e 170634/1 da Parada 4; janela com número, data, protocolo e
+  texto; "Ver" gera o PDF (`application/pdf`, 4419 bytes); "Compartilhar" usa o mesmo PDF (no Chrome de desktop não há
+  `navigator.share`, cai no caminho de reserva; celular não conferido).
+- **Pendente:** bot do grupo (CA05) — decisão do dono em 02/12 de deixar para depois; prints em tema escuro e 375 px;
+  `apps/api-transportada/CLAUDE.md` e runbook.
+- A carta sintética continua em staging, ligada à NF 170634 (dado de teste; não existe em produção).
