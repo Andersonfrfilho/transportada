@@ -1064,5 +1064,29 @@
       "timeout": "Could not turn on: it took too long. Try again.",
       "unregister_failed": "Turned off on this device, but the server didn't confirm. Try again."
     }
+  },
+  "correctionLetter": {
+    "badge": "Correction letter",
+    "badgeHint": "This invoice has a correction letter (no. {{sequence}})",
+    "entry": "Correction letter",
+    "entryAria": "Open the correction letter for {{note}}",
+    "sheetTitle": "Correction letter · {{note}}",
+    "sequence": "Letter number",
+    "issuedAt": "Issued on",
+    "protocol": "Protocol",
+    "text": "What was corrected",
+    "noText": "The text is not available. Open the PDF.",
+    "loading": "Loading the letter…",
+    "view": "View",
+    "share": "Share",
+    "close": "Close",
+    "working": "Opening…",
+    "shareTitle": "Correction letter · {{note}}",
+    "error": {
+      "notFound": "This invoice has no correction letter.",
+      "offline": "No signal. Try again when the connection is back.",
+      "failed": "Could not open the letter now. Tap to try again."
+    },
+    "retry": "Try again"
   }
 }

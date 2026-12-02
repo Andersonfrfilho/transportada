@@ -1082,5 +1082,29 @@
       "timeout": "Não foi possível ativar: demorou demais. Tente de novo.",
       "unregister_failed": "Desligado neste aparelho, mas o servidor não confirmou. Tente de novo."
     }
+  },
+  "correctionLetter": {
+    "badge": "Carta de correção",
+    "badgeHint": "Esta nota tem carta de correção (nº {{sequence}})",
+    "entry": "Carta de correção",
+    "entryAria": "Abrir a carta de correção da {{note}}",
+    "sheetTitle": "Carta de correção · {{note}}",
+    "sequence": "Número da carta",
+    "issuedAt": "Emitida em",
+    "protocol": "Protocolo",
+    "text": "O que foi corrigido",
+    "noText": "O texto não está disponível. Abra o PDF.",
+    "loading": "Carregando a carta…",
+    "view": "Ver",
+    "share": "Compartilhar",
+    "close": "Fechar",
+    "working": "Abrindo…",
+    "shareTitle": "Carta de correção · {{note}}",
+    "error": {
+      "notFound": "Esta nota não tem carta de correção.",
+      "offline": "Sem sinal. Tente de novo quando a conexão voltar.",
+      "failed": "Não foi possível abrir a carta agora. Toque para tentar de novo."
+    },
+    "retry": "Tentar de novo"
   }
 }

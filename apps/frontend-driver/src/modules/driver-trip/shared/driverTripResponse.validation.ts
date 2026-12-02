@@ -21,6 +21,8 @@ import {
   type DriverTripSnapshot,
   type DriverCanhotoPickup,
   type DriverClientChargeSeal,
+  type DriverCorrectionLetterDetail,
+  type DriverCorrectionLetterSummary,
   type DriverTripStop,
   type PendingProofDocument,
   type ProofFieldRequirement,
@@ -149,10 +151,35 @@ function readDocumentProducts(value: unknown): readonly DriverNfeProduct[] | und
   return value.flatMap((item) => toProduct(item) ?? [])
 }
 
+/** Spec 350: sequência e data ou nada — carta malformada some, a nota segue sem o selo. */
+export function readCorrectionLetterSummary(
+  value: unknown,
+): DriverCorrectionLetterSummary | undefined {
+  if (!isRecord(value)) return undefined
+  if (typeof value.sequence !== 'number' || typeof value.occurredAt !== 'string') return undefined
+  return { occurredAt: value.occurredAt, sequence: value.sequence }
+}
+
+export function toCorrectionLetterDetail(payload: unknown): DriverCorrectionLetterDetail {
+  const data = isRecord(payload) ? payload.data : undefined
+  if (!isRecord(data)) throw new DriverTripResponseError()
+  if (typeof data.sequence !== 'number' || typeof data.occurredAt !== 'string') {
+    throw new DriverTripResponseError()
+  }
+  return {
+    correctionText: readNullableString(data.correctionText),
+    occurredAt: data.occurredAt,
+    protocol: readNullableString(data.protocol),
+    registeredAt: readNullableString(data.registeredAt),
+    sequence: data.sequence,
+  }
+}
+
 function toDocument(value: unknown): DriverTripDocument {
   if (!isRecord(value)) throw new DriverTripResponseError()
   const products = readDocumentProducts(value.products)
   const registeredOccurrences = readRegisteredOccurrences(value.registeredOccurrences)
+  const correctionLetter = readCorrectionLetterSummary(value.correctionLetter)
 
   /**
    * Toda ausência vira vazio: a NF-e é dado de terceiro, e a tela do motorista não pode quebrar
@@ -161,6 +188,7 @@ function toDocument(value: unknown): DriverTripDocument {
    */
   return {
     accessKey: readOptionalText(value.accessKey),
+    ...(correctionLetter === undefined ? {} : { correctionLetter }),
     deliveredAt: readNullableString(value.deliveredAt),
     /** Shape novo: o comprovante vem no documento. Ausente (shape antigo) vira `null` — a parada responde. */
     deliveryProof: toDeliveryProof(value.deliveryProof),

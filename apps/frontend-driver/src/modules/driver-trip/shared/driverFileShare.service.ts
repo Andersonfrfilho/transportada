@@ -83,7 +83,32 @@ export async function shareDriverFiles(
   const files = await Promise.all(
     params.files.map((file) => downloadFile({ dependencies, file, readUrl: params.readUrl })),
   )
-  const data: ShareData = { files, title: params.title }
+  return deliverDriverFiles({ dependencies, files, title: params.title })
+}
+
+/** Spec 350: arquivo que já está na memória (PDF lido com o token) — o `blob:` não passa pelo `connect-src`, então não há `fetch`. */
+export async function shareDriverBlobs(params: {
+  readonly dependencies?: DriverFileShareDependencies
+  readonly files: readonly Readonly<{ blob: Blob; fileName: string }>[]
+  readonly title: string
+}): Promise<DriverFileShareOutcome> {
+  const files = params.files.map(
+    ({ blob, fileName }) => new File([blob], fileName, { type: blob.type }),
+  )
+  return deliverDriverFiles({
+    dependencies: params.dependencies ?? buildDefaultDependencies(),
+    files,
+    title: params.title,
+  })
+}
+
+async function deliverDriverFiles(params: {
+  readonly dependencies: DriverFileShareDependencies
+  readonly files: readonly File[]
+  readonly title: string
+}): Promise<DriverFileShareOutcome> {
+  const { dependencies, files } = params
+  const data: ShareData = { files: [...files], title: params.title }
   if (dependencies.navigator.canShare?.(data) !== true) {
     for (const file of files) dependencies.save({ blob: file, fileName: file.name })
     return 'downloaded'
