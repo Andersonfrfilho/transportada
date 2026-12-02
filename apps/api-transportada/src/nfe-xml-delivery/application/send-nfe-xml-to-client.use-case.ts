@@ -283,7 +283,7 @@ async function executeSend(params: {
   })
   if (replay !== null) {
     if (replay.fingerprint !== fingerprint) throw new NfeXmlIdempotencyKeyReusedError()
-    return replay.response
+    return { ...replay.response, replayed: true }
   }
 
   const document = await reachNfeXmlDocument({

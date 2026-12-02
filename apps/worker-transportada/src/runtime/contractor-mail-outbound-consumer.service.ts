@@ -14,6 +14,16 @@ import {
 import { safeLogError, safeLogInfo } from '../logging/safe-logger.service.js'
 import type { WorkerEnvironment, WorkerLogger } from '../shared/worker.types.js'
 
+/** Só o nome e o código estáveis do erro: a mensagem pode carregar endereço, chave de objeto ou trecho do corpo. */
+function describeFailure(error: unknown): { errorCode?: string; errorName?: string } {
+  if (!(error instanceof Error)) return {}
+  const code = (error as { code?: unknown }).code
+  return {
+    ...(typeof code === 'string' ? { errorCode: code } : {}),
+    errorName: error.name,
+  }
+}
+
 /**
  * Observabilidade (plan.md): `contractor_mail_sent`/`_failed`, sempre com `messageId`, `threadId` e
  * o motivo — nunca endereço, assunto, corpo ou segredo.
@@ -43,11 +53,16 @@ export async function startContractorMailOutboundConsumer(params: {
           metadata,
         })
         return { type: 'ack' }
-      } catch {
+      } catch (error) {
         safeLogError({
           logger: params.logger,
           message: 'contractor_mail_failed',
-          metadata: { ...baseMetadata, messageId: payload.payload.messageId, reason: 'transient' },
+          metadata: {
+            ...baseMetadata,
+            ...describeFailure(error),
+            messageId: payload.payload.messageId,
+            reason: 'transient',
+          },
         })
         return { type: 'retry' }
       }

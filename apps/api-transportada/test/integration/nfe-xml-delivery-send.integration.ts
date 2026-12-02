@@ -89,7 +89,7 @@ describe('envio do XML da NF-e contra Postgres (spec 349 T2)', () => {
           resend: false,
           target,
         })
-        expect(replay).toEqual(first)
+        expect(replay).toEqual({ ...first, replayed: true })
 
         const again = await send({
           companyId: COMPANY_ID,

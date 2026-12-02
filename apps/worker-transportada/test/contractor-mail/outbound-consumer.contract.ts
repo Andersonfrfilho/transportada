@@ -198,6 +198,36 @@ describe('contractor mail outbound consumer (spec 143, T009)', () => {
     expect(disposition).toEqual({ type: 'retry' })
   })
 
+  test('logs the stable error name and code of a transient failure, never the message', async () => {
+    const { calls, logger } = buildLogger()
+    const handler = await captureHandler({
+      dependencies: buildDependenciesStub(async () => {
+        throw Object.assign(new Error('secret@cliente.com.br'), {
+          code: 'OBJECT_STORAGE_UNAVAILABLE',
+          name: 'ObjectStorageError',
+        })
+      }),
+      logger,
+    })
+
+    await handler({ payload: buildEnvelope() })
+
+    expect(calls).toEqual([
+      {
+        message: 'contractor_mail_failed',
+        metadata: {
+          companyId: COMPANY_ID,
+          errorCode: 'OBJECT_STORAGE_UNAVAILABLE',
+          errorName: 'ObjectStorageError',
+          eventId: expect.any(String),
+          messageId: MESSAGE_ID,
+          reason: 'transient',
+        },
+      },
+    ])
+    expect(JSON.stringify(calls)).not.toContain('secret@')
+  })
+
   test('never logs the recipient address, the subject or the body', async () => {
     const { calls, logger } = buildLogger()
     const handler = await captureHandler({

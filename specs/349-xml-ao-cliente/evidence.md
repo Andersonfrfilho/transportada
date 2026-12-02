@@ -351,3 +351,20 @@ Pré-existentes, achadas na revisão T7, fora do escopo desta spec:
 
 - 2026-12-01 — Mobile: a tabela de clientes fica cortada em `DeliveryClientWorkspace.page.tsx`.
 - 2026-12-01 — O textarea "Observações" do cadastro do cliente tem estilo diferente dos demais campos.
+
+## Correções pós-T8 (02/12/2026)
+
+As duas observações da T8 viraram correção, com teste escrito antes (vermelho) e depois verde.
+
+- **Idempotência (api):** a mesma chave repetida agora responde `200` com o pedido guardado (mesmo `requestId` e estados);
+  `201` só na criação. O caso de uso marca `replayed: true` no retorno do replay e a rota o retira do corpo (contrato
+  de resposta intacto). O bot (T6) e a automação usam o mesmo caso de uso e só leem `results`, sem mudança.
+  Testes: `routes.contract.ts` (200 sem `replayed` no corpo), `send-use-case.contract.ts` e `nfe-xml-delivery-send.integration.ts`.
+- **Log e classificação (worker):** o `catch` do consumidor de e-mail passa a registrar `errorName` e `errorCode` (código
+  estável do provedor, ex.: `OBJECT_STORAGE_UNAVAILABLE`), nunca a mensagem (que pode ter endereço ou chave de objeto).
+  Bucket ou chave que o provedor recusa (`OBJECT_STORAGE_INVALID_BUCKET`/`_INVALID_KEY`) deixou de ser "transitório":
+  a leitura do anexo devolve `undefined`, o envio falha uma vez com `attachment_unavailable` e o registro fica "não
+  enviado" com `xml_unavailable` (motivo já exibido à equipe). Objeto inexistente (`NoSuchKey`/`NotFound`/`NoSuchBucket`)
+  já era permanente via `head`. Indisponibilidade do bucket continua transitória. Limite: o provedor converte qualquer
+  outra falha em `OBJECT_STORAGE_UNAVAILABLE`, então a causa fina de rede/permissão segue fora do alcance do worker.
+  Testes: `attachment-storage-failure.contract.ts` e `outbound-consumer.contract.ts`.
