@@ -3985,9 +3985,6 @@ function createApplicationRoutes({
     resolveScope: (input: Parameters<typeof contractorPortalRepository.resolveScope>[0]) =>
       contractorPortalRepository.resolveScope(input),
   }
-  const readContractorDeliveries = createReadContractorDeliveriesUseCase({
-    repository: contractorPortalRepository,
-  })
   const readContractorProfile = createReadContractorProfileUseCase({
     repository: contractorPortalRepository,
   })
