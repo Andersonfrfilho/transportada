@@ -2,11 +2,11 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 
 import { contractorPortalBindings } from '../../database/client-portal.schema.js'
 import { contractors, extraChargeBatches } from '../../database/delivery-client.schema.js'
-import type { ContractorBinding } from '../domain/contractor-scope.policy.js'
+import type { ContractorBindingAccess } from '../domain/contractor-scope.policy.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -18,9 +18,14 @@ type Database = ReturnType<typeof createDrizzleProvider>['db']
 export async function listContractorBindings(
   database: Database,
   input: { readonly companyId: string; readonly membershipId: string },
-): Promise<readonly ContractorBinding[]> {
+): Promise<readonly ContractorBindingAccess[]> {
   return database
-    .select({ contractorId: contractors.id, taxId: contractors.taxId })
+    .select({
+      contractorId: contractors.id,
+      /** Spec 348 D21: efetivo = cliente ligado **e** vínculo ligado, decidido aqui e só aqui. */
+      conversationEnabled: sql<boolean>`(${contractors.portalConversationEnabled} and ${contractorPortalBindings.conversationEnabled})`,
+      taxId: contractors.taxId,
+    })
     .from(contractorPortalBindings)
     .innerJoin(
       contractors,
@@ -96,4 +101,32 @@ export async function isBatchWithinScope(
     .limit(1)
 
   return row !== undefined
+}
+
+/**
+ * Spec 348 T10 (D26): as empresas a que a conta está amarrada, para a página "Meu perfil". Mesmo
+ * recorte de `listContractorBindings` (tenant **e** membership, só contratante ativo), mas com o nome.
+ */
+export async function listContractorProfileCompanies(
+  database: Database,
+  input: { readonly companyId: string; readonly membershipId: string },
+): Promise<readonly { readonly displayName: string; readonly taxId: string }[]> {
+  return database
+    .select({ displayName: contractors.displayName, taxId: contractors.taxId })
+    .from(contractorPortalBindings)
+    .innerJoin(
+      contractors,
+      and(
+        eq(contractors.companyId, contractorPortalBindings.companyId),
+        eq(contractors.id, contractorPortalBindings.contractorId),
+      ),
+    )
+    .where(
+      and(
+        eq(contractorPortalBindings.companyId, input.companyId),
+        eq(contractorPortalBindings.membershipId, input.membershipId),
+        eq(contractors.status, 'active'),
+      ),
+    )
+    .orderBy(contractors.displayName)
 }

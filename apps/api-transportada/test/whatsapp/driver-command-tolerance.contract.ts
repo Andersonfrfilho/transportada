@@ -142,10 +142,16 @@ describe('grupo: texto do motorista', () => {
     expect(outcome.kind).toBe('done')
   })
 
-  test('texto livre que não é comando segue para a ocorrência (regra da spec 292)', async () => {
+  test('texto livre que não é comando nem pede ocorrência abre o menu, sem registrar nada', async () => {
     const t = setup()
     await t.start('o motorista saiu da empresa ontem')
-    expect(t.occurrenceCalls).toEqual(['o motorista saiu da empresa ontem'])
+    expect(t.occurrenceCalls).toEqual([])
     expect(t.recorded).toHaveLength(0)
+  })
+
+  test('texto livre que pede ocorrência segue para a ocorrência', async () => {
+    const t = setup()
+    await t.start('ocorrência: o motorista saiu da empresa ontem')
+    expect(t.occurrenceCalls).toEqual(['ocorrência: o motorista saiu da empresa ontem'])
   })
 })

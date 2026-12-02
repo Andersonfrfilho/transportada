@@ -12,6 +12,8 @@ export type Contractor = Readonly<{
   displayName: string
   id: string
   notes: string
+  /** Spec 348 D21: conversa e ocorrência pelo portal; gravada só por `PUT .../portal-conversation`. */
+  portalConversationEnabled?: boolean
   /** Vazio é lote que se exporta à mão — e é o padrão, não erro. */
   reportEmail: string
   status: ContractorStatus

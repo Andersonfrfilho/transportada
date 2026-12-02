@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
-import type { DeliveryClientEmailPurpose } from '../../shared/delivery-client-email.constant.js'
+import type { DeliveryClientContactPurpose } from '../../shared/delivery-client-email.constant.js'
 import {
   DeliveryClientEmailNotFoundError,
   DeliveryClientNotFoundError,
@@ -17,12 +17,12 @@ export type DeliveryClientEmailsUseCase = {
     readonly actor: DeliveryClientEmailActor
     readonly address: string
     readonly label: string
-    readonly purpose: DeliveryClientEmailPurpose
+    readonly purpose: DeliveryClientContactPurpose
     readonly taxId: string
   }): Promise<DeliveryClientEmail>
   list(input: {
     readonly companyId: string
-    readonly purpose?: DeliveryClientEmailPurpose
+    readonly purpose?: DeliveryClientContactPurpose
     readonly taxId: string
   }): Promise<readonly DeliveryClientEmail[]>
   remove(input: {

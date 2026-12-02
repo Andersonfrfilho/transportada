@@ -2,6 +2,8 @@
 import { useState } from 'react'
 
 import { useScheduleDelivery } from './queries/portal.query'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 
 type ScheduleFormProps = Readonly<{ accessKey: string; client: PortalClient }>
@@ -47,7 +49,7 @@ export function ScheduleForm({ accessKey, client }: ScheduleFormProps) {
       <p className="panel__label">Agendar recebimento</p>
       <label>
         <span className="panel__label">Data e hora</span>
-        <input
+        <Input
           onChange={(event) => setScheduledAt(event.target.value)}
           type="datetime-local"
           value={scheduledAt}
@@ -55,19 +57,19 @@ export function ScheduleForm({ accessKey, client }: ScheduleFormProps) {
       </label>
       <label>
         <span className="panel__label">Protocolo (opcional)</span>
-        <input onChange={(event) => setProtocol(event.target.value)} value={protocol} />
+        <Input onChange={(event) => setProtocol(event.target.value)} value={protocol} />
       </label>
       <label>
         <span className="panel__label">Observação (opcional)</span>
-        <input onChange={(event) => setNotes(event.target.value)} value={notes} />
+        <Input onChange={(event) => setNotes(event.target.value)} value={notes} />
       </label>
       <div className="nav">
-        <button disabled={scheduledAt === '' || schedule.isPending} onClick={confirm} type="button">
+        <Button disabled={scheduledAt === '' || schedule.isPending} onClick={confirm} type="button">
           Confirmar
-        </button>
-        <button className="secondary" disabled={schedule.isPending} onClick={refuse} type="button">
+        </Button>
+        <Button variant="secondary" disabled={schedule.isPending} onClick={refuse} type="button">
           Recusar data
-        </button>
+        </Button>
       </div>
       {schedule.isError && <p className="panel__label">Não foi possível agendar agora.</p>}
     </div>

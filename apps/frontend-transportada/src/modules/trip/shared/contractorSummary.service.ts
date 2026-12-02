@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { hasExactKeys } from '@/modules/shared/objectKeys.service'
+import { hasKeys } from '@/modules/shared/objectKeys.service'
 
 import { isRecord, isString } from './tripGuards.validation'
 
@@ -20,8 +20,21 @@ const CONTRACTOR_SUMMARY_KEYS = [
   'taxId',
 ] as const
 
+/** Spec 348 D21: permitida mas não obrigatória — o bundle aceita a API antes e depois do deploy. */
+const CONTRACTOR_SUMMARY_ALLOWED_KEYS = [
+  ...CONTRACTOR_SUMMARY_KEYS,
+  'portalConversationEnabled',
+] as const
+
 function isContractorSummary(value: unknown): value is ContractorSummary {
-  if (!hasExactKeys(value, CONTRACTOR_SUMMARY_KEYS)) return false
+  if (
+    !hasKeys(value, {
+      allowed: CONTRACTOR_SUMMARY_ALLOWED_KEYS,
+      required: CONTRACTOR_SUMMARY_KEYS,
+    })
+  ) {
+    return false
+  }
   return isString(value.displayName) && isString(value.id) && isString(value.taxId)
 }
 

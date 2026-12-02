@@ -122,6 +122,34 @@ function resolveCanhotoPhotoTitle(
     : t('eventTimeline.itemTitle.canhotoPhoto', { invoice })
 }
 
+/**
+ * Spec 349 T2 (D8): uma linha por destinatário. O endereço chega mascarado; sem ele, "o cliente". O
+ * "não enviado" diz o motivo pela lista fechada; motivo ausente cai na frase genérica.
+ */
+function resolveNfeXmlDeliveryTitle(item: TripTimelineItem, t: Translate): string {
+  const delivery = item.nfeXmlDelivery
+  const document = formatTripTimelineDocumentLabel(item.document, t)
+  const address = delivery?.addressMasked ?? t('eventTimeline.itemTitle.nfeXml.unknownRecipient')
+  if (delivery?.status === 'sent')
+    return t('eventTimeline.itemTitle.nfeXml.sent', { address, document })
+  if (delivery?.status === 'queued') {
+    return t('eventTimeline.itemTitle.nfeXml.queued', { address, document })
+  }
+  const reason =
+    delivery?.reason === null || delivery?.reason === undefined
+      ? t('eventTimeline.itemTitle.nfeXml.reason.unknown')
+      : t(`eventTimeline.itemTitle.nfeXml.reason.${delivery.reason}`)
+  return t('eventTimeline.itemTitle.nfeXml.notSent', { address, document, reason })
+}
+
+/** Spec 349 T2: enviado é feito, na fila é andamento, falha e pulo são problema. */
+function resolveNfeXmlDeliveryTone(item: TripTimelineItem): TripTimelineTone {
+  const status = item.nfeXmlDelivery?.status
+  if (status === 'sent') return 'done'
+  if (status === 'queued') return 'progress'
+  return 'problem'
+}
+
 function resolveStopOccurrenceLabel(typeName: string, t: Translate): string {
   return KNOWN_STOP_OCCURRENCE_KINDS.has(typeName)
     ? t(`fieldActions.occurrenceKind.${typeName}`)
@@ -203,6 +231,8 @@ export function resolveTripTimelineTitle(item: TripTimelineItem, t: Translate): 
       return t('eventTimeline.itemTitle.documentReleased', {
         document: formatTripTimelineDocumentLabel(item.document, t),
       })
+    case 'document.nfe_xml_sent':
+      return resolveNfeXmlDeliveryTitle(item, t)
     case 'document.status_changed':
       return item.toStatus !== null && KNOWN_DOCUMENT_STATUSES.has(item.toStatus)
         ? t(`eventTimeline.itemTitle.documentStatus.${item.toStatus}`, {
@@ -223,6 +253,7 @@ const PROBLEM_STATUSES: ReadonlySet<string> = new Set(['cancelled', 'returned'])
 /** Spec 158 T10: o tom do marcador no trilho — o olho acha a devolução numa lista de 50 notas. */
 export function resolveTripTimelineTone(item: TripTimelineItem): TripTimelineTone {
   if (item.kind === 'document.delivered') return 'done'
+  if (item.kind === 'document.nfe_xml_sent') return resolveNfeXmlDeliveryTone(item)
   if (
     item.kind === 'document.returned' ||
     item.kind === 'stop.occurrence' ||

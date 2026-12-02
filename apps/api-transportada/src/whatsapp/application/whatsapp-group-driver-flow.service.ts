@@ -44,7 +44,10 @@ import {
 import { DRIVER_STOP_REMINDER_CHOICE_ACTION as REMINDER_ACTION } from '../../driver-stop-reminders/domain/driver-stop-reminder.constant.js'
 import type { WhatsAppRouteContinuation } from '../../whatsapp-commands/application/whatsapp-delivery-preparation.service.js'
 import { GROUP_DELIVERY_STEP } from './whatsapp-group-delivery-flow.service.js'
-import { GROUP_OCCURRENCE_STEP } from './whatsapp-group-occurrence-flow.service.js'
+import {
+  GROUP_OCCURRENCE_STEP,
+  OCCURRENCE_REQUEST_WORDS,
+} from './whatsapp-group-occurrence-flow.service.js'
 import { GROUP_STOP_STEP } from './whatsapp-group-stop-flow.service.js'
 import { GROUP_TRIP_CLOSE_STEP } from './whatsapp-group-trip-close-flow.service.js'
 import { GROUP_REMINDER_STEP } from './whatsapp-group-reminder-flow.service.js'
@@ -52,6 +55,7 @@ import type { GroupReminderFlow } from './whatsapp-group-reminder-flow.service.j
 import { GROUP_RETURN_STEP } from './whatsapp-group-return-flow.service.js'
 import type { createGroupReturnFlow } from './whatsapp-group-return-flow.service.js'
 import type { GroupBoletoResend } from './whatsapp-group-boleto-resend.service.js'
+import { GROUP_NFE_XML_STEP, type GroupNfeXmlFlow } from './whatsapp-group-nfe-xml.service.js'
 import type { createGroupDeliveryFlow } from './whatsapp-group-delivery-flow.service.js'
 import type { createGroupTripCloseFlow } from './whatsapp-group-trip-close-flow.service.js'
 import type { createGroupStopFlow } from './whatsapp-group-stop-flow.service.js'
@@ -67,6 +71,8 @@ export const GROUP_DRIVER_STEP = {
   deliveryPrefix: 'delivery.',
   journeyPrefix: 'journey.',
   menu: 'menu',
+  /** Spec 349 T6: "enviar xml" ao cliente (escolha da nota, confirmação, e-mail, D13). */
+  nfeXmlPrefix: 'xml.',
   reminderPrefix: 'reminder.',
   returnPrefix: 'return.',
   routePrefix: 'route.',
@@ -81,6 +87,7 @@ export type GroupStepOwner =
   | 'delivery'
   | 'journey'
   | 'menu'
+  | 'nfeXml'
   | 'occurrence'
   | 'reminder'
   | 'return'
@@ -120,6 +127,12 @@ export const GROUP_STEP_REGISTRY: readonly {
     owner: 'return',
     prefix: GROUP_DRIVER_STEP.returnPrefix,
     steps: Object.values(GROUP_RETURN_STEP),
+  },
+  /** Spec 349 T6: o XML da NF-e ao cliente. */
+  {
+    owner: 'nfeXml',
+    prefix: GROUP_DRIVER_STEP.nfeXmlPrefix,
+    steps: Object.values(GROUP_NFE_XML_STEP),
   },
 ]
 
@@ -172,6 +185,8 @@ type MenuItem =
   | { readonly kind: 'occurrence'; readonly icon: string; readonly action: string }
   /** Spec 308 D2.4: só no chat direto de quem tem envio de XML liberado; apenas orienta. */
   | { readonly kind: 'xml'; readonly icon: string; readonly action: string }
+  /** Spec 349 T6 (D9): o XML da nota ao cliente de entrega, por e-mail. */
+  | { readonly kind: 'nfe_xml'; readonly icon: string; readonly action: string }
   /** Só no chat direto de quem tem `expenses.manage`: entrega a conversa ao assistente de contas. */
   | { readonly kind: 'expenses'; readonly icon: string; readonly action: string }
 
@@ -190,6 +205,7 @@ export const GROUP_DRIVER_MENU: readonly MenuItem[] = [
 ]
 
 const XML_MENU_ITEM: MenuItem = { action: 'Enviar XML das notas', icon: '📄', kind: 'xml' }
+const NFE_XML_MENU_ITEM: MenuItem = { action: 'Enviar XML ao cliente', icon: '📧', kind: 'nfe_xml' }
 const EXPENSES_MENU_ITEM: MenuItem = { action: 'Lançar conta', icon: '💰', kind: 'expenses' }
 
 const MENU_TITLE = '*O que você quer lançar?*'
@@ -214,7 +230,12 @@ export function createGroupDriverFlow(flows: {
   readonly expenses?: {
     start(input: { readonly companyId: string; readonly phone: string }): Promise<void>
   }
-  readonly occurrence: GroupRequestFlow
+  /** Spec 349 T6: "enviar xml" ao cliente; ausente, a frase segue como antes e a opção do menu não existe. */
+  readonly nfeXml?: GroupNfeXmlFlow
+  /** `isOccurrenceRequest` ausente (testes): só a palavra "ocorrência" abre a ocorrência pela frase. */
+  readonly occurrence: GroupRequestFlow & {
+    isOccurrenceRequest?(turn: GroupFlowTurn): Promise<boolean>
+  }
   /** Spec 299 RF14: o passo do lembrete da parada; ausente, a resposta a ele não é atendida. */
   readonly reminder?: GroupReminderFlow
   /** "Não entreguei"; ausente, o texto segue para o fluxo de ocorrência como antes. */
@@ -237,6 +258,8 @@ export function createGroupDriverFlow(flows: {
   const withDeliveryPrefix = prefixed(GROUP_DRIVER_STEP.deliveryPrefix)
   const { delivery, tripClose } = flows
   const withClosePrefix = prefixed(GROUP_DRIVER_STEP.closePrefix)
+  const { nfeXml } = flows
+  const withNfeXmlPrefix = prefixed(GROUP_DRIVER_STEP.nfeXmlPrefix)
   /** Spec 294 RF8–RF10: a baixa que fechou a parada oferece a próxima rota no mesmo pedido (RNF1). */
   async function settleDelivery(
     turn: GroupFlowTurn,
@@ -405,6 +428,7 @@ export function createGroupDriverFlow(flows: {
   ): readonly MenuItem[] => [
     ...menu,
     ...(turn.canImportXml === true ? [XML_MENU_ITEM] : []),
+    ...(nfeXml === undefined ? [] : [NFE_XML_MENU_ITEM]),
     ...(offersExpenses(turn) ? [EXPENSES_MENU_ITEM] : []),
   ]
   /** Contas é do chat direto (a conversa do grupo é da viagem e todos a leem), mesmo que a bandeira venha ligada. */
@@ -422,6 +446,10 @@ export function createGroupDriverFlow(flows: {
   async function choose(turn: GroupFlowTurn, item: MenuItem): Promise<GroupFlowOutcome> {
     if (item.kind === 'xml') {
       return { kind: 'done', replies: [GROUP_XML_ORIENTATION], withoutFarewell: true }
+    }
+    if (item.kind === 'nfe_xml') {
+      if (nfeXml === undefined) return notUnderstoodMenu(turn)
+      return withNfeXmlPrefix(await nfeXml.begin(turn, { documentNumber: null, resend: false }))
     }
     if (item.kind === 'expenses') {
       // O assistente responde sozinho (a conversa de contas não é um pedido do grupo): este pedido só se fecha.
@@ -460,9 +488,21 @@ export function createGroupDriverFlow(flows: {
     if (isDriverCommand(text) || /\d/u.test(text)) return true
     if (tripClose?.matches(text) === true) return true
     if ((flows.boletoResend?.interpret(text) ?? null) !== null) return true
+    if ((nfeXml?.interpret(text) ?? null) !== null) return true
     return normalizeDriverCommandText(text)
       .split(' ')
-      .some((word) => isWordOf(word, OCCURRENCE_WORDS))
+      .some((word) => isWordOf(word, OCCURRENCE_REQUEST_WORDS))
+  }
+
+  function asksOccurrence(turn: GroupFlowTurn): Promise<boolean> {
+    if (flows.occurrence.isOccurrenceRequest !== undefined) {
+      return flows.occurrence.isOccurrenceRequest(turn)
+    }
+    return Promise.resolve(
+      normalizeDriverCommandText(turn.text)
+        .split(' ')
+        .some((word) => isWordOf(word, OCCURRENCE_REQUEST_WORDS)),
+    )
   }
 
   const flow: GroupRequestFlow = {
@@ -471,9 +511,21 @@ export function createGroupDriverFlow(flows: {
       // Quem fez a pergunta (o dono do passo) é quem responde; passo sem dono não é de ninguém.
       switch (ownerOfStep(step)) {
         case 'menu': {
+          // Spec 349 T6: "xml ao cliente", ou o nome da opção com número da nota, é o envio ao cliente.
+          const asked = nfeXml?.interpret(turn.text) ?? null
+          if (
+            nfeXml !== undefined &&
+            asked !== null &&
+            (asked.mentionsClient || asked.documentNumber !== null)
+          ) {
+            return withNfeXmlPrefix(await nfeXml.begin(turn, asked))
+          }
           // Spec 308 D2.4: "xml"/"enviar xml" pelo nome; sem a permissão a opção não existe.
           if (turn.canImportXml === true && isXmlOption(turn.text)) {
             return choose(turn, XML_MENU_ITEM)
+          }
+          if (nfeXml !== undefined && isXmlOption(turn.text)) {
+            return choose(turn, NFE_XML_MENU_ITEM)
           }
           if (offersExpenses(turn) && isExpensesOption(turn.text)) {
             return choose(turn, EXPENSES_MENU_ITEM)
@@ -481,7 +533,10 @@ export function createGroupDriverFlow(flows: {
           // Spec 292 T9: a frase inteira no lugar da opção ("ocorrência, prorrogação do boleto da nota
           // 899877", por texto ou pelo áudio confirmado) vale como o pedido direto, com nota e tipo.
           if (isFreeSentence(turn.text)) {
-            return isDirectRequest(turn.text) ? flow.start(turn) : notUnderstoodMenu(turn)
+            if (!isDirectRequest(turn.text)) return notUnderstoodMenu(turn)
+            const started = await flow.start(turn)
+            // A frase que o próprio menu mandaria abrir de novo conta como tentativa, não reabre o menu.
+            return isMenuReopened(started) ? notUnderstoodMenu(turn) : started
           }
           const item = pickMenuItem(menuFor(turn), turn.text)
           return item === undefined ? notUnderstoodMenu(turn) : choose(turn, item)
@@ -502,12 +557,18 @@ export function createGroupDriverFlow(flows: {
           const answered = await returnFlow.answer(inner(turn, GROUP_DRIVER_STEP.returnPrefix))
           return settleDelivery(turn, withReturnPrefix(answered))
         }
+        case 'nfeXml':
+          if (nfeXml === undefined) return notUnderstoodMenu(turn)
+          return withNfeXmlPrefix(await nfeXml.answer(inner(turn, GROUP_DRIVER_STEP.nfeXmlPrefix)))
         case 'close':
           if (tripClose === undefined) return notUnderstoodMenu(turn)
           return withClosePrefix(await tripClose.answer(inner(turn, GROUP_DRIVER_STEP.closePrefix)))
         case 'stop':
           return withStopPrefix(await flows.stop.answer(inner(turn, GROUP_DRIVER_STEP.stopPrefix)))
         case 'occurrence':
+          // "cheguei", "entreguei 22949" na escolha da nota ou do tipo é um pedido novo, nunca a resposta dela.
+          if (OCCURRENCE_CHOICE_STEPS.has(step) && isDriverCommand(turn.text))
+            return flow.start(turn)
           return flows.occurrence.answer(turn)
         default:
           return notUnderstoodMenu(turn)
@@ -547,6 +608,16 @@ export function createGroupDriverFlow(flows: {
       if (tripClose?.matches(turn.text) === true) {
         return withClosePrefix(await tripClose.begin(turn))
       }
+      // Spec 349 T6: "enviar xml 17234" ao cliente. Sem número nem "cliente", quem importa XML no 1:1 segue como antes
+      // (o "enviar xml" dele é mandar os arquivos ao sistema, spec 308 D2.4).
+      const xmlAsked = nfeXml?.interpret(turn.text) ?? null
+      if (
+        nfeXml !== undefined &&
+        xmlAsked !== null &&
+        (xmlAsked.mentionsClient || xmlAsked.documentNumber !== null || turn.canImportXml !== true)
+      ) {
+        return withNfeXmlPrefix(await nfeXml.begin(turn, xmlAsked))
+      }
       const resend = flows.boletoResend?.interpret(turn.text) ?? null
       if (resend !== null && flows.boletoResend !== undefined) {
         return flows.boletoResend.run(turn, resend.documentNumber)
@@ -580,17 +651,15 @@ export function createGroupDriverFlow(flows: {
           }
         }
       }
-      // No privado, o motorista também dá baixa e fala de outras coisas: a primeira frase sem comando nem nota
-      // abre o menu com todas as opções, não a pergunta da ocorrência. O grupo segue como sempre.
-      if (turn.request.groupJid.endsWith('@s.whatsapp.net') && !/\d/u.test(turn.text)) {
-        return {
-          kind: 'continue',
-          replies: [menuOf(menuFor(turn))],
-          state: {},
-          step: GROUP_DRIVER_STEP.menu,
-        }
+      // A frase sem comando só abre a ocorrência quando pede ocorrência (a palavra ou o nome do tipo); o resto
+      // ("iniciar", "parada 3", "chegou 22949") abre o menu com todas as opções, no grupo e no privado.
+      if (await asksOccurrence(turn)) return flows.occurrence.start(turn)
+      return {
+        kind: 'continue',
+        replies: [menuOf(menuFor(turn))],
+        state: {},
+        step: GROUP_DRIVER_STEP.menu,
       }
-      return flows.occurrence.start(turn)
     },
   }
   return flow
@@ -628,7 +697,15 @@ function isFreeSentence(text: string): boolean {
   return words.length >= 2
 }
 
-const OCCURRENCE_WORDS: ReadonlySet<string> = new Set(['ocorrencia', 'ocorrencias', 'ocorencia'])
+/** Os passos da ocorrência que esperam escolher a nota ou o tipo: um comando ali é pedido novo. */
+const OCCURRENCE_CHOICE_STEPS: ReadonlySet<string> = new Set([
+  GROUP_OCCURRENCE_STEP.document,
+  GROUP_OCCURRENCE_STEP.type,
+])
+
+function isMenuReopened(outcome: GroupFlowOutcome): boolean {
+  return outcome.kind === 'continue' && outcome.step === GROUP_DRIVER_STEP.menu
+}
 
 /** O número da opção, ou o nome dela ("cheguei", "entreguei", "ocorrência"). */
 function pickMenuItem(menu: readonly MenuItem[], text: string): MenuItem | undefined {
@@ -640,7 +717,7 @@ function pickMenuItem(menu: readonly MenuItem[], text: string): MenuItem | undef
   }
   if (normalized.startsWith('entreg')) return menu.find((item) => item.kind === 'deliver')
   if (normalized.startsWith('nao entreg')) return menu.find((item) => item.kind === 'return')
-  return isWordOf(normalized, OCCURRENCE_WORDS)
+  return isWordOf(normalized, OCCURRENCE_REQUEST_WORDS)
     ? menu.find((item) => item.kind === 'occurrence')
     : undefined
 }

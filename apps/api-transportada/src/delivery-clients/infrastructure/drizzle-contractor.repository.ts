@@ -10,6 +10,7 @@ import type {
   ContractorListFilters,
   ContractorPage,
   ContractorRepositoryPort,
+  ContractorRepositoryWriteInput,
   ContractorWriteInput,
 } from '../application/contractor.port.js'
 
@@ -90,7 +91,7 @@ export class DrizzleContractorRepository implements ContractorRepositoryPort {
   public async update(input: {
     readonly companyId: string
     readonly id: string
-    readonly values: ContractorWriteInput
+    readonly values: ContractorRepositoryWriteInput
   }): Promise<Contractor | null> {
     const [updated] = await this.database
       .update(contractors)
@@ -108,6 +109,7 @@ function toContractor(row: ContractorRow): Contractor {
     displayName: row.displayName,
     id: row.id,
     notes: row.notes,
+    portalConversationEnabled: row.portalConversationEnabled,
     reportEmail: row.reportEmail,
     status: row.status,
     taxId: row.taxId,

@@ -1,5 +1,9 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type {
+  AddressChangeBlockReason,
+  AddressChangeRequest,
+  AddressChangeState,
+  AddressChangeStatus,
   ChargeBatch,
   ChargeBatchItem,
   Delivery,
@@ -17,6 +21,11 @@ import type {
   PickupRequest,
   PickupRequestAddress,
   PickupRequestStatus,
+  PortalProfile,
+  WhatsAppPhoneState,
+  WhatsAppPhoneStatus,
+  WhatsAppVerification,
+  PortalSupport,
   PortalConversationMessage,
 } from './portal.types'
 
@@ -44,14 +53,27 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
   return payload.data.filter(isRecord).map((row) => ({
     accessKey: readString(row, 'accessKey'),
     deliveredAt: readNullableString(row, 'deliveredAt'),
+    destinationCity: readNullableString(row, 'destinationCity'),
+    destinationState: readNullableString(row, 'destinationState'),
     estimatedArrivalAt: readNullableString(row, 'estimatedArrivalAt'),
     issuedAt: readString(row, 'issuedAt'),
     number: readString(row, 'number'),
+    recipientName: readNullableString(row, 'recipientName'),
     returnReason: readNullableString(row, 'returnReason'),
     separationStatus: readNullableString(row, 'separationStatus'),
     series: readString(row, 'series'),
     tripStatus: readNullableString(row, 'tripStatus'),
   }))
+}
+
+const WHATSAPP_DIGITS = /^\d{12,13}$/u
+
+/** Número que não é 12–13 dígitos vira ausência: link quebrado é pior que botão escondido. */
+export function toSupport(payload: unknown): PortalSupport {
+  if (!isRecord(payload) || !isRecord(payload.data)) return { whatsapp: null }
+  const number = readNullableString(payload.data, 'whatsapp')
+
+  return { whatsapp: number !== null && WHATSAPP_DIGITS.test(number) ? number : null }
 }
 
 /** `data: null` é ausência de posição agora — e é o caso normal, não erro. */
@@ -94,6 +116,50 @@ export function toDeliveryEvents(payload: unknown): DeliveryEvents {
     destination: latitude === '' || longitude === '' ? null : { latitude, longitude },
     events,
   }
+}
+
+const ADDRESS_CHANGE_BLOCK_REASONS: readonly AddressChangeBlockReason[] = [
+  'delivered',
+  'in_transit',
+  'loaded',
+  'returned',
+  'trip_closed',
+]
+const ADDRESS_CHANGE_STATUSES: readonly AddressChangeStatus[] = ['confirmed', 'pending', 'refused']
+
+export function toAddressChangeRequest(payload: unknown): AddressChangeRequest | null {
+  if (!isRecord(payload)) return null
+  const status = ADDRESS_CHANGE_STATUSES.find((candidate) => candidate === payload.status)
+  if (status === undefined) return null
+
+  return {
+    city: readString(payload, 'city'),
+    complement: readNullableString(payload, 'complement'),
+    createdAt: readString(payload, 'createdAt'),
+    decidedAt: readNullableString(payload, 'decidedAt'),
+    decisionNote: readNullableString(payload, 'decisionNote'),
+    district: readNullableString(payload, 'district'),
+    number: readString(payload, 'number'),
+    postalCode: readString(payload, 'postalCode'),
+    reason: readNullableString(payload, 'reason'),
+    state: readString(payload, 'state'),
+    status,
+    street: readString(payload, 'street'),
+  }
+}
+
+/**
+ * Spec 348 D23: a janela é do servidor. Resposta que não se entende vira "bloqueada" sem motivo
+ * conhecido (`trip_closed`), nunca "permitida": oferecer o formulário à toa termina num 409.
+ */
+export function toAddressChangeState(payload: unknown): AddressChangeState {
+  const data = isRecord(payload) && isRecord(payload.data) ? payload.data : null
+  const eligibility = data !== null && isRecord(data.eligibility) ? data.eligibility : null
+  const request = data === null ? null : toAddressChangeRequest(data.request)
+  if (eligibility?.allowed === true) return { blockReason: null, request }
+  const reason = ADDRESS_CHANGE_BLOCK_REASONS.find((candidate) => candidate === eligibility?.reason)
+
+  return { blockReason: reason ?? 'trip_closed', request }
 }
 
 export function toDeliverySchedule(payload: unknown): DeliverySchedule | null {
@@ -335,4 +401,56 @@ export function toPickupRequests(payload: unknown): readonly PickupRequest[] {
 
 export function toSinglePickupRequest(payload: unknown): PickupRequest | null {
   return isRecord(payload) ? toPickupRequest(payload.data) : null
+}
+
+/** Spec 348 T10. Resposta que não bate com o contrato é erro: perfil vazio esconderia o defeito. */
+export function toPortalProfile(payload: unknown): PortalProfile {
+  const data = isRecord(payload) ? payload.data : undefined
+  if (!isRecord(data) || !Array.isArray(data.companies)) {
+    throw new Error('PROFILE_RESPONSE_INVALID')
+  }
+
+  return {
+    chatAuthorized: typeof data.chatAuthorized === 'boolean' ? data.chatAuthorized : null,
+    companies: data.companies.filter(isRecord).map((row) => ({
+      displayName: readString(row, 'displayName'),
+      taxId: readString(row, 'taxId'),
+    })),
+  }
+}
+
+const WHATSAPP_STATUSES: readonly WhatsAppPhoneStatus[] = ['expired', 'none', 'pending', 'verified']
+
+function readOptionalString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key]
+  return typeof value === 'string' ? value : undefined
+}
+
+export function toWhatsAppPhoneState(payload: unknown): WhatsAppPhoneState {
+  const data = isRecord(payload) ? payload.data : undefined
+  const status = isRecord(data) ? (data.status as WhatsAppPhoneStatus) : undefined
+  if (!isRecord(data) || status === undefined || !WHATSAPP_STATUSES.includes(status)) {
+    throw new Error('WHATSAPP_RESPONSE_INVALID')
+  }
+
+  return {
+    expiresAt: readOptionalString(data, 'expiresAt'),
+    phone: readOptionalString(data, 'phone'),
+    status,
+    verifiedAt: readOptionalString(data, 'verifiedAt'),
+  }
+}
+
+export function toWhatsAppVerification(payload: unknown): WhatsAppVerification {
+  const data = isRecord(payload) ? payload.data : undefined
+  if (
+    !isRecord(data) ||
+    typeof data.code !== 'string' ||
+    typeof data.companyNumber !== 'string' ||
+    typeof data.expiresAt !== 'string'
+  ) {
+    throw new Error('WHATSAPP_RESPONSE_INVALID')
+  }
+
+  return { code: data.code, companyNumber: data.companyNumber, expiresAt: data.expiresAt }
 }

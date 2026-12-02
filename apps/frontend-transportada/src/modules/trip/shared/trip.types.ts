@@ -408,6 +408,8 @@ export const TRIP_TIMELINE_KINDS = [
   'documents_added',
   /** A nota retirada do rascunho. Prioridade 8 na API: sem causa nem efeito entre os eventos. */
   'document.released',
+  /** Spec 349 T2 (D8): o XML da nota enviado (ou não) ao cliente, por destinatário. Prioridade 8 na API. */
+  'document.nfe_xml_sent',
 ] as const
 export type TripTimelineKind = (typeof TRIP_TIMELINE_KINDS)[number]
 
@@ -494,6 +496,37 @@ export type TripTimelineDocumentRelease = Readonly<{
   stopLabel: null | string
 }>
 
+/** Spec 349: cópia por valor de `NFE_XML_DELIVERY_STATUSES` da API (paridade em `test/trip/timeline-nfe-xml.contract.ts`). */
+export const TRIP_TIMELINE_NFE_XML_DELIVERY_STATUSES = [
+  'queued',
+  'sent',
+  'failed',
+  'skipped',
+] as const
+export type TripTimelineNfeXmlDeliveryStatus =
+  (typeof TRIP_TIMELINE_NFE_XML_DELIVERY_STATUSES)[number]
+
+/** Spec 349: cópia por valor de `NFE_XML_DELIVERY_REASONS` da API (mesma paridade). */
+export const TRIP_TIMELINE_NFE_XML_DELIVERY_REASONS = [
+  'no_recipient',
+  'xml_unavailable',
+  'attachment_too_large',
+  'mail_not_ready',
+  'recipient_not_allowed',
+  'document_not_authorized',
+  'send_failed',
+  'bounced',
+] as const
+export type TripTimelineNfeXmlDeliveryReason =
+  (typeof TRIP_TIMELINE_NFE_XML_DELIVERY_REASONS)[number]
+
+/** Spec 349 T2: um destinatário do XML da nota — o endereço só sai mascarado. Listas em `trip.constant.ts`. */
+export type TripTimelineNfeXmlDelivery = Readonly<{
+  addressMasked: null | string
+  reason: null | TripTimelineNfeXmlDeliveryReason
+  status: TripTimelineNfeXmlDeliveryStatus
+}>
+
 export type TripTimelineItem = Readonly<{
   /** Spec 228 D8: só em `stop.address_corrected`. Ausente em qualquer outro kind. */
   addressChange?: TripTimelineAddressChange
@@ -509,6 +542,8 @@ export type TripTimelineItem = Readonly<{
   documentsAdded?: TripTimelineDocumentsAdded
   /** Só em `document.released`, e nele é obrigatório. */
   documentRelease?: TripTimelineDocumentRelease
+  /** Spec 349 T2: só em `document.nfe_xml_sent`, e nele é obrigatório. */
+  nfeXmlDelivery?: TripTimelineNfeXmlDelivery
   /** Só em `*.status_changed`. */
   fromStatus: null | string
   id: string

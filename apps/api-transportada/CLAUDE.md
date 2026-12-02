@@ -180,6 +180,13 @@ por viagem**: +0 consultas sem chegada, exatamente +6 com candidata (desvio, ent
 injetado (`clock` em `DrizzleTripRepository`, só em `main.ts`); sem ele o campo não é calculado. Recusa do calendário vira `null` com
 `warn` só de ids e código. Detalhe: docs/ai-context § "Spec 236 T1.2".
 
+**O XML da NF-e ao cliente** (spec 349 T2): `SendNfeXmlToClient` (`nfe-xml-delivery/`) é a porta única de app, painel, bot e
+automação. Cada destinatário é um e-mail próprio pela fila da contratante (`contractor_mail_threads.subject_type = 'nfe_xml_delivery'`,
+sem contratante) e uma linha de `nfe_xml_deliveries`; o worker anexa o XML pelo registro e fecha `sent`/`failed`. O que não sai é
+`skipped` com motivo, nunca silêncio. `GET` no caminho do `POST` dá opções mascaradas e histórico. **Automático (T2b):** depois do
+commit do despacho (`DrizzleTripRouteRepository` `hooks.afterDispatch`) e do vínculo tardio (`onDocumentsLinkedAfterDispatch`),
+chave `nfe-xml-auto:<vínculo>`, só nota viva de parada marcada; nunca no rascunho. Detalhe: `specs/349-*/evidence.md` § T2 e § T2b.
+
 ## O nome da empresa tem uma escolha só (display_name_mode)
 
 `company_fiscal_profiles.display_name_mode` (`trade_name` padrão | `legal_name`, por empresa/CNPJ, editado em Configurações → Empresa)
@@ -919,6 +926,12 @@ pasta (formato do `drizzle-orm` 1.0) e rodam por `runMetaWhatsAppSchemaMigration
   fecha (a lista "Qual nota você entregou?" só deixa o pedido fechar; a entrega em preparo é encerrada); no individual,
   o motorista sai de qualquer nó do fluxo com "Certo, cancelei e não registrei nada." As matrizes de isolamento
   (`test/whatsapp/group-{flow,inbound}-isolation.contract.ts`) iteram o registro, então passo novo já é cobrado.
+  "Cancelar" sem pedido aberto responde "Não há nada em andamento" no grupo e no privado, sem abrir pedido.
+- **Frase sem comando abre o menu, não a ocorrência** (02/12/2026), no grupo e no privado: a ocorrência só abre pela
+  frase quando ela diz "ocorrência" ou o nome de um tipo da nota (`isOccurrenceRequest` do fluxo de ocorrência).
+  "iniciar", "parada 3" e "chegou 22949" viravam "Qual ocorrência?" e travavam o motorista até a 3ª tentativa. Um
+  comando ("cheguei", "entreguei 22949") na escolha da nota ou do tipo da ocorrência é pedido novo, não tipo errado.
+  Prova: `test/whatsapp/group-free-text-menu.contract.ts`.
 - **Toda `FlowAction` de negócio passa por `withAuthorizedActor`**, que re-resolve o ator a cada
   chamada contra o mesmo `AuthorizationService` do HTTP; `registerWhatsAppFlowActions` é o único
   caminho de registro.
@@ -1453,3 +1466,14 @@ documento do parceiro em `docs/integracao/api-de-integracao.md`.
 por eixo ao cálculo de sempre. Recusas: `FREIGHT_QUOTE_ADDRESS_NOT_LOCATED` 422, `_ROUTE_UNAVAILABLE` 503, `_TOLL_UNKNOWN` 422 (catálogo
 vazio/velho ou praça sem tarifa). `distanceKm` e `tollAmount` no corpo são 400. Rotas: `/integration/freight-quotes` (parceiro) e
 `POST /freight-quotes/by-address` (`freight.simulate`). Detalhe: `specs/342-cotacao-por-endereco/`.
+
+## O XML da nota vai ao cliente (spec 349, T1)
+
+Envio do XML da NF-e ao cliente da entrega, pelo motorista (`POST /me/trips/current/documents/:documentId/nfe-xml-delivery`,
+`trip.report`) ou pelo escritório (`POST /trips/:id/documents/:documentId/nfe-xml-delivery`, `occurrences.resolve`); o
+automático sai no **despacho** e no vínculo tardio, nunca no rascunho. Registro em `nfe_xml_deliveries`, chave idempotente
+por nota e endereço **sem a parada** (`deriveNfeXmlDeliveryBaseKey`); nota cancelada ou denegada é 409. A lista de propósitos de
+contato (`DELIVERY_CLIENT_CONTACT_PURPOSES`, com `nfe_xml`) é separada da de tipos de ocorrência (`CLIENT_EMAIL_TYPES`):
+os leitores da 279 filtram `DELIVERY_CLIENT_EMAIL_PURPOSES` até o painel aceitar `nfe_xml` (T4). A thread de e-mail
+`nfe_xml_delivery` não tem contratante. Repetir o POST com a **mesma** chave de idempotência devolve `200` com o pedido guardado (`replayed` no caso de uso, retirado do corpo); `201` só na primeira criação. Na T1 as rotas existem mas **não estão no `main.ts`** (T2). Detalhe em
+`specs/349-xml-ao-cliente/`.

@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 /**
  * Spec 279 T6: o smoke e os prints do "Enviar ao cliente" no app do motorista, em 375 px — botão no cartão da
- * ocorrência e na conversa, folha com e-mails guardados, "Adicionar e-mail" (só enviar / enviar e guardar), resultado,
+ * ocorrência e na conversa, folha com e-mails guardados, "Adicionar e-mail" (com a caixa de guardar no cadastro), resultado,
  * envio sem sinal (fila com a mesma chave) e tipo `off` sem botão. Fora do smoke da CI: roda com
  * `PLAYWRIGHT_TEST_MATCH=spec-279-prints.smoke.spec.ts` e grava os PNGs em `PRINTS_DIRECTORY` (padrão: a pasta da spec).
  *
@@ -538,7 +538,7 @@ test('folha: escolher guardados, adicionar e-mail e enviar e guardar', async ({ 
 
   await sheet.getByRole('button', { name: 'Adicionar e-mail' }).click()
   await sheet.getByLabel('E-mail do cliente').fill('novo@loja.com.br')
-  await sheet.getByRole('radio', { name: 'Enviar e guardar para o cliente' }).check()
+  await sheet.getByRole('checkbox', { name: 'Guardar este e-mail no cadastro do cliente' }).check()
   await shoot(page, '3-adicionar-email-enviar-e-guardar-375.png')
 
   await sheet.getByRole('button', { name: 'Enviar boleto' }).click()

@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 
 import { deliveryClientContacts } from '../../database/delivery-client-contact.schema.js'
 import { deliveryClients } from '../../database/delivery-client.schema.js'
@@ -11,7 +11,8 @@ import { maskEmailAddress } from '../../shared/email-address-mask.policy.js'
 import {
   DELIVERY_CLIENT_CONTACT_CHANNEL,
   DELIVERY_CLIENT_EMAIL_MAX_PER_PURPOSE,
-  type DeliveryClientEmailPurpose,
+  DELIVERY_CLIENT_CONTACT_PURPOSES,
+  type DeliveryClientContactPurpose,
 } from '../../shared/delivery-client-email.constant.js'
 import type {
   DeliveryClientEmail,
@@ -47,7 +48,7 @@ export class DrizzleDeliveryClientEmailRepository implements DeliveryClientEmail
     readonly actor: DeliveryClientEmailActor
     readonly address: string
     readonly label: string
-    readonly purpose: DeliveryClientEmailPurpose
+    readonly purpose: DeliveryClientContactPurpose
     readonly taxId: string
   }): Promise<DeliveryClientEmail | null> {
     const { actor } = input
@@ -114,7 +115,7 @@ export class DrizzleDeliveryClientEmailRepository implements DeliveryClientEmail
 
   public async list(input: {
     readonly companyId: string
-    readonly purpose?: DeliveryClientEmailPurpose
+    readonly purpose?: DeliveryClientContactPurpose
     readonly taxId: string
   }): Promise<readonly DeliveryClientEmail[] | null> {
     const [client] = await this.database
@@ -243,9 +244,19 @@ function emailMatch(
   )
 }
 
-/** Spec 281 D12: a tabela guarda também o WhatsApp; esta tela é só de e-mail. */
+/** Spec 281 D12: a tabela guarda também o WhatsApp; esta tela é só de e-mail (todos os tipos, o `nfe_xml` da 349 inclusive). */
 function isEmail() {
-  return eq(deliveryClientContacts.channel, DELIVERY_CLIENT_CONTACT_CHANNEL.EMAIL)
+  return and(
+    eq(deliveryClientContacts.channel, DELIVERY_CLIENT_CONTACT_CHANNEL.EMAIL),
+    inArray(deliveryClientContacts.purpose, [...DELIVERY_CLIENT_CONTACT_PURPOSES]),
+  )
+}
+
+function toEmailPurpose(purpose: EmailRow['purpose']): DeliveryClientContactPurpose {
+  const found = DELIVERY_CLIENT_CONTACT_PURPOSES.find((value) => value === purpose)
+  if (found === undefined)
+    throw new Error('Delivery client contact purpose outside the known types')
+  return found
 }
 
 function snapshot(row: EmailRow) {
@@ -285,6 +296,6 @@ function toEmail(row: EmailRow): DeliveryClientEmail {
     createdByKind: row.createdByKind,
     id: row.id,
     label: row.label,
-    purpose: row.purpose,
+    purpose: toEmailPurpose(row.purpose),
   }
 }

@@ -11,7 +11,10 @@ import { createConversationAttachmentTransactionPort } from './drizzle-conversat
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 
-import { CLIENT_EMAIL_TYPE_OFF } from '../../shared/delivery-client-email.constant.js'
+import {
+  CLIENT_EMAIL_TYPE_OFF,
+  DELIVERY_CLIENT_EMAIL_PURPOSES,
+} from '../../shared/delivery-client-email.constant.js'
 
 import {
   CONTRACTOR_MAIL_OUTBOX_EVENT_TYPES,
@@ -1233,7 +1236,10 @@ class OccurrenceMailDrizzleTransaction implements OccurrenceMailTransactionPort 
           eq(deliveryClientContacts.companyId, params.companyId),
           eq(deliveryClientContacts.taxId, client.taxId),
           eq(deliveryClientContacts.channel, 'email'),
-          ...(purpose === null ? [] : [eq(deliveryClientContacts.purpose, purpose)]),
+          /** Spec 349 T1: "todos" são os quatro tipos da 279; o e-mail do XML (`nfe_xml`) nunca entra aqui. */
+          purpose === null
+            ? inArray(deliveryClientContacts.purpose, [...DELIVERY_CLIENT_EMAIL_PURPOSES])
+            : eq(deliveryClientContacts.purpose, purpose),
         ),
       )
       .orderBy(asc(deliveryClientContacts.createdAt), asc(deliveryClientContacts.id))

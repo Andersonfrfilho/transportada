@@ -416,7 +416,22 @@ type FlowState = {
   readonly types?: readonly GroupOccurrenceType[] | undefined
 }
 
-export function createGroupOccurrenceFlow(ports: GroupOccurrenceFlowPorts): GroupRequestFlow {
+/**
+ * O fluxo da ocorrência e a pergunta que o menu do motorista faz antes de abri-lo: a frase pede ocorrência? A
+ * primeira frase do grupo que não é comando caía aqui e virava "Qual ocorrência?" ("chegou 22949", "parada 3").
+ */
+export type GroupOccurrenceFlow = GroupRequestFlow & {
+  isOccurrenceRequest(turn: GroupFlowTurn): Promise<boolean>
+}
+
+/** A palavra que pede ocorrência, com o erro de digitação comum. */
+export const OCCURRENCE_REQUEST_WORDS: ReadonlySet<string> = new Set([
+  'ocorrencia',
+  'ocorrencias',
+  'ocorencia',
+])
+
+export function createGroupOccurrenceFlow(ports: GroupOccurrenceFlowPorts): GroupOccurrenceFlow {
   const continueWith = (
     step: string,
     state: FlowState,
@@ -729,6 +744,27 @@ export function createGroupOccurrenceFlow(ports: GroupOccurrenceFlowPorts): Grou
     },
 
     initialStep: GROUP_OCCURRENCE_STEP.start,
+
+    /** A palavra "ocorrência" ou o nome de um tipo da nota citada (ou da primeira) no texto. */
+    async isOccurrenceRequest(turn) {
+      const said = normalize(turn.text)
+      if (said.split(' ').some((word) => OCCURRENCE_REQUEST_WORDS.has(word))) return true
+      if (!/[a-z]/u.test(said)) return false
+      const documents = await ports.listDriverDocuments({
+        companyId: turn.request.companyId,
+        driverId: turn.request.driverId,
+      })
+      const target =
+        documents.find((document) =>
+          tokensOf(turn.text).includes(document.number.replace(/^0+/u, '')),
+        ) ?? documents[0]
+      if (target === undefined) return false
+      const types = await ports.listOccurrenceTypes({
+        companyId: turn.request.companyId,
+        documentId: target.id,
+      })
+      return findTypeByName(types, turn.text) !== undefined
+    },
 
     async start(turn) {
       const documents = await ports.listDriverDocuments({

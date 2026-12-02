@@ -1028,6 +1028,13 @@
     "missing_proof": "Foto obrigatória não chegou"
   },
   "penaltyPoints": "−{{points}} pontos",
+  "penaltyCount_one": "{{count}} nota",
+  "penaltyCount_other": "{{count}} notas",
+  "driverTabsLabel": "Seções da ficha do motorista",
+  "driverTabData": "Dados",
+  "driverTabScore": "Nota",
+  "penaltyByDayTitle": "Por dia",
+  "penaltyShowAll": "Ver todos ({{count}})",
   "penaltyMeta": "Nota fiscal {{documentNumber}} · entregue em {{deliveredAt}} · expira em {{expiresAt}}",
   "grantAccess": "Dar acesso",
   "grantAccessSending": "Enviando…",

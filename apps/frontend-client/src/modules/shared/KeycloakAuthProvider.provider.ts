@@ -9,6 +9,9 @@
  */
 import Keycloak from 'keycloak-js'
 
+import { readBrowserColorTheme } from './browserColorTheme.service'
+import type { ColorTheme } from './colorTheme.constant'
+import { appendColorThemeToLoginUrl } from './colorTheme.service'
 import { getClientEnvironment, isIdentifierFirstLoginEnabled } from './environment.config'
 
 const TOKEN_MINIMUM_VALIDITY_SECONDS = 30
@@ -26,6 +29,8 @@ export const IDENTITY_SESSION_EXPIRED = 'IDENTITY_SESSION_EXPIRED'
 
 export type KeycloakAuthProvider = {
   getAccessToken(): Promise<string>
+  /** Leva ao provedor na ação de trocar a senha; a senha nunca passa por esta app (spec 348 T10). */
+  changePassword(): Promise<void>
   getProfile(): IdentityProfile
   /** `false` quando a etapa de identificação está ligada e ninguém entrou ainda. */
   initialize(): Promise<boolean>
@@ -241,6 +246,9 @@ export function createKeycloakAuthProvider(
       }
     },
     /** O token vive até o redirect: sem ele não há `id_token_hint` e a sessão SSO sobrevive. */
+    async changePassword(): Promise<void> {
+      await keycloak.login({ action: 'UPDATE_PASSWORD', redirectUri })
+    },
     async logout(): Promise<void> {
       await keycloak.logout({ redirectUri: new URL(redirectUri).origin })
     },
@@ -269,13 +277,29 @@ export function createKeycloakAuthProvider(
   }
 }
 
+/**
+ * Cópia do `shareColorThemeWithLoginScreen` do painel: a tela de login é do Keycloak (outra origem)
+ * e não alcança o `localStorage`, então a escolha de tema viaja na URL de entrada. Spec 348 T2c.
+ */
+export function shareColorThemeWithLoginScreen(input: {
+  readonly keycloak: Pick<Keycloak, 'createLoginUrl'>
+  readonly readTheme: () => ColorTheme
+}): void {
+  const createLoginUrl = input.keycloak.createLoginUrl.bind(input.keycloak)
+
+  input.keycloak.createLoginUrl = async (options) =>
+    appendColorThemeToLoginUrl({
+      url: await createLoginUrl(options),
+      theme: input.readTheme(),
+    })
+}
+
 export function getKeycloakAuthProvider(): KeycloakAuthProvider {
   if (authProvider === undefined) {
     const environment = getClientEnvironment()
-    authProvider = createKeycloakAuthProvider(
-      new Keycloak(environment.keycloak),
-      getAuthenticationCallbackUrl(),
-    )
+    const keycloak = new Keycloak(environment.keycloak)
+    shareColorThemeWithLoginScreen({ keycloak, readTheme: readBrowserColorTheme })
+    authProvider = createKeycloakAuthProvider(keycloak, getAuthenticationCallbackUrl())
   }
 
   return authProvider

@@ -1,0 +1,49 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+/* Só disposição: campo, seletor e botão vêm do design system (`ui-input`, `Select`, `Button`). */
+.section {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.text {
+  margin: 0;
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: start;
+}
+
+.error {
+  color: var(--color-alert-ink);
+  font-size: var(--field-font-size-compact);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

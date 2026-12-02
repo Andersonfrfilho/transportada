@@ -26,6 +26,8 @@ import { useDeliveryClients } from '../hooks/useDeliveryClients.hook'
 import styles from '../styles/deliveryClients.module.css'
 
 const CONTRACTOR_MANAGE_PERMISSION = 'settings.manage'
+/** Spec 348 T9: conceder acesso ao portal é a permissão de convidar usuário. */
+const PORTAL_ACCESS_MANAGE_PERMISSION = 'users.manage'
 
 export type DeliveryClientTabId = 'clients' | 'contractors' | 'mail'
 
@@ -89,7 +91,12 @@ export function DeliveryClientWorkspacePage(): JSX.Element {
   const contractorsTab: TabsItem = {
     id: 'contractors',
     label: t('tabs.contractors'),
-    panel: <ContractorDirectoryPanel canManage={canManageContractorMail} />,
+    panel: (
+      <ContractorDirectoryPanel
+        canManage={canManageContractorMail}
+        canManagePortalAccess={permissions.includes(PORTAL_ACCESS_MANAGE_PERMISSION)}
+      />
+    ),
   }
 
   const mailTab: TabsItem = {

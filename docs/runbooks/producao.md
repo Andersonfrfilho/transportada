@@ -1724,6 +1724,10 @@ Opções: `DRY_RUN=1` (assina e não envia), `SIG_ALGO=sha1`, `VALOR=1.00`, `COM
 
 **Sintomas:** `NFSE_CERTIFICATE_MISSING` (422) na API = empresa sem certificado `cte` ativo e válido; no worker, tentativa `credential_unreadable` = envelope não abriu. Duplicidade da DPS vira erro ambíguo e é reconciliada pelo status pull, não recusa.
 
+**Resultado (29/11/2026):** `staging` → `main` pelo PR #982 (merge ffdd0b24), deploy de produção verde (api com a migration, worker, cron, frontends). Todas as empresas passaram a `nacional` (decisão do dono: nenhuma nota sai mais pela Nota RP; ela fica só como retorno por empresa). Antes da primeira emissão real conferir `NFSE_NACIONAL_ENVIRONMENT=production` no worker de produção (sem ela emite na produção restrita) e certificado A1 `cte` ativo em cada empresa.
+
+**Incidente (30/11/2026): a primeira nota real saiu sem valor fiscal.** A variável `NFSE_NACIONAL_ENVIRONMENT` não existia no worker de produção e o padrão era `homologation`: a nota nº 2 da AFR Fernandes saiu com `ambGer`/`tpAmb` 2 e a faixa "PRODUÇÃO RESTRITA - SEM VALOR FISCAL" no PDF. Correção às 14:48 (horário de Brasília), por ordem do dono: `NFSE_NACIONAL_ENVIRONMENT=production` no worker de produção (Railway, `set-variables`, redeploy do worker). O código agora deriva o ambiente de `APP_ENV` quando a variável falta (`production` → produção; a variável explícita vence). **A segunda trava segue manual:** conferir na configuração fiscal de cada empresa que a credencial está como produção. **Como conferir uma nota:** baixar o XML; `ambGer` 1 e `tpAmb` 1 = produção real, 2 = sem valor fiscal. Nota emitida em ambiente errado não se reaproveita: reemitir. No Simples Nacional o XML não traz base de cálculo, alíquota nem ISS (só `vLiq` e a carga aproximada `pTotTribSN`), nem IM nem protocolo.
+
 **Ainda aberto:** DANFSe em PDF (sem endpoint provado) e código IBGE do tomador na DPS (hoje omitido; o endereço é opcional no leiaute nacional).
 
 ## 5.54 Conferir uma fatura emitida (30/11/2026) — somente leitura em produção
@@ -1760,3 +1764,87 @@ saída em `tmp/ops/saidas/`. No Sentry, o evento "Erro de teste do Sentry (nao e
 entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir `/runtime-config.js`, que deve trazer `sentryEnvironment` certo.
 
 ⚠️ **Teste no navegador:** o service worker antigo serve o `index.html` velho (sem o `<script src="/runtime-config.js">`), e então o Sentry não liga. Antes de testar, desregistrar o service worker e limpar os caches do site, recarregar e só então disparar o `ErrorEvent`; disparar depois do redirect de `/auth/callback`, não antes.
+
+## 5.60 Bot cumprimentou "Andréia" quem marcou no grupo do Duylen (30/11/2026)
+
+- **Sintoma:** Anderson marcou o bot no grupo e ouviu "Bom dia, Andréia!". O WhatsApp mandou o nome certo (`pushName` "Anderson Fernandes"), mas o bot usa o **nome do cadastro** do telefone (`findRegisteredPerson`: `fleet_drivers.phone` ativo e, depois, `user_whatsapp_phones` verificado), nunca o do perfil.
+- **Causa (dado, não código):** o telefone 16993056772, que o WhatsApp informa como o de Anderson (`participantAlt` 5516993056772), está na ficha ativa da motorista Andréia Ulisses Procópio (`fleet_drivers`), e não há `user_whatsapp_phones` para ele. O bot trata Anderson como a motorista Andréia (nome, perfil de motorista e, no grupo dela, o pedido nasce com esse dono).
+- **Conferir (somente leitura):** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-quem-e-o-telefone-do-anderson.sh` (`scripts/ops/` se for reaproveitado): motoristas pelo telefone, `user_whatsapp_phones` pela chave `551693056772` e motoristas com "andr" no nome.
+- **Correção:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-corrigir-telefone-andreia.sh` (`scripts/ops/`; simulação por padrão, `--confirm` grava; só altera a linha que ainda tem o número antigo): telefone da ficha da Andréia de `16993056772` para `16991709852` (informado pelo Anderson em 30/11/2026). Depois, verificar o WhatsApp do Anderson no painel para ele ser reconhecido como escritório.
+- **Aplicado em produção (Anderson, 30/11/2026, 21:46):** `phone` da ficha de `16993056772` para `16991709852`, `version` 2 para 3, uma linha. Simulação antes: mesma linha, desfeita.
+- **Mensagem "já tem um pedido aberto":** a segunda pessoa que marca com pedido aberto recebe o aviso; desde o PR #1002 (staging) ele diz quem está com o pedido.
+- **Marcações sem resposta (11:04 e 11:16):** só a das 11:17 chegou à API (junto com a da Deisy); o webhook das anteriores não aparece nos logs da API, compatível com a sessão do WhatsApp fora do ar e entrega tardia. Não confirmado no log de conexão do Evolution.
+
+## 5.61 Mapa no portal do cliente: `VITE_MAP_TILES_URL` no serviço `client` (01/12/2026, spec 348 T3) — staging
+
+- **Caminho escolhido (T0/T1):** sem proxy. O portal lê o PMTiles direto do `map-tiles` (origem cruzada, CORS `*`,
+  `Range`), e a CSP do portal só ganha essa origem em `connect-src`. O `Dockerfile` do `client` (`ARG VITE_MAP_TILES_URL`)
+  e o `.railway/railway.ts` (`preserve()`) já estão em `staging` desde o #1021; falta só o **valor**.
+- **A variável é de build (`VITE_*`):** mudar exige rebuild do `client`, e o valor tem de ser o mesmo do painel
+  (`transportada-frontend`) no mesmo ambiente. Valor vazio ou ausente: o portal fica na grade, sem erro.
+- **Staging:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-mapa-portal-staging.sh` (cópia em
+  `/mnt/project-files/348-portal-entregas/`). Lê a variável do painel, pede `Range: bytes=0-16383` ao `map-tiles` com
+  `Origin` do portal, exige `206` + `Access-Control-Allow-Origin`, e só então grava no `client` (o Railway redeploya).
+  Saída em `tmp/ops/saidas/348-t3-mapa-portal-staging-*.txt`.
+- **Por que não foi feito pelo MCP:** `list-variables` devolve só os nomes (valores redigidos) e o ambiente da sessão não
+  alcança `*.up.railway.app` (proxy 403), então nem o valor do painel nem a resposta do `map-tiles` puderam ser lidos.
+- **Risco aberto (5.8):** os builds do `map-tiles` estão `FAILED`; o contêiner antigo pode estar no ar ou não. O script
+  recusa gravar se não vier `206`. Se staging estiver fora, apontar o portal e o painel de staging para o domínio de
+  produção (dado público) é decisão do Anderson.
+- **Resultado em staging (01/12/2026):** o painel de staging já apontava para o `map-tiles` de produção
+  (`https://map-tiles-production-production.up.railway.app/map-tiles/area.pmtiles`); `Range` devolveu `206`,
+  `access-control-allow-origin: *` e o início `PMTiles` (arquivo de 873 MB). Valor gravado no `client`.
+  **Armadilha:** gravar a variável faz o Railway rebuildar com a última fonte enviada, que era da `main` (sem o
+  `ARG`); a CSP só ganhou a origem depois de um deploy de staging do `client` pelo `deploy.yml`. Conferir com
+  `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-csp-staging.sh` (só leitura): a CSP de
+  `cliente.staging.fernandes-transportadora.com.br` passou a ter a origem em `connect-src` e nada mais mudou.
+- **Produção:** ainda não feita (só com ok do Anderson, depois de staging conferido).
+
+## 5.62 Modelo do e-mail do XML ao cliente, `nfe.xml-cliente` (01/12/2026, spec 349 T3) — staging
+
+- **O que é:** o e-mail que leva o XML da NF-e ao cliente de entrega mora no módulo de notificação (Notificações,
+  editável sem deploy), chave `nfe.xml-cliente`, canal e-mail, pt-BR. Arquivo-fonte:
+  `apps/api-transportada/src/nfe-xml-delivery/nfe-xml-mail-templates/xml-cliente.html` (assunto na linha 1, área
+  `<!-- mensagem -->`). Régua em `nfe-xml-mail-template.constant.ts`/`.policy.ts`: `nota`, `emitente`, `motorista`, `data`,
+  `valor`, `chaveAcesso`, `transportadora`, `contatoEscritorio` (todas texto, sem HTML do sistema).
+- **Publicar em staging:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/staging-349-publica-modelo-nfe-xml-cliente.sh`
+  (cópia em `/mnt/project-files/349-xml-ao-cliente/`) só **simula** e mostra `create`/`same`/`differs`. Com `--confirm`
+  grava a v1; `--overwrite` cria versão nova se o texto ativo for diferente (editado na tela). Nunca `UPDATE`. A saída
+  vai para `tmp/ops/saidas/staging-349-publica-modelo-nfe-xml-cliente-<modo>-<data>.txt` e o script imprime só o caminho.
+- **Alternativa:** o publicador do repositório (`scripts/occurrence-mail-templates-publish.ts --company <uuid>`) também
+  lê este modelo (a imagem da API copia a pasta), mas aplica `create` de **todas** as chaves pendentes; o script acima
+  grava só esta.
+- **Produção:** não publicado. Só depois de staging conferido e com ok do Anderson.
+
+## 5.63 Validação do XML ao cliente em staging, CA01–CA09 (02/12/2026, spec 349 T8) — staging
+
+- **Como o e-mail sai em staging (a spec supunha Mailpit; não é):** o envio do XML usa o e-mail transacional da
+  contratante (`contractor_mail_*`, transporte `resend`, remetente `ocorrencias@resposta.staging…`). O worker de staging só
+  entrega a quem está em `EMAIL_ALLOWED_RECIPIENTS` (ver "Staging: e-mail só chega a quem está…" na seção 5), hoje só o
+  endereço de teste do Anderson. O Mailpit de staging (`mailpit.staging…`) é do `SMTP_URL` das contas, não deste caminho
+  (`CONTRACTOR_MAIL_SANDBOX_SMTP=false` na api e no worker). Prova de entrega: `contractor_mail_messages.delivery_status =
+'sent'` com `provider_email_id` e `nfe_xml_deliveries.status = 'sent'`.
+- **Script:** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/349-t8-staging.sh` (`MODE=run` cria e testa,
+  `KEEP=1` mantém as fixtures; `MODE=observe` espera o worker e confere o hash; `MODE=cleanup` limpa tudo e compara a
+  contagem de linhas por tabela com a de antes). Roda dentro do container da `api`, chama a API real em `127.0.0.1:$PORT`
+  com tokens do Keycloak de dois usuários `teste349-*` (escritório = `company-admin` + `separator`, motorista = `driver`)
+  e deixa tudo `TESTE-349`. Só imprime o caminho da saída (`tmp/ops/saidas/349-t8-staging-*.txt`);
+  `tmp/ops/349-t8-worker-diag.sh` é a leitura do worker (fila de e-mail e o anexo no bucket).
+- **Armadilhas do ambiente (valem para qualquer teste autenticado em staging):**
+  1. O token só abre a API com a claim `company_id`: o atributo `company_id` do usuário do Keycloak é obrigatório.
+  2. Nenhum client do realm aceita senha direta; o script liga `directAccessGrantsEnabled` no `transportada-spa` e
+     desliga na limpeza (estado original: `false`, conferido ao final).
+  3. **Metade do XML de staging não existe no bucket de staging:** 2.640 de 3.029 notas apontam para o bucket de
+     **produção** (cópia do banco sem os objetos). Enviar o XML dessas notas faz o worker falhar ao ler o anexo, e o log
+     só mostra `contractor_mail_failed reason=transient` (a causa real é engolida pelo `catch`), com retentativa. As
+     fixtures usam um objeto do bucket de staging (`transportada-staging-%`).
+  4. Viagem despachada não se apaga: `trip_dispatch_snapshots` e `audit_logs` são append-only e têm FK `RESTRICT`. A limpeza
+     do script faz, só para os ids das fixtures, uma transação com `session_replication_role = replica` (o banco de staging
+     permite) e apaga as linhas filhas descobertas pelas FKs. Nunca usar isso fora de staging.
+  5. A chave de idempotência do automático (`nfe-xml-auto:<vínculo>`) sobrevive à limpeza das entregas e faz o despacho
+     seguinte devolver "nada novo" sem gravar; a limpeza apaga essas chaves.
+- **Resultado:** CA01, CA02, CA03, CA05, CA06, CA07, CA08 e CA09 passaram. CA04 (bot) não foi exercitado em staging e CA10
+  depende da T7; ver `specs/349-xml-ao-cliente/evidence.md`, "T8 — staging". Fixtures e usuários de teste removidos; a
+  contagem de linhas por tabela da empresa voltou ao valor de antes. Quatro e-mails de teste chegaram ao endereço de teste
+  permitido.
+- **Produção:** nada feito. Só depois do ok do Anderson.

@@ -46,6 +46,7 @@ import {
   municipalHolidays,
 } from './delivery-client.schema.js'
 import { deliveryClientContacts } from './delivery-client-contact.schema.js'
+import { nfeXmlDeliveries, tripStopNfeXmlRecipients } from './nfe-xml-delivery.schema.js'
 import { storedObjects } from './storage.schema.js'
 import {
   cteBatches,
@@ -180,6 +181,7 @@ import {
   routeSuggestions,
 } from './route-suggestion.schema.js'
 import { contractorPortalBindings, tripLocationPings } from './client-portal.schema.js'
+import { contractorAddressChangeRequests } from './contractor-address-change.schema.js'
 import {
   contractorContacts,
   contractorInboundEmailOutbox,
@@ -297,6 +299,7 @@ export * from './address-correction.schema.js'
 export * from './address-correction-suggestion.schema.js'
 export * from './delivery-client.schema.js'
 export * from './delivery-client-contact.schema.js'
+export * from './nfe-xml-delivery.schema.js'
 export * from './contractor-receiving-profile.schema.js'
 export * from './cargo-arrival.schema.js'
 export * from './cargo-arrival-document.schema.js'
@@ -310,6 +313,7 @@ export * from './cargo-preview-email-intake.schema.js'
 export * from './contractor-recipient-alias.schema.js'
 export * from './trip-financial.schema.js'
 export * from './client-portal.schema.js'
+export * from './contractor-address-change.schema.js'
 export * from './contractor-mail.schema.js'
 export * from './contractor-occurrence-channel.schema.js'
 export * from './whatsapp-channel.schema.js'
@@ -418,6 +422,7 @@ export const databaseSchema = {
   nfeParticipants,
   nfeProducts,
   nfeVolumes,
+  nfeXmlDeliveries,
   nfseEmissionProfiles,
   nfseFiscalDocuments,
   nfseIssuanceAttempts,
@@ -488,6 +493,7 @@ export const databaseSchema = {
   contractorMailTemplates,
   contractorMailThreads,
   contractorPortalBindings,
+  contractorAddressChangeRequests,
   tripCostEntries,
   tripDispatchSnapshots,
   tripLocationPings,
@@ -520,6 +526,7 @@ export const databaseSchema = {
   tripOccurrenceItemSettlements,
   tripCrewEvents,
   tripStatusEvents,
+  tripStopNfeXmlRecipients,
   tripStops,
   trips,
   userCompanyMemberships,
@@ -551,3 +558,4 @@ export * from './company-audio-transcription-settings.schema.js'
 export * from './company-driver-occurrence-email-settings.schema.js'
 export * from './contractor-automation.schema.js'
 export * from './salesperson.schema.js'
+export * from './whatsapp-outage-state.schema.js'

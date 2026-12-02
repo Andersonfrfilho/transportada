@@ -50,7 +50,9 @@ describe('teto do e-mail com contratantes no ambiente (spec 150 T406)', () => {
 describe('teto das rotas anônimas de identidade no ambiente (spec 191 T1.3)', () => {
   test('sem declarar, valem os padrões da spec', () => {
     expect(parseEnvironment(API_ENVIRONMENT).identityRateLimits).toEqual({
+      loginChallengesIp: { maxRequests: 60, windowSeconds: 600 },
       loginHintsIp: { maxRequests: 60, windowSeconds: 600 },
+      loginHintsTarget: { maxRequests: 20, windowSeconds: 600 },
       passwordResetConfirmIp: { maxRequests: 20, windowSeconds: 900 },
       passwordResetsIp: { maxRequests: 10, windowSeconds: 900 },
       passwordResetsTarget: { maxRequests: 3, windowSeconds: 3_600 },
@@ -61,6 +63,10 @@ describe('teto das rotas anônimas de identidade no ambiente (spec 191 T1.3)', (
   test('lê cada valor declarado', () => {
     const environment = parseEnvironment({
       ...API_ENVIRONMENT,
+      RATE_LIMIT_LOGIN_CHALLENGES_IP_MAX: '62',
+      RATE_LIMIT_LOGIN_CHALLENGES_IP_WINDOW_SECONDS: '604',
+      RATE_LIMIT_LOGIN_HINTS_TARGET_MAX: '19',
+      RATE_LIMIT_LOGIN_HINTS_TARGET_WINDOW_SECONDS: '605',
       RATE_LIMIT_LOGIN_HINTS_IP_MAX: '61',
       RATE_LIMIT_LOGIN_HINTS_IP_WINDOW_SECONDS: '601',
       RATE_LIMIT_PASSWORD_RESET_CONFIRM_IP_MAX: '21',
@@ -74,7 +80,9 @@ describe('teto das rotas anônimas de identidade no ambiente (spec 191 T1.3)', (
     })
 
     expect(environment.identityRateLimits).toEqual({
+      loginChallengesIp: { maxRequests: 62, windowSeconds: 604 },
       loginHintsIp: { maxRequests: 61, windowSeconds: 601 },
+      loginHintsTarget: { maxRequests: 19, windowSeconds: 605 },
       passwordResetConfirmIp: { maxRequests: 21, windowSeconds: 901 },
       passwordResetsIp: { maxRequests: 11, windowSeconds: 902 },
       passwordResetsTarget: { maxRequests: 4, windowSeconds: 3_601 },

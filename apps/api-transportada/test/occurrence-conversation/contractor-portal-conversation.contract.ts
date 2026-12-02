@@ -7,6 +7,7 @@
  * (404); a resposta não tem id interno, nem autor da transportadora, nem nada do motorista; nada
  * aqui decide.
  */
+import { ContractorConversationNotAuthorizedError } from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import { readFile } from 'node:fs/promises'
 
 import { describe, expect, test } from 'bun:test'
@@ -429,6 +430,36 @@ describe('a conversa da contratante pelo portal — caso de uso (spec 183 T651)'
     expect(call.newRef()).toBe(REF)
   })
 
+  /** Spec 348 D21: sem cliente autorizado a lista segue, e nenhuma conversa nasce. */
+  test('sem autorização de conversa, nenhuma referência e nenhuma transação', async () => {
+    const { fake, useCase } = createFake({
+      scopeError: new ContractorConversationNotAuthorizedError(),
+    })
+
+    const refs = await useCase.conversationRefs({
+      context: CONTEXT,
+      occurrenceIds: [OCCURRENCE_ID],
+    })
+
+    expect(refs.size).toBe(0)
+    expect(fake.calls).toEqual([])
+  })
+
+  /** Spec 348 D21: ler, escrever e marcar lida respondem 403 sem autorização, antes do banco. */
+  test('sem autorização de conversa, ler, escrever e marcar lida são 403', async () => {
+    const { fake, useCase } = createFake({
+      scopeError: new ContractorConversationNotAuthorizedError(),
+    })
+
+    const expected = { code: 'CONTRACTOR_CONVERSATION_NOT_AUTHORIZED', status: 403 }
+    await expect(useCase.read({ context: CONTEXT, ref: REF })).rejects.toMatchObject(expected)
+    await expect(useCase.markRead({ context: CONTEXT, ref: REF })).rejects.toMatchObject(expected)
+    await expect(
+      useCase.send({ bodyText: 'oi', context: CONTEXT, idempotencyKey: 'k-1', ref: REF }),
+    ).rejects.toMatchObject(expected)
+    expect(fake.calls).toEqual([])
+  })
+
   test('listagem vazia não abre transação nem lê o recorte', async () => {
     const { fake, useCase } = createFake({ scopeError: new Error('não devia ler') })
 
@@ -637,6 +668,7 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
     } as never)
     const body = (await response.json()) as {
       readonly data: readonly {
+        readonly conversationAllowed: boolean
         readonly conversationRef: null | string
         readonly conversationUnreadCount: number
       }[]
@@ -646,6 +678,8 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
       [REF, 3],
       [null, 0],
     ])
+    /** Spec 348 D21: a tela sabe por ocorrência se pode conversar e decidir. */
+    expect(body.data.map((item) => item.conversationAllowed)).toEqual([true, false])
     expect(refCalls).toEqual([
       { context: CONTEXT, occurrenceIds: [OCCURRENCE_ID, CONVERSATION_ID] },
     ])

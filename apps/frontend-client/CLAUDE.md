@@ -40,15 +40,28 @@ separador). O provedor de autenticação é cópia do painel **menos** o bypass 
 falha por nome se ele voltar. O mapa é desenho nosso em SVG (projeção equirretangular corrigida pelo
 cosseno da latitude, janela de meio grau) — ⚠️ **sem a malha do IBGE que a ADR previa**: o payload
 mínimo não carrega cidade nem UF, e alargá-lo para desenhar contorno trocaria privacidade por
-enfeite.
+enfeite. **Spec 348 (ADR-0050 §5, 01/12/2026):** o mapa de ruas passa a ser o
+mesmo do painel (MapLibre + PMTiles do nosso `map-tiles`). A origem de `VITE_MAP_TILES_URL` entra
+**só** em `connect-src`; provedor de tile de terceiro nessa variável derruba o build
+(`THIRD_PARTY_MAP_HOSTS`), e sem ela o portal fica na grade em SVG.
+**Implementação (T2):** `DeliveriesMap` (`components/`) é a porta única — carrega `StreetMap` (MapLibre + PMTiles, `lazy`, ~1 MB fora do bundle da tela e fora do precache do PWA) e cai na grade (`GridMap`, várias cargas) se a variável faltar, o arquivo não abrir ou não houver WebGL. `DeliveriesMapSection` é o mapa geral das notas a caminho (a lista só passa `selectedKey`/`onSelect`). O estilo é recorte do estilo do painel (`streetMapStyle.service.ts`; um contrato recusa host que não seja o do `map-tiles`). ⚠️ Atribuição **sem** `compact`: o ícone do modo compacto é `data:` SVG e a CSP (`img-src 'self'`) o bloqueia. ⚠️ O ponto do marcador zera `min-height` do `button` global, ou vira elipse.
 
-⚠️ Esta app **não tem design system nem Playwright**: CSS próprio curto com os tokens copiados por
-valor, campos nativos (inclusive `datetime-local`, que o painel proíbe), e nenhum teste de tela — o
-que se prova é serviço puro e texto de fonte. Crescer a app é decidir isso de novo, por escrito.
+⚠️ **Design system do painel, por cópia (ADR-0050, emenda de 01/12/2026, spec 348 T2c):** `src/components/ui`
+(botão, ícone, seletor, pílulas, contador, selo, progresso, esqueleto) e os tokens dos temas claro/escuro são
+cópia por valor do painel, e `test/shared/design-system.contract.ts` compara os dois lados. Tela ou componente
+novo usa esses componentes (rótulo em cima, campo e seletor na altura padrão); nunca `<input>`, `<select>` ou
+`<button>` com estilo próprio. A app continua **sem Playwright**: a prova é serviço puro, texto de fonte e
+prints claro/escuro, desktop/celular conferidos por revisor.
+**Captcha do login (spec 348 T11, ADR-0076 emenda de 01/12/2026):** o passo do identificador resolve uma prova de
+trabalho da nossa API (`POST /login-challenges`, formato Altcha) em `loginChallenge.service.ts`, sem nada a clicar e sem
+origem nova na CSP; sem a prova o `/login-hints` devolve o texto digitado sem resolver CPF/CNPJ/telefone. O arquivo é
+idêntico no painel e no motorista, e `test/login-hint-client.test.ts` compara as três cópias.
 Envs: `VITE_API_URL`, `VITE_APP_ENV`, `VITE_CLIENT_APP_URL`, `VITE_IDENTIFIER_FIRST_LOGIN`,
-`VITE_KEYCLOAK_*`, `VITE_STORAGE_URL`. `VITE_APP_ENV` (`local`·`staging`·`production`, ausente/desconhecido cai em
+`VITE_KEYCLOAK_*`, `VITE_MAP_TILES_URL`, `VITE_STORAGE_URL`. `VITE_APP_ENV` (`local`·`staging`·`production`, ausente/desconhecido cai em
 `production`) liga a faixa de ambiente no topo e o ícone 🚧 na aba — cópia por valor do painel, e
 `environment-banner.contract.ts` compara o texto da faixa com o dele.
+
+**Botão de WhatsApp da empresa (spec 348 T5, D5).** `GET /client/me/support` (`deliveries.track`) devolve só `{ whatsapp }`: o primeiro telefone que o escritório marcou como WhatsApp em Configurações da empresa → Contatos (`company_contacts.is_whatsapp`, DDI 55 acrescentado a número nacional); sem marca é `null` e o botão não aparece. O link é `wa.me/<número>?text=` com **só** "Olá, sobre a nota N/série." — nunca chave de acesso, CNPJ ou destinatário. `https://wa.me` é navegação em aba nova (`NON_FETCH_ORIGIN`), a CSP não ganha origem.
 
 **A app cresceu uma vez, por escrito: a conversa da ocorrência** (ADR-0073, spec 183, aceita em
 24/09/2026). A tela "Ocorrências" da 164 ganha a conversa com a transportadora **ao lado** do

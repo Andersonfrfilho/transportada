@@ -1,22 +1,85 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
-import { DeliveryMap } from '@/components/DeliveryMap.component'
-import { DeliveryTimeline } from './DeliveryTimeline.component'
-import { useDeliveries, useDeliveryEvents, useDeliveryLocation } from './queries/portal.query'
-import { isSchedulable, isTrackable, toDeliveryView } from './shared/deliveryStatus.service'
-import { ScheduleForm } from './ScheduleForm.component'
+import { Button } from '@/components/ui/button'
+import { CountBadge } from '@/components/ui/count-badge'
+import { FilterPills } from '@/components/ui/filter-pills'
+import type { FilterPill } from '@/components/ui/filter-pills'
+import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { DeliveriesMapSection } from './DeliveriesMapSection.component'
+import { DeliverySummary } from './DeliverySummary.component'
+import { DeliveryTable } from './DeliveryTable.component'
+import type { DeliveryColumn } from './DeliveryTable.component'
+import { useDeliveries } from './queries/portal.query'
+import {
+  PAGE_SIZE,
+  countDeliveries,
+  filterByIssuedPeriod,
+  matchesSearch,
+  matchesStatus,
+  overallProgress,
+  sortDeliveries,
+} from './shared/deliveryList.service'
+import type { DeliveryPeriodFilter, DeliveryStatusFilter } from './shared/deliveryList.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
-import type { Delivery } from '@/modules/shared/portal.types'
+import { deliveriesToCsv } from '@/modules/reports/deliveryReport.service'
 
 const NOT_BOUND_CODE = 'CONTRACTOR_NOT_BOUND'
+
+const STATUS_LABELS: Record<DeliveryStatusFilter, string> = {
+  all: 'Todas',
+  delivered: 'Entregues',
+  late: 'Atrasadas',
+  returned: 'Devolvidas',
+  separating: 'Em separação',
+  transit: 'A caminho',
+}
+
+const PERIOD_LABELS: Record<DeliveryPeriodFilter, string> = {
+  '7': 'Últimos 7 dias',
+  '30': 'Últimos 30 dias',
+  '90': 'Últimos 90 dias',
+  all: 'Todo o período',
+}
+
+const COLUMN_LABELS: Record<DeliveryColumn, string> = {
+  eta: 'Previsão',
+  progress: 'Andamento',
+  status: 'Situação',
+}
 
 type DeliveryListPageProps = Readonly<{ client: PortalClient }>
 
 export function DeliveryListPage({ client }: DeliveryListPageProps) {
   const deliveries = useDeliveries(client)
+  const [status, setStatus] = useState<DeliveryStatusFilter>('all')
+  const [period, setPeriod] = useState<DeliveryPeriodFilter>('all')
+  const [search, setSearch] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(true)
+  const [columnsOpen, setColumnsOpen] = useState(false)
+  const [hidden, setHidden] = useState<ReadonlySet<DeliveryColumn>>(new Set())
+  const [visible, setVisible] = useState(PAGE_SIZE)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
+
+  const inPeriod = useMemo(
+    () => filterByIssuedPeriod(deliveries.data ?? [], period, now),
+    [deliveries.data, period, now],
+  )
+  const counters = useMemo(() => countDeliveries(inPeriod, now), [inPeriod, now])
+  const rows = useMemo(
+    () =>
+      sortDeliveries(
+        inPeriod.filter(
+          (delivery) => matchesStatus(delivery, status, now) && matchesSearch(delivery, search),
+        ),
+        now,
+      ),
+    [inPeriod, status, search, now],
+  )
 
   if (deliveries.isLoading) {
     return (
@@ -50,105 +113,243 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
       <section className="page">
         <h1 className="page__title">Minhas entregas</h1>
         <p className="page__subtitle">Não foi possível carregar suas entregas agora.</p>
-        <button onClick={() => void deliveries.refetch()} type="button">
+        <Button onClick={() => void deliveries.refetch()} type="button">
           Tentar de novo
-        </button>
+        </Button>
       </section>
     )
   }
 
-  const items = deliveries.data ?? []
+  const all = deliveries.data ?? []
+  const pills: readonly FilterPill[] = [
+    ...(status === 'all'
+      ? []
+      : [
+          {
+            id: 'status',
+            label: 'Situação',
+            onRemove: () => {
+              setStatus('all')
+              setVisible(PAGE_SIZE)
+            },
+            removeLabel: 'Remover filtro de situação',
+            value: STATUS_LABELS[status],
+          },
+        ]),
+    ...(period === 'all'
+      ? []
+      : [
+          {
+            id: 'period',
+            label: 'Período',
+            onRemove: () => {
+              setPeriod('all')
+              setVisible(PAGE_SIZE)
+            },
+            removeLabel: 'Remover filtro de período',
+            value: PERIOD_LABELS[period],
+          },
+        ]),
+    ...(search === ''
+      ? []
+      : [
+          {
+            id: 'search',
+            label: 'Busca',
+            onRemove: () => {
+              setSearch('')
+              setVisible(PAGE_SIZE)
+            },
+            removeLabel: 'Remover busca',
+            value: search,
+          },
+        ]),
+  ]
+  const activeFilters = Number(status !== 'all') + Number(period !== 'all') + Number(search !== '')
+
+  function clearFilters() {
+    setStatus('all')
+    setPeriod('all')
+    setSearch('')
+    setVisible(PAGE_SIZE)
+  }
+
+  function toggleColumn(column: DeliveryColumn) {
+    setHidden((current) => {
+      const next = new Set(current)
+      if (next.has(column)) next.delete(column)
+      else next.add(column)
+
+      return next
+    })
+  }
+
+  function download() {
+    const blob = new Blob(['﻿', deliveriesToCsv(rows)], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'minhas-entregas.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <section className="page">
       <h1 className="page__title">Minhas entregas</h1>
       <p className="page__subtitle">
-        {items.length === 0
+        {all.length === 0
           ? 'Nenhuma nota sua chegou à transportadora ainda.'
-          : `${items.length} nota(s) sob acompanhamento.`}
+          : 'Acompanhe as notas que estamos entregando para você. A posição se atualiza sozinha.'}
       </p>
-      {items.map((delivery) => (
-        <DeliveryCard
-          client={client}
-          delivery={delivery}
-          isOpen={openKey === delivery.accessKey}
-          key={delivery.accessKey}
-          onToggle={() =>
-            setOpenKey((current) => (current === delivery.accessKey ? null : delivery.accessKey))
-          }
-        />
-      ))}
-    </section>
-  )
-}
-
-type DeliveryCardProps = Readonly<{
-  client: PortalClient
-  delivery: Delivery
-  isOpen: boolean
-  onToggle: () => void
-}>
-
-function DeliveryCard({ client, delivery, isOpen, onToggle }: DeliveryCardProps) {
-  const view = toDeliveryView(delivery)
-  const trackable = isTrackable(delivery)
-  const location = useDeliveryLocation(client, {
-    accessKey: delivery.accessKey,
-    enabled: isOpen && trackable,
-  })
-
-  const events = useDeliveryEvents(client, { accessKey: delivery.accessKey, enabled: isOpen })
-
-  return (
-    <article className="panel">
-      <div className="panel__row">
-        <div>
-          <p className="panel__label">Nota fiscal</p>
-          <p className="panel__value">
-            {delivery.number}/{delivery.series}
-          </p>
-        </div>
-        <span className={`badge badge--${view.badge}`}>{view.label}</span>
-      </div>
-      <div className="panel__row">
-        <span className="panel__label">Emitida em</span>
-        <span className="panel__value">
-          {new Date(delivery.issuedAt).toLocaleDateString('pt-BR')}
-        </span>
-      </div>
-      {delivery.estimatedArrivalAt !== null && (
-        <div className="panel__row">
-          <span className="panel__label">Previsão de chegada</span>
-          <span className="panel__value">
-            {new Date(delivery.estimatedArrivalAt).toLocaleString('pt-BR')}
-          </span>
-        </div>
-      )}
-      {delivery.returnReason !== null && delivery.returnReason !== '' && (
-        <div className="panel__row">
-          <span className="panel__label">Motivo da devolução</span>
-          <span className="panel__value">{delivery.returnReason}</span>
-        </div>
-      )}
-      <button aria-expanded={isOpen} className="secondary" onClick={onToggle} type="button">
-        {isOpen ? 'Fechar' : 'Abrir'}
-      </button>
-      {isOpen && (
+      {all.length > 0 && (
         <>
-          {events.data !== undefined && <DeliveryTimeline events={events.data} />}
-          {trackable && location.data != null && (
-            <DeliveryMap destination={events.data?.destination ?? null} location={location.data} />
-          )}
-          {/* Sem posição não se explica por quê: o motorista pode não ter consentido, e dizer isso
-              seria contar ao cliente algo que é do motorista. */}
-          {trackable && location.data == null && !location.isLoading && (
-            <p className="panel__label">Sem posição no momento.</p>
-          )}
-          {isSchedulable(delivery) && (
-            <ScheduleForm accessKey={delivery.accessKey} client={client} />
-          )}
+          <DeliverySummary
+            counters={counters}
+            onSelect={(next) => {
+              setStatus(next)
+              setVisible(PAGE_SIZE)
+            }}
+            overall={overallProgress(inPeriod)}
+            selected={status}
+            total={inPeriod.length}
+          />
+          <div className="panel">
+            <div className="panel__row toolbar">
+              <h2 className="panel__title">Notas</h2>
+              <div className="toolbar__actions">
+                <Button
+                  aria-controls="filters-bar"
+                  aria-expanded={filtersOpen}
+                  aria-label="Filtros"
+                  onClick={() => setFiltersOpen((current) => !current)}
+                  type="button"
+                  variant="secondary"
+                >
+                  <Icon name="filter" size="sm" />
+                  <CountBadge count={activeFilters} />
+                </Button>
+                <Button
+                  aria-controls="columns-bar"
+                  aria-expanded={columnsOpen}
+                  aria-label="Colunas"
+                  onClick={() => setColumnsOpen((current) => !current)}
+                  type="button"
+                  variant="secondary"
+                >
+                  <Icon name="columns" size="sm" />
+                </Button>
+                <Button
+                  aria-label="Baixar planilha"
+                  onClick={download}
+                  type="button"
+                  variant="secondary"
+                >
+                  <Icon name="download" size="sm" />
+                </Button>
+              </div>
+            </div>
+            {columnsOpen && (
+              <div className="toolbar__actions" id="columns-bar">
+                {(Object.keys(COLUMN_LABELS) as DeliveryColumn[]).map((column) => (
+                  <Button
+                    aria-pressed={!hidden.has(column)}
+                    key={column}
+                    onClick={() => toggleColumn(column)}
+                    type="button"
+                    variant="secondary"
+                  >
+                    {COLUMN_LABELS[column]}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {filtersOpen && (
+              <div className="filters" id="filters-bar">
+                <div className="field">
+                  <label className="field__label" htmlFor="delivery-search">
+                    Buscar nota ou destino
+                  </label>
+                  <Input
+                    id="delivery-search"
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setVisible(PAGE_SIZE)
+                    }}
+                    placeholder="48213, Franca…"
+                    type="search"
+                    value={search}
+                  />
+                </div>
+                <div className="field">
+                  <span className="field__label">Situação</span>
+                  <Select
+                    ariaLabel="Situação"
+                    onChange={(value) => {
+                      setStatus(value as DeliveryStatusFilter)
+                      setVisible(PAGE_SIZE)
+                    }}
+                    options={(Object.keys(STATUS_LABELS) as DeliveryStatusFilter[]).map((key) => ({
+                      label: STATUS_LABELS[key],
+                      value: key,
+                    }))}
+                    value={status}
+                  />
+                </div>
+                <div className="field">
+                  <span className="field__label">Período</span>
+                  <Select
+                    ariaLabel="Período"
+                    onChange={(value) => {
+                      setPeriod(value as DeliveryPeriodFilter)
+                      setVisible(PAGE_SIZE)
+                    }}
+                    options={(Object.keys(PERIOD_LABELS) as DeliveryPeriodFilter[]).map((key) => ({
+                      label: PERIOD_LABELS[key],
+                      value: key,
+                    }))}
+                    value={period}
+                  />
+                </div>
+              </div>
+            )}
+            <FilterPills clearAllLabel="Limpar filtros" onClearAll={clearFilters} pills={pills} />
+            <p aria-live="polite" className="panel__label">
+              {rows.length} {rows.length === 1 ? 'nota' : 'notas'}
+              {status === 'all' ? '' : ` — ${STATUS_LABELS[status].toLowerCase()}`}
+            </p>
+            {rows.length === 0 ? (
+              <p className="page__subtitle">Nenhuma nota com esses filtros.</p>
+            ) : (
+              <DeliveryTable
+                client={client}
+                deliveries={rows.slice(0, visible)}
+                hidden={hidden}
+                now={now}
+                onToggle={(accessKey) =>
+                  setOpenKey((current) => (current === accessKey ? null : accessKey))
+                }
+                openKey={openKey}
+              />
+            )}
+            {rows.length > visible && (
+              <Button
+                onClick={() => setVisible((current) => current + PAGE_SIZE)}
+                type="button"
+                variant="secondary"
+              >
+                Mostrar mais ({rows.length - visible})
+              </Button>
+            )}
+          </div>
+          <DeliveriesMapSection
+            client={client}
+            deliveries={rows}
+            onSelect={setOpenKey}
+            selectedKey={openKey}
+          />
         </>
       )}
-    </article>
+    </section>
   )
 }

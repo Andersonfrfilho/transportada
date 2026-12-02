@@ -7,8 +7,8 @@ import { parseBody, parseOption } from '../../http/request-parsing.service.js'
 import {
   DELIVERY_CLIENT_EMAIL_ADDRESS_MAX_LENGTH,
   DELIVERY_CLIENT_EMAIL_LABEL_MAX_LENGTH,
-  DELIVERY_CLIENT_EMAIL_PURPOSES,
-  type DeliveryClientEmailPurpose,
+  DELIVERY_CLIENT_CONTACT_PURPOSES,
+  type DeliveryClientContactPurpose,
 } from '../../shared/delivery-client-email.constant.js'
 
 /**
@@ -17,7 +17,7 @@ import {
  */
 const ADDRESS_PATTERN = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/u
 
-const purposeSchema = z.enum(DELIVERY_CLIENT_EMAIL_PURPOSES)
+const purposeSchema = z.enum(DELIVERY_CLIENT_CONTACT_PURPOSES)
 const labelSchema = z.string().trim().max(DELIVERY_CLIENT_EMAIL_LABEL_MAX_LENGTH)
 
 const createSchema = z
@@ -33,7 +33,7 @@ const updateSchema = z.object({ label: labelSchema }).strict()
 export async function parseCreateDeliveryClientEmail(request: Request): Promise<{
   readonly address: string
   readonly label: string
-  readonly purpose: DeliveryClientEmailPurpose
+  readonly purpose: DeliveryClientContactPurpose
 }> {
   return parseBody(createSchema, request)
 }
@@ -46,8 +46,8 @@ export async function parseUpdateDeliveryClientEmail(
 
 /** `?type=` ausente lista todos os tipos; valor fora do vocabulário é `400`, não lista vazia. */
 export function parseDeliveryClientEmailTypeFilter(url: URL): {
-  readonly purpose?: DeliveryClientEmailPurpose
+  readonly purpose?: DeliveryClientContactPurpose
 } {
-  const purpose = parseOption(url.searchParams.get('type'), DELIVERY_CLIENT_EMAIL_PURPOSES)
+  const purpose = parseOption(url.searchParams.get('type'), DELIVERY_CLIENT_CONTACT_PURPOSES)
   return purpose === undefined ? {} : { purpose }
 }

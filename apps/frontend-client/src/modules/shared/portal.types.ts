@@ -4,9 +4,13 @@
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
+  /** Spec 348 D17: cidade/UF do destino e nome do destinatário — sem endereço completo. */
+  destinationCity: string | null
+  destinationState: string | null
   estimatedArrivalAt: string | null
   issuedAt: string
   number: string
+  recipientName: string | null
   returnReason: string | null
   separationStatus: string | null
   series: string
@@ -17,6 +21,12 @@ export type DeliveryLocation = Readonly<{
   latitude: string
   longitude: string
   recordedAt: string
+}>
+
+/** Spec 348 T5: o que o portal sabe da transportadora para o botão de WhatsApp. */
+export type PortalSupport = Readonly<{
+  /** Só dígitos, com DDI; `null` quando a empresa não configurou (o botão fica oculto). */
+  whatsapp: string | null
 }>
 
 export type DeliveryEventKind =
@@ -40,6 +50,53 @@ export type DeliverySchedule = Readonly<{
   protocol: string
   scheduledAt: string | null
   status: string
+}>
+
+/** Spec 348 D23: por que a alteração de endereço não vale mais (lista fechada da API). */
+export type AddressChangeBlockReason =
+  | 'delivered'
+  | 'in_transit'
+  | 'loaded'
+  | 'returned'
+  | 'trip_closed'
+
+export type AddressChangeStatus = 'confirmed' | 'pending' | 'refused'
+
+export type AddressChangeAddress = Readonly<{
+  city: string
+  complement: string | null
+  district: string | null
+  number: string
+  postalCode: string
+  state: string
+  street: string
+}>
+
+export type AddressChangeRequest = AddressChangeAddress &
+  Readonly<{
+    createdAt: string
+    decidedAt: string | null
+    decisionNote: string | null
+    reason: string | null
+    status: AddressChangeStatus
+  }>
+
+/** A janela de agora (decidida pelo servidor) e o último pedido da nota. */
+export type AddressChangeState = Readonly<{
+  blockReason: AddressChangeBlockReason | null
+  request: AddressChangeRequest | null
+}>
+
+export type AddressChangeInput = Readonly<{
+  accessKey: string
+  city: string
+  complement: string
+  district: string
+  number: string
+  postalCode: string
+  reason: string
+  state: string
+  street: string
 }>
 
 export type ScheduleInput = Readonly<{
@@ -225,4 +282,32 @@ export type PickupRequestInput = Readonly<{
   weightKg: string
   windowEnd: string
   windowStart: string
+}>
+
+/** Spec 348 T10 (D26): as empresas a que a conta está ligada — somente leitura. */
+export type ProfileCompany = Readonly<{
+  displayName: string
+  taxId: string
+}>
+
+/** `chatAuthorized` é `null` enquanto o servidor não tem a autorização por cliente (T4b). */
+export type PortalProfile = Readonly<{
+  chatAuthorized: boolean | null
+  companies: readonly ProfileCompany[]
+}>
+
+export type WhatsAppPhoneStatus = 'expired' | 'none' | 'pending' | 'verified'
+
+/** Espelha `GET /me/whatsapp-phone`: o código nunca vem aqui, só no pedido de verificação. */
+export type WhatsAppPhoneState = Readonly<{
+  expiresAt: string | undefined
+  phone: string | undefined
+  status: WhatsAppPhoneStatus
+  verifiedAt: string | undefined
+}>
+
+export type WhatsAppVerification = Readonly<{
+  code: string
+  companyNumber: string
+  expiresAt: string
 }>

@@ -74,7 +74,11 @@ function buildDependencies(input: {
   readonly settings?: ContractorMailOutboundSettingsRecord
 }): {
   readonly dependencies: SendContractorMailOutboundMessageDependencies
-  readonly failedCalls: { readonly companyId: string; readonly messageId: string }[]
+  readonly failedCalls: {
+    readonly companyId: string
+    readonly messageId: string
+    readonly reason?: string
+  }[]
   readonly sendCalls: Parameters<
     SendContractorMailOutboundMessageDependencies['mailGateway']['sendEmail']
   >[0][]
@@ -85,7 +89,7 @@ function buildDependencies(input: {
   }[]
 } {
   const sentCalls: { companyId: string; messageId: string; providerEmailId: string }[] = []
-  const failedCalls: { companyId: string; messageId: string }[] = []
+  const failedCalls: { companyId: string; messageId: string; reason?: string }[] = []
   const sendCalls: Parameters<
     SendContractorMailOutboundMessageDependencies['mailGateway']['sendEmail']
   >[0][] = []
@@ -369,7 +373,9 @@ describe('send contractor mail outbound message (spec 143, T009 — correção p
       reason: 'provider_unauthorized',
       threadId: THREAD_ID,
     })
-    expect(failedCalls).toEqual([{ companyId: COMPANY_ID, messageId: MESSAGE_ID }])
+    expect(failedCalls).toEqual([
+      { companyId: COMPANY_ID, messageId: MESSAGE_ID, reason: 'provider_unauthorized' },
+    ])
     expect(sentCalls).toEqual([])
   })
 
@@ -384,7 +390,9 @@ describe('send contractor mail outbound message (spec 143, T009 — correção p
     const result = await sendContractorMailOutboundMessage(buildEnvelope(), dependencies)
 
     expect(result).toEqual({ outcome: 'failed', reason: 'invalid_recipients', threadId: THREAD_ID })
-    expect(failedCalls).toEqual([{ companyId: COMPANY_ID, messageId: MESSAGE_ID }])
+    expect(failedCalls).toEqual([
+      { companyId: COMPANY_ID, messageId: MESSAGE_ID, reason: 'invalid_recipients' },
+    ])
     expect(sentCalls).toEqual([])
   })
 
@@ -499,7 +507,9 @@ describe('o e-mail da conversa sai com os anexos (spec 183 T702e)', () => {
       })
       expect(sends).toBe(0)
       expect(sentCalls).toEqual([])
-      expect(failedCalls).toEqual([{ companyId: COMPANY_ID, messageId: MESSAGE_ID }])
+      expect(failedCalls).toEqual([
+        { companyId: COMPANY_ID, messageId: MESSAGE_ID, reason: 'attachment_unavailable' },
+      ])
     }
   })
 
@@ -625,7 +635,9 @@ describe('o boleto levado a um terceiro sai sem thread de conversa (spec 248 T4.
     const result = await sendContractorMailOutboundMessage(buildEnvelope(), dependencies)
 
     expect(result).toEqual({ outcome: 'failed', reason: 'invalid_recipients', threadId: THREAD_ID })
-    expect(failedCalls).toEqual([{ companyId: COMPANY_ID, messageId: MESSAGE_ID }])
+    expect(failedCalls).toEqual([
+      { companyId: COMPANY_ID, messageId: MESSAGE_ID, reason: 'invalid_recipients' },
+    ])
     expect(sendCalls).toEqual([])
     expect(sentCalls).toEqual([])
   })

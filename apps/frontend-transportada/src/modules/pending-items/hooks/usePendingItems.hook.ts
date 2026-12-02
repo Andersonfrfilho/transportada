@@ -14,6 +14,7 @@ import {
   type AddressSuggestionDecision,
   type CanhotoOtherDocumentDecision,
   type CanhotoOtherDocumentPendingItem,
+  type ContractorAddressChangeDecision,
   flattenPendingItemPages,
   lastPendingItemsCursor,
   type PendingItemPage,
@@ -132,10 +133,21 @@ export function usePendingItems(
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
 
+  /**
+   * Spec 348 T4c: Confirmar/Recusar o pedido de endereço da contratante. Não é otimista: confirmar
+   * pode voltar 409 (a nota embarcou no meio), e a linha precisa ficar para o operador ler o motivo.
+   */
+  const addressChangeMutation = useMutation({
+    mutationFn: (decision: { decision: ContractorAddressChangeDecision; requestId: string }) =>
+      client.decideContractorAddressChange(decision),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  })
+
   const items = flattenPendingItemPages(pageQuery.data?.pages ?? [])
   const nextCursor = lastPendingItemsCursor(pageQuery.data?.pages ?? [])
 
   return {
+    addressChangeMutation,
     canhotoDecisionMutation,
     controller,
     decisionMutation,

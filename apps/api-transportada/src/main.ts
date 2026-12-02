@@ -869,7 +869,24 @@ import {
   type GroupBoletoResendPorts,
 } from './whatsapp/application/whatsapp-group-boleto-resend.service.js'
 import { createGroupBoletoResendPorts } from './whatsapp/infrastructure/whatsapp-group-boleto-resend.adapter.js'
+import { createGroupNfeXmlPorts } from './whatsapp/infrastructure/whatsapp-group-nfe-xml.adapter.js'
+import {
+  createGroupNfeXmlFlow,
+  type GroupNfeXmlPorts,
+} from './whatsapp/application/whatsapp-group-nfe-xml.service.js'
 import { createOccurrenceContractorReplyRoutes } from './occurrence-conversation/presentation/occurrence-contractor-reply.routes.js'
+import { createReadNfeXmlDeliveryStateUseCase } from './nfe-xml-delivery/application/read-nfe-xml-delivery-state.use-case.js'
+import { createSendNfeXmlToClientUseCase } from './nfe-xml-delivery/application/send-nfe-xml-to-client.use-case.js'
+import {
+  createDrizzleNfeXmlAutomaticDocuments,
+  createDrizzleNfeXmlDeliveryUnitOfWork,
+} from './nfe-xml-delivery/infrastructure/drizzle-nfe-xml-delivery.repository.js'
+import {
+  createNfeXmlAutomaticDelivery,
+  type NfeXmlAutomaticDelivery,
+} from './nfe-xml-delivery/application/send-automatic-nfe-xml.service.js'
+import type { TripRouteRepositoryHooks } from './trips/infrastructure/drizzle-trip-route.repository.js'
+import { createNfeXmlDeliveryRoutes } from './nfe-xml-delivery/presentation/nfe-xml-delivery.routes.js'
 import { createCanhotoDismissRoutes } from './trips/presentation/canhoto-dismiss.routes.js'
 import { createCanhotoMoveRoutes } from './trips/presentation/canhoto-move.routes.js'
 import { createCanhotoReviewRoutes } from './trips/presentation/canhoto-review.routes.js'
@@ -1211,8 +1228,20 @@ import { createContractorMailSettingsRoutes } from './contractor-mail/presentati
 import { createReadAddressCorrectionMailTemplateUseCase } from './address-correction/application/read-address-correction-mail-template.use-case.js'
 import { findActiveAddressCorrectionMailTemplate } from './address-correction/infrastructure/address-correction-mail-template.query.js'
 import { createPublicInboundEmailRoutes } from './contractor-mail/presentation/public-inbound-email.routes.js'
+import { createInviteContractorPortalUserUseCase } from './contractor-portal/application/invite-contractor-portal-user.use-case.js'
 import { createContractorPortalBindingRoutes } from './contractor-portal/presentation/contractor-portal-binding.routes.js'
+import { createContractorProfileRoutes } from './contractor-portal/presentation/contractor-profile.routes.js'
+import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
+import { createReadContractorSupportUseCase } from './contractor-portal/application/read-contractor-support.use-case.js'
+import { createContractorSupportRoutes } from './contractor-portal/presentation/contractor-support.routes.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
+import {
+  createContractorAddressChangeOfficeRoutes,
+  createContractorAddressChangeRoutes,
+} from './contractor-portal/presentation/contractor-address-change.routes.js'
+import { createContractorAddressChangeUseCase } from './contractor-portal/application/contractor-address-change.use-case.js'
+import { DrizzleContractorAddressChangeRepository } from './contractor-portal/infrastructure/drizzle-contractor-address-change.repository.js'
+import { createContractorAddressChangePendingItemSource } from './pending-items/infrastructure/drizzle-contractor-address-change-pending-item.source.js'
 import { createReadContractorDeliveryEventsUseCase } from './contractor-portal/application/read-contractor-delivery-events.use-case.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createMeClientDiagnosticsRoutes } from './trips/presentation/me-client-diagnostics.routes.js'
@@ -1227,9 +1256,12 @@ import { createContractorExtraChargesUseCase } from './contractor-portal/applica
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
+import { createContractorWhatsAppQueries } from './contractor-portal/application/contractor-whatsapp-query.service.js'
+import { createContractorWhatsAppQueryRepository } from './contractor-portal/infrastructure/contractor-whatsapp-query.repository.js'
 import { DrizzleContractorPortalBindingRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal-binding.repository.js'
 import { createDecideOccurrenceCaseUseCase } from './contractor-portal/application/decide-occurrence-case.use-case.js'
 import { createContractorOccurrenceRoutes } from './contractor-portal/presentation/contractor-occurrence.routes.js'
+import { createContractorPermissionsRoutes } from './contractor-portal/presentation/contractor-permissions.routes.js'
 import {
   findContractorOccurrenceDetail,
   listContractorOccurrences,
@@ -1238,6 +1270,9 @@ import { createDeliveryClientsUseCase } from './delivery-clients/application/del
 import { createDeliveryClientEmailsUseCase } from './delivery-clients/application/delivery-client-emails.use-case.js'
 import { DrizzleDeliveryClientEmailRepository } from './delivery-clients/infrastructure/drizzle-delivery-client-email.repository.js'
 import { createDeliveryClientEmailRoutes } from './delivery-clients/presentation/delivery-client-email.routes.js'
+import { createTripStopNfeXmlUseCase } from './nfe-xml-delivery/application/trip-stop-nfe-xml.port.js'
+import { DrizzleTripStopNfeXmlRepository } from './nfe-xml-delivery/infrastructure/drizzle-trip-stop-nfe-xml.repository.js'
+import { createTripStopNfeXmlRoutes } from './nfe-xml-delivery/presentation/trip-stop-nfe-xml.routes.js'
 import { createDeliveryClientWhatsAppUseCase } from './delivery-clients/application/delivery-client-whatsapp.use-case.js'
 import { DrizzleDeliveryClientWhatsAppRepository } from './delivery-clients/infrastructure/drizzle-delivery-client-whatsapp.repository.js'
 import { createDeliveryClientWhatsAppRoutes } from './delivery-clients/presentation/delivery-client-whatsapp.routes.js'
@@ -1296,6 +1331,11 @@ import { DrizzlePasswordResetDeliveryOutboxRepository } from './identity/infrast
 import { DrizzlePasswordResetRepository } from './identity/infrastructure/drizzle-password-reset.repository'
 import { createLoginHintRoutes } from './identity/presentation/login-hint.routes'
 import { createResolveLoginHintUseCase } from './identity/application/resolve-login-hint.use-case'
+import {
+  createLoginChallengeService,
+  LOGIN_CHALLENGE_SPENT_SCOPE,
+} from './identity/application/login-challenge.service'
+import { deriveLoginChallengeKey } from './identity/domain/login-challenge.policy'
 import { createDrizzleLoginIdentifierRepository } from './identity/infrastructure/drizzle-login-identifier.repository'
 import { createPasswordResetRoutes } from './identity/presentation/password-reset.routes'
 import { DrizzleInvitationDeliveryOutboxRepository } from './identity/infrastructure/drizzle-invitation-delivery-outbox.repository'
@@ -1555,6 +1595,28 @@ export function bootstrap(): Bun.Server<undefined> {
     database: database.db,
     logger,
     resend: (input) => groupBoletoResendUseCase.resend(input),
+  })
+  /** Spec 349 T6: "enviar xml" ao cliente pelo bot, pelos mesmos casos de uso do app (viagem atual, canal whatsapp). */
+  const nfeXmlCurrentTrips = new DrizzleCurrentDriverTripRepository(database.db, logger)
+  const nfeXmlFindCurrentTripId = async (input: {
+    readonly companyId: string
+    readonly driverId: string
+  }) => (await nfeXmlCurrentTrips.readCurrent(input))?.tripId ?? null
+  const whatsappGroupNfeXml = createGroupNfeXmlPorts({
+    database: database.db,
+    findCurrentTripId: nfeXmlFindCurrentTripId,
+    logger,
+    readState: createReadNfeXmlDeliveryStateUseCase({
+      clock: () => new Date(),
+      findCurrentTripId: nfeXmlFindCurrentTripId,
+      unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database.db),
+    }),
+    send: createSendNfeXmlToClientUseCase({
+      clock: () => new Date(),
+      findCurrentTripId: nfeXmlFindCurrentTripId,
+      newId: () => crypto.randomUUID(),
+      unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database.db),
+    }),
   })
   const automaticOccurrenceMail = createAutomaticOccurrenceMailHook({
     logger,
@@ -2157,7 +2219,11 @@ export function bootstrap(): Bun.Server<undefined> {
    */
   const whatsappTripDocumentRepository = new DrizzleTripDocumentRepository(database.db)
   const whatsappTripDocumentBatchRepository = new DrizzleTripDocumentBatchRepository(database.db)
-  const whatsappTripRouteRepository = new DrizzleTripRouteRepository(database.db)
+  const whatsappTripRouteRepository = new DrizzleTripRouteRepository(
+    database.db,
+    undefined,
+    nfeXmlAutomaticDispatchHooks(createNfeXmlAutomaticDeliveryFor(database.db, logger)),
+  )
   const whatsappWarehouseTripRepository = new DrizzleWarehouseTripRepository(database.db)
   /** Spec 294 RF21: o atendente direto com o bot — mesmas funções do escritório (baixa e encerrar viagem). */
   const attendantWhatsAppFlowActions = createAttendantFieldFlowActions({
@@ -2653,6 +2719,7 @@ export function bootstrap(): Bun.Server<undefined> {
       whatsappCommandHook,
       whatsappGroupAudio,
       whatsappGroupBoletoResend,
+      whatsappGroupNfeXml,
       whatsappGroupDelivery,
       whatsappGroupOccurrence,
       whatsappGroupReminder,
@@ -2819,6 +2886,38 @@ export function bootstrap(): Bun.Server<undefined> {
   return server
 }
 
+/**
+ * Spec 349 T2b (D12): o envio automático do XML ao cliente, no despacho e no vínculo tardio. Um por composição; a
+ * idempotência é do banco (`nfe-xml-auto:<vínculo>`), então duas instâncias no mesmo processo não mandam duas vezes.
+ * Sem `findCurrentTripId`: a automação nunca alcança a nota pela viagem atual do motorista.
+ */
+function createNfeXmlAutomaticDeliveryFor(
+  database: Parameters<typeof createDrizzleNfeXmlDeliveryUnitOfWork>[0],
+  logger: { error(message: string, metadata?: Record<string, unknown>): void },
+): NfeXmlAutomaticDelivery {
+  return createNfeXmlAutomaticDelivery({
+    documents: createDrizzleNfeXmlAutomaticDocuments(database),
+    logger,
+    send: createSendNfeXmlToClientUseCase({
+      clock: () => new Date(),
+      findCurrentTripId: async () => null,
+      newId: () => crypto.randomUUID(),
+      unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database),
+    }),
+  })
+}
+
+/** Spec 349 T2b: o gancho do despacho comitado. Dispara e esquece; `onTripDispatched` nunca lança. */
+function nfeXmlAutomaticDispatchHooks(
+  automatic: NfeXmlAutomaticDelivery,
+): TripRouteRepositoryHooks {
+  return {
+    afterDispatch: (input) => {
+      void automatic.onTripDispatched(input)
+    },
+  }
+}
+
 function createApiLogger(
   config: Pick<ApiEnvironment, 'appEnv' | 'logLevel' | 'logSinkUrl'>,
 ): ReturnType<typeof createLogger> {
@@ -2855,6 +2954,8 @@ type CreateAnonymousRoutesParams = {
   readonly whatsappGroupDelivery: GroupDeliveryWiring
   /** Spec 292 T7: "pedir boleto de novo" no grupo. */
   readonly whatsappGroupBoletoResend: GroupBoletoResendPorts
+  /** Spec 349 T6: "enviar xml" ao cliente no grupo e no 1:1. */
+  readonly whatsappGroupNfeXml: GroupNfeXmlPorts
 }
 
 /** Sem `companyId` de ambiente a rota de arranque fica morta (ADR-0022) — nenhuma rota anônima existe. */
@@ -2890,12 +2991,19 @@ function createEvolutionWebhook(input: {
   readonly groupDelivery?: GroupDeliveryWiring
   /** Spec 292 T7: "pedir boleto de novo" no grupo; ausente, o texto segue para a ocorrência. */
   readonly groupBoletoResend?: GroupBoletoResendPorts
+  /** Spec 349 T6: "enviar xml" ao cliente; ausente, a frase segue como antes. */
+  readonly groupNfeXml?: GroupNfeXmlPorts
   /** Spec 299: o áudio do grupo, criado na composição; usado só pela instância que atende o grupo. */
   readonly groupAudio?: WhatsAppBotAudio<GroupAudioContext>
   /** Spec 299: o turno do grupo, criado na composição; ausente, a instância cria o próprio. */
   readonly groupTurns?: WhatsAppTurnReplies
   readonly logger: ApiLogger
   readonly resolveActor?: ReturnType<typeof createResolveWhatsAppActorUseCase>
+  /**
+   * Spec 348 T6: o bot responde à contratante verificada no 1:1 (só leitura). Ausente (a rota do dono), o desvio não
+   * existe; `portalUrl` ausente, a resposta sai sem o link.
+   */
+  readonly contractorQueries?: { readonly portalUrl: string | undefined }
 }) {
   const { database, envelopeProvider, logger } = input
   const gateway = createEvolutionConnectionGateway()
@@ -2945,7 +3053,11 @@ function createEvolutionWebhook(input: {
    * "Saí"/"cheguei" em viagem planejada: o bot pergunta ao responsável do escritório (quem planejou) se pode despachar,
    * despacha pelo caso de uso do painel e lança o que o motorista mandou. A resposta chega pelo 1:1 do responsável.
    */
-  const tripDispatchRouteRepository = new DrizzleTripRouteRepository(database)
+  const tripDispatchRouteRepository = new DrizzleTripRouteRepository(
+    database,
+    undefined,
+    nfeXmlAutomaticDispatchHooks(createNfeXmlAutomaticDeliveryFor(database, logger)),
+  )
   const tripDispatchApproval =
     input.groupStop?.tripDispatchBridge === undefined || input.resolveActor === undefined
       ? undefined
@@ -3047,6 +3159,9 @@ function createEvolutionWebhook(input: {
                   ...(input.groupBoletoResend === undefined
                     ? {}
                     : { boletoResend: createGroupBoletoResend(input.groupBoletoResend) }),
+                  ...(input.groupNfeXml === undefined
+                    ? {}
+                    : { nfeXml: createGroupNfeXmlFlow(input.groupNfeXml) }),
                   ...(input.groupDelivery === undefined
                     ? {}
                     : { delivery: createGroupDeliveryFlow(input.groupDelivery.flow) }),
@@ -3102,10 +3217,36 @@ function createEvolutionWebhook(input: {
   const xmlReceiptRepository = createDrizzleWhatsAppXmlReceiptRepository(database)
   /** Um só: o cache do número do bot e dos `@lid` do grupo serve ao fluxo do motorista e ao recebimento de XML. */
   const groupIdentity = createEvolutionGroupIdentity({ gateway })
+  /** Spec 348 T6: a mesma consulta do portal, pelos vínculos da conta; resposta pelo mesmo remetente do 1:1. */
+  const contractorQueryRepository = createContractorWhatsAppQueryRepository(database)
+  const readContractorDeliveriesForBot = createReadContractorDeliveriesUseCase({
+    repository: new DrizzleContractorPortalRepository(database),
+  })
+  const contractorQueries =
+    input.contractorQueries === undefined || input.resolveActor === undefined
+      ? undefined
+      : createContractorWhatsAppQueries({
+          audit: { record: (entry) => contractorQueryRepository.record(entry) },
+          clock: () => new Date(),
+          findTemplate: (lookup) => contractorQueryRepository.findTemplate(lookup),
+          logger,
+          portalUrl: input.contractorQueries.portalUrl,
+          rateLimiter: createRateLimiter(),
+          readDeliveries: (lookup) => readContractorDeliveriesForBot(lookup),
+          resolveActor: input.resolveActor,
+          send: async ({ companyId, phone, text }) => {
+            await groupReplies.send({
+              companyId,
+              groupJid: `${phone}@s.whatsapp.net`,
+              texts: [text],
+            })
+          },
+        })
   return createWhatsAppEvolutionWebhookUseCase({
     apiKeySecrets,
     apiPublicUrl: input.apiPublicUrl,
     chatTakeover,
+    ...(contractorQueries === undefined ? {} : { contractorQueries }),
     ...(directAssistant === undefined ? {} : { directAssistant }),
     ...(tripDispatchApproval === undefined ? {} : { dispatchApproval: tripDispatchApproval }),
     gateway,
@@ -3290,6 +3431,7 @@ function createAnonymousRoutes({
   evolutionAssistantFactory,
   whatsappCommandHook,
   whatsappGroupBoletoResend,
+  whatsappGroupNfeXml,
   whatsappGroupDelivery,
   whatsappGroupOccurrence,
   whatsappGroupReminder,
@@ -3304,7 +3446,28 @@ function createAnonymousRoutes({
    * Primeira etapa do login. Ela existe sempre: sem ela a pessoa só entra pelo login canônico, e o
    * documento e o telefone — que o provedor não sabe procurar — deixariam de ser caminho.
    */
+  /**
+   * Spec 348 D27: o captcha do login é prova de trabalho nossa. A chave deriva da chave do
+   * limitador, e o "já usado" e o teto por identificador moram em `rate_limit_windows`, em HMAC.
+   */
+  const loginRateLimitSubjects = createRateLimitSubjectService({
+    key: config.cryptography.rateLimitSubjectHmacKey,
+  })
+  const loginRateLimitWindows = new DrizzleRateLimiterRepository(database)
   const loginHintRoutes = createLoginHintRoutes({
+    challengeRateLimit: config.identityRateLimits.loginChallengesIp,
+    consumeIdentifierLimit: (target) =>
+      loginRateLimitWindows.consume({
+        ...config.identityRateLimits.loginHintsTarget,
+        scope: 'login-hints-target',
+        subjectKey: loginRateLimitSubjects.forTarget({ scope: 'login-hints-target', target }),
+      }),
+    loginChallenge: createLoginChallengeService({
+      key: deriveLoginChallengeKey(config.cryptography.rateLimitSubjectHmacKey),
+      spentSubjectKey: (salt) =>
+        loginRateLimitSubjects.forTarget({ scope: LOGIN_CHALLENGE_SPENT_SCOPE, target: salt }),
+      spentWindows: loginRateLimitWindows,
+    }),
     rateLimit: config.identityRateLimits.loginHintsIp,
     resolveLoginHint: createResolveLoginHintUseCase({
       repository: createDrizzleLoginIdentifierRepository(database),
@@ -3388,6 +3551,7 @@ function createAnonymousRoutes({
       envelopeProvider: createSecretEnvelopeProvider(config.cryptography.envelopeKeyRing),
       groupDelivery: whatsappGroupDelivery,
       groupBoletoResend: whatsappGroupBoletoResend,
+      groupNfeXml: whatsappGroupNfeXml,
       groupOccurrence: whatsappGroupOccurrence,
       groupReminder: whatsappGroupReminder,
       groupReturn: whatsappGroupReturn,
@@ -3396,6 +3560,7 @@ function createAnonymousRoutes({
       directAssistant: evolutionAssistantFactory,
       groupAudio: whatsappGroupAudio,
       groupTurns: whatsappGroupTurns,
+      contractorQueries: { portalUrl: config.contractorPortalUrl },
       logger,
       // Sem o ator o desvio do 1:1 (`findDirectExpenseLauncher`) nunca existia: o financeiro que também é motorista
       // caía sempre no fluxo do motorista.
@@ -3755,6 +3920,15 @@ function createApplicationRoutes({
   const tripLocationRepository = new DrizzleTripLocationRepository(database)
   const recordTripLocation = createRecordTripLocationUseCase({ repository: tripLocationRepository })
   const contractorPortalRepository = new DrizzleContractorPortalRepository(database)
+  /**
+   * Spec 348 D21: a conversa do portal (ler, escrever, anexar, marcar lida) só no recorte dos clientes
+   * autorizados a conversar — o mesmo porto, com o recorte de conversa no lugar do de consulta.
+   */
+  const contractorPortalConversationScopes = {
+    resolveScope: (
+      input: Parameters<typeof contractorPortalRepository.resolveConversationScope>[0],
+    ) => contractorPortalRepository.resolveConversationScope(input),
+  }
   const pickupRequestRepository = new DrizzlePickupRequestRepository(database)
   const integrationKeyAdminRepository = new DrizzleIntegrationKeyRepository(database)
   const pickupRequestDependencies = {
@@ -3763,6 +3937,9 @@ function createApplicationRoutes({
       contractorPortalRepository.resolveScope(input),
   }
   const readContractorDeliveries = createReadContractorDeliveriesUseCase({
+    repository: contractorPortalRepository,
+  })
+  const readContractorProfile = createReadContractorProfileUseCase({
     repository: contractorPortalRepository,
   })
   const businessCalendarClock = { now: () => new Date() }
@@ -3859,6 +4036,9 @@ function createApplicationRoutes({
   const deliveryClientEmails = createDeliveryClientEmailsUseCase({
     repository: new DrizzleDeliveryClientEmailRepository(database),
   })
+  const tripStopNfeXml = createTripStopNfeXmlUseCase({
+    repository: new DrizzleTripStopNfeXmlRepository(database),
+  })
   const deliveryClientWhatsApp = createDeliveryClientWhatsAppUseCase({
     repository: new DrizzleDeliveryClientWhatsAppRepository(database),
   })
@@ -3932,6 +4112,7 @@ function createApplicationRoutes({
       createFleetBodyTypePendingItemSource({ database }),
       createAddressSuggestionPendingItemSource({ database }),
       createCanhotoOtherDocumentPendingItemSource({ database }),
+      createContractorAddressChangePendingItemSource({ database }),
     ],
   })
   const freightRegionRepository = new DrizzleFreightRegionRepository(database)
@@ -3974,7 +4155,12 @@ function createApplicationRoutes({
   )
   const tripDocumentRepository = new DrizzleTripDocumentRepository(database)
   const tripDocumentBatchRepository = new DrizzleTripDocumentBatchRepository(database)
-  const tripRouteRepository = new DrizzleTripRouteRepository(database, cargoLayoutLeaseOptions)
+  const nfeXmlAutomaticDelivery = createNfeXmlAutomaticDeliveryFor(database, logger)
+  const tripRouteRepository = new DrizzleTripRouteRepository(
+    database,
+    cargoLayoutLeaseOptions,
+    nfeXmlAutomaticDispatchHooks(nfeXmlAutomaticDelivery),
+  )
   const tripStopLookupRepository = new DrizzleTripStopLookupRepository(database)
   const deliveryAddressOverrideRepository = new DrizzleDeliveryAddressOverrideRepository(
     database,
@@ -4257,6 +4443,15 @@ function createApplicationRoutes({
     tollFreezer: tripRouteTollFreezer,
     trackingRepository: tripLocationRepository,
   })
+  /**
+   * Spec 348 T4c (D23): o pedido de alteração de endereço da contratante. Confirmar aplica o mesmo
+   * desvio de endereço do painel (`tripLifecycle.overrideDeliveryAddress`), com o operador como ator.
+   */
+  const contractorAddressChange = createContractorAddressChangeUseCase({
+    applyOverride: (input) => tripLifecycle.overrideDeliveryAddress.execute(input),
+    repository: new DrizzleContractorAddressChangeRepository(database),
+    resolveScope: (input) => contractorPortalRepository.resolveScope(input),
+  })
   const cteBatchRepository = new DrizzleCteBatchRepository(database)
   const cteEmissionProfileRepository = new DrizzleCteEmissionProfileRepository(database)
   const nfseProfileRepository = new DrizzleNfseProfileRepository(database)
@@ -4328,7 +4523,7 @@ function createApplicationRoutes({
     newRef: createPublicRef,
     /** Spec 276 T2: the boleto check reads the text layer the generator wrote, never OCR. */
     readPdfText: extractPdfTextLayer,
-    scopes: contractorPortalRepository,
+    scopes: contractorPortalConversationScopes,
     storage: storageGateway,
     unitOfWork: createDrizzleContractorPortalConversationUnitOfWork(database),
   })
@@ -4427,6 +4622,9 @@ function createApplicationRoutes({
   })
   const trips = createTripUseCase({
     stopOrderer: draftStopOrderer,
+    onDocumentsLinkedAfterDispatch: (input) => {
+      void nfeXmlAutomaticDelivery.onDocumentsLinked(input)
+    },
     /**
      * A coluna de valores de `/trips`: uma consulta para as notas da página inteira, e a busca de
      * regra de frete memoizada por chave. Ver `readTripRevenueTotals` — chamar `readTripValuation`
@@ -5431,6 +5629,7 @@ function createApplicationRoutes({
     ...createAddressCorrectionSuggestionRoutes({
       decisions: createDrizzleAddressCorrectionSuggestionDecisions(database),
     }),
+    ...createContractorAddressChangeOfficeRoutes({ useCase: contractorAddressChange }),
     ...createVehicleReferenceRoutes({
       vehicleReferences: new DrizzleVehicleReferenceRepository({ database }),
     }),
@@ -5875,6 +6074,23 @@ function createApplicationRoutes({
       }),
       resolveDriverId: (input) => currentDriverTripRepository.findDriverIdByMembership(input),
     }),
+    /** Spec 349 T2: o XML da NF-e ao cliente, pelo app (viagem atual) e pelo painel (viagem do caminho). */
+    ...createNfeXmlDeliveryRoutes({
+      readNfeXmlDeliveryState: createReadNfeXmlDeliveryStateUseCase({
+        clock: () => new Date(),
+        findCurrentTripId: async (input) =>
+          (await currentDriverTripRepository.readCurrent(input))?.tripId ?? null,
+        unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database),
+      }),
+      resolveDriverId: (input) => currentDriverTripRepository.findDriverIdByMembership(input),
+      sendNfeXmlToClient: createSendNfeXmlToClientUseCase({
+        clock: () => new Date(),
+        findCurrentTripId: async (input) =>
+          (await currentDriverTripRepository.readCurrent(input))?.tripId ?? null,
+        newId: () => crypto.randomUUID(),
+        unitOfWork: createDrizzleNfeXmlDeliveryUnitOfWork(database),
+      }),
+    }),
     /** Spec 263 T2.4 (ADR-0101): a conversa por assunto (nota, viagem, ocorrência) no `/me`, lado de leitura. */
     ...createMeSubjectConversationRoutes({
       list: createListMySubjectConversationsUseCase({
@@ -6054,6 +6270,9 @@ function createApplicationRoutes({
       getByTaxId: { execute: (input) => contractorRegistry.getByTaxId(input) },
       getContractor: { execute: (input) => contractorRegistry.get(input) },
       listContractors: { execute: (input) => contractorRegistry.list(input) },
+      setPortalConversation: {
+        execute: (input) => contractorRegistry.setPortalConversation(input),
+      },
       updateContractor: { execute: (input) => contractorRegistry.update(input) },
     }),
     ...createContractorReceivingProfileRoutes({
@@ -6128,9 +6347,20 @@ function createApplicationRoutes({
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
     }),
+    ...createContractorProfileRoutes({
+      readProfile: { execute: (input) => readContractorProfile(input) },
+    }),
+    ...createContractorAddressChangeRoutes({ useCase: contractorAddressChange }),
+    ...createContractorSupportRoutes({
+      readSupport: createReadContractorSupportUseCase({ contacts: companyContactsRepository }),
+    }),
     ...createContractorExtraChargeRoutes({
       decideBatch: { execute: (input) => contractorExtraCharges.decide(input) },
       listBatches: { execute: (input) => contractorExtraCharges.list(input) },
+    }),
+    /** Spec 348 D21: o que a conta do portal pode fazer além de consultar, para a tela. */
+    ...createContractorPermissionsRoutes({
+      readPermissions: (input) => contractorPortalRepository.readPermissions(input),
     }),
     ...createContractorOccurrenceRoutes({
       conversationRefs: (input) => contractorPortalConversation.conversationRefs(input),
@@ -6156,7 +6386,7 @@ function createApplicationRoutes({
         clock: () => new Date(),
         newId: () => crypto.randomUUID(),
         repository: createDrizzleConversationUploadRepository(database),
-        scopes: contractorPortalRepository,
+        scopes: contractorPortalConversationScopes,
         storage: storageGateway,
         unitOfWork: createDrizzleContractorPortalConversationUnitOfWork(database),
       }),
@@ -6176,7 +6406,15 @@ function createApplicationRoutes({
     }),
     ...createContractorPortalBindingRoutes({
       bindPortalUser: { execute: (input) => contractorPortalBindings.bind(input) },
+      invitePortalUser: createInviteContractorPortalUserUseCase({
+        bindPortalUser: { execute: (input) => contractorPortalBindings.bind(input) },
+        inviteUser: inviteCompanyUser,
+        requireContractor: { execute: (input) => contractorPortalBindings.list(input) },
+      }),
       listPortalUsers: { execute: (input) => contractorPortalBindings.list(input) },
+      setPortalUserConversation: {
+        execute: (input) => contractorPortalBindings.setConversation(input),
+      },
       unbindPortalUser: { execute: (input) => contractorPortalBindings.unbind(input) },
     }),
     ...createDeliveryClientReceivingChargeFlagRoutes({
@@ -6213,6 +6451,7 @@ function createApplicationRoutes({
       resolveClientIp,
       updateEmailLabel: { execute: (input) => deliveryClientEmails.updateLabel(input) },
     }),
+    ...createTripStopNfeXmlRoutes({ stops: tripStopNfeXml }),
     ...createDeliveryClientWhatsAppRoutes({ numbers: deliveryClientWhatsApp, resolveClientIp }),
     ...createFreightRegionRoutes({
       createRegion: { execute: (input) => freightRegions.create(input) },

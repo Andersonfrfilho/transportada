@@ -13,6 +13,7 @@ import { createContractorPreviewEmailRoutes } from '../src/cargo-receiving/prese
 import { createHolidayProviderSettingsRoutes } from '../src/business-calendar/presentation/holiday-provider-settings.routes'
 import { createContractorMailSettingsRoutes } from '../src/contractor-mail/presentation/contractor-mail-settings.routes'
 import { createClientOccurrenceConversationRoutes } from '../src/occurrence-conversation/presentation/client-occurrence-conversation.routes'
+import { createNfeXmlDeliveryRoutes } from '../src/nfe-xml-delivery/presentation/nfe-xml-delivery.routes.js'
 import { createMeClientBoletoEmailsRoutes } from '../src/occurrence-conversation/presentation/me-client-boleto-emails.routes.js'
 import { createMeClientBoletoWhatsAppRoutes } from '../src/occurrence-conversation/presentation/me-client-boleto-whatsapp.routes.js'
 import { createMeOccurrenceConversationRoutes } from '../src/occurrence-conversation/presentation/me-occurrence-conversation.routes'
@@ -537,6 +538,40 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
   })
 
   /** Spec 279 T4: enviar o boleto ao cliente pelo app do motorista tem balde próprio; listar segue sem teto. */
+  test('o envio do XML da nota ao cliente, do app e do painel, divide um balde no Postgres (spec 349)', () => {
+    const unused = unusedDependencies() as never
+    const routes = createNfeXmlDeliveryRoutes({
+      readNfeXmlDeliveryState: unused,
+      resolveDriverId: unused,
+      sendNfeXmlToClient: unused,
+    })
+    const bucket = {
+      maxRequests: 30,
+      scope: 'nfe-xml-delivery',
+      store: 'postgres',
+      windowSeconds: 300,
+    } as const
+
+    /** T2: a leitura do estado (`GET`) não manda nada e fica sem teto. */
+    expect(
+      routes
+        .filter((route) => route.method === 'POST')
+        .map((route) => ({
+          rateLimit: route.rateLimit,
+          signature: `${route.method} ${route.pathname}`,
+        })),
+    ).toEqual([
+      {
+        rateLimit: bucket,
+        signature: 'POST /me/trips/current/documents/:documentId/nfe-xml-delivery',
+      },
+      { rateLimit: bucket, signature: 'POST /trips/:id/documents/:documentId/nfe-xml-delivery' },
+    ])
+    expect(
+      routes.filter((route) => route.method === 'GET').map((route) => route.rateLimit),
+    ).toEqual([undefined, undefined])
+  })
+
   test('o envio do boleto ao cliente pelo motorista conta no Postgres', () => {
     const routes = createMeClientBoletoEmailsRoutes(unusedDependencies() as never)
 
@@ -828,6 +863,7 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'identity/presentation/password-reset.routes.ts',
       'identity/presentation/user-activation.routes.ts',
       'integration-api/presentation/integration-api.routes.ts',
+      'nfe-xml-delivery/presentation/nfe-xml-delivery.routes.ts',
       'occurrence-conversation/presentation/client-occurrence-conversation.routes.ts',
       'occurrence-conversation/presentation/contractor-occurrence-channel.routes.ts',
       'occurrence-conversation/presentation/me-client-boleto-emails.routes.ts',
@@ -886,13 +922,31 @@ describe('rotas anônimas de identidade com teto no Postgres (spec 191 T1.3)', (
     })
   }
 
-  test('login-hints: só IP, sem alvo (ADR-0076 §3)', () => {
+  /**
+   * Spec 348 D27: o desafio e o `login-hints` contam por IP no roteador. O teto por identificador
+   * do `login-hints` **não** é o `target` do roteador: ele contaria antes da prova de trabalho e
+   * deixaria qualquer um trancar o CPF de outra pessoa de graça. Ele roda no `handle`, depois da
+   * prova (`test/login-identifier/challenge.contract.ts`).
+   */
+  test('login-challenges e login-hints: IP no roteador, sem alvo do roteador', () => {
     const routes = createLoginHintRoutes({
+      challengeRateLimit: { maxRequests: 62, windowSeconds: 670 },
+      consumeIdentifierLimit: unusedDependencies() as never,
+      loginChallenge: unusedDependencies() as never,
       rateLimit: { maxRequests: 61, windowSeconds: 660 },
       resolveLoginHint: unusedDependencies() as never,
     })
 
     expect(limitedAnonymous(routes)).toEqual([
+      {
+        rateLimit: {
+          maxRequests: 62,
+          scope: 'login-challenges-ip',
+          store: 'postgres',
+          windowSeconds: 670,
+        },
+        signature: 'POST /login-challenges',
+      },
       {
         rateLimit: {
           maxRequests: 61,

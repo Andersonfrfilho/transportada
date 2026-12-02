@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { hasExactKeys } from '@/modules/shared/objectKeys.service'
+import { hasExactKeys, hasKeys } from '@/modules/shared/objectKeys.service'
 
-import { CONTRACTOR_KEYS } from './contractorContacts.types'
+import { CONTRACTOR_ALLOWED_KEYS, CONTRACTOR_KEYS } from './contractorContacts.types'
 import {
   CONTRACTOR_CLOSING_PERIODS,
   CONTRACTOR_DIRECTORY_ERROR,
@@ -43,7 +43,7 @@ function isNullableInteger(value: unknown): value is number | null {
 }
 
 function isContractor(value: unknown): value is Contractor {
-  if (!hasExactKeys(value, CONTRACTOR_KEYS)) return false
+  if (!hasKeys(value, { allowed: CONTRACTOR_ALLOWED_KEYS, required: CONTRACTOR_KEYS })) return false
   return (
     isOneOf(value.closingPeriod, CONTRACTOR_CLOSING_PERIODS) &&
     isOneOf(value.status, CONTRACTOR_STATUSES) &&
@@ -51,7 +51,9 @@ function isContractor(value: unknown): value is Contractor {
     typeof value.id === 'string' &&
     typeof value.notes === 'string' &&
     typeof value.reportEmail === 'string' &&
-    typeof value.taxId === 'string'
+    typeof value.taxId === 'string' &&
+    (value.portalConversationEnabled === undefined ||
+      typeof value.portalConversationEnabled === 'boolean')
   )
 }
 

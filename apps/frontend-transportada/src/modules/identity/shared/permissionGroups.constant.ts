@@ -53,6 +53,7 @@ export const PERMISSION_GROUPS = [
     permissions: ['deliveries.track', 'pickup.request', 'charges.decide', 'occurrences.decide'],
   },
   { key: 'pickup', permissions: ['pickup.manage'] },
+  { key: 'whatsapp', permissions: ['whatsapp.connect'] },
 ] as const
 
 export const OTHER_PERMISSION_GROUP = 'other'

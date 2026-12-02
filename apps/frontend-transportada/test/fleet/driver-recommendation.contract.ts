@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'bun:test'
 
+import {
+  groupPenaltiesByDay,
+  summarizePenaltiesByReason,
+} from '@/modules/fleet/shared/driverPenaltyGroups.service'
 import { sortDriversByScore } from '@/modules/fleet/shared/driverRecommendation.service'
 import type { FleetDriverListItem } from '@/modules/fleet/shared/fleet.types'
 
@@ -82,7 +86,41 @@ describe('o texto da nota no seletor e no selo (T12)', () => {
   it('a ficha lista as penalidades com pontos e prazo à vista, sem tabela de cinco colunas', () => {
     const section = readSource('fleet/components/DriverScoreSection.component.tsx')
     expect(section).toInclude('<ul className={styles.penaltyList}>')
+    expect(section).toInclude('<details className={styles.penaltyDayDetails}>')
     expect(section).not.toInclude('<table')
     expect(fleetLocale.penaltyPoints).toBe('−{{points}} pontos')
+  })
+})
+
+describe('a nota resume as penalidades por dia e motivo', () => {
+  const base = { expiresAt: '2027-02-21T12:00:00', points: 5, reason: 'late_proof' } as const
+  const penalties = [
+    { ...base, deliveredAt: '2026-11-23T12:00:00', documentNumber: '1', tripDocumentId: 'a' },
+    { ...base, deliveredAt: '2026-11-23T15:00:00', documentNumber: '2', tripDocumentId: 'b' },
+    { ...base, deliveredAt: '2026-11-19T12:00:00', documentNumber: '3', tripDocumentId: 'c' },
+    {
+      ...base,
+      deliveredAt: '2026-11-10T12:00:00',
+      documentNumber: '4',
+      points: 10,
+      reason: 'missing_proof',
+      tripDocumentId: 'd',
+    },
+  ] as const
+
+  it('agrupa por dia e motivo, do mais recente ao mais antigo, somando os pontos', () => {
+    const groups = groupPenaltiesByDay(penalties)
+    expect(groups.map((group) => [group.dayKey, group.penalties.length, group.points])).toEqual([
+      ['2026-11-23', 2, 10],
+      ['2026-11-19', 1, 5],
+      ['2026-11-10', 1, 10],
+    ])
+  })
+
+  it('totaliza por motivo', () => {
+    expect(summarizePenaltiesByReason(penalties)).toEqual([
+      { count: 3, points: 15, reason: 'late_proof' },
+      { count: 1, points: 10, reason: 'missing_proof' },
+    ])
   })
 })

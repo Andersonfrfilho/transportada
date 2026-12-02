@@ -21,6 +21,22 @@ export class ContractorNotBoundError extends ApiError {
 }
 
 /**
+ * Spec 348 D21: a conta está amarrada, mas nenhum cliente dela foi autorizado pelo escritório a
+ * conversar e tratar ocorrências pelo portal. É 403 e não 404: a contratante vê a ocorrência na lista
+ * (`deliveries.track`), então esconder a existência não protege nada — o que falta é a autorização,
+ * e quem a dá é a transportadora. A tela já esconde o botão; esta é a recusa de quem chamou a API direto.
+ */
+export class ContractorConversationNotAuthorizedError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_CONVERSATION_NOT_AUTHORIZED',
+      message: 'This account is not authorized to converse or decide occurrences on the portal',
+      status: 403,
+    })
+  }
+}
+
+/**
  * ADR-0050 §2: o vínculo é do papel `contractor`. Amarrar a conta de um operador a um contratante
  * não daria acesso nenhum — `deliveries.track` não está no papel dele —, e é justamente isso que faz
  * o erro valer a pena: quem tentou acreditaria ter concedido acesso, e ninguém descobriria até o
@@ -87,6 +103,68 @@ export class ContractorOccurrenceNotFoundError extends ApiError {
       code: 'OCCURRENCE_CASE_NOT_FOUND',
       message: 'Occurrence was not found',
       status: 404,
+    })
+  }
+}
+
+/**
+ * Spec 348 D23 (CA08): a nota existe e é da contratante, mas passou da janela da alteração de
+ * endereço. `409` com o motivo da lista fechada em `details`, para a tela dizer por quê.
+ */
+export class ContractorAddressChangeNotAllowedError extends ApiError {
+  public constructor(reason: string) {
+    super({
+      code: 'ADDRESS_CHANGE_NOT_ALLOWED',
+      details: [{ field: 'reason', message: reason }],
+      message: 'The delivery address can no longer be changed',
+      status: 409,
+    })
+  }
+}
+
+/** Spec 348 D23: um pedido aberto por nota; o segundo, enquanto o escritório não decide, é `409`. */
+export class ContractorAddressChangeAlreadyPendingError extends ApiError {
+  public constructor() {
+    super({
+      code: 'ADDRESS_CHANGE_ALREADY_PENDING',
+      message: 'There is already a pending address change request for this delivery',
+      status: 409,
+    })
+  }
+}
+
+/** Pedido de outra empresa responde como pedido que não existe. */
+export class ContractorAddressChangeRequestNotFoundError extends ApiError {
+  public constructor() {
+    super({
+      code: 'ADDRESS_CHANGE_REQUEST_NOT_FOUND',
+      message: 'Address change request was not found',
+      status: 404,
+    })
+  }
+}
+
+/** O escritório já confirmou ou recusou: decidir de novo não é idempotente, porque muda a parada. */
+export class ContractorAddressChangeAlreadyDecidedError extends ApiError {
+  public constructor() {
+    super({
+      code: 'ADDRESS_CHANGE_ALREADY_DECIDED',
+      message: 'This address change request was already decided',
+      status: 409,
+    })
+  }
+}
+
+/**
+ * Confirmar é aplicar o desvio de endereço na viagem (ADR-0043 §3), e a nota ainda "Recebida" não tem
+ * viagem: o pedido espera aberto até a nota entrar numa, ou o escritório recusa.
+ */
+export class ContractorAddressChangeNotInTripError extends ApiError {
+  public constructor() {
+    super({
+      code: 'ADDRESS_CHANGE_NOT_IN_TRIP',
+      message: 'The delivery is not in a trip yet; confirm after linking it',
+      status: 409,
     })
   }
 }

@@ -1,5 +1,8 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type {
+  AddressChangeInput,
+  AddressChangeRequest,
+  AddressChangeState,
   ChargeBatch,
   ChargeDecision,
   Delivery,
@@ -11,11 +14,20 @@ import type {
   OccurrenceDecisionResult,
   PickupRequest,
   PickupRequestInput,
+  PortalProfile,
   PortalConversation,
   PortalConversationMessageInput,
+  PortalSupport,
   ScheduleInput,
+  WhatsAppPhoneState,
+  WhatsAppVerification,
 } from './portal.types'
 import {
+  toPortalProfile,
+  toWhatsAppPhoneState,
+  toWhatsAppVerification,
+  toAddressChangeRequest,
+  toAddressChangeState,
   toChargeBatches,
   toConversation,
   toDeliveries,
@@ -26,13 +38,19 @@ import {
   toOccurrences,
   toPickupRequests,
   toSinglePickupRequest,
+  toSupport,
   toSingleChargeBatch,
 } from './portalResponse.validation'
 
 const DELIVERIES_PATH = '/client/me/deliveries'
+const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
 const OCCURRENCES_PATH = '/client/me/occurrences'
+/** Spec 348 T10: perfil da conta; foto e WhatsApp usam as rotas `/me/*` que o painel já usa. */
+const PROFILE_PATH = '/client/me/profile'
+const PICTURE_PATH = '/me/picture'
+const WHATSAPP_PHONE_PATH = '/me/whatsapp-phone'
 /** Spec 183 T653: a conversa é nomeada pela referência opaca que a listagem devolveu. */
 const CONVERSATIONS_PATH = '/client/me/occurrence-conversations'
 
@@ -43,6 +61,14 @@ type ClientDependencies = Readonly<{
 }>
 
 export type PortalClient = Readonly<{
+  /** `null` quando a conta ainda não tem foto (a API responde 404). */
+  readPicture: () => Promise<Blob | null>
+  readProfile: () => Promise<PortalProfile>
+  readWhatsAppPhone: () => Promise<WhatsAppPhoneState>
+  removePicture: () => Promise<void>
+  replacePicture: (file: Blob) => Promise<void>
+  requestWhatsAppVerification: (input: { readonly phone: string }) => Promise<WhatsAppVerification>
+  unbindWhatsAppPhone: () => Promise<void>
   cancelPickupRequest: (id: string) => Promise<PickupRequest | null>
   createPickupRequest: (input: PickupRequestInput) => Promise<PickupRequest | null>
   listPickupRequests: () => Promise<readonly PickupRequest[]>
@@ -58,8 +84,12 @@ export type PortalClient = Readonly<{
   /** Spec 183 T702b: o PUT direto ao bucket, sem o token — a URL assinada já é a autorização. */
   putConversationUpload: (input: { readonly file: File; readonly url: string }) => Promise<void>
   readConversation: (ref: string) => Promise<PortalConversation>
+  /** Spec 348 T4c: a janela da alteração de endereço e o último pedido da nota. */
+  readAddressChange: (accessKey: string) => Promise<AddressChangeState>
   readEvents: (accessKey: string) => Promise<DeliveryEvents>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
+  /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
+  readSupport: () => Promise<PortalSupport>
   /** Spec 183 T702b: a URL de subida do anexo, pela referência da conversa. */
   requestConversationUpload: (input: {
     readonly contentType: string
@@ -67,6 +97,7 @@ export type PortalClient = Readonly<{
     readonly ref: string
     readonly sizeBytes: number
   }) => Promise<Readonly<{ uploadId: string; uploadUrl: string }>>
+  requestAddressChange: (input: AddressChangeInput) => Promise<AddressChangeRequest | null>
   schedule: (input: ScheduleInput) => Promise<DeliverySchedule | null>
   sendConversationMessage: (input: PortalConversationMessageInput) => Promise<void>
 }>
@@ -111,7 +142,55 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
     return response.status === 204 ? null : response.json()
   }
 
+  /** Corpo que não é JSON (a foto, em bytes e em formulário): só o token e a resposta crua. */
+  async function rawRequest(input: {
+    readonly body?: FormData
+    readonly method: string
+    readonly path: string
+  }): Promise<Response> {
+    const token = await dependencies.getAccessToken()
+    return dependencies.fetch(`${dependencies.apiUrl}${input.path}`, {
+      ...(input.body === undefined ? {} : { body: input.body }),
+      cache: 'no-store',
+      headers: { authorization: `Bearer ${token}` },
+      method: input.method,
+    })
+  }
+
   return {
+    async readPicture() {
+      const response = await rawRequest({ method: 'GET', path: PICTURE_PATH })
+      if (response.status === 404) return null
+      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
+      return response.blob()
+    },
+    async readProfile() {
+      return toPortalProfile(await request({ method: 'GET', path: PROFILE_PATH }))
+    },
+    async readWhatsAppPhone() {
+      return toWhatsAppPhoneState(await request({ method: 'GET', path: WHATSAPP_PHONE_PATH }))
+    },
+    async removePicture() {
+      await request({ method: 'DELETE', path: PICTURE_PATH })
+    },
+    async replacePicture(file) {
+      const form = new FormData()
+      form.set('file', file, 'foto')
+      const response = await rawRequest({ body: form, method: 'PUT', path: PICTURE_PATH })
+      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
+    },
+    async requestWhatsAppVerification({ phone }) {
+      return toWhatsAppVerification(
+        await request({
+          body: { phone },
+          method: 'POST',
+          path: `${WHATSAPP_PHONE_PATH}/verification`,
+        }),
+      )
+    },
+    async unbindWhatsAppPhone() {
+      await request({ method: 'DELETE', path: WHATSAPP_PHONE_PATH })
+    },
     async cancelPickupRequest(id) {
       return toSinglePickupRequest(
         await request({
@@ -173,6 +252,27 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/events`,
         }),
       )
+    },
+    async readAddressChange(accessKey) {
+      return toAddressChangeState(
+        await request({
+          method: 'GET',
+          path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/address-change`,
+        }),
+      )
+    },
+    async requestAddressChange({ accessKey, ...address }) {
+      const payload = await request({
+        body: address,
+        method: 'POST',
+        path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/address-change`,
+      })
+      return toAddressChangeRequest(
+        typeof payload === 'object' && payload !== null && 'data' in payload ? payload.data : null,
+      )
+    },
+    async readSupport() {
+      return toSupport(await request({ method: 'GET', path: SUPPORT_PATH }))
     },
     async readLocation(accessKey) {
       return toDeliveryLocation(

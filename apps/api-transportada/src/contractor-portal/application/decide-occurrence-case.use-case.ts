@@ -79,6 +79,11 @@ export function createDecideOccurrenceCaseUseCase(dependencies: {
     }): Promise<readonly ContractorOccurrenceListItem[]>
   }
   readonly repository: {
+    /**
+     * Spec 348 D21: decidir é tratar ocorrência — só no recorte dos clientes autorizados. Sem
+     * nenhum, `ContractorConversationNotAuthorizedError` (403) antes de qualquer leitura.
+     */
+    resolveConversationScope(input: { readonly context: CompanyContext }): Promise<ContractorScope>
     resolveScope(input: { readonly context: CompanyContext }): Promise<ContractorScope>
   }
 }): DecideOccurrenceCaseUseCase {
@@ -90,7 +95,7 @@ export function createDecideOccurrenceCaseUseCase(dependencies: {
     readonly context: CompanyContext
     readonly occurrenceId: string
   }): Promise<{ readonly detail: ContractorOccurrenceDetail; readonly scope: ContractorScope }> {
-    const scope = await resolveScope(input.context)
+    const scope = await dependencies.repository.resolveConversationScope({ context: input.context })
     const detail = await dependencies.occurrences.findDetail({
       companyId: input.context.companyId,
       occurrenceId: input.occurrenceId,

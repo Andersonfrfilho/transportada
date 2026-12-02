@@ -9,6 +9,7 @@ import {
   contractorMailSettings,
 } from '../../database/contractor-mail.schema.js'
 import type { ContractorMailTransport } from '../domain/contractor-mail.constant.js'
+import { EMAIL_RECIPIENT_NOT_ALLOWED_ERROR_CODE } from '../../notification/infrastructure/email-recipient-allowlist.js'
 import {
   CONTRACTOR_REPLY_EMAIL_TARGETS,
   CONTRACTOR_REPLY_MAIL_DELIVERY_TARGETS,
@@ -96,12 +97,27 @@ export type ContractorMailOutboundWorkerRepository = {
   markMessageFailed(input: {
     readonly companyId: string
     readonly messageId: string
+    /** O motivo do envio (o mesmo do resultado); só o registro do XML da NF-e (spec 349) o grava, traduzido. */
+    readonly reason?: string
   }): Promise<void>
   markMessageSent(input: {
     readonly companyId: string
     readonly messageId: string
     readonly providerEmailId: string
   }): Promise<void>
+}
+
+/**
+ * Spec 349 T2: o motivo do envio vira o motivo do registro do XML (lista fechada `NFE_XML_DELIVERY_REASONS` da API).
+ * Anexo sumido ou trocado é `xml_unavailable`; destinatário fora da lista do ambiente é `recipient_not_allowed`; o resto
+ * é `send_failed`.
+ */
+export function nfeXmlFailureReason(
+  reason: string | undefined,
+): 'recipient_not_allowed' | 'send_failed' | 'xml_unavailable' {
+  if (reason === 'attachment_unavailable') return 'xml_unavailable'
+  if (reason === EMAIL_RECIPIENT_NOT_ALLOWED_ERROR_CODE) return 'recipient_not_allowed'
+  return 'send_failed'
 }
 
 export function createDrizzleContractorMailOutboundWorkerRepository(
@@ -114,6 +130,10 @@ export function createDrizzleContractorMailOutboundWorkerRepository(
             where company_id = ${companyId}::uuid
               and mail_message_id = ${messageId}::uuid
               and target in ${FORWARD_TARGETS_SQL}
+            union all
+            select id from nfe_xml_deliveries
+            where company_id = ${companyId}::uuid
+              and mail_message_id = ${messageId}::uuid
             limit 1`,
       )) as readonly Record<string, unknown>[]
       if (deliveries.length === 0) return undefined
@@ -219,6 +239,14 @@ export function createDrizzleContractorMailOutboundWorkerRepository(
                 and target in ${MAIL_DELIVERY_TARGETS_SQL}
                 and status = 'queued'`,
         )
+        /** Spec 349 T2: o registro do XML da NF-e fecha junto, só se ainda estava na fila. */
+        await transaction.execute(
+          sql`update nfe_xml_deliveries
+              set status = 'sent', sent_at = now(), updated_at = now()
+              where company_id = ${companyId}::uuid
+                and mail_message_id = ${messageId}::uuid
+                and status = 'queued'`,
+        )
         /** O e-mail já saiu: o aviso na conversa nunca desfaz o fechamento da entrega (savepoint, sem log do endereço). */
         await transaction
           .transaction((notice) =>
@@ -228,7 +256,7 @@ export function createDrizzleContractorMailOutboundWorkerRepository(
       })
     },
 
-    async markMessageFailed({ companyId, messageId }) {
+    async markMessageFailed({ companyId, messageId, reason }) {
       await database.transaction(async (transaction) => {
         await transaction
           .update(contractorMailMessages)
@@ -251,6 +279,13 @@ export function createDrizzleContractorMailOutboundWorkerRepository(
               where company_id = ${companyId}::uuid
                 and mail_message_id = ${messageId}::uuid
                 and target in ${MAIL_DELIVERY_TARGETS_SQL}
+                and status = 'queued'`,
+        )
+        await transaction.execute(
+          sql`update nfe_xml_deliveries
+              set status = 'failed', reason = ${nfeXmlFailureReason(reason)}, updated_at = now()
+              where company_id = ${companyId}::uuid
+                and mail_message_id = ${messageId}::uuid
                 and status = 'queued'`,
         )
       })

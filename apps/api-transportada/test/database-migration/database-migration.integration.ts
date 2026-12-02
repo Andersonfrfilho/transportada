@@ -61,6 +61,7 @@ import { assertOccurrenceContractorReplyConstraints } from './occurrence-contrac
 import { assertNfeRecipientEmailRollback } from './nfe-recipient-email.assertion.js'
 import { assertOccurrenceDeclaredAmountRollback } from './occurrence-declared-amount.assertion.js'
 import { assertReceivingCharge } from './receiving-charge.assertion.js'
+import { assertNfeXmlDelivery } from './nfe-xml-delivery.assertion.js'
 import { assertContractorOccurrenceChannel } from './contractor-occurrence-channel.assertion.js'
 import { assertOccurrenceTypeIconRollback } from './occurrence-type-icon.assertion.js'
 import { assertOccurrenceStopFlowBackfill } from './occurrence-stop-flow.assertion.js'
@@ -173,6 +174,20 @@ describe('Drizzle migration integration', () => {
          * Spec 276 antes de qualquer rollback: os rollbacks antigos recriam a CHECK estreita do anexo com o
          * diário da 276 ainda gravado, e o reapply não a alarga de novo.
          */
+        /** Spec 349 T1: o envio do XML ao cliente; a mais nova de todas, antes de qualquer rollback antigo. */
+        const nfeXmlTripId = crypto.randomUUID()
+        await database`
+          insert into trips (id, company_id, vehicle_id)
+          values (${nfeXmlTripId}, ${identityFixture.companyId}, ${fleetFixture.vehicleId})
+        `
+        await assertNfeXmlDelivery({
+          companyId: identityFixture.companyId,
+          connectionString,
+          database,
+          directories: migrationDirectories,
+          tripId: nfeXmlTripId,
+          userId: identityFixture.userId,
+        })
         /** Spec 317 T1: a cobrança no recebimento; a mais nova de todas, antes de qualquer rollback antigo. */
         const receivingChargeTripId = crypto.randomUUID()
         await database`

@@ -33,6 +33,21 @@ describe('worker environment contract', () => {
     )
   })
 
+  test('nfse nacional environment follows APP_ENV when the variable is missing', () => {
+    const nacional = (extra: Record<string, string>) =>
+      parseWorkerEnvironment({ ...validEnvironment, ...extra }).nfseProvider.nacionalEnvironment
+
+    expect(nacional({ APP_ENV: 'production' })).toBe('production')
+    expect(nacional({ APP_ENV: 'staging' })).toBe('homologation')
+    expect(nacional({ APP_ENV: 'local' })).toBe('homologation')
+    expect(nacional({ APP_ENV: 'production', NFSE_NACIONAL_ENVIRONMENT: 'homologation' })).toBe(
+      'homologation',
+    )
+    expect(nacional({ APP_ENV: 'staging', NFSE_NACIONAL_ENVIRONMENT: 'production' })).toBe(
+      'production',
+    )
+  })
+
   test('parses the autonomous Bun worker configuration', () => {
     expect(parseWorkerEnvironment(validEnvironment)).toEqual({
       apiBaseUrl: undefined,

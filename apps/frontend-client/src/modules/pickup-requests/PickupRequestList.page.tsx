@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { PickupRequestFormComponent } from './PickupRequestForm.component'
 import { useCancelPickupRequest, usePickupRequests } from './queries/pickupRequest.query'
 import { canCancelPickup, formatPickupDay, pickupStatusLabel } from './pickupRequestForm.validation'
+import { Button } from '@/components/ui/button'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type { PickupRequest } from '@/modules/shared/portal.types'
 
@@ -36,9 +37,9 @@ export function PickupRequestListPage({ client, today }: PickupRequestListPagePr
           ? 'Você ainda não fez nenhum pedido.'
           : 'Acompanhe aqui o andamento dos seus pedidos.'}
       </p>
-      <button onClick={() => setCreating(true)} type="button">
+      <Button onClick={() => setCreating(true)} type="button">
         Fazer um pedido
-      </button>
+      </Button>
       {requests.isLoading && <div className="skeleton" />}
       {items.map((item) => (
         <PickupRequestCard client={client} item={item} key={item.id} />
@@ -76,14 +77,14 @@ function PickupRequestCard({ client, item }: PickupRequestCardProps): ReactNode 
       {item.accessNotes !== null && <p className="panel__label">Acesso: {item.accessNotes}</p>}
       {item.decisionNote !== null && <p className="panel__label">Motivo: {item.decisionNote}</p>}
       {canCancelPickup(item.status) && (
-        <button
-          className="secondary"
+        <Button
+          variant="secondary"
           disabled={cancel.isPending}
           onClick={() => cancel.mutate(item.id)}
           type="button"
         >
           Cancelar pedido
-        </button>
+        </Button>
       )}
       {cancel.isError && (
         <p className="panel__label">Não foi possível cancelar. Atualize a lista.</p>

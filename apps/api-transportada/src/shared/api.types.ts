@@ -24,6 +24,8 @@ export type ApiEnvironment = {
   /** Spec 272: origem do painel (marcas do rodapé do e-mail da ocorrência); ausente, o rodapé é só texto. */
   readonly appBaseUrl?: string | undefined
   readonly appEnv: string
+  /** Spec 348 T6: o portal da contratante, para o link nas respostas do bot; ausente, sem link. */
+  readonly contractorPortalUrl?: string | undefined
   /** Token do primeiro acesso (ADR-0022); ausente é rota morta, nunca rota aberta. */
   readonly bootstrapToken: string | undefined
   /** Spec 145 D14: orçamento da 1ª tentativa da planta; a API deriva dele o lease do worker. */

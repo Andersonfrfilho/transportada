@@ -1,0 +1,73 @@
+{
+  "add": {
+    "address": "Another client email",
+    "button": "Add another email",
+    "invalid": "Check the email: it needs the format name@domain.com.",
+    "registeredWarning": "The client already has a registered email. Tick it above if the XML should go there too.",
+    "saveToClient": "Save this email on the client's record"
+  },
+  "error": {
+    "failed": "Could not send. Tap to try again.",
+    "invalid": "The system rejected the email. Check the address and try again.",
+    "unavailable": "The XML of this invoice cannot be sent right now."
+  },
+  "menu": {
+    "itemAria": "Send the XML of {{note}} to the client",
+    "label": "More actions",
+    "resend": "Send the XML again",
+    "send": "Send XML to the client"
+  },
+  "pending": {
+    "discard": "Discard",
+    "failed": "A send was refused and did not go out.",
+    "queued_one": "{{count}} XML send queued: it goes out when there is signal.",
+    "queued_other": "{{count}} XML sends queued: they go out when there is signal.",
+    "retry": "Try again"
+  },
+  "reason": {
+    "attachment_too_large": "the XML is too large for email",
+    "bounced": "the email bounced",
+    "document_not_authorized": "the invoice is not authorized",
+    "generic": "the office was notified",
+    "mail_not_ready": "the company's email sending is not ready",
+    "no_recipient": "the client has no email",
+    "recipient_not_allowed": "this email cannot receive right now",
+    "send_failed": "the email did not go out",
+    "xml_unavailable": "the XML was not found"
+  },
+  "result": {
+    "already_sent": "Already sent",
+    "queued": "Sent",
+    "queuedOffline": "Queued: the XML goes to the chosen emails when there is signal.",
+    "skipped": "Not sent"
+  },
+  "sheet": {
+    "cancel": "Close",
+    "close": "Close",
+    "empty": "This client has no email for the XML yet. Add one.",
+    "offlineHint": "No signal: the send is queued and goes out when the connection returns.",
+    "resendHint": "The XML was already sent. This new send goes again to the chosen emails.",
+    "savedTitle": "Client emails",
+    "send_one": "Send to {{count}} email",
+    "send_other": "Send to {{count}} emails",
+    "sending": "Sending…",
+    "title": "Send the XML of {{note}} to the client"
+  },
+  "source": {
+    "client": "Client record",
+    "nfe": "Invoice email",
+    "stop": "Set on the route"
+  },
+  "state": {
+    "failed": "XML not sent: {{reason}}.",
+    "queued_one": "XML queued for {{count}} email.",
+    "queued_other": "XML queued for {{count}} emails.",
+    "sent_one": "XML sent at {{time}} to {{count}} email.",
+    "sent_other": "XML sent at {{time}} to {{count}} emails.",
+    "skipped": "XML not sent: {{reason}}."
+  },
+  "stopNotice": {
+    "label": "Invoice XML",
+    "text": "This stop's client needs to receive the invoice XML. Send it under More actions, on the invoice."
+  }
+}

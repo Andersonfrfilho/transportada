@@ -11,9 +11,19 @@
  *
  * Spec 325 (T7.3): os modelos das contas (`contas.aviso-vencimento` em e-mail e WhatsApp, `contas.resumo-diario` em
  * e-mail) entram na mesma publicação, com a régua deles (`expense-reminder-mail-template.policy.ts`).
+ *
+ * Spec 349 (T3, D3): o e-mail do XML da NF-e ao cliente (`nfe.xml-cliente`, só e-mail), com a régua dele
+ * (`nfe-xml-mail-template.policy.ts`).
+ *
+ * Spec 348 (T6, D10): as respostas do bot à contratante (`entregas.*`, só WhatsApp) também, com a régua delas
+ * (`contractor-whatsapp-template.policy.ts`).
  */
 import { readdirSync, readFileSync } from 'node:fs'
 
+import {
+  assessContractorWhatsAppTemplate,
+  CONTRACTOR_WHATSAPP_TEMPLATE_KEY_PREFIX,
+} from '../../contractor-portal/domain/contractor-whatsapp-template.policy.js'
 import { ADDRESS_CORRECTION_MAIL_TEMPLATE_KEY } from '../../address-correction/domain/address-correction-mail-template.constant.js'
 import { assessAddressCorrectionTemplate } from '../../address-correction/domain/address-correction-mail-template.policy.js'
 import { EXPENSE_TEMPLATE_KEY_PREFIX } from '../../expenses/domain/expense-reminder-mail-template.constant.js'
@@ -21,6 +31,8 @@ import {
   assessExpenseMailTemplate,
   assessExpenseWhatsappTemplate,
 } from '../../expenses/domain/expense-reminder-mail-template.policy.js'
+import { NFE_XML_TEMPLATE_KEY_PREFIX } from '../../nfe-xml-delivery/domain/nfe-xml-mail-template.constant.js'
+import { assessNfeXmlClientMailTemplate } from '../../nfe-xml-delivery/domain/nfe-xml-mail-template.policy.js'
 import {
   assessManualNoticeEmailTemplate,
   assessManualNoticeWhatsappTemplate,
@@ -44,6 +56,14 @@ const EXPENSE_MAIL_TEMPLATES_DIR = new URL(
 )
 const EXPENSE_WHATSAPP_TEMPLATES_DIR = new URL(
   '../../expenses/expense-whatsapp-templates/',
+  import.meta.url,
+)
+const CONTRACTOR_WHATSAPP_TEMPLATES_DIR = new URL(
+  '../../contractor-portal/contractor-whatsapp-templates/',
+  import.meta.url,
+)
+const NFE_XML_MAIL_TEMPLATES_DIR = new URL(
+  '../../nfe-xml-delivery/nfe-xml-mail-templates/',
   import.meta.url,
 )
 const KEY_PREFIX = 'ocorrencia.'
@@ -170,6 +190,30 @@ export function readExpenseTemplateFiles(): readonly OccurrenceMailTemplateFile[
   return [...mail, ...whatsapp]
 }
 
+/** Spec 349 (T3): o e-mail do XML da NF-e ao cliente, só e-mail, chave `nfe.<arquivo>`. */
+export function readNfeXmlTemplateFiles(): readonly OccurrenceMailTemplateFile[] {
+  return readdirSync(NFE_XML_MAIL_TEMPLATES_DIR)
+    .filter((name) => name.endsWith('.html'))
+    .sort()
+    .map((name) => ({
+      ...parseTemplateFile(readFileSync(new URL(name, NFE_XML_MAIL_TEMPLATES_DIR), 'utf8')),
+      key: `${NFE_XML_TEMPLATE_KEY_PREFIX}${name.slice(0, -'.html'.length)}`,
+    }))
+}
+
+/** Spec 348 (T6): as respostas do bot à contratante, só WhatsApp, chave `entregas.<arquivo>`. */
+export function readContractorWhatsAppTemplateFiles(): readonly OccurrenceMailTemplateFile[] {
+  return readdirSync(CONTRACTOR_WHATSAPP_TEMPLATES_DIR)
+    .filter((name) => name.endsWith('.txt'))
+    .sort()
+    .map((name) => ({
+      body: readFileSync(new URL(name, CONTRACTOR_WHATSAPP_TEMPLATES_DIR), 'utf8').trimEnd(),
+      channel: OCCURRENCE_WHATSAPP_TEMPLATE_CHANNEL,
+      key: `${CONTRACTOR_WHATSAPP_TEMPLATE_KEY_PREFIX}${name.slice(0, -'.txt'.length)}`,
+      subject: '',
+    }))
+}
+
 function channelOf(template: OccurrenceMailTemplateFile): OccurrenceTemplateChannel {
   return template.channel ?? OCCURRENCE_MAIL_TEMPLATE_CHANNEL
 }
@@ -182,6 +226,16 @@ export function templateSlot(template: OccurrenceMailTemplateFile): string {
 
 /** Cada família de modelo tem a sua régua de variáveis. */
 function assessTemplateFile(template: OccurrenceMailTemplateFile): readonly PublicationProblem[] {
+  if (template.key.startsWith(CONTRACTOR_WHATSAPP_TEMPLATE_KEY_PREFIX)) {
+    return channelOf(template) === OCCURRENCE_WHATSAPP_TEMPLATE_CHANNEL
+      ? assessContractorWhatsAppTemplate({ body: template.body, key: template.key })
+      : [{ code: 'channel_not_allowed' }]
+  }
+  if (template.key.startsWith(NFE_XML_TEMPLATE_KEY_PREFIX)) {
+    return channelOf(template) === OCCURRENCE_MAIL_TEMPLATE_CHANNEL
+      ? assessNfeXmlClientMailTemplate({ key: template.key, template })
+      : [{ code: 'channel_not_allowed' }]
+  }
   if (template.key.startsWith(EXPENSE_TEMPLATE_KEY_PREFIX)) {
     return channelOf(template) === OCCURRENCE_WHATSAPP_TEMPLATE_CHANNEL
       ? assessExpenseWhatsappTemplate({ body: template.body, key: template.key })

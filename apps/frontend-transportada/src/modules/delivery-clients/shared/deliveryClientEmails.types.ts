@@ -1,7 +1,13 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 
 /** ⚠️ Cópia por valor do vocabulário da API (`delivery-client-email.constant.ts`, spec 279 D1). */
-export const DELIVERY_CLIENT_EMAIL_PURPOSES = ['boleto', 'invoice', 'finance', 'general'] as const
+export const DELIVERY_CLIENT_EMAIL_PURPOSES = [
+  'boleto',
+  'invoice',
+  'finance',
+  'general',
+  'nfe_xml',
+] as const
 export type DeliveryClientEmailPurpose = (typeof DELIVERY_CLIENT_EMAIL_PURPOSES)[number]
 
 export const DELIVERY_CLIENT_EMAIL_AUTHOR_KINDS = ['office', 'driver'] as const

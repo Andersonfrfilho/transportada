@@ -3004,3 +3004,13 @@ nenhuma outra; só o `company-admin` a recebe por papel, concedível por grupo, 
 (a tela de grupos a oferece) e, no painel, `test/shared/workspace-access.contract.ts`.
 
 **Origem:** pedido do Anderson em 2026-11-25. Quem precisar ver Resultados fora do administrador recebe a permissão por grupo.
+
+### 2026-12-01 — o `login-hints` deixa de resolver sem prova de trabalho (spec 348 D27, ADR-0076 emenda)
+
+O oráculo de valor do `login-hints` (ADR-0076 § Consequências) passa a exigir a solução de um desafio
+nosso (`POST /login-challenges`, formato Altcha, HMAC com chave derivada de
+`RATE_LIMIT_SUBJECT_HMAC_KEY`). Sem prova, a rota devolve o texto digitado sem consultar o banco;
+prova inválida, vencida ou reusada é `403`; com prova, conta 20 por identificador em 10 min antes de
+resolver. **Parcialmente fechado:** a prova encarece a varredura (≈10 mil SHA-256 por tentativa,
+somados ao teto de 60 por IP), mas não a impede para quem tem muitos IPs e CPU. Risco aceito: a
+mesma solução pode valer duas vezes na virada da janela do "já usado".

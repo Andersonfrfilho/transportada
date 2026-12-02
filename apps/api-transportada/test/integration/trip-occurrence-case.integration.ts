@@ -117,6 +117,11 @@ async function bindContractor(
   company: Company,
   trip: SeededTrip,
   taxId: string,
+  /** Spec 348 D21: as duas chaves da conversa — do cliente e do vínculo. Ligadas por padrão aqui. */
+  conversation: { readonly client: boolean; readonly binding: boolean } = {
+    binding: true,
+    client: true,
+  },
 ): Promise<CompanyContext> {
   const [tripDocument] = await database.db
     .select({ nfeDocumentId: tripDocuments.nfeDocumentId })
@@ -140,6 +145,7 @@ async function bindContractor(
     companyId: company.companyId,
     displayName: 'Spani Atacadista',
     id: contractorId,
+    portalConversationEnabled: conversation.client,
     taxId,
   })
   await database.db.insert(nfeParticipants).values({
@@ -150,9 +156,13 @@ async function bindContractor(
     role: 'recipient',
     taxId,
   })
-  await database.db
-    .insert(contractorPortalBindings)
-    .values({ companyId: company.companyId, contractorId, id: crypto.randomUUID(), membershipId })
+  await database.db.insert(contractorPortalBindings).values({
+    companyId: company.companyId,
+    contractorId,
+    conversationEnabled: conversation.binding,
+    id: crypto.randomUUID(),
+    membershipId,
+  })
 
   return { companyId: company.companyId, membershipId, userId } as unknown as CompanyContext
 }
@@ -649,3 +659,81 @@ async function findCaseId(
     occurrenceId,
   })
 }
+
+describe('a decisão só para contratante autorizada (spec 348 T4b, D21)', () => {
+  for (const conversation of [
+    { binding: false, client: false },
+    { binding: true, client: false },
+    { binding: false, client: true },
+  ] as const) {
+    testWithPostgres(
+      `cliente ${conversation.client ? 'ligado' : 'desligado'} e vínculo ${conversation.binding ? 'ligado' : 'desligado'}: vê a ocorrência, decidir é 403`,
+      async () => {
+        await withDisposableDatabase(async (database) => {
+          const company = await seedCompany(database)
+          const trip = await seedTrip(database, company, 'in_transit')
+          const typeId = await seedOccurrenceType(database, company, 'allowed', 'Caixa violada')
+          const occurrence = await registerOccurrence(database, company, trip, typeId, 'allowed')
+          const contractorContext = await bindContractor(
+            database,
+            company,
+            trip,
+            OWN_TAX_ID,
+            conversation,
+          )
+
+          const { cases, useCase } = buildPortalUseCase(database)
+          const caseId = await findCaseId(database, company.companyId, occurrence.id)
+          if (caseId === null) throw new Error('EXPECTED_CASE')
+          for (const action of ['review', 'contractor_submission'] as const) {
+            await cases.transition({
+              action,
+              actorKind: 'internal',
+              actorUserId: company.userId,
+              caseId,
+              companyId: company.companyId,
+              note: '',
+            })
+          }
+
+          // D22: consultar continua para toda contratante.
+          expect(
+            (await useCase.list({ context: contractorContext })).map((item) => item.occurrenceId),
+          ).toEqual([occurrence.id])
+
+          await expect(
+            useCase.decide({
+              context: contractorContext,
+              kind: 'redelivery_authorized',
+              occurrenceId: occurrence.id,
+            }),
+          ).rejects.toMatchObject({ code: 'CONTRACTOR_CONVERSATION_NOT_AUTHORIZED', status: 403 })
+
+          const [stored] = await database.db
+            .select({ status: tripOccurrenceCases.status })
+            .from(tripOccurrenceCases)
+            .where(eq(tripOccurrenceCases.id, caseId))
+          expect(stored?.status).toBe('awaiting_contractor')
+
+          const permissions = await new DrizzleContractorPortalRepository(
+            database.db,
+          ).readPermissions({ context: contractorContext })
+          expect(permissions).toEqual({ occurrenceConversation: false })
+        })
+      },
+    )
+  }
+
+  testWithPostgres('cliente e vínculo ligados: a tela recebe a permissão ligada', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database)
+      const trip = await seedTrip(database, company, 'in_transit')
+      const contractorContext = await bindContractor(database, company, trip, OWN_TAX_ID)
+
+      const permissions = await new DrizzleContractorPortalRepository(database.db).readPermissions({
+        context: contractorContext,
+      })
+      expect(permissions).toEqual({ occurrenceConversation: true })
+    })
+  })
+})

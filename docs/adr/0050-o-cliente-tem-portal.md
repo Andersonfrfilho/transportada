@@ -99,10 +99,27 @@ Três travas, e elas são a razão de isto poder existir:
   nome, sem velocidade, sem trajeto. A pergunta dele é "chega quando?", e ela se responde sem
   entregar a rotina de trabalho de ninguém.
 
-**O mapa é desenho nosso.** Nada de tile de terceiro: a CSP declara `frame-src 'none'` desde a
-ADR-0037, e a malha do IBGE já é o mapa das zonas de frete no painel. O portal usa a mesma malha com
-o ponto por cima — nenhum terceiro renderiza dentro da tela, e nenhuma coordenada de cliente sai
-daqui.
+**O mapa é do produto, nunca de terceiro** (redação de 01/12/2026, spec 348 T1; a redação original
+dizia "o mapa é desenho nosso", com a malha do IBGE, e o portal acabou só com uma grade em SVG porque
+o payload mínimo não carrega cidade nem UF). O portal passa a desenhar ruas com **o mesmo mapa que o
+painel já usa** (ADR-0044 §6): MapLibre lendo o PMTiles do serviço `map-tiles` da própria instalação,
+ruas públicas do OpenStreetMap assadas por nós, com a atribuição visível. O que segue valendo:
+
+- **nenhum terceiro renderiza nem recebe a coordenada.** A CSP ganha **só** a origem de
+  `VITE_MAP_TILES_URL`, e só em `connect-src` (telha e glifo por `fetch` com faixa de bytes); o worker
+  do MapLibre é arquivo nosso (`worker-src 'self'`), `img-src` e `frame-src` não mudam, e
+  `EXTERNAL_CONNECT_ORIGIN` continua vazia. Um contrato (`content-security-policy.contract.ts`) cobra
+  isso e recusa provedor de tile de terceiro: `VITE_MAP_TILES_URL` apontando para um deles derruba o
+  build, e o código do portal não pode nomeá-los;
+- **sem a origem declarada, nada entra** e o portal volta à grade desenhada por nós — e é para ela que
+  cai também quando o arquivo não carrega (spec 348 D3), nunca tela em branco;
+- **o mapa mostra marcadores, não endereço**: posição e destino como antes, sem texto de endereço,
+  só para carga a caminho.
+
+Custo que fica registrado: o `map-tiles` vê IP, User-Agent, origem e as telhas pedidas, o que dá a
+região que a pessoa olhou. É infraestrutura nossa (Railway), e a retenção do log HTTP da Railway
+segue sem conferência (`docs/SECURITY.md`, 02/10/2026) — o mesmo custo que o painel já tinha, agora
+também para quem abre o portal.
 
 ### 6. Agendar e aprovar são as rotas que já existem
 
@@ -150,3 +167,15 @@ O que o Sentry recebe: pilha do erro, ambiente e caminho da tela. O `beforeSend`
 inteiro (corpo, cookies, cabeçalhos, query string), redige e-mail e todo número de 11 dígitos ou mais
 (CPF, CNPJ, telefone, chave de acesso), e o `beforeBreadcrumb` descarta console, clique e digitação.
 Sem replay, sem tracing. O DSN não é compilado: o `server.ts` o entrega em `/runtime-config.js`.
+
+## Emenda (01/12/2026) — o portal adota os componentes e o tema do painel (spec 348 T2c, D12)
+
+A decisão de "CSS próprio curto, campos nativos" cabia a cinco telas sem lista densa. A 348 traz lista com
+filtros, seletores, barra de andamento e o chat, e o Anderson reprovou o resultado ("cadê os ícones, filtros,
+colunas… esses selects horríveis"). Então o portal **copia por valor** os componentes de
+`frontend-transportada/src/components/ui` que usa (botão, ícone, seletor, pílulas de filtro, contador, selo,
+barra de progresso, esqueleto) e os tokens dos dois temas, **claro e escuro**, com botão de tema e a escolha
+repassada à tela de login do Keycloak. As apps continuam sem compartilhar bundle (§1): a cópia é por valor, e
+`test/shared/design-system.contract.ts` compara tokens e componentes com o painel para não divergirem em silêncio.
+Tela ou componente novo do portal usa esses componentes; input, select ou botão com estilo próprio é proibido.
+Continua sem Playwright na CI: os prints claro/escuro, desktop/celular ficam em `specs/348-*` e passam por revisor.

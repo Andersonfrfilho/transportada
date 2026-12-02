@@ -9,7 +9,11 @@
  * foi a própria conta, o canal e o texto. Nada aqui muda a tratativa (D4).
  */
 import type { IdempotencyFingerprintPort } from '../../companies/application/company-settings.port.js'
-import { ContractorOccurrenceNotFoundError } from '../../contractor-portal/domain/contractor-portal.error.js'
+import {
+  ContractorConversationNotAuthorizedError,
+  ContractorOccurrenceNotFoundError,
+} from '../../contractor-portal/domain/contractor-portal.error.js'
+import type { ContractorScope } from '../../contractor-portal/domain/contractor-scope.policy.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import { OccurrenceConversationIdempotencyKeyReusedError } from '../domain/occurrence-conversation.error.js'
 import type {
@@ -204,7 +208,18 @@ export function createContractorPortalConversationUseCase(dependencies: {
   return {
     async conversationRefs({ context, occurrenceIds }) {
       if (occurrenceIds.length === 0) return new Map()
-      const scope = await dependencies.scopes.resolveScope({ context })
+      /**
+       * Spec 348 D21: a lista de ocorrências é consulta (`deliveries.track`) e vale para toda
+       * contratante; sem cliente autorizado a conversar, nenhuma ocorrência ganha referência — e
+       * nenhuma conversa nasce —, mas a lista continua.
+       */
+      let scope: ContractorScope
+      try {
+        scope = await dependencies.scopes.resolveScope({ context })
+      } catch (error) {
+        if (error instanceof ContractorConversationNotAuthorizedError) return new Map()
+        throw error
+      }
       return dependencies.unitOfWork.execute((transaction) =>
         transaction.ensureConversationRefs({
           companyId: context.companyId,

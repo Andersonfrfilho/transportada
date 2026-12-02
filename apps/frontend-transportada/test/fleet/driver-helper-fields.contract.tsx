@@ -349,16 +349,16 @@ describe('a ficha do ajudante puro fala dele e não traz o que é de motorista (
     const helperOnly = renderForm(driverDetail({ canDrive: false, canActAsHelper: true }))
     const driving = renderForm(driverDetail({ canDrive: true }))
 
-    expect(helperOnly).not.toContain(ptLocale.driverScoreSectionTitle)
+    expect(helperOnly).not.toContain(`>${ptLocale.driverTabScore}<`)
     expect(helperOnly).not.toContain(ptLocale.driverCoverage.legend)
-    expect(driving).toContain(ptLocale.driverScoreSectionTitle)
+    expect(driving).toContain(`>${ptLocale.driverTabScore}<`)
     expect(driving).toContain(ptLocale.driverCoverage.legend)
   })
 
   it('o motorista que também ajuda mantém a nota e as regiões', () => {
     const html = renderForm(driverDetail({ canDrive: true, canActAsHelper: true }))
 
-    expect(html).toContain(ptLocale.driverScoreSectionTitle)
+    expect(html).toContain(`>${ptLocale.driverTabScore}<`)
     expect(html).toContain(ptLocale.driverCoverage.legend)
   })
 })

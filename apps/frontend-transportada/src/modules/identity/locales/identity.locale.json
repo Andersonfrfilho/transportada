@@ -497,6 +497,10 @@
         "label": "Ver resultados da empresa",
         "where": "Tela Resultados: margem acumulada por período, veículo, cliente e agregado."
       },
+      "whatsapp.connect": {
+        "label": "Conectar o WhatsApp",
+        "where": "Ver o estado da sessão, gerar o QR e reconectar o WhatsApp da empresa, sem administrar as configurações."
+      },
       "addresses.read": {
         "label": "Consultar CEP",
         "where": "O preenchimento de endereço nos formulários de motorista, empresa e manifesto."
@@ -569,6 +573,7 @@
         "operations": "Operação e auditoria",
         "portal": "Portal do contratante",
         "pickup": "Pedidos de coleta e entrega",
+        "whatsapp": "WhatsApp",
         "other": "Outras",
         "occurrences": "Ocorrências",
         "expenses": "Contas",

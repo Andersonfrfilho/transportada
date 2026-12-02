@@ -3,9 +3,7 @@
     "address": "Customer e-mail",
     "button": "Add e-mail",
     "invalid": "Check the e-mail: it must look like name@domain.com.",
-    "modeLabel": "What to do with this e-mail?",
-    "saveAndSend": "Send and save for the customer",
-    "sendOnly": "Only send"
+    "saveToClient": "Save this email on the customer's record"
   },
   "button": {
     "ariaLabel": "Send the invoice to the customer · {{context}}",

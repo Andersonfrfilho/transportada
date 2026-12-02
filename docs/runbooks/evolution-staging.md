@@ -42,6 +42,10 @@ Todas em `/company-settings/whatsapp-evolution`, com `settings.manage`:
    staging. Se estiver `close`, pedir o QR de novo (`POST …/qr`) e ler com o WhatsApp do número de teste.
 4. **Reiniciar o serviço Evolution.** Só se o estado travar em `connecting` por mais de alguns minutos. Pelo painel do
    Railway (Restart do serviço, ambiente staging). Depois repetir o passo 3.
+   4b. **Descobrir por que caiu (somente leitura).** O `fetchInstances` do Evolution traz `disconnectionAt`, `disconnectionReasonCode` e
+   `disconnectionObject`. `conflict` com `device_removed` (401) quer dizer que o aparelho foi removido nos aparelhos
+   vinculados do celular: só o QR resolve. Medido em 30/11/2026 (spec 346): a instância não guarda mensagens, então o que
+   chegou com o aparelho desvinculado não se recupera. Script: `tmp/ops/staging-346-evolution-busca-mensagens.sh`.
 5. **Apontar o webhook de novo** (depois de trocar a URL do serviço ou a chave): `POST …/webhook`. A resposta nunca
    traz o segredo.
 

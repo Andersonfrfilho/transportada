@@ -73,10 +73,11 @@ function lookup(dictionary: unknown, path: string): unknown {
 
 describe('vocabulário da linha do tempo com as notas acrescentadas (spec 257)', () => {
   it('documents_added vem depois da transferência de tripulação e antes da nota retirada', () => {
-    expect([...TRIP_TIMELINE_KINDS].slice(-3)).toEqual([
+    expect([...TRIP_TIMELINE_KINDS].slice(-4)).toEqual([
       'crew_transfer',
       'documents_added',
       'document.released',
+      'document.nfe_xml_sent',
     ])
   })
 

@@ -144,6 +144,10 @@ export type ContractorPortalConversationUnitOfWorkPort = {
   ): Promise<TResult>
 }
 
+/**
+ * Spec 348 D21: na composição este porto entrega o recorte de **conversa** (só os clientes
+ * autorizados; `ContractorConversationNotAuthorizedError` sem nenhum), não o de consulta.
+ */
 export type ContractorPortalScopePort = {
   resolveScope(input: { readonly context: CompanyContext }): Promise<ContractorScope>
 }

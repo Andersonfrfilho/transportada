@@ -246,6 +246,11 @@ export const API_ADDRESS_CORRECTION_SUGGESTION_APPLY_PATH =
   '/address-correction-suggestions/:suggestionId/apply'
 export const API_ADDRESS_CORRECTION_SUGGESTION_DISMISS_PATH =
   '/address-correction-suggestions/:suggestionId/dismiss'
+/** Spec 348 T4c: o escritório decide o pedido de alteração de endereço que a contratante fez no portal. */
+export const API_CONTRACTOR_ADDRESS_CHANGE_CONFIRM_PATH =
+  '/contractor-address-change-requests/:requestId/confirm'
+export const API_CONTRACTOR_ADDRESS_CHANGE_REFUSE_PATH =
+  '/contractor-address-change-requests/:requestId/refuse'
 /** Spec 150: o pedido de correção de endereço à contratante. */
 export const API_ADDRESS_CORRECTION_REQUESTS_PATH = '/address-correction-requests'
 /** Spec 150 T304: o envio do e-mail de correção, completo ou unitário. */
@@ -309,11 +314,16 @@ export const API_WHATSAPP_INBOX_CHAT_TAKE_OVER_PATH = '/whatsapp-inbox/chats/:id
 export const API_WHATSAPP_INBOX_CHAT_RELEASE_PATH = '/whatsapp-inbox/chats/:id/release'
 export const API_WHATSAPP_INBOX_CHAT_READ_PATH = '/whatsapp-inbox/chats/:id/read'
 export const API_CLIENT_DELIVERIES_PATH = '/client/me/deliveries'
+/** Spec 348 T10 (D26): o perfil da conta do portal — só leitura, sem parâmetro. */
+export const API_CLIENT_PROFILE_PATH = '/client/me/profile'
+export const API_CLIENT_SUPPORT_PATH = '/client/me/support'
 export const API_CLIENT_EXTRA_CHARGE_BATCHES_PATH = '/client/me/extra-charge-batches'
 /** Spec 164 T9: a tratativa que chegou ao contratante — no molde das duas rotas acima. */
 export const API_CLIENT_OCCURRENCES_PATH = '/client/me/occurrences'
 /** Spec 183 T651 (RF21): a conversa da contratante pelo portal, nomeada pela `public_ref`. */
 export const API_CLIENT_OCCURRENCE_CONVERSATIONS_PATH = '/client/me/occurrence-conversations'
+/** Spec 348 D21: o que a conta do portal pode fazer além de consultar — a tela só esconde o que o servidor recusa. */
+export const API_CLIENT_PERMISSIONS_PATH = '/client/me/permissions'
 export const API_CTE_BATCHES_PATH = '/cte-batches'
 export const API_CTE_BATCH_ITEMS_PATH = '/cte-batch-items'
 export const API_CTE_BATCH_ITEMS_SUMMARY_PATH = '/cte-batch-items/summary'
@@ -350,6 +360,7 @@ export const API_VIEW_PREFERENCES_PATH = '/view-preferences'
 export const API_COMPANY_USERS_PATH = '/company-users'
 /** Primeira etapa do login: resolve o identificador digitado no login que o provedor conhece. */
 export const API_LOGIN_HINTS_PATH = '/login-hints'
+export const API_LOGIN_CHALLENGES_PATH = '/login-challenges'
 export const API_USER_ACTIVATION_PATH = '/user-activation'
 export const API_PASSWORD_RESETS_PATH = '/password-resets'
 export const API_PASSWORD_RESET_CONFIRM_PATH = '/password-resets/confirm'

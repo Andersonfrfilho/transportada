@@ -24,6 +24,7 @@ const CONTRACTOR: Contractor = {
   displayName: 'Spani Atacadista',
   id: CONTRACTOR_ID,
   notes: '',
+  portalConversationEnabled: false,
   reportEmail: 'contas@spani.test',
   status: 'active',
   taxId: '30290856000160',
@@ -32,6 +33,7 @@ const CONTRACTOR: Contractor = {
 function createFixture(permissions?: CompanyContext['permissions']) {
   const calls: Record<string, unknown[]> = {
     create: [],
+    portalConversation: [],
     update: [],
   }
 
@@ -47,6 +49,10 @@ function createFixture(permissions?: CompanyContext['permissions']) {
     getByTaxId: record('getByTaxId', CONTRACTOR),
     getContractor: record('getContractor', CONTRACTOR),
     listContractors: record('listContractors', { items: [CONTRACTOR], nextCursor: null }),
+    setPortalConversation: record('portalConversation', {
+      ...CONTRACTOR,
+      portalConversationEnabled: true,
+    }),
     updateContractor: record('update', CONTRACTOR),
   })
 
@@ -129,5 +135,80 @@ describe('as rotas do contratante (spec 060 T008)', () => {
     )
     expect(refused.status).toBe(403)
     expect((await responseApiError(refused)).code).toBe('FORBIDDEN')
+  })
+})
+
+describe('a chave do cliente para conversa e ocorrência pelo portal (spec 348 T4b, D21)', () => {
+  test('a leitura do cliente publica portalConversationEnabled', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(
+      jsonRequest({ method: 'GET', path: `/contractors/${CONTRACTOR_ID}` }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { data: Record<string, unknown> }).data).toMatchObject({
+      portalConversationEnabled: false,
+    })
+  })
+
+  test('PUT /portal-conversation grava com users.manage e devolve a chave', async () => {
+    const fixture = createFixture(new Set(['users.manage'] as const))
+
+    const response = await fixture.handle(
+      jsonRequest({
+        body: { enabled: true },
+        method: 'PUT',
+        path: `/contractors/${CONTRACTOR_ID}/portal-conversation`,
+      }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      data: { contractorId: CONTRACTOR_ID, enabled: true },
+    })
+    expect(fixture.calls.portalConversation).toMatchObject([{ enabled: true, id: CONTRACTOR_ID }])
+  })
+
+  /** Dar conversa é conceder acesso: settings.manage, que administra o cadastro, não basta. */
+  test('settings.manage não liga a conversa, nem pela rota própria nem pelo PATCH', async () => {
+    const fixture = createFixture(new Set(['settings.manage'] as const))
+
+    const put = await fixture.handle(
+      jsonRequest({
+        body: { enabled: true },
+        method: 'PUT',
+        path: `/contractors/${CONTRACTOR_ID}/portal-conversation`,
+      }),
+    )
+    expect(put.status).toBe(403)
+
+    const patch = await fixture.handle(
+      jsonRequest({
+        body: { portalConversationEnabled: true },
+        method: 'PATCH',
+        path: `/contractors/${CONTRACTOR_ID}`,
+      }),
+    )
+    expect(patch.status).toBe(400)
+    expect((await responseApiError(patch)).code).toBe('INVALID_REQUEST')
+    expect(fixture.calls.portalConversation).toEqual([])
+    expect(fixture.calls.update).toEqual([])
+  })
+
+  test('PUT recusa corpo sem booleano', async () => {
+    const fixture = createFixture(new Set(['users.manage'] as const))
+
+    for (const body of [{}, { enabled: 'true' }, { enabled: true, extra: 1 }]) {
+      const response = await fixture.handle(
+        jsonRequest({
+          body,
+          method: 'PUT',
+          path: `/contractors/${CONTRACTOR_ID}/portal-conversation`,
+        }),
+      )
+      expect(response.status).toBe(400)
+    }
+    expect(fixture.calls.portalConversation).toEqual([])
   })
 })

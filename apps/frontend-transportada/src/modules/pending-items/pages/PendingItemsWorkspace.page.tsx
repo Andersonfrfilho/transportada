@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { useAuthMeQuery } from '@/modules/identity/queries/useAuthMe.query'
 import { buildFleetVehicleRoute } from '@/modules/fleet/shared/fleetRoute.service'
+import { buildTripRoute } from '@/modules/trip/shared/tripRoute.service'
 
 import { usePendingItems } from '../hooks/usePendingItems.hook'
 import { CanhotoProofPreview } from '../components/CanhotoProofPreview.component'
@@ -16,6 +17,8 @@ import type {
   AddressSuggestionPendingItem,
   CanhotoOtherDocumentDecision,
   CanhotoOtherDocumentPendingItem,
+  ContractorAddressChangeDecision,
+  ContractorAddressChangePendingItem,
   PendingItem,
 } from '../shared/pendingItemsClient.service'
 import styles from '../styles/pendingItems.module.css'
@@ -77,12 +80,16 @@ export function PendingItemsWorkspacePage() {
                 canDecide={workspace.controller.canDecideAddressSuggestions}
                 isDeciding={
                   workspace.decisionMutation.isPending ||
-                  workspace.canhotoDecisionMutation.isPending
+                  workspace.canhotoDecisionMutation.isPending ||
+                  workspace.addressChangeMutation.isPending
                 }
                 item={item}
                 key={`${item.kind}-${item.entityId}`}
                 onDecide={(decision) =>
                   workspace.decisionMutation.mutate({ decision, suggestionId: item.entityId })
+                }
+                onDecideAddressChange={(decision) =>
+                  workspace.addressChangeMutation.mutate({ decision, requestId: item.entityId })
                 }
                 onDecideCanhoto={(decision, canhotoItem) =>
                   workspace.canhotoDecisionMutation.mutate({ decision, item: canhotoItem })
@@ -93,6 +100,11 @@ export function PendingItemsWorkspacePage() {
           {workspace.canhotoDecisionMutation.isError ? (
             <p className={styles.boundary} role="alert">
               {t('status.canhoto.failed')}
+            </p>
+          ) : null}
+          {workspace.addressChangeMutation.isError ? (
+            <p className={styles.boundary} role="alert">
+              {t('addressChange.failed')}
             </p>
           ) : null}
           {workspace.decisionMutation.isError ? (
@@ -121,6 +133,7 @@ type PendingItemRowProps = Readonly<{
   isDeciding: boolean
   item: PendingItem
   onDecide: (decision: AddressSuggestionDecision) => void
+  onDecideAddressChange: (decision: ContractorAddressChangeDecision) => void
   onDecideCanhoto: (
     decision: CanhotoOtherDocumentDecision,
     item: CanhotoOtherDocumentPendingItem,
@@ -132,9 +145,21 @@ function PendingItemRow({
   isDeciding,
   item,
   onDecide,
+  onDecideAddressChange,
   onDecideCanhoto,
 }: PendingItemRowProps) {
   const { t } = useTranslation('pendingItems')
+
+  if (item.kind === 'contractorAddressChangeRequested') {
+    return (
+      <ContractorAddressChangeRow
+        canDecide={canDecide}
+        isDeciding={isDeciding}
+        item={item}
+        onDecide={onDecideAddressChange}
+      />
+    )
+  }
 
   if (item.kind === 'addressSuggestedByDriver') {
     return (
@@ -173,7 +198,7 @@ function AddressSuggestionRow({
   isDeciding,
   item,
   onDecide,
-}: Omit<PendingItemRowProps, 'item' | 'onDecideCanhoto'> &
+}: Omit<PendingItemRowProps, 'item' | 'onDecideAddressChange' | 'onDecideCanhoto'> &
   Readonly<{ item: AddressSuggestionPendingItem }>) {
   const { t } = useTranslation('pendingItems')
   const { distanceMeters } = item.details
@@ -271,6 +296,79 @@ function CanhotoOtherDocumentRow({
           </Button>
         </div>
       ) : null}
+    </li>
+  )
+}
+
+type ContractorAddressChangeRowProps = Readonly<{
+  canDecide: boolean
+  isDeciding: boolean
+  item: ContractorAddressChangePendingItem
+  onDecide: (decision: ContractorAddressChangeDecision) => void
+}>
+
+/**
+ * Spec 348 T4c (D23): o pedido da contratante pelo portal. "Confirmar e aplicar" só aparece quando a
+ * API diz que vale agora; senão a linha diz por quê e fica só "Recusar".
+ */
+function ContractorAddressChangeRow({
+  canDecide,
+  isDeciding,
+  item,
+  onDecide,
+}: ContractorAddressChangeRowProps) {
+  const { i18n, t } = useTranslation('pendingItems')
+  const { details } = item
+  const requestedAt = new Date(details.requestedAt).toLocaleString(i18n.language, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+
+  return (
+    <li className={styles.suggestion}>
+      <div className={styles.suggestionHeader}>
+        <span>
+          {t('items.contractorAddressChangeRequested', {
+            address: item.label,
+            number: details.documentNumber,
+            requester: details.requesterName ?? t('addressChange.requesterFallback'),
+            series: details.documentSeries,
+          })}
+        </span>
+        <span className={styles.mapNote}>
+          {t('addressChange.requestedAt', { moment: requestedAt })}
+          {details.reason === null
+            ? null
+            : ` · ${t('addressChange.reason', { reason: details.reason })}`}
+        </span>
+        {details.blockReason === null ? null : (
+          <span className={styles.duplicateNote}>
+            {t(`addressChange.blocked.${details.blockReason}`)}
+          </span>
+        )}
+      </div>
+      <div className={styles.suggestionActions}>
+        {canDecide && details.confirmable ? (
+          <Button disabled={isDeciding} onClick={() => onDecide('confirm')} type="button">
+            {t('addressChange.confirm')}
+          </Button>
+        ) : null}
+        {canDecide ? (
+          <Button
+            disabled={isDeciding}
+            onClick={() => onDecide('refuse')}
+            type="button"
+            variant="ghost"
+          >
+            {t('addressChange.refuse')}
+          </Button>
+        ) : null}
+        {details.tripId === null ? null : (
+          <a className={styles.link} href={buildTripRoute(details.tripId)}>
+            {t('addressChange.openTrip')}
+          </a>
+        )}
+      </div>
     </li>
   )
 }

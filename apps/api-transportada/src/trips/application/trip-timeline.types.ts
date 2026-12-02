@@ -11,6 +11,10 @@ import type { EventLocationState } from '../../database/event-location.schema.js
 import type { TripCrewEventMember } from '../../database/trip.schema.js'
 import type { TripFieldChannel } from '../domain/trip-field-channel.constant.js'
 import type { OccurrenceCancellationView } from './occurrence-correction.port.js'
+import type {
+  NfeXmlDeliveryReason,
+  NfeXmlDeliveryStatus,
+} from '../../shared/nfe-xml-delivery.constant.js'
 
 /**
  * Spec 158 D5. `TRIP_STOP_EVENT_KINDS.occurrence` nunca aparece aqui — não é escrito hoje.
@@ -54,6 +58,11 @@ export const TRIP_TIMELINE_KINDS = [
   'documents_added',
   /** A nota (ou a parada inteira) retirada de uma viagem ainda no barracão — mesma regra: a API publica antes do painel. */
   'document.released',
+  /**
+   * Spec 349 T2 (D8): o XML da NF-e mandado ao cliente, uma linha por destinatário de cada pedido. Entra no fim e junto
+   * da frase do painel (o contrato de paridade cobra as duas listas iguais).
+   */
+  'document.nfe_xml_sent',
 ] as const
 export type TripTimelineKind = (typeof TRIP_TIMELINE_KINDS)[number]
 
@@ -94,6 +103,8 @@ export const TRIP_TIMELINE_KIND_PRIORITY: Readonly<Record<TripTimelineKind, numb
   documents_added: 8,
   /** Retirar não é causa nem efeito de outro evento da viagem. */
   'document.released': 8,
+  /** Spec 349: o envio do XML não é causa nem efeito de outro evento da viagem. */
+  'document.nfe_xml_sent': 8,
 }
 
 export type TripTimelineStopReference = {
@@ -181,6 +192,16 @@ export type TripTimelineDocumentRelease = {
   readonly stopLabel: string | null
 }
 
+/**
+ * Spec 349 T2 (D8): o que o envio do XML mostra. O endereço só mascarado (`null` no "não enviado" sem destinatário);
+ * `status` é o estado de agora do registro e `reason` o motivo da lista fechada, só em `failed`/`skipped`.
+ */
+export type TripTimelineNfeXmlDelivery = {
+  readonly addressMasked: string | null
+  readonly reason: NfeXmlDeliveryReason | null
+  readonly status: NfeXmlDeliveryStatus
+}
+
 export type TripTimelineItem = {
   /** Spec 228 D8: a chave só existe em `stop.address_corrected` — em outro kind nem `null` aparece. */
   readonly addressChange?: TripTimelineAddressChange
@@ -218,6 +239,8 @@ export type TripTimelineItem = {
   readonly location: TripTimelineLocation | null
   /** Por que há ou não ponto; `null` = não se aplica. Nunca recortado: não revela onde. */
   readonly locationState: EventLocationState | null
+  /** Spec 349: a chave só existe em `document.nfe_xml_sent` — em outro kind nem `null` aparece. */
+  readonly nfeXmlDelivery?: TripTimelineNfeXmlDelivery
   readonly occurrence: TripTimelineOccurrenceReference | null
   readonly occurredAt: string
   readonly onBehalfOfDriverName: string | null
