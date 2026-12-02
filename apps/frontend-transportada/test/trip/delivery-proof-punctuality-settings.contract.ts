@@ -57,23 +57,31 @@ function validSettings(overrides: Partial<Record<string, number>> = {}) {
  * `missingPenaltyPoints` (0-100), `missingAfterHours` (1-168).
  */
 describe('os cinco parâmetros da nota do motorista no painel de comprovante (RF7)', () => {
-  it('padrão de fábrica: 60 min, 300 m, 5 e 10 pontos, 24 h', () => {
+  it('padrão de fábrica: 60 min, 300 m, 5 e 10 pontos, 24 h, e 1 ponto por ganho (spec 352)', () => {
     expect(DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS).toEqual({
+      appDeliveryBonusPoints: 1,
       latePenaltyPoints: 5,
       missingAfterHours: 24,
       missingPenaltyPoints: 10,
+      orderedFlowBonusPoints: 1,
       proofRadiusMeters: 300,
       proofWindowMinutes: 60,
+      punctualPhotoBonusPoints: 1,
+      whatsappPunctualPhotoBonusPoints: 1,
     })
   })
 
   it('as faixas batem com as da API (delivery-proof-settings.schema.ts)', () => {
     expect(DELIVERY_PROOF_PUNCTUALITY_RANGES).toEqual({
+      appDeliveryBonusPoints: { max: 20, min: 0 },
       latePenaltyPoints: { max: 100, min: 0 },
       missingAfterHours: { max: 168, min: 1 },
       missingPenaltyPoints: { max: 100, min: 0 },
+      orderedFlowBonusPoints: { max: 20, min: 0 },
       proofRadiusMeters: { max: 5000, min: 50 },
       proofWindowMinutes: { max: 1440, min: 5 },
+      punctualPhotoBonusPoints: { max: 20, min: 0 },
+      whatsappPunctualPhotoBonusPoints: { max: 20, min: 0 },
     })
   })
 
@@ -91,6 +99,19 @@ describe('os cinco parâmetros da nota do motorista no painel de comprovante (RF
     const withoutSwitch: Record<string, unknown> = { ...validSettings() }
     delete withoutSwitch.canhotoOcrEnabled
     expect(isCompanyDeliveryProofSettings(withoutSwitch)).toBe(false)
+  })
+
+  /** Spec 352: a API anterior não devolve os ganhos — o painel novo aceita a resposta e usa o padrão. */
+  it('a resposta sem os quatro ganhos ainda vale; ganho fora da faixa de 0 a 20 não', () => {
+    const { appDeliveryBonusPoints, ...withoutGains } = validSettings()
+    expect(appDeliveryBonusPoints).toBe(1)
+    expect(isCompanyDeliveryProofSettings(withoutGains)).toBe(true)
+    expect(isCompanyDeliveryProofSettings(validSettings({ appDeliveryBonusPoints: 21 }))).toBe(
+      false,
+    )
+    expect(isCompanyDeliveryProofSettings(validSettings({ orderedFlowBonusPoints: -1 }))).toBe(
+      false,
+    )
   })
 
   /**

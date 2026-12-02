@@ -494,7 +494,26 @@ export type FleetDriverPenalty = Readonly<{
   tripDocumentId: string
 }>
 
+/** Spec 352: os quatro ganhos — cópia por valor de `DRIVER_GAIN_KIND` da API. */
+export const DRIVER_GAIN_KINDS = [
+  'app_delivery',
+  'ordered_flow',
+  'punctual_photo',
+  'whatsapp_punctual_photo',
+] as const
+export type DriverGainKind = (typeof DRIVER_GAIN_KINDS)[number]
+
+export type FleetDriverGain = Readonly<{
+  deliveredAt: string
+  documentNumber: string
+  kind: DriverGainKind
+  points: number
+  tripDocumentId: string
+}>
+
 export type FleetDriverScoreResult = Readonly<{
+  /** Vazio quando a API ainda não devolve os ganhos (spec 352). */
+  gains: readonly FleetDriverGain[]
   penalties: readonly FleetDriverPenalty[]
   score: number | null
 }>

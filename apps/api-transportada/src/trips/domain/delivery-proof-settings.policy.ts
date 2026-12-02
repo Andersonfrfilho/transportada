@@ -86,15 +86,23 @@ export type DeliveryProofPunctualitySettings = {
   readonly latePenaltyPoints: number
   readonly missingPenaltyPoints: number
   readonly missingAfterHours: number
+  readonly appDeliveryBonusPoints: number
+  readonly orderedFlowBonusPoints: number
+  readonly punctualPhotoBonusPoints: number
+  readonly whatsappPunctualPhotoBonusPoints: number
 }
 
 /** ADR-0070 §5: os números escolhidos na conversa da spec — configuráveis por empresa. */
 export const DEFAULT_DELIVERY_PROOF_PUNCTUALITY_SETTINGS: DeliveryProofPunctualitySettings = {
+  appDeliveryBonusPoints: 1,
   latePenaltyPoints: 5,
   missingAfterHours: 24,
   missingPenaltyPoints: 10,
+  orderedFlowBonusPoints: 1,
   proofRadiusMeters: 300,
   proofWindowMinutes: 60,
+  punctualPhotoBonusPoints: 1,
+  whatsappPunctualPhotoBonusPoints: 1,
 }
 
 /**

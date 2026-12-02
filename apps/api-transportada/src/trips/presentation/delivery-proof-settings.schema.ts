@@ -66,6 +66,10 @@ export const deliveryProofPunctualitySettingsSchema = z
     latePenaltyPoints: z.number().int().min(0).max(100),
     missingPenaltyPoints: z.number().int().min(0).max(100),
     missingAfterHours: z.number().int().min(1).max(168),
+    appDeliveryBonusPoints: z.number().int().min(0).max(20),
+    orderedFlowBonusPoints: z.number().int().min(0).max(20),
+    punctualPhotoBonusPoints: z.number().int().min(0).max(20),
+    whatsappPunctualPhotoBonusPoints: z.number().int().min(0).max(20),
   })
   .strict()
 

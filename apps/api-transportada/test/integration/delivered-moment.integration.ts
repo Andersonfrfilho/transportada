@@ -377,7 +377,7 @@ describe('o momento da entrega é a hora corrigida do toque (spec 234 D3, CA3)',
         // 90 dias + 1 h depois da hora corrigida: ela saiu da janela; o recebimento (4 h depois) não.
         const now = new Date(occurredAt.getTime() + SCORE_WINDOW + HOUR)
 
-        expect(await readScore(world, now)).toEqual({ penalties: [], score: null })
+        expect(await readScore(world, now)).toEqual({ gains: [], penalties: [], score: null })
         expect(await readPending(world, now)).toEqual([])
       })
     },
@@ -508,7 +508,7 @@ describe('o momento da entrega é a hora corrigida do toque (spec 234 D3, CA3)',
         })
         const now = new Date(receivedAt.getTime() + SCORE_READ_DELAY)
 
-        expect(await readScore(world, now)).toEqual({ penalties: [], score: null })
+        expect(await readScore(world, now)).toEqual({ gains: [], penalties: [], score: null })
         expect(await readPending(world, now)).toEqual([])
       })
     },

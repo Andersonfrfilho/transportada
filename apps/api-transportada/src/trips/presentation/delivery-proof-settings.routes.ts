@@ -92,11 +92,15 @@ function mergeSettings(
     Partial<DeliveryProofPunctualitySettings> & { readonly canhotoOcrEnabled?: boolean }
 
   return {
+    appDeliveryBonusPoints: stored.appDeliveryBonusPoints,
     latePenaltyPoints: stored.latePenaltyPoints,
     missingAfterHours: stored.missingAfterHours,
     missingPenaltyPoints: stored.missingPenaltyPoints,
+    orderedFlowBonusPoints: stored.orderedFlowBonusPoints,
     proofRadiusMeters: stored.proofRadiusMeters,
     proofWindowMinutes: stored.proofWindowMinutes,
+    punctualPhotoBonusPoints: stored.punctualPhotoBonusPoints,
+    whatsappPunctualPhotoBonusPoints: stored.whatsappPunctualPhotoBonusPoints,
     ...provided,
   }
 }

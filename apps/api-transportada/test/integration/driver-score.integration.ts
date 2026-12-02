@@ -78,6 +78,9 @@ type DeliveryInput = {
   readonly recipientTaxId?: string
   readonly reportedByDriverId?: string
   readonly returned?: boolean
+  /** Spec 352: a parada da entrega (padrão: a da empresa) e se foi "Registrar entrega depois". */
+  readonly stopId?: string
+  readonly isLateRegistration?: boolean
 }
 
 describe('a nota do motorista lida do banco (spec 159 T7)', () => {
@@ -223,7 +226,7 @@ describe('a nota do motorista lida do banco (spec 159 T7)', () => {
 
       expect(scores.get(ownDriver.driverId)).toBe(90)
       expect(scores.get(otherDriver.driverId)).toBeNull()
-      expect(crossed).toEqual({ penalties: [], score: null })
+      expect(crossed).toEqual({ gains: [], penalties: [], score: null })
     })
   })
 
@@ -410,7 +413,24 @@ describe('a nota do motorista lida do banco (spec 159 T7)', () => {
   })
 })
 
-async function seedCompany(database: TestDatabase): Promise<Company> {
+/** Spec 352: os testes de penalidade rodam com ganhos zerados; o bloco da 352 liga os padrões de fábrica. */
+const GAINS_OFF = {
+  appDeliveryBonusPoints: 0,
+  orderedFlowBonusPoints: 0,
+  punctualPhotoBonusPoints: 0,
+  whatsappPunctualPhotoBonusPoints: 0,
+} as const
+const GAINS_DEFAULT = {
+  appDeliveryBonusPoints: 1,
+  orderedFlowBonusPoints: 1,
+  punctualPhotoBonusPoints: 1,
+  whatsappPunctualPhotoBonusPoints: 1,
+} as const
+
+async function seedCompany(
+  database: TestDatabase,
+  gains: typeof GAINS_OFF | typeof GAINS_DEFAULT = GAINS_OFF,
+): Promise<Company> {
   const companyId = crypto.randomUUID()
   const userId = crypto.randomUUID()
   const tripId = crypto.randomUUID()
@@ -421,6 +441,7 @@ async function seedCompany(database: TestDatabase): Promise<Company> {
   await database.db.insert(userCompanyMemberships).values({ companyId, status: 'active', userId })
   // Spec 159 T11 (D1): a ativação da nota bem antes das entregas semeadas — o corte tem teste próprio.
   await database.db.insert(companyDeliveryProofSettings).values({
+    ...gains,
     companyId,
     photo: 'required',
     scoreEffectiveSince: new Date(NOW.getTime() - 200 * DAY),
@@ -547,6 +568,276 @@ describe('foto com posição e entrega sem posição não pesa como longe (spec 
   })
 })
 
+describe('a nota do motorista ganha pontos no banco (spec 352)', () => {
+  async function seedStop(
+    database: TestDatabase,
+    company: Company,
+    sequence: bigint,
+  ): Promise<string> {
+    const stopId = crypto.randomUUID()
+    await database.db.insert(tripStops).values({
+      addressKey: `3550308|01001000|${sequence}`,
+      companyId: company.companyId,
+      id: stopId,
+      label: `Centro, ${sequence}`,
+      sequence,
+      tripId: company.tripId,
+    })
+
+    return stopId
+  }
+
+  async function seedStopStep(
+    database: TestDatabase,
+    input: {
+      readonly actorUserId: string
+      readonly company: Company
+      readonly kind: 'arrived' | 'departed'
+      readonly recordedTogether: boolean
+      readonly stopId: string
+    },
+  ): Promise<void> {
+    await database.db.insert(tripStopEvents).values({
+      actorUserId: input.actorUserId,
+      channel: 'driver_app',
+      companyId: input.company.companyId,
+      kind: input.kind,
+      recordedTogether: input.recordedTogether,
+      stopId: input.stopId,
+    })
+  }
+
+  async function readGains(
+    database: TestDatabase,
+    company: Company,
+    driverId: string,
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    const result = await new DrizzleDriverScoreRepository(database.db).readPenalties({
+      companyId: company.companyId,
+      driverId,
+      now: NOW,
+    })
+    const byDocument = new Map<string, string[]>()
+    for (const gain of result.gains) {
+      byDocument.set(gain.tripDocumentId, [
+        ...(byDocument.get(gain.tripDocumentId) ?? []),
+        gain.kind,
+      ])
+    }
+
+    return new Map([...byDocument].map(([key, kinds]) => [key, kinds.sort()]))
+  }
+
+  testWithPostgres(
+    'o fluxo na ordem exige chegada real e nenhuma etapa marcada junto',
+    async () => {
+      await withDisposableDatabase(async (database) => {
+        const company = await seedCompany(database, GAINS_DEFAULT)
+        const driver = await seedDriver(database, company.companyId)
+        const base = {
+          actorUserId: driver.userId,
+          company,
+          deliveredAgo: 2 * HOUR,
+          photo: 'on_time' as const,
+        }
+
+        const inOrderStop = await seedStop(database, company, 2n)
+        await seedStopStep(database, {
+          ...base,
+          kind: 'departed',
+          recordedTogether: false,
+          stopId: inOrderStop,
+        })
+        await seedStopStep(database, {
+          ...base,
+          kind: 'arrived',
+          recordedTogether: false,
+          stopId: inOrderStop,
+        })
+        const inOrder = await seedDelivery(database, {
+          ...base,
+          photoHasPosition: true,
+          stopId: inOrderStop,
+        })
+
+        const togetherStop = await seedStop(database, company, 3n)
+        await seedStopStep(database, {
+          ...base,
+          kind: 'arrived',
+          recordedTogether: true,
+          stopId: togetherStop,
+        })
+        const together = await seedDelivery(database, {
+          ...base,
+          photoHasPosition: true,
+          stopId: togetherStop,
+        })
+
+        const mixedStop = await seedStop(database, company, 4n)
+        await seedStopStep(database, {
+          ...base,
+          kind: 'departed',
+          recordedTogether: true,
+          stopId: mixedStop,
+        })
+        await seedStopStep(database, {
+          ...base,
+          kind: 'arrived',
+          recordedTogether: false,
+          stopId: mixedStop,
+        })
+        const mixed = await seedDelivery(database, {
+          ...base,
+          photoHasPosition: true,
+          stopId: mixedStop,
+        })
+
+        const noArrivalStop = await seedStop(database, company, 5n)
+        const noArrival = await seedDelivery(database, {
+          ...base,
+          photoHasPosition: true,
+          stopId: noArrivalStop,
+        })
+
+        const lateStop = await seedStop(database, company, 6n)
+        await seedStopStep(database, {
+          ...base,
+          kind: 'arrived',
+          recordedTogether: false,
+          stopId: lateStop,
+        })
+        const lateRegistration = await seedDelivery(database, {
+          ...base,
+          isLateRegistration: true,
+          photoHasPosition: true,
+          stopId: lateStop,
+        })
+
+        const gains = await readGains(database, company, driver.driverId)
+
+        expect(gains.get(inOrder.tripDocumentId)).toEqual([
+          'app_delivery',
+          'ordered_flow',
+          'punctual_photo',
+        ])
+        expect(gains.get(together.tripDocumentId)).toEqual(['app_delivery', 'punctual_photo'])
+        expect(gains.get(mixed.tripDocumentId)).toEqual(['app_delivery', 'punctual_photo'])
+        expect(gains.get(noArrival.tripDocumentId)).toEqual(['app_delivery', 'punctual_photo'])
+        expect(gains.get(lateRegistration.tripDocumentId)).toEqual([
+          'app_delivery',
+          'punctual_photo',
+        ])
+      })
+    },
+  )
+
+  testWithPostgres('foto pontual sem posição não rende o bônus de foto', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database, GAINS_DEFAULT)
+      const driver = await seedDriver(database, company.companyId)
+      const delivery = await seedDelivery(database, {
+        actorUserId: driver.userId,
+        company,
+        deliveredAgo: 2 * HOUR,
+        photo: 'on_time',
+      })
+
+      const gains = await readGains(database, company, driver.driverId)
+
+      expect(gains.get(delivery.tripDocumentId)).toEqual(['app_delivery'])
+    })
+  })
+
+  testWithPostgres('o ganho compensa a penalidade e o detalhamento traz os dois', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database, GAINS_DEFAULT)
+      const driver = await seedDriver(database, company.companyId)
+      const base = { actorUserId: driver.userId, company, deliveredAgo: 2 * HOUR }
+      await seedDelivery(database, { ...base, photo: 'late', photoHasPosition: true })
+      await seedDelivery(database, { ...base, photo: 'late', photoHasPosition: true })
+      await seedDelivery(database, { ...base, photo: 'on_time', photoHasPosition: true })
+
+      const result = await new DrizzleDriverScoreRepository(database.db).readPenalties({
+        companyId: company.companyId,
+        driverId: driver.driverId,
+        now: NOW,
+      })
+
+      // 100 − 2 × 5 + (3 entregas do app + 1 foto pontual) = 94
+      expect(result.penalties).toHaveLength(2)
+      expect(result.gains).toHaveLength(4)
+      expect(result.score).toBe(94)
+    })
+  })
+
+  testWithPostgres('WhatsApp só ganha pela foto pontual com posição e nunca penaliza', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database, GAINS_DEFAULT)
+      const driver = await seedDriver(database, company.companyId)
+      const base = {
+        actorUserId: driver.userId,
+        channel: 'whatsapp' as const,
+        company,
+        deliveredAgo: 2 * HOUR,
+        reportedByDriverId: driver.driverId,
+      }
+      const punctual = await seedDelivery(database, {
+        ...base,
+        photo: 'on_time',
+        photoHasPosition: true,
+      })
+      const late = await seedDelivery(database, { ...base, photo: 'late', photoHasPosition: true })
+      const noPosition = await seedDelivery(database, { ...base, photo: 'on_time' })
+      await seedDelivery(database, { ...base, deliveredAgo: 40 * HOUR })
+      const appDelivery = await seedDelivery(database, {
+        actorUserId: driver.userId,
+        company,
+        deliveredAgo: 3 * HOUR,
+        photo: 'on_time',
+        photoHasPosition: true,
+      })
+
+      const repository = new DrizzleDriverScoreRepository(database.db)
+      const result = await repository.readPenalties({
+        companyId: company.companyId,
+        driverId: driver.driverId,
+        now: NOW,
+      })
+      const gains = await readGains(database, company, driver.driverId)
+
+      expect(result.penalties).toEqual([])
+      expect(gains.get(punctual.tripDocumentId)).toEqual(['whatsapp_punctual_photo'])
+      expect(gains.get(late.tripDocumentId)).toBeUndefined()
+      expect(gains.get(noPosition.tripDocumentId)).toBeUndefined()
+      expect(gains.get(appDelivery.tripDocumentId)).toEqual(['app_delivery', 'punctual_photo'])
+    })
+  })
+
+  testWithPostgres('só entrega pelo WhatsApp não cria nota', async () => {
+    await withDisposableDatabase(async (database) => {
+      const company = await seedCompany(database, GAINS_DEFAULT)
+      const driver = await seedDriver(database, company.companyId)
+      await seedDelivery(database, {
+        actorUserId: driver.userId,
+        channel: 'whatsapp',
+        company,
+        deliveredAgo: 2 * HOUR,
+        photo: 'on_time',
+        photoHasPosition: true,
+        reportedByDriverId: driver.driverId,
+      })
+
+      const result = await new DrizzleDriverScoreRepository(database.db).readPenalties({
+        companyId: company.companyId,
+        driverId: driver.driverId,
+        now: NOW,
+      })
+
+      expect(result).toEqual({ gains: [], penalties: [], score: null })
+    })
+  })
+})
+
 /** Uma nota vinculada e entregue — o evento `delivered` e, se pedida, a foto com a pontualidade. */
 async function seedDelivery(
   database: TestDatabase,
@@ -567,7 +858,7 @@ async function seedDelivery(
     nfeDocumentId,
     returnReason: input.returned === true ? 'recusada' : null,
     separationStatus: input.returned === true ? 'returned' : 'delivered',
-    stopId,
+    stopId: input.stopId ?? stopId,
     tripId,
   })
   await seedEvent(database, { ...input, tripDocumentId })
@@ -589,13 +880,14 @@ async function seedEvent(
     createdAt: at,
     id: eventId,
     kind: 'delivered',
+    lateRegistration: input.isLateRegistration === true,
     ...(input.eventHasPosition === true
       ? { latitude: POSITION.latitude, locationState: 'captured', longitude: POSITION.longitude }
       : {}),
     onBehalfOfDriverId: input.onBehalfOfDriverId ?? null,
     recordedAt: input.receivedAgo === undefined ? at : new Date(NOW.getTime() - input.receivedAgo),
     reportedByDriverId: input.reportedByDriverId ?? null,
-    stopId: input.company.stopId,
+    stopId: input.stopId ?? input.company.stopId,
     tripDocumentId: input.tripDocumentId,
   })
   if (input.photo === undefined) return

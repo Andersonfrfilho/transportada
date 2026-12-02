@@ -4,8 +4,10 @@ import {
   DRIVER_AVAILABILITY_KEYS,
   DRIVER_COVERAGE_KEYS,
   DRIVER_DETAIL_KEYS,
+  DRIVER_GAIN_KEYS,
   DRIVER_PENALTY_KEYS,
   DRIVER_SCORE_RESULT_KEYS,
+  DRIVER_SCORE_RESULT_OPTIONAL_KEYS,
   DRIVER_VEHICLE_LINK_KEYS,
   DRIVER_VEHICLE_PAIR_KEYS,
   FLEET_CAPABILITY_KEYS,
@@ -33,6 +35,7 @@ import type {
   FleetDriverDetail,
   FleetDriverListItem,
   FleetDriverPage,
+  FleetDriverGain,
   FleetDriverPenalty,
   FleetDriverScoreResult,
   FleetDriverVehicleLink,
@@ -41,7 +44,11 @@ import type {
   FleetVehicleDetail,
   FleetVehiclePage,
 } from './fleet.types'
-import { DRIVER_PENALTY_REASONS, FLEET_VEHICLE_CATALOG_SOURCE } from './fleet.types'
+import {
+  DRIVER_GAIN_KINDS,
+  DRIVER_PENALTY_REASONS,
+  FLEET_VEHICLE_CATALOG_SOURCE,
+} from './fleet.types'
 import { VEHICLE_TYPES } from '@/modules/shared/vehicleType.constant'
 import type { VehicleReference } from './vehicleSuggestion.service'
 import {
@@ -269,18 +276,32 @@ function isDriverPenalty(value: unknown): value is FleetDriverPenalty {
   )
 }
 
-function isDriverScoreResult(value: unknown): value is FleetDriverScoreResult {
+/** Spec 352: nunca uma coordenada aqui — só o tipo do ganho, os pontos e a data. */
+function isDriverGain(value: unknown): value is FleetDriverGain {
   if (!isRecord(value)) return false
-  if (
-    !hasOnlyKeys(value, DRIVER_SCORE_RESULT_KEYS) ||
-    !hasEveryKey(value, DRIVER_SCORE_RESULT_KEYS)
-  ) {
+  if (!hasOnlyKeys(value, DRIVER_GAIN_KEYS) || !hasEveryKey(value, DRIVER_GAIN_KEYS)) return false
+  return (
+    isString(value.deliveredAt) &&
+    isString(value.documentNumber) &&
+    isOneOf(value.kind, DRIVER_GAIN_KINDS) &&
+    Number.isInteger(value.points) &&
+    isString(value.tripDocumentId)
+  )
+}
+
+function isDriverScoreResult(value: unknown): value is Omit<FleetDriverScoreResult, 'gains'> & {
+  readonly gains?: readonly FleetDriverGain[]
+} {
+  if (!isRecord(value)) return false
+  const allowedKeys = [...DRIVER_SCORE_RESULT_KEYS, ...DRIVER_SCORE_RESULT_OPTIONAL_KEYS]
+  if (!hasOnlyKeys(value, allowedKeys) || !hasEveryKey(value, DRIVER_SCORE_RESULT_KEYS)) {
     return false
   }
   return (
     isDriverScore(value.score) &&
     Array.isArray(value.penalties) &&
-    value.penalties.every(isDriverPenalty)
+    value.penalties.every(isDriverPenalty) &&
+    (value.gains === undefined || (Array.isArray(value.gains) && value.gains.every(isDriverGain)))
   )
 }
 
@@ -439,7 +460,7 @@ export function createFleetResponseAdapters() {
     },
     driverScoreFromApi(input: unknown): FleetDriverScoreResult {
       if (!isDriverScoreResult(input)) throw invalid()
-      return input
+      return { ...input, gains: input.gains ?? [] }
     },
     driverCoverageListFromApi(input: unknown): readonly FleetDriverCoverage[] {
       if (!isRecord(input) || !Array.isArray(input.data)) throw invalid()

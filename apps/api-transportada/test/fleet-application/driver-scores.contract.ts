@@ -20,6 +20,7 @@ const OTHER_DRIVER: FleetDriver = { ...DRIVER, id: '00000000-0000-4000-8000-0000
 const IDLE_DRIVER: FleetDriver = { ...DRIVER, id: '00000000-0000-4000-8000-0000000000d3' }
 
 const PENALTIES: DriverScoreResult = {
+  gains: [],
   penalties: [
     {
       deliveredAt: new Date('2026-09-17T11:00:00.000Z'),

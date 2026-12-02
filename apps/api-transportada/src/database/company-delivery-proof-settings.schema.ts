@@ -73,6 +73,16 @@ export const companyDeliveryProofSettings = pgTable(
     missingPenaltyPoints: integer('missing_penalty_points').notNull().default(10),
     missingAfterHours: integer('missing_after_hours').notNull().default(24),
     /**
+     * Spec 352: o que a nota do motorista GANHA por entrega (a nota continua em 0–100: o ganho compensa
+     * penalidade). Só na configuração geral, como as penalidades.
+     */
+    appDeliveryBonusPoints: integer('app_delivery_bonus_points').notNull().default(1),
+    orderedFlowBonusPoints: integer('ordered_flow_bonus_points').notNull().default(1),
+    punctualPhotoBonusPoints: integer('punctual_photo_bonus_points').notNull().default(1),
+    whatsappPunctualPhotoBonusPoints: integer('whatsapp_punctual_photo_bonus_points')
+      .notNull()
+      .default(1),
+    /**
      * Spec 159 T11 (decisão D1 do usuário, sem retroatividade): a nota do motorista só conta
      * entrega a partir daqui. A migration grava o instante dela em toda linha existente e cria a
      * linha de fábrica para empresa que ainda não tinha — empresa criada depois nasce sem entrega
@@ -129,6 +139,22 @@ export const companyDeliveryProofSettings = pgTable(
     check(
       'company_delivery_proof_settings_missing_penalty_points_check',
       sql`${table.missingPenaltyPoints} between 0 and 100`,
+    ),
+    check(
+      'company_delivery_proof_settings_app_bonus_check',
+      sql`${table.appDeliveryBonusPoints} between 0 and 20`,
+    ),
+    check(
+      'company_delivery_proof_settings_flow_bonus_check',
+      sql`${table.orderedFlowBonusPoints} between 0 and 20`,
+    ),
+    check(
+      'company_delivery_proof_settings_photo_bonus_check',
+      sql`${table.punctualPhotoBonusPoints} between 0 and 20`,
+    ),
+    check(
+      'company_delivery_proof_settings_whatsapp_photo_bonus_check',
+      sql`${table.whatsappPunctualPhotoBonusPoints} between 0 and 20`,
     ),
     check(
       'company_delivery_proof_settings_missing_after_hours_check',
