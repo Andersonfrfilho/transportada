@@ -34,6 +34,17 @@ const DELIVERY: ContractorDelivery = {
   tripStatus: 'dispatched',
 }
 
+const SUMMARY = {
+  delivered: 3,
+  inTransit: 2,
+  late: 1,
+  openOccurrences: 4,
+  period: { from: '2026-11-02T12:00:00.000Z', until: '2026-12-02T12:00:00.000Z' },
+  returned: 0,
+  total: 5420,
+  waiting: 100,
+}
+
 const PING = {
   latitude: '-21.1767000',
   longitude: '-47.8208000',
@@ -52,6 +63,7 @@ const SCHEDULE: TripStopSchedule = {
 
 function createFixture(permissions?: CompanyContext['permissions']) {
   const calls: unknown[] = []
+  const summaryCalls: unknown[] = []
   const locationCalls: unknown[] = []
   const scheduleCalls: unknown[] = []
 
@@ -66,7 +78,13 @@ function createFixture(permissions?: CompanyContext['permissions']) {
         listDeliveries: {
           async execute(input) {
             calls.push(structuredClone(input))
-            return [DELIVERY]
+            return { deliveries: [DELIVERY], nextCursor: null }
+          },
+        },
+        readDeliverySummary: {
+          async execute(input) {
+            summaryCalls.push(structuredClone(input))
+            return SUMMARY
           },
         },
         readDeliveryEvents: {
@@ -92,6 +110,7 @@ function createFixture(permissions?: CompanyContext['permissions']) {
 
   return {
     calls,
+    summaryCalls,
     locationCalls,
     handle: (request: Request) => handleRequest(request, { timeout() {} }),
     scheduleCalls,
@@ -172,7 +191,11 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
     )
 
     expect(fixture.calls).toHaveLength(1)
-    expect(Object.keys(fixture.calls[0] as Record<string, unknown>)).toEqual(['context'])
+    expect(Object.keys(fixture.calls[0] as Record<string, unknown>).sort()).toEqual([
+      'after',
+      'context',
+      'period',
+    ])
   })
 
   /** Quem trabalha na transportadora não tem `deliveries.track`, e a rota é dela que se defende. */
@@ -192,7 +215,12 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
     const routes = createContractorDeliveryRoutes({
       listDeliveries: {
         async execute() {
-          return []
+          return { deliveries: [], nextCursor: null }
+        },
+      },
+      readDeliverySummary: {
+        async execute() {
+          throw new Error('not used')
         },
       },
       readDeliveryEvents: {
@@ -317,7 +345,12 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
         routes: createContractorDeliveryRoutes({
           listDeliveries: {
             async execute() {
-              return []
+              return { deliveries: [], nextCursor: null }
+            },
+          },
+          readDeliverySummary: {
+            async execute() {
+              throw new Error('not used')
             },
           },
           readDeliveryEvents: {
@@ -346,5 +379,91 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ data: null })
+  })
+})
+
+describe('período, cursor e resumo do portal (spec 353)', () => {
+  const NEXT_PAGE = `/client/me/deliveries`
+
+  test('sem período, o padrão são os últimos 30 dias', async () => {
+    const fixture = createFixture()
+
+    await fixture.handle(jsonRequest({ method: 'GET', path: NEXT_PAGE }))
+
+    const { period } = fixture.calls[0] as { period: { from: string; until: string } }
+    const days = (Date.parse(period.until) - Date.parse(period.from)) / 86_400_000
+    expect(days).toBeCloseTo(30, 5)
+  })
+
+  test('from e to viram o dia inteiro de Brasília, com to inclusivo', async () => {
+    const fixture = createFixture()
+
+    await fixture.handle(
+      jsonRequest({ method: 'GET', path: `${NEXT_PAGE}?from=2026-11-01&to=2026-11-30` }),
+    )
+
+    expect(fixture.calls[0]).toMatchObject({
+      period: {
+        from: new Date('2026-11-01T03:00:00.000Z'),
+        until: new Date('2026-12-01T03:00:00.000Z'),
+      },
+    })
+  })
+
+  test.each([
+    ['from=2026-02-30'],
+    ['from=ontem'],
+    ['from=2026-11-10&to=2026-11-01'],
+    ['from=2024-01-01&to=2026-01-01'],
+    ['cursor=nao-e-cursor'],
+  ])('recusa %s com 400, sem consultar', async (query) => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(
+      jsonRequest({ method: 'GET', path: `${NEXT_PAGE}?${query}` }),
+    )
+
+    expect(response.status).toBe(400)
+    expect(fixture.calls).toEqual([])
+  })
+
+  test('a lista devolve a próxima página só como cursor opaco', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(jsonRequest({ method: 'GET', path: NEXT_PAGE }))
+    const body = (await response.json()) as { pagination: Record<string, unknown> }
+
+    expect(Object.keys(body.pagination)).toEqual(['nextCursor'])
+  })
+
+  test('o resumo é lista fechada, exige deliveries.track e ignora filtro de dono', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(
+      jsonRequest({ method: 'GET', path: '/client/me/delivery-summary?taxId=12345678000190' }),
+    )
+    const body = (await response.json()) as { data: Record<string, unknown> }
+
+    expect(response.status).toBe(200)
+    expect(Object.keys(body.data).sort()).toEqual([
+      'delivered',
+      'inTransit',
+      'late',
+      'openOccurrences',
+      'period',
+      'returned',
+      'total',
+      'waiting',
+    ])
+    expect(Object.keys(fixture.summaryCalls[0] as Record<string, unknown>).sort()).toEqual([
+      'context',
+      'period',
+    ])
+
+    const denied = createFixture(new Set(['invoices.read'] as const))
+    expect(
+      (await denied.handle(jsonRequest({ method: 'GET', path: '/client/me/delivery-summary' })))
+        .status,
+    ).toBe(403)
   })
 })

@@ -192,6 +192,26 @@
         "unknownEvent": "Fiscal event",
         "unknown": "Fiscal event ({{code}})"
       }
+    },
+    "correctionLetterButton": "Correction letter",
+    "correctionLetter": {
+      "title": "Correction letter",
+      "titleWithSequence": "Correction letter no. {{sequence}}",
+      "subtitle": "NF-e {{number}}/{{series}}",
+      "close": "Close correction letter",
+      "loading": "Loading correction letter",
+      "error": "Could not load the correction letter",
+      "notFound": "The correction letter for this invoice was not found",
+      "retry": "Try again",
+      "eventDate": "Event date",
+      "protocol": "Protocol",
+      "text": "Correction text",
+      "textUnavailable": "Text unavailable",
+      "viewPdf": "View PDF",
+      "downloadXml": "Download XML",
+      "pending": "Please wait…",
+      "actionError": "Could not open the file. Try again.",
+      "popupBlocked": "The browser blocked the new tab; the PDF was downloaded."
     }
   },
   "documentStatus": {

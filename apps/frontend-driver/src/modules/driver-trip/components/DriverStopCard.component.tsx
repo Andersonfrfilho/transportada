@@ -13,6 +13,10 @@ import { NfeXmlMoreActions } from '@/modules/nfe-xml/components/NfeXmlMoreAction
 import { NfeXmlStopNotice } from '@/modules/nfe-xml/components/NfeXmlStopNotice.component'
 
 import { DriverContractorReplyStatus } from './DriverContractorReplyStatus.component'
+import {
+  DriverCorrectionLetterBadge,
+  DriverCorrectionLetterEntry,
+} from './DriverCorrectionLetter.component'
 import type { DriverCanhotoPickupOutcome } from '../hooks/useDriverTrip.hook'
 import { DriverCanhotoPickupList } from './DriverCanhotoPickupList.component'
 import { DriverChargeSealNotice } from './DriverChargeSealNotice.component'
@@ -1387,6 +1391,7 @@ function DocumentDetails({ document }: DocumentDetailsProps) {
         <Icon aria-hidden="true" name="money" size="sm" />
         {formatDocumentAmount(document.totalAmount)}
       </p>
+      <DriverCorrectionLetterBadge summary={document.correctionLetter} />
       <button
         aria-controls={keyId}
         aria-expanded={isKeyVisible}
@@ -1402,6 +1407,11 @@ function DocumentDetails({ document }: DocumentDetailsProps) {
         </p>
       ) : null}
       <DriverContractorReplyStatus occurrences={document.registeredOccurrences} />
+      <DriverCorrectionLetterEntry
+        documentId={document.id}
+        noteLabel={t('loadSheet.note', { number: document.number, series: document.series })}
+        summary={document.correctionLetter}
+      />
       {/* Spec 349 T5: o envio do XML mora em "Mais ações", longe dos botões de entrega. */}
       <NfeXmlMoreActions
         documentId={document.id}

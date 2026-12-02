@@ -74,6 +74,7 @@ export const REPROCESS_RESPONSE: NfeImportSummary = {
 
 export const DOCUMENT_SUMMARY: NfeDocumentSummary = {
   accessKey: DOCUMENT_ACCESS_KEY,
+  correctionLetter: null,
   cteBlockReason: null,
   documentOutput: { output: 'cte' },
   nfseBlockReason: null,
@@ -174,6 +175,7 @@ export function serializeImportDetail(detail: NfeImportDetail): object {
 export function serializeDocumentSummary(document: NfeDocumentSummary): object {
   return {
     accessKey: document.accessKey,
+    correctionLetter: document.correctionLetter,
     cteBlockReason: document.cteBlockReason,
     documentOutput: document.documentOutput,
     nfseBlockReason: document.nfseBlockReason,

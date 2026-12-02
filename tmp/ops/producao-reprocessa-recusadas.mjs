@@ -30,7 +30,7 @@ try {
              n.requested_by_user_id as "requestedBy", n.correlation_id as "correlationId"
       from nfe_import_items i
       join nfe_imports n on n.id = i.import_id
-      where n.created_at >= ${since.toISOString()}::timestamptz`),
+      where n.created_at >= ${since.toISOString()}::timestamptz and (${process.env.IMPORT_ID ?? null}::uuid is null or n.id = ${process.env.IMPORT_ID ?? null}::uuid)`),
   )
 
   const byImport = new Map()

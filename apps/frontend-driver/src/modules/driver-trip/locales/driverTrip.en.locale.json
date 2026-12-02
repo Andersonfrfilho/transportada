@@ -302,7 +302,7 @@
       "unknown": "No field role"
     },
     "score": "{{score}} of 100",
-    "scoreHint": "Starts at 100. Drops when a required photo arrives late, away from the delivery location or without its location, or never arrives. Each loss expires after 90 days.",
+    "scoreHint": "Starts at 100 and never goes above it. Drops when a required photo arrives late, away from the delivery location or without its location, or never arrives. Rises when you deliver through the app, do the stop in order (depart, arrive, deliver) and send the photo on time, with location; delivering through WhatsApp earns less. Each loss and each gain expires after 90 days.",
     "scoreNone": "No score yet — no delivery with a required photo in the last 90 days.",
     "scoreTitle": "Your score",
     "signOut": "Sign out",
@@ -1064,5 +1064,30 @@
       "timeout": "Could not turn on: it took too long. Try again.",
       "unregister_failed": "Turned off on this device, but the server didn't confirm. Try again."
     }
+  },
+  "correctionLetter": {
+    "badge": "Correction letter",
+    "badgeHint": "This invoice has a correction letter (no. {{sequence}})",
+    "entry": "Correction letter",
+    "entryAria": "Open the correction letter for {{note}}",
+    "sheetTitle": "Correction letter · {{note}}",
+    "sequence": "Letter number",
+    "issuedAt": "Issued on",
+    "protocol": "Protocol",
+    "text": "What was corrected",
+    "noText": "The text is not available. Open the PDF.",
+    "loading": "Loading the letter…",
+    "view": "View",
+    "share": "Share",
+    "close": "Close",
+    "working": "Opening…",
+    "shareTitle": "Correction letter · {{note}}",
+    "error": {
+      "notFound": "This invoice has no correction letter.",
+      "offline": "No signal. Try again when the connection is back.",
+      "failed": "Could not open the letter now. Tap to try again.",
+      "popupBlocked": "The browser blocked the new tab. Save or share the PDF."
+    },
+    "retry": "Try again"
   }
 }

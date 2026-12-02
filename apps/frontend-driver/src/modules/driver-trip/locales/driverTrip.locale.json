@@ -330,7 +330,7 @@
       "unknown": "Sem papel de campo"
     },
     "score": "{{score}} de 100",
-    "scoreHint": "Começa em 100. Cai quando a foto obrigatória chega atrasada, longe do local da entrega, ou sem a localização dela, ou não chega. Cada perda some depois de 90 dias.",
+    "scoreHint": "Começa em 100 e nunca passa disso. Cai quando a foto obrigatória chega atrasada, longe do local da entrega, ou sem a localização dela, ou não chega. Sobe quando você entrega pelo app, faz a parada na ordem (sair, chegar, entregar) e manda a foto no prazo, com localização; entrega pelo WhatsApp rende menos. Cada perda e cada ganho somem depois de 90 dias.",
     "scoreNone": "Sem nota ainda — nenhuma entrega com foto obrigatória nos últimos 90 dias.",
     "scoreTitle": "Sua nota",
     "signOut": "Sair",
@@ -1082,5 +1082,30 @@
       "timeout": "Não foi possível ativar: demorou demais. Tente de novo.",
       "unregister_failed": "Desligado neste aparelho, mas o servidor não confirmou. Tente de novo."
     }
+  },
+  "correctionLetter": {
+    "badge": "Carta de correção",
+    "badgeHint": "Esta nota tem carta de correção (nº {{sequence}})",
+    "entry": "Carta de correção",
+    "entryAria": "Abrir a carta de correção da {{note}}",
+    "sheetTitle": "Carta de correção · {{note}}",
+    "sequence": "Número da carta",
+    "issuedAt": "Emitida em",
+    "protocol": "Protocolo",
+    "text": "O que foi corrigido",
+    "noText": "O texto não está disponível. Abra o PDF.",
+    "loading": "Carregando a carta…",
+    "view": "Ver",
+    "share": "Compartilhar",
+    "close": "Fechar",
+    "working": "Abrindo…",
+    "shareTitle": "Carta de correção · {{note}}",
+    "error": {
+      "notFound": "Esta nota não tem carta de correção.",
+      "offline": "Sem sinal. Tente de novo quando a conexão voltar.",
+      "failed": "Não foi possível abrir a carta agora. Toque para tentar de novo.",
+      "popupBlocked": "O navegador bloqueou a nova aba. Salve ou compartilhe o PDF."
+    },
+    "retry": "Tentar de novo"
   }
 }

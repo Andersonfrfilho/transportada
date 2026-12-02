@@ -45,6 +45,15 @@ describe('fleet driver score http contract (spec 159 T8)', () => {
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(await response.json()).toEqual({
       data: {
+        gains: [
+          {
+            deliveredAt: '2026-09-17T10:00:00.000Z',
+            documentNumber: '1235',
+            kind: 'ordered_flow',
+            points: 1,
+            tripDocumentId: '00000000-0000-4000-8000-0000000000e2',
+          },
+        ],
         penalties: [
           {
             deliveredAt: '2026-09-17T11:00:00.000Z',

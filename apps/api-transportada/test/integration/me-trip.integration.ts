@@ -2081,7 +2081,9 @@ describe('o registro tardio pesa como foto atrasada (spec 205)', () => {
           driverId: world.driverId,
           now: new Date(NOW.getTime() + 60 * 60 * 1000),
         })
-        expect(score.score).toBe(95)
+        // Spec 352: os ganhos (1 por entrega do app, padrão) compensam parte da penalidade.
+        const gained = score.gains.reduce((sum, gain) => sum + gain.points, 0)
+        expect(score.score).toBe(Math.min(100, 95 + gained))
         expect(score.penalties.map((penalty) => [penalty.tripDocumentId, penalty.reason])).toEqual([
           [lateDocumentId, 'late_proof'],
         ])

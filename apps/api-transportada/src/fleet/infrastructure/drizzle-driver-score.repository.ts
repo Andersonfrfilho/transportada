@@ -7,8 +7,8 @@
  * motoristas (sem N+1) e as duas leituras de configuração da empresa, em paralelo.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
+import { and, desc, eq, exists, gte, inArray, isNull, ne, not, or, sql } from 'drizzle-orm'
+import { alias, QueryBuilder } from 'drizzle-orm/pg-core'
 
 import { deliveredMomentSql } from '../../database/delivered-moment.support.js'
 import { timestamptzParameter } from '../../database/sql-timestamptz-parameter.support.js'
@@ -33,10 +33,12 @@ import {
   resolveProofSettingsForRecipient,
   type ProofSettingsLookup,
 } from '../../trips/domain/delivery-proof-settings.policy.js'
+import { readProofPunctuality } from '../../trips/domain/delivery-proof-punctuality.policy.js'
 import { loadCanhotoRetainedNfeDocumentIds } from '../../trips/infrastructure/canhoto-pickup.query.js'
 import type { DriverScorePort } from '../application/driver-score.port.js'
 import { MILLISECONDS_PER_DAY } from '../../shared/time.constant.js'
 import {
+  ARRIVED_EVENT_KIND,
   DELIVERED_EVENT_KIND,
   EMITTER_PARTICIPANT_ROLE,
   PHOTO_PROOF_KIND,
@@ -45,6 +47,7 @@ import {
 import {
   computeDriverScore,
   DRIVER_SCORE_WINDOW_DAYS,
+  type DriverScoreChannel,
   type DriverScoreDelivery,
   type DriverScoreResult,
   type DriverScoreSettings,
@@ -60,13 +63,17 @@ const RETURNED_DOCUMENT_STATUS = 'returned'
 type ReadScoresInput = Parameters<DriverScorePort['readScores']>[0]
 
 type DeliveryRow = {
+  readonly channel: DriverScoreChannel
   readonly contractorId: string | null
   /** Spec 234 D3: `deliveredMomentSql` — a hora corrigida, senão o GPS, senão o recebimento. */
   readonly deliveredAt: Date
   readonly documentNumber: string | null
   readonly driverId: string
+  readonly hasDeliveryEventPosition: boolean
+  readonly hasPhotoPosition: boolean
+  readonly isFlowInOrder: boolean
   readonly nfeDocumentId: string | null
-  readonly punctuality: DriverScoreDelivery['photoPunctuality'] | null
+  readonly punctuality: NonNullable<DriverScoreDelivery['photoPunctuality']> | null
   readonly recipientTaxId: string | null
   readonly recordedAt: Date
   readonly tripDocumentId: string
@@ -99,7 +106,7 @@ export class DrizzleDriverScoreRepository implements DriverScorePort {
       now: input.now,
     })
 
-    return results.get(input.driverId) ?? { penalties: [], score: null }
+    return results.get(input.driverId) ?? { gains: [], penalties: [], score: null }
   }
 
   private async computeResults(input: ReadScoresInput): Promise<Map<string, DriverScoreResult>> {
@@ -147,13 +154,21 @@ export class DrizzleDriverScoreRepository implements DriverScorePort {
     const lastDelivery = buildLastDeliverySubquery({ database: this.database, ...input })
     const on = buildTenantJoinConditions({ companyId: input.companyId, lastDelivery })
     const driverId = sql<string>`coalesce(${lastDelivery.onBehalfOfDriverId}, ${lastDelivery.reportedByDriverId}, ${fleetDrivers.id})`
+    const isFlowInOrder = buildFlowInOrderSql({
+      companyId: input.companyId,
+      lastDelivery,
+    })
 
     return this.database
       .select({
+        channel: sql<DriverScoreChannel>`${lastDelivery.channel}`,
         contractorId: contractors.id,
         deliveredAt: lastDelivery.deliveredAt,
         documentNumber: nfeDocuments.number,
         driverId,
+        hasDeliveryEventPosition: lastDelivery.hasPosition,
+        hasPhotoPosition: sql<boolean>`(${tripDeliveryProofs.latitude} is not null and ${tripDeliveryProofs.longitude} is not null)`,
+        isFlowInOrder,
         nfeDocumentId: tripDocuments.nfeDocumentId,
         punctuality: tripDeliveryProofs.punctuality,
         recipientTaxId: nfeParticipants.taxId,
@@ -172,11 +187,13 @@ export class DrizzleDriverScoreRepository implements DriverScorePort {
       .where(
         and(
           /**
-           * Spec 159 T11 (decisão D2): só o app do motorista entra na nota. O escritório já é
-           * obrigado a mandar a foto na baixa, e o WhatsApp não será liberado agora — ele continua
-           * calculando `proofPending`, mas não pesa.
+           * Spec 159 T11 (decisão D2): o escritório já é obrigado a mandar a foto na baixa e não
+           * entra. Spec 352: o WhatsApp entra só para o ganho (`computeDriverScore` não o penaliza).
            */
-          eq(lastDelivery.channel, TRIP_FIELD_CHANNELS.driverApp),
+          inArray(lastDelivery.channel, [
+            TRIP_FIELD_CHANNELS.driverApp,
+            TRIP_FIELD_CHANNELS.whatsapp,
+          ]),
           ne(tripDocuments.separationStatus, RETURNED_DOCUMENT_STATUS),
           inArray(driverId, [...input.driverIds]),
         ),
@@ -238,8 +255,14 @@ function buildLastDeliverySubquery(input: ReadScoresInput & { readonly database:
     .selectDistinctOn([tripStopEvents.tripDocumentId], {
       actorUserId: tripStopEvents.actorUserId,
       channel: tripStopEvents.channel,
+      isLateRegistration: tripStopEvents.lateRegistration,
+      stopId: tripStopEvents.stopId,
       deliveredAt: deliveredMomentSql(tripStopEvents).as('delivered_at'),
       eventId: tripStopEvents.id,
+      hasPosition:
+        sql<boolean>`(${tripStopEvents.latitude} is not null and ${tripStopEvents.longitude} is not null)`.as(
+          'has_position',
+        ),
       onBehalfOfDriverId: tripStopEvents.onBehalfOfDriverId,
       recordedAt: tripStopEvents.recordedAt,
       reportedByDriverId: tripStopEvents.reportedByDriverId,
@@ -306,6 +329,34 @@ function buildRequestedDriverDocuments(
 
 type LastDeliverySubquery = ReturnType<typeof buildLastDeliverySubquery>
 
+/**
+ * Spec 352 D3: "fluxo na ordem" = a parada da entrega tem uma chegada **real** e nenhuma etapa
+ * marcada junto (`recorded_together`, ADR-0113 §1), e a entrega não foi "Registrar depois". A fila
+ * offline e a confirmação de fora de ordem pedem etapa marcada junto, então ficam de fora sem coluna nova.
+ */
+function buildFlowInOrderSql(input: {
+  readonly companyId: string
+  readonly lastDelivery: LastDeliverySubquery
+}) {
+  /** `QueryBuilder` não executa nada e não passa pelo `database`: a leitura da nota segue com custo fixo de consultas. */
+  const queryBuilder = new QueryBuilder()
+  const stopEvent = alias(tripStopEvents, 'flow_event')
+  const eventsOfStop = (isRecordedTogether: boolean) =>
+    queryBuilder
+      .select({ id: stopEvent.id })
+      .from(stopEvent)
+      .where(
+        and(
+          eq(stopEvent.companyId, input.companyId),
+          eq(stopEvent.stopId, input.lastDelivery.stopId),
+          eq(stopEvent.recordedTogether, isRecordedTogether),
+          ...(isRecordedTogether ? [] : [eq(stopEvent.kind, ARRIVED_EVENT_KIND)]),
+        ),
+      )
+
+  return sql<boolean>`(${not(input.lastDelivery.isLateRegistration)} and ${exists(eventsOfStop(false))} and ${not(exists(eventsOfStop(true)))})`
+}
+
 /** Tenant em **todas** as tabelas do join, pelo `companyId` do contexto — nunca herdado do evento. */
 function buildTenantJoinConditions(input: {
   readonly companyId: string
@@ -369,11 +420,21 @@ function groupDeliveriesByDriver(input: {
       input.retainedNfeDocumentIds.has(row.nfeDocumentId ?? ''),
     )
     const delivery: DriverScoreDelivery = {
+      channel: row.channel,
       deliveredAt: row.deliveredAt,
       deliveryReceivedAt: row.recordedAt,
       documentNumber: row.documentNumber ?? '',
+      hasPhotoPosition: row.hasPhotoPosition,
+      isFlowInOrder: row.isFlowInOrder,
       photoMode: settings.photo,
-      photoPunctuality: row.punctuality ?? undefined,
+      photoPunctuality:
+        row.punctuality === null
+          ? undefined
+          : readProofPunctuality({
+              hasDeliveryEventPosition: row.hasDeliveryEventPosition,
+              hasPhotoPosition: row.hasPhotoPosition,
+              stored: row.punctuality,
+            }),
       tripDocumentId: row.tripDocumentId,
     }
     const deliveries = deliveriesByDriver.get(row.driverId) ?? []

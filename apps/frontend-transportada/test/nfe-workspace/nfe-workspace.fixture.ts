@@ -79,6 +79,7 @@ export type NfeDistributionStatusContract = Readonly<{
 
 export type NfeDocumentListItemContract = Readonly<{
   accessKey: string
+  correctionLetter?: null | Readonly<{ occurredAt: string; sequence: number }>
   cteBlockReason: null | string
   documentOutput?: Readonly<{ nfseProfileId?: string; output: string; reason?: string }>
   nfseBlockReason: null | string

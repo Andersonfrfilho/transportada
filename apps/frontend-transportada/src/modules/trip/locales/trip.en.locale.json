@@ -818,7 +818,11 @@
     "save": "Save configuration",
     "title": "Delivery proof",
     "punctuality": {
-      "hint": "How the driver's required photo weighs on their score: time window, location radius and the points deducted.",
+      "hint": "How the driver's required photo weighs on their score: time window, location radius, the points deducted and the points earned (the score stays 0 to 100).",
+      "appDeliveryBonusPoints": "Points earned per delivery recorded in the app",
+      "orderedFlowBonusPoints": "Points earned per stop done in order (departure, arrival and delivery)",
+      "punctualPhotoBonusPoints": "Points earned per on-time photo with location (app)",
+      "whatsappPunctualPhotoBonusPoints": "Points earned per on-time photo with location (WhatsApp)",
       "latePenaltyPoints": "Points for a late or far photo",
       "missingAfterHours": "Hours before a photo counts as missing",
       "missingPenaltyPoints": "Points for a missing required photo",

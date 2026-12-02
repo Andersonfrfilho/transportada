@@ -61,6 +61,8 @@ Envs: `VITE_API_URL`, `VITE_APP_ENV`, `VITE_CLIENT_APP_URL`, `VITE_IDENTIFIER_FI
 `production`) liga a faixa de ambiente no topo e o ícone 🚧 na aba — cópia por valor do painel, e
 `environment-banner.contract.ts` compara o texto da faixa com o dele.
 
+**Marca da empresa na entrada** (cópia por valor do painel): `LoginIdentifier.page.tsx` lê `/public/landing-settings` (`installationBrand.service.ts` + cache em `localStorage`) e mostra nome e logotipo da empresa; produto só como fallback. O logotipo é `<img>` da API (`/public/landing-logo`), por isso a origem da API entra em `img-src` (só ela, além do bucket). `test/installation-brand.test.ts` compara as cópias com o painel.
+
 **Botão de WhatsApp da empresa (spec 348 T5, D5).** `GET /client/me/support` (`deliveries.track`) devolve só `{ whatsapp }`: o primeiro telefone que o escritório marcou como WhatsApp em Configurações da empresa → Contatos (`company_contacts.is_whatsapp`, DDI 55 acrescentado a número nacional); sem marca é `null` e o botão não aparece. O link é `wa.me/<número>?text=` com **só** "Olá, sobre a nota N/série." — nunca chave de acesso, CNPJ ou destinatário. `https://wa.me` é navegação em aba nova (`NON_FETCH_ORIGIN`), a CSP não ganha origem.
 
 **A app cresceu uma vez, por escrito: a conversa da ocorrência** (ADR-0073, spec 183, aceita em
@@ -158,3 +160,7 @@ transmissão (o XML nasce no worker, com certificado e rede).
 `src/styles/participantConversation.css` (arquivo gerado — rodar o script ao subir a versão do pacote), e `.conversation__participant`
 em `index.css` mapeia os `--cv-p-*` para os tokens do portal. O contrato `test/occurrences/portal-participant.contract.ts` falha se
 entrar regra global nesse CSS. `OccurrenceConversation.component.tsx` (o balão antigo) ficou sem uso na tela; sai quando o dono aprovar.
+
+**O período e as contagens vêm do servidor** (spec 353): o seletor "Período" (estado do `main.tsx`, comum ao Resumo e às
+Entregas) manda `from`/`to` à API; o Resumo lê `/client/me/delivery-summary` e a lista pagina por cursor ("Carregar mais").
+Nunca recalcular contagem no cliente sobre a página carregada; Relatórios ainda o faz (limite conhecido, spec 353 D8).

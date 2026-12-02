@@ -16,7 +16,16 @@ import type { ProofPunctuality } from '../../src/trips/domain/delivery-proof-pun
 import { MILLISECONDS_PER_DAY, MILLISECONDS_PER_HOUR } from '../../src/shared/time.constant.js'
 
 const NOW = new Date('2026-10-03T12:00:00.000Z')
-const SETTINGS = { latePenaltyPoints: 5, missingAfterHours: 24, missingPenaltyPoints: 10 }
+/** Ganhos zerados: este contrato mede só as penalidades; os ganhos têm o contrato da spec 352. */
+const SETTINGS = {
+  appDeliveryBonusPoints: 0,
+  latePenaltyPoints: 5,
+  missingAfterHours: 24,
+  missingPenaltyPoints: 10,
+  orderedFlowBonusPoints: 0,
+  punctualPhotoBonusPoints: 0,
+  whatsappPunctualPhotoBonusPoints: 0,
+}
 
 function hoursAgo(hours: number): Date {
   return new Date(NOW.getTime() - hours * MILLISECONDS_PER_HOUR)
@@ -50,7 +59,7 @@ describe('prazo de "foto ausente" contado do recebimento da entrega (spec 234 D5
       buildDelivery({ deliveredAt: hoursAgo(30), deliveryReceivedAt: hoursAgo(1) }),
     )
 
-    expect(result).toEqual({ penalties: [], score: 100 })
+    expect(result).toEqual({ gains: [], penalties: [], score: 100 })
   })
 
   test('sem deliveryReceivedAt vale a regra de hoje: 30 h sem foto é missing_proof', () => {
@@ -75,7 +84,7 @@ describe('prazo de "foto ausente" contado do recebimento da entrega (spec 234 D5
       buildDelivery({ deliveredAt: hoursAgo(30), deliveryReceivedAt: hoursAgo(24) }),
     )
 
-    expect(result).toEqual({ penalties: [], score: 100 })
+    expect(result).toEqual({ gains: [], penalties: [], score: 100 })
   })
 
   test('fronteira: 24 h + 1 ms desde o recebimento penaliza', () => {
@@ -92,7 +101,7 @@ describe('prazo de "foto ausente" contado do recebimento da entrega (spec 234 D5
       buildDelivery({ deliveredAt: hoursAgo(23), deliveryReceivedAt: hoursAgo(40) }),
     )
 
-    expect(result).toEqual({ penalties: [], score: 100 })
+    expect(result).toEqual({ gains: [], penalties: [], score: 100 })
   })
 
   test('recebimento anterior à entrega não adianta o prazo: entrega de 25 h atrás penaliza', () => {
@@ -126,7 +135,7 @@ describe('prazo de "foto ausente" contado do recebimento da entrega (spec 234 D5
       }),
     )
 
-    expect(result).toEqual({ penalties: [], score: 100 })
+    expect(result).toEqual({ gains: [], penalties: [], score: 100 })
   })
 
   test('a validade da penalidade conta da entrega, não do recebimento', () => {
@@ -156,7 +165,7 @@ describe('o recebimento da entrega não mexe na janela da nota (spec 234 D5)', (
       }),
     )
 
-    expect(result).toEqual({ penalties: [], score: null })
+    expect(result).toEqual({ gains: [], penalties: [], score: null })
   })
 
   test('entrega anterior ao effectiveSince e recebida depois dele não entra na nota', () => {
@@ -171,7 +180,7 @@ describe('o recebimento da entrega não mexe na janela da nota (spec 234 D5)', (
 
     const result = computeDriverScore({ deliveries, effectiveSince, now: NOW, settings: SETTINGS })
 
-    expect(result).toEqual({ penalties: [], score: null })
+    expect(result).toEqual({ gains: [], penalties: [], score: null })
   })
 
   /** Recebida mais recentemente, a entrega mais antiga continua depois na lista: ordena por `deliveredAt`. */

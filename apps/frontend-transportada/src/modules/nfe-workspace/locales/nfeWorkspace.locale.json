@@ -373,6 +373,26 @@
         "unknownEvent": "Evento fiscal",
         "unknown": "Evento fiscal ({{code}})"
       }
+    },
+    "correctionLetterButton": "Carta de correção",
+    "correctionLetter": {
+      "title": "Carta de correção",
+      "titleWithSequence": "Carta de correção nº {{sequence}}",
+      "subtitle": "NF-e {{number}}/{{series}}",
+      "close": "Fechar carta de correção",
+      "loading": "Carregando carta de correção",
+      "error": "Não foi possível carregar a carta de correção",
+      "notFound": "A carta de correção desta nota não foi encontrada",
+      "retry": "Tentar novamente",
+      "eventDate": "Data do evento",
+      "protocol": "Protocolo",
+      "text": "Texto da correção",
+      "textUnavailable": "Texto indisponível",
+      "viewPdf": "Ver PDF",
+      "downloadXml": "Baixar XML",
+      "pending": "Aguarde…",
+      "actionError": "Não foi possível abrir o arquivo. Tente novamente.",
+      "popupBlocked": "O navegador bloqueou a nova aba; o PDF foi baixado."
     }
   },
   "documentStatus": {

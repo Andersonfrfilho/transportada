@@ -19,7 +19,7 @@ describe('public fiscal certificate validation gateway contract', () => {
       readonly dependencies?: Readonly<Record<string, string>>
     }
 
-    expect(packageManifest.dependencies?.['@adatechnology/fiscal-provider']).toBe('0.8.0')
+    expect(packageManifest.dependencies?.['@adatechnology/fiscal-provider']).toBe('0.9.0')
     expect(packageManifest.dependencies?.['@adatechnology/object-storage-provider']).toBe('0.3.0')
   })
 

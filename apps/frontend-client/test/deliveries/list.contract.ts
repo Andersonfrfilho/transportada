@@ -5,7 +5,6 @@ import {
   countDeliveries,
   deliveryProgress,
   destinationLabel,
-  filterByIssuedPeriod,
   isLate,
   matchesSearch,
   overallProgress,
@@ -100,12 +99,6 @@ describe('filtros e contadores (spec 348 D13)', () => {
   test('o destino sai como cidade/UF, e vazio sem dado', () => {
     expect(destinationLabel(delivery())).toBe('Franca/SP')
     expect(destinationLabel(delivery({ destinationCity: null, destinationState: null }))).toBe('')
-  })
-
-  test('o período corta pela emissão', () => {
-    const old = delivery({ issuedAt: '2026-10-01T00:00:00Z' })
-    expect(filterByIssuedPeriod([delivery(), old], '7', NOW)).toHaveLength(1)
-    expect(filterByIssuedPeriod([delivery(), old], 'all', NOW)).toHaveLength(2)
   })
 
   test('os contadores separam as situações; atrasada atravessa as etapas', () => {

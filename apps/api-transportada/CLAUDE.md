@@ -714,6 +714,25 @@ notas dos motoristas pedidos, e `computeDriverScore` decide os pontos. O motoris
 substituta fica com a pior pontualidade; a do escritório não classifica (spec 159 T11). ⚠️ Posição da
 foto nunca sai nessas respostas — só motivo, pontos e datas — e cai aos 90 dias pelo expurgo do worker.
 
+⚠️ **Entrega sem posição não desconta a foto que tem posição** (spec 351, revoga a D4c da 234): `isAway` só é verdadeiro sem posição
+na **foto** ou com as duas posições longe; sem posição no **evento** não há distância, e a foto só é julgada pelo horário
+(`on_time`/`late`), em qualquer canal. Foto sem posição continua `away`. O histórico não é regravado: a nota lê
+`readProofPunctuality`, que tira o `away` da linha gravada quando a foto tem posição e o evento não; os selos de pontualidade das telas
+seguem lendo a coluna e mostram "longe" nas fotos antigas. Ou seja: a foto antiga mantém o selo "longe" enquanto a nota já a perdoa (o selo lê a coluna gravada).
+
+⚠️ **A nota do motorista também ganha** (spec 352, empilhada na 351): `score = clamp(0, 100, 100 − penalidades + ganhos)`, o teto 100
+não muda. Ganhos por nota (mesma seleção de hoje: foto obrigatória, 90 dias, `score_effective_since`, nota não devolvida; valores por
+empresa em `company_delivery_proof_settings`, 0 a 20, padrão 1): `app_delivery` (entrega `driver_app`), `ordered_flow` (app, **fluxo na
+ordem**), `punctual_photo` (app, foto `on_time` após `readProofPunctuality` **e** com posição própria) e `whatsapp_punctual_photo`
+(WhatsApp, mesma foto; teto 1 contra 3 do app). **Fluxo na ordem** = na parada (`stop_id`) da última entrega há um `arrived` com
+`recorded_together = false`, nenhum evento da parada com `recorded_together = true` (cobre a confirmação de fora de ordem da 294, que não
+é gravada) e a entrega não é `late_registration` (`buildFlowInOrderSql`; veredito por parada). **Penalidade segue só do app**: a consulta
+lê `driver_app` e `whatsapp`, `computeDriverScore` só penaliza o app, e entrega só pelo WhatsApp não cria nota (`null`).
+`GET /fleet/drivers/:id/score` devolve `gains` (kind, nota, pontos, data) ao lado de `penalties`; `GET /fleet/drivers` e o snapshot do
+app seguem só com o número. ⚠️ **Painel antes da API** (a ficha antiga recusa a chave `gains`); o painel novo aceita a API com e sem
+os quatro campos de configuração e os `gains`. Nome de constraint do Postgres passa de 63 caracteres e é cortado em silêncio: os
+`CHECK` dos ganhos têm nomes curtos (`*_app_bonus_check` etc.).
+
 ⚠️ **O momento do evento do motorista é `tappedAt + clockOffsetMs`, só com posição e só quando
 `resolveOccurredAt` devolve `corrected`** (spec 234). Relógio ruim (futuro, mais de 30 dias, campo
 faltando) **descarta a correção e NUNCA recusa o evento** — recusar vira `422` e o app deixa o motorista
@@ -1477,3 +1496,11 @@ contato (`DELIVERY_CLIENT_CONTACT_PURPOSES`, com `nfe_xml`) é separada da de ti
 os leitores da 279 filtram `DELIVERY_CLIENT_EMAIL_PURPOSES` até o painel aceitar `nfe_xml` (T4). A thread de e-mail
 `nfe_xml_delivery` não tem contratante. Repetir o POST com a **mesma** chave de idempotência devolve `200` com o pedido guardado (`replayed` no caso de uso, retirado do corpo); `201` só na primeira criação. Na T1 as rotas existem mas **não estão no `main.ts`** (T2). Detalhe em
 `specs/349-xml-ao-cliente/`.
+
+## O resumo e a lista do portal contam no servidor (spec 353)
+
+`GET /client/me/delivery-summary` e `GET /client/me/deliveries` aceitam só `from`/`to` (`AAAA-MM-DD`, Brasília; padrão 30
+dias, teto 366, senão 400) e a lista, `cursor` opaco. Nota em andamento entra **sempre**; as demais pela emissão ou pela
+entrega/devolução no período. Lista e resumo usam a mesma `buildPeriodCondition`; a situação em SQL
+(`contractor-delivery-stage.support.ts`) espelha `toDeliveryView` do portal. O recorte continua só de
+`resolveContractorScope`. Publicar a API antes do portal. Detalhe: `specs/353-*/`.

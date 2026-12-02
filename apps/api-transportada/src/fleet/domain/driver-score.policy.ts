@@ -7,6 +7,7 @@
  */
 import { MILLISECONDS_PER_DAY, MILLISECONDS_PER_HOUR } from '../../shared/time.constant.js'
 import { REQUIRED_PROOF_FIELD_MODE } from '../../trips/domain/delivery-event.constant.js'
+import { TRIP_FIELD_CHANNELS } from '../../trips/domain/trip-field-channel.constant.js'
 import {
   PROOF_PUNCTUALITY,
   type ProofPunctuality,
@@ -32,10 +33,28 @@ export const DRIVER_PENALTY_REASON = {
 
 export type DriverPenaltyReason = (typeof DRIVER_PENALTY_REASON)[keyof typeof DRIVER_PENALTY_REASON]
 
+export const DRIVER_GAIN_KIND = {
+  appDelivery: 'app_delivery',
+  orderedFlow: 'ordered_flow',
+  punctualPhoto: 'punctual_photo',
+  whatsappPunctualPhoto: 'whatsapp_punctual_photo',
+} as const
+
+export type DriverGainKind = (typeof DRIVER_GAIN_KIND)[keyof typeof DRIVER_GAIN_KIND]
+
+/** Canais que pontuam: o app penaliza e ganha, o WhatsApp só ganha (spec 352). */
+export type DriverScoreChannel =
+  | typeof TRIP_FIELD_CHANNELS.driverApp
+  | typeof TRIP_FIELD_CHANNELS.whatsapp
+
 export type DriverScoreSettings = {
   readonly latePenaltyPoints: number
   readonly missingPenaltyPoints: number
   readonly missingAfterHours: number
+  readonly appDeliveryBonusPoints: number
+  readonly orderedFlowBonusPoints: number
+  readonly punctualPhotoBonusPoints: number
+  readonly whatsappPunctualPhotoBonusPoints: number
 }
 
 /**
@@ -51,6 +70,12 @@ export type DriverScoreDelivery = {
   readonly photoPunctuality: ProofPunctuality | undefined
   /** Spec 234 D5: quando o servidor recebeu a entrega — o prazo de "ausente" conta do mais tardio. */
   readonly deliveryReceivedAt?: Date | undefined
+  /** Spec 352: o canal da última entrega da nota; ausente vale `driver_app` (a nota de antes só lia o app). */
+  readonly channel?: DriverScoreChannel | undefined
+  /** Spec 352: a foto da entrega tem posição própria — sem ela não há bônus de foto pontual. */
+  readonly hasPhotoPosition?: boolean | undefined
+  /** Spec 352 D3: a parada do app seguiu saída, chegada e baixa sem etapa marcada junto. */
+  readonly isFlowInOrder?: boolean | undefined
 }
 
 export type DriverPenalty = {
@@ -60,6 +85,14 @@ export type DriverPenalty = {
   readonly expiresAt: Date
   readonly points: number
   readonly reason: DriverPenaltyReason
+}
+
+export type DriverGain = {
+  readonly tripDocumentId: string
+  readonly documentNumber: string
+  readonly deliveredAt: Date
+  readonly points: number
+  readonly kind: DriverGainKind
 }
 
 export type ComputeDriverScoreParams = {
@@ -76,6 +109,7 @@ export type ComputeDriverScoreParams = {
 export type DriverScoreResult = {
   readonly score: number | null
   readonly penalties: readonly DriverPenalty[]
+  readonly gains: readonly DriverGain[]
 }
 
 function isWithinWindow(deliveredAt: Date, now: Date): boolean {
@@ -127,11 +161,71 @@ function buildPenalty(
   }
 }
 
+function buildGain(
+  delivery: DriverScoreDelivery,
+  kind: DriverGainKind,
+  points: number,
+): DriverGain | undefined {
+  if (points <= 0) return undefined
+
+  return {
+    deliveredAt: delivery.deliveredAt,
+    documentNumber: delivery.documentNumber,
+    kind,
+    points,
+    tripDocumentId: delivery.tripDocumentId,
+  }
+}
+
+function isPunctualPhotoWithPosition(delivery: DriverScoreDelivery): boolean {
+  return (
+    delivery.photoPunctuality === PROOF_PUNCTUALITY.onTime && delivery.hasPhotoPosition === true
+  )
+}
+
 /**
- * RF8/RF9: só entregas com `photoMode = 'required'` (atual), dentro dos 90 dias e desde a ativação
- * da nota (`effectiveSince`) contam. Sem
- * nenhuma, a nota é `null` — sem histórico, não zero. Penalidades ordenadas da mais recente para a
- * mais antiga.
+ * Spec 352 D2: o que a entrega rende. App: a própria entrega, a parada na ordem e a foto pontual com
+ * posição. WhatsApp: só a foto pontual com posição, por um valor próprio (menor que o do app).
+ */
+function buildGains(
+  delivery: DriverScoreDelivery,
+  settings: DriverScoreSettings,
+): readonly DriverGain[] {
+  const isPunctualPhoto = isPunctualPhotoWithPosition(delivery)
+
+  if (delivery.channel === TRIP_FIELD_CHANNELS.whatsapp) {
+    const whatsappGain = isPunctualPhoto
+      ? buildGain(
+          delivery,
+          DRIVER_GAIN_KIND.whatsappPunctualPhoto,
+          settings.whatsappPunctualPhotoBonusPoints,
+        )
+      : undefined
+    return whatsappGain === undefined ? [] : [whatsappGain]
+  }
+
+  const gains = [
+    buildGain(delivery, DRIVER_GAIN_KIND.appDelivery, settings.appDeliveryBonusPoints),
+    delivery.isFlowInOrder === true
+      ? buildGain(delivery, DRIVER_GAIN_KIND.orderedFlow, settings.orderedFlowBonusPoints)
+      : undefined,
+    isPunctualPhoto
+      ? buildGain(delivery, DRIVER_GAIN_KIND.punctualPhoto, settings.punctualPhotoBonusPoints)
+      : undefined,
+  ]
+
+  return gains.filter((gain): gain is DriverGain => gain !== undefined)
+}
+
+function sumPoints(items: readonly { readonly points: number }[]): number {
+  return items.reduce((sum, item) => sum + item.points, 0)
+}
+
+/**
+ * RF8/RF9, spec 352: só entregas com `photoMode = 'required'` (atual), dentro dos 90 dias e desde a
+ * ativação da nota (`effectiveSince`) contam. Penalidade é só do app (o WhatsApp não penaliza); ganho é
+ * do app e do WhatsApp. Sem nenhuma entrega do app, a nota é `null` — sem histórico, não zero. Nota =
+ * `clamp(0, 100, 100 − penalidades + ganhos)`; penalidades e ganhos vêm da mais recente para a mais antiga.
  */
 export function computeDriverScore(params: ComputeDriverScoreParams): DriverScoreResult {
   const effectiveSince = params.effectiveSince?.getTime() ?? Number.NEGATIVE_INFINITY
@@ -141,16 +235,22 @@ export function computeDriverScore(params: ComputeDriverScoreParams): DriverScor
       isWithinWindow(delivery.deliveredAt, params.now) &&
       delivery.deliveredAt.getTime() >= effectiveSince,
   )
+  const appDeliveries = evaluableDeliveries.filter(
+    (delivery) =>
+      (delivery.channel ?? TRIP_FIELD_CHANNELS.driverApp) === TRIP_FIELD_CHANNELS.driverApp,
+  )
 
-  if (evaluableDeliveries.length === 0) return { penalties: [], score: null }
+  if (appDeliveries.length === 0) return { gains: [], penalties: [], score: null }
 
-  const penalties = evaluableDeliveries
+  const penalties = appDeliveries
     .map((delivery) => buildPenalty(delivery, params.settings, params.now))
     .filter((penalty): penalty is DriverPenalty => penalty !== undefined)
     .sort((a, b) => b.deliveredAt.getTime() - a.deliveredAt.getTime())
+  const gains = evaluableDeliveries
+    .flatMap((delivery) => buildGains(delivery, params.settings))
+    .sort((a, b) => b.deliveredAt.getTime() - a.deliveredAt.getTime())
+  const rawScore = DRIVER_SCORE_MAXIMUM - sumPoints(penalties) + sumPoints(gains)
+  const score = Math.min(DRIVER_SCORE_MAXIMUM, Math.max(0, rawScore))
 
-  const totalPoints = penalties.reduce((sum, penalty) => sum + penalty.points, 0)
-  const score = Math.max(0, DRIVER_SCORE_MAXIMUM - totalPoints)
-
-  return { penalties, score }
+  return { gains, penalties, score }
 }

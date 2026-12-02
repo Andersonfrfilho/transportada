@@ -29,6 +29,9 @@ import type { DeliveryProofFieldSettings } from '../domain/delivery-proof-settin
 import type { DriverDocumentProduct } from '../domain/driver-document-products.policy.js'
 import type { ContractorReplyStatus } from '../../shared/occurrence-contractor-reply.constant.js'
 import { attachDriverDocumentContractorReplies } from './attach-driver-document-contractor-replies.service.js'
+import { attachDriverDocumentCorrectionLetters } from './attach-driver-document-correction-letters.service.js'
+import type { DriverCorrectionLettersDependency } from './driver-document-correction-letter.port.js'
+import type { CorrectionLetterBadge } from '../../nfe-correction-letters/domain/nfe-correction-letter.types.js'
 import { attachDriverStopChargeSeal } from './attach-driver-stop-charge-seal.service.js'
 import type { DriverChargeSealDependency } from './driver-stop-charge-seal.port.js'
 import { attachDriverStopHolidayWarnings } from './attach-driver-stop-holiday-warnings.service.js'
@@ -47,6 +50,8 @@ export type DriverRegisteredOccurrence = {
 
 export type DriverTripDocument = {
   readonly accessKey: string
+  /** Spec 350 D4: a carta de correção vigente da nota, ou `null`. Ausente é a leitura que falhou nesta chamada. */
+  readonly correctionLetter?: CorrectionLetterBadge | null
   readonly deliveredAt: string | null
   /**
    * Spec 082 (revisão de ADR-0057 §2): os campos do comprovante **resolvidos** para esta nota —
@@ -253,6 +258,8 @@ export type FindCurrentDriverTripInput = {
   readonly companyId: string
   /** Spec 248 T5.4: o estado do retorno da contratante nas notas. Ausente = sem o campo e sem consulta a mais. */
   readonly contractorReplies?: DriverContractorRepliesDependency
+  /** Spec 350 D4: o ícone da carta de correção nas notas. Ausente = sem o campo e sem consulta a mais. */
+  readonly correctionLetters?: DriverCorrectionLettersDependency
   /** Spec 317 (E7): o selo "possível cobrança" nas paradas. Ausente = sem selo e sem consulta a mais. */
   readonly chargeSeal?: DriverChargeSealDependency
   /** Spec 252 T4.3: o aviso de feriado nas paradas. Ausente = sem aviso e sem consulta a mais. */
@@ -329,11 +336,18 @@ export async function findCurrentDriverTrip(
     trips: tripsWithWarnings,
   })
 
+  /** Também depois do recorte pelo vínculo: só as notas das viagens dele entram na consulta. */
+  const tripsWithLetters = await attachDriverDocumentCorrectionLetters({
+    companyId: input.companyId,
+    ...(input.correctionLetters === undefined ? {} : { dependency: input.correctionLetters }),
+    trips: tripsWithReplies,
+  })
+
   /** Também depois do recorte pelo vínculo: só as paradas das viagens dele entram na consulta. */
   const tripsWithSeal = await attachDriverStopChargeSeal({
     companyId: input.companyId,
     ...(input.chargeSeal === undefined ? {} : { dependency: input.chargeSeal }),
-    trips: tripsWithReplies,
+    trips: tripsWithLetters,
   })
 
   return {

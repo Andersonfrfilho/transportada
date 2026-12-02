@@ -466,7 +466,7 @@ describe('field-delivery, field-return e field-proof contra o Postgres (spec 156
           driverId: company.firstDriverId,
           now: new Date('2026-09-20T12:00:00.000Z'),
         })
-        expect(score).toEqual({ penalties: [], score: null })
+        expect(score).toEqual({ gains: [], penalties: [], score: null })
       })
     },
   )

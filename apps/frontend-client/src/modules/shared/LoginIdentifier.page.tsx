@@ -1,11 +1,21 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Input } from '@/components/ui/input'
 import { ApplicationFooter } from '@/components/ApplicationFooter.component'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Skeleton } from '@/components/ui/skeleton'
 
+import { resolveThemedLogoUrl } from './colorTheme.service'
+import { getClientEnvironment } from './environment.config'
+import { readInstallationBrand, type InstallationBrand } from './installationBrand.service'
+import {
+  mergeInstallationBrand,
+  readCachedInstallationBrand,
+  writeCachedInstallationBrand,
+} from './installationBrandCache.service'
+import { useEffectiveColorTheme } from './useEffectiveColorTheme.hook'
 import { getKeycloakAuthProvider } from './KeycloakAuthProvider.provider'
 import { resolveLoginHint } from './loginHintClient.service'
 import styles from './loginIdentifier.module.css'
@@ -22,6 +32,26 @@ import styles from './loginIdentifier.module.css'
 export function LoginIdentifierPage() {
   const [identifier, setIdentifier] = useState('')
   const [isSubmitting, setSubmitting] = useState(false)
+  /** A marca da última visita é o primeiro quadro: sem ela, a tela nascia com o produto e trocava. */
+  const [brand, setBrand] = useState<InstallationBrand | undefined>(readCachedInstallationBrand)
+  /** Instalação sem logotipo configurado, ou API fora do ar: a marca do produto assume. */
+  const [hasLogo, setHasLogo] = useState(true)
+  const theme = useEffectiveColorTheme()
+
+  useEffect(() => {
+    let active = true
+    void readInstallationBrand({
+      apiUrl: getClientEnvironment().apiBaseUrl,
+      fetch: globalThis.fetch.bind(globalThis),
+    }).then((fetched) => {
+      const resolved = mergeInstallationBrand({ cached: readCachedInstallationBrand(), fetched })
+      writeCachedInstallationBrand(resolved)
+      if (active) setBrand(resolved)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function submit(): Promise<void> {
     const typed = identifier.trim()
@@ -47,8 +77,24 @@ export function LoginIdentifierPage() {
         }}
       >
         <div className={styles.brand}>
-          <img alt="" aria-hidden="true" className={styles.brandMark} src="/icons/icon.svg" />
-          <strong className={styles.brandName}>TransportAdA</strong>
+          {brand === undefined ? (
+            <Skeleton height="4.5rem" width="var(--space-16)" />
+          ) : (
+            <>
+              <img
+                alt=""
+                aria-hidden="true"
+                className={styles.brandMark}
+                onError={() => setHasLogo(false)}
+                src={
+                  hasLogo
+                    ? resolveThemedLogoUrl({ logoUrl: brand.logoUrl, theme })
+                    : '/icons/icon.svg'
+                }
+              />
+              <strong className={styles.brandName}>{brand.name ?? 'TransportAdA'}</strong>
+            </>
+          )}
         </div>
 
         <h1 className={styles.title}>Entrar</h1>

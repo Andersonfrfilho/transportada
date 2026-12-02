@@ -12,17 +12,20 @@ import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
 import { DeliveryTable } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
-import { useDeliveries } from './queries/portal.query'
+import { useDeliveryPages } from './queries/portal.query'
 import {
   PAGE_SIZE,
   countDeliveries,
-  filterByIssuedPeriod,
   matchesSearch,
   matchesStatus,
   overallProgress,
   sortDeliveries,
 } from './shared/deliveryList.service'
-import type { DeliveryPeriodFilter, DeliveryStatusFilter } from './shared/deliveryList.service'
+import type { DeliveryStatusFilter } from './shared/deliveryList.service'
+import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
+import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
+import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import type { Delivery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
 import { deliveriesToCsv } from '@/modules/reports/deliveryReport.service'
@@ -38,25 +41,33 @@ const STATUS_LABELS: Record<DeliveryStatusFilter, string> = {
   transit: 'A caminho',
 }
 
-const PERIOD_LABELS: Record<DeliveryPeriodFilter, string> = {
-  '7': 'Últimos 7 dias',
-  '30': 'Últimos 30 dias',
-  '90': 'Últimos 90 dias',
-  all: 'Todo o período',
-}
-
 const COLUMN_LABELS: Record<DeliveryColumn, string> = {
   eta: 'Previsão',
   progress: 'Andamento',
   status: 'Situação',
 }
 
-type DeliveryListPageProps = Readonly<{ client: PortalClient }>
+/** O cursor é sem estado: a nota que muda de grupo entre dois cliques pode vir em duas páginas. */
+function dedupeByAccessKey(deliveries: readonly Delivery[]): readonly Delivery[] {
+  const seen = new Set<string>()
 
-export function DeliveryListPage({ client }: DeliveryListPageProps) {
-  const deliveries = useDeliveries(client)
+  return deliveries.filter((delivery) => {
+    if (seen.has(delivery.accessKey)) return false
+    seen.add(delivery.accessKey)
+    return true
+  })
+}
+
+type DeliveryListPageProps = Readonly<{
+  client: PortalClient
+  onPeriodChange: (period: DeliveryPeriod) => void
+  period: DeliveryPeriod
+}>
+
+export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryListPageProps) {
+  const periodQuery = toPeriodQuery(period, new Date())
+  const deliveries = useDeliveryPages(client, periodQuery)
   const [status, setStatus] = useState<DeliveryStatusFilter>('all')
-  const [period, setPeriod] = useState<DeliveryPeriodFilter>('all')
   const [search, setSearch] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [columnsOpen, setColumnsOpen] = useState(false)
@@ -66,8 +77,8 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
 
   const inPeriod = useMemo(
-    () => filterByIssuedPeriod(deliveries.data ?? [], period, now),
-    [deliveries.data, period, now],
+    () => dedupeByAccessKey(deliveries.data?.pages.flatMap((page) => page.deliveries) ?? []),
+    [deliveries.data],
   )
   const counters = useMemo(() => countDeliveries(inPeriod, now), [inPeriod, now])
   const rows = useMemo(
@@ -112,6 +123,7 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
     return (
       <section className="page">
         <h1 className="page__title">Minhas entregas</h1>
+        <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
         <p className="page__subtitle">Não foi possível carregar suas entregas agora.</p>
         <Button onClick={() => void deliveries.refetch()} type="button">
           Tentar de novo
@@ -120,7 +132,7 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
     )
   }
 
-  const all = deliveries.data ?? []
+  const all = inPeriod
   const pills: readonly FilterPill[] = [
     ...(status === 'all'
       ? []
@@ -134,20 +146,6 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
             },
             removeLabel: 'Remover filtro de situação',
             value: STATUS_LABELS[status],
-          },
-        ]),
-    ...(period === 'all'
-      ? []
-      : [
-          {
-            id: 'period',
-            label: 'Período',
-            onRemove: () => {
-              setPeriod('all')
-              setVisible(PAGE_SIZE)
-            },
-            removeLabel: 'Remover filtro de período',
-            value: PERIOD_LABELS[period],
           },
         ]),
     ...(search === ''
@@ -165,11 +163,10 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
           },
         ]),
   ]
-  const activeFilters = Number(status !== 'all') + Number(period !== 'all') + Number(search !== '')
+  const activeFilters = Number(status !== 'all') + Number(search !== '')
 
   function clearFilters() {
     setStatus('all')
-    setPeriod('all')
     setSearch('')
     setVisible(PAGE_SIZE)
   }
@@ -197,9 +194,10 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
   return (
     <section className="page">
       <h1 className="page__title">Minhas entregas</h1>
+      <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
       <p className="page__subtitle">
         {all.length === 0
-          ? 'Nenhuma nota sua chegou à transportadora ainda.'
+          ? 'Nenhuma nota sua neste período.'
           : 'Acompanhe as notas que estamos entregando para você. A posição se atualiza sozinha.'}
       </p>
       {all.length > 0 && (
@@ -296,21 +294,6 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
                     value={status}
                   />
                 </div>
-                <div className="field">
-                  <span className="field__label">Período</span>
-                  <Select
-                    ariaLabel="Período"
-                    onChange={(value) => {
-                      setPeriod(value as DeliveryPeriodFilter)
-                      setVisible(PAGE_SIZE)
-                    }}
-                    options={(Object.keys(PERIOD_LABELS) as DeliveryPeriodFilter[]).map((key) => ({
-                      label: PERIOD_LABELS[key],
-                      value: key,
-                    }))}
-                    value={period}
-                  />
-                </div>
               </div>
             )}
             <FilterPills clearAllLabel="Limpar filtros" onClearAll={clearFilters} pills={pills} />
@@ -331,6 +314,16 @@ export function DeliveryListPage({ client }: DeliveryListPageProps) {
                 }
                 openKey={openKey}
               />
+            )}
+            {deliveries.hasNextPage && rows.length <= visible && (
+              <Button
+                disabled={deliveries.isFetchingNextPage}
+                onClick={() => void deliveries.fetchNextPage()}
+                type="button"
+                variant="secondary"
+              >
+                {deliveries.isFetchingNextPage ? 'Carregando…' : 'Carregar mais'}
+              </Button>
             )}
             {rows.length > visible && (
               <Button

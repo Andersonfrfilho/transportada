@@ -196,11 +196,16 @@ export class DrizzleDeliveryProofRepository implements DeliveryProofPort {
   }): Promise<DeliveryProofPunctualitySettings> {
     const [record] = await this.database
       .select({
+        appDeliveryBonusPoints: companyDeliveryProofSettings.appDeliveryBonusPoints,
         latePenaltyPoints: companyDeliveryProofSettings.latePenaltyPoints,
         missingAfterHours: companyDeliveryProofSettings.missingAfterHours,
         missingPenaltyPoints: companyDeliveryProofSettings.missingPenaltyPoints,
+        orderedFlowBonusPoints: companyDeliveryProofSettings.orderedFlowBonusPoints,
         proofRadiusMeters: companyDeliveryProofSettings.proofRadiusMeters,
         proofWindowMinutes: companyDeliveryProofSettings.proofWindowMinutes,
+        punctualPhotoBonusPoints: companyDeliveryProofSettings.punctualPhotoBonusPoints,
+        whatsappPunctualPhotoBonusPoints:
+          companyDeliveryProofSettings.whatsappPunctualPhotoBonusPoints,
       })
       .from(companyDeliveryProofSettings)
       .where(eq(companyDeliveryProofSettings.companyId, input.companyId))

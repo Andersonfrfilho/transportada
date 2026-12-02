@@ -379,8 +379,8 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
   })
 
   describe('entrega sem posição (D4b): o caso de uso passa a flag, a política decide', () => {
-    /** (j) Recebida 30 min depois: a referência é o recebimento (no prazo), e a entrega conta como longe. */
-    it('desvio válido, recebida 30 min depois da entrega: away', async () => {
+    /** (j) Recebida 30 min depois: a referência é o recebimento (no prazo); sem posição na entrega a distância não pesa (351). */
+    it('desvio válido, recebida 30 min depois da entrega: on_time (spec 351)', async () => {
       const world = buildRequiredWorld(undefined)
 
       const result = await attach(
@@ -389,10 +389,10 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
         afterDelivery(30 * MILLISECONDS_PER_MINUTE),
       )
 
-      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.away)
+      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
 
-    it('desvio válido, recebida 61 min depois da entrega: late_and_away', async () => {
+    it('desvio válido, recebida 61 min depois da entrega: late (spec 351)', async () => {
       const world = buildRequiredWorld(undefined)
 
       const result = await attach(
@@ -401,7 +401,7 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
         afterDelivery(61 * MILLISECONDS_PER_MINUTE),
       )
 
-      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.lateAndAway)
+      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.late)
     })
 
     /** R2: em D4b o desvio julgou o recebimento, não a foto — a linha não grava desvio. */
@@ -414,7 +414,7 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
     })
 
     /** (c) R1 não toca D4b: sem posição, mesmo com o evento cru, o recebimento e "longe" valem. */
-    it('sem posição e evento cru, desvio válido, recebida 30 min depois: away (D4b intacta)', async () => {
+    it('sem posição e evento cru, desvio válido, recebida 30 min depois: on_time (351: sem posição na entrega não pune)', async () => {
       const world = buildRequiredWorld(undefined, { isEventClockCorrected: false })
 
       const result = await attach(
@@ -423,36 +423,36 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
         afterDelivery(30 * MILLISECONDS_PER_MINUTE),
       )
 
-      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.away)
+      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
   })
 
   /**
-   * Spec 234 D4c: o caso de uso leva o canal do evento de entrega à política. Entrega do motorista sem
-   * posição é longe em todo cliente; a baixa do escritório (spec 223) nunca tem posição e não pune.
+   * Spec 351 (revoga a D4c da 234): entrega sem posição, de qualquer canal, não pune a foto com
+   * posição — só o horário a julga. Foto sem posição continua longe.
    */
-  describe('GPS desligado pune em todo cliente (D4c): o canal da entrega chega à política', () => {
+  describe('entrega sem posição não pune a foto com posição (351, revoga a D4c): em nenhum canal', () => {
     const OLD_CLIENT_PHOTO: Partial<DeliveryProofUpload> = {
       capturedAt: TRUE_PHOTO_AT,
       position: PHOTO_AT_DELIVERY_PLACE,
     }
     const THIRTY_MINUTES_LATER = afterDelivery(30 * MILLISECONDS_PER_MINUTE)
 
-    it('motorista sem posição, cliente antigo, recebida 30 min depois: away gravado', async () => {
+    it('motorista sem posição, cliente antigo, recebida 30 min depois: on_time gravado', async () => {
       const world = buildRequiredWorld(undefined, { isDeliveryRecordedByDriver: true })
 
       const result = await attach(world, OLD_CLIENT_PHOTO, THIRTY_MINUTES_LATER)
 
-      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.away)
-      expect(world.saved[0]?.punctuality).toBe(PROOF_PUNCTUALITY.away)
+      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
+      expect(world.saved[0]?.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
 
-    it('motorista sem posição, relógio corrigido, recebida 30 min depois: away (D4b)', async () => {
+    it('motorista sem posição, relógio corrigido, recebida 30 min depois: on_time (351)', async () => {
       const world = buildRequiredWorld(undefined, { isDeliveryRecordedByDriver: true })
 
       const result = await attach(world, correctedPhoto(), THIRTY_MINUTES_LATER)
 
-      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.away)
+      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
 
     it('motorista com posição e foto no raio: on_time', async () => {
@@ -463,7 +463,7 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
       expect(result.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
 
-    it('foto da mercadoria do motorista sem posição na entrega também é away', async () => {
+    it('foto da mercadoria do motorista sem posição na entrega também é on_time', async () => {
       const world = buildRequiredWorld(undefined, { isDeliveryRecordedByDriver: true })
 
       const result = await attach(
@@ -472,7 +472,7 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
         THIRTY_MINUTES_LATER,
       )
 
-      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.away)
+      expect(result.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
 
     it('baixa do escritório, foto do motorista de cliente antigo: on_time', async () => {
@@ -492,7 +492,7 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
     })
 
     /** Spec 159 T11 D3b: a foto pontual que substitui uma `away` gravada não a lava. */
-    it('a substituta pontual de uma away continua away, sem somar outra penalidade', async () => {
+    it('a substituta pontual de uma foto pontual continua on_time', async () => {
       const world = buildRequiredWorld(undefined, { isDeliveryRecordedByDriver: true })
 
       await attach(world, { ...OLD_CLIENT_PHOTO, attachmentKey: 'first' }, THIRTY_MINUTES_LATER)
@@ -502,7 +502,7 @@ describe('caso de uso: foto julgada pelo relógio corrigido (spec 234 D4/D4b)', 
         THIRTY_MINUTES_LATER,
       )
 
-      expect(second.punctuality).toBe(PROOF_PUNCTUALITY.away)
+      expect(second.punctuality).toBe(PROOF_PUNCTUALITY.onTime)
     })
   })
 })

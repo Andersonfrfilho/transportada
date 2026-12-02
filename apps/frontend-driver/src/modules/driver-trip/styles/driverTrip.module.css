@@ -2699,3 +2699,60 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Spec 350: selo e entrada da carta de correção na nota. */
+.correctionLetterBadge {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-copper) 14%, transparent);
+  border: 1px solid var(--color-copper);
+  color: var(--color-fog);
+  display: inline-flex;
+  font-size: 0.85rem;
+  gap: var(--space-1);
+  justify-self: start;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+.correctionLetterEntry {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+.correctionLetterFacts {
+  display: grid;
+  gap: var(--space-1) var(--space-3);
+  grid-template-columns: auto minmax(0, 1fr);
+  margin: 0;
+}
+
+.correctionLetterFacts dt {
+  color: var(--color-slate);
+}
+
+.correctionLetterFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.correctionLetterText {
+  white-space: pre-wrap;
+}
+
+.correctionLetterActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.correctionLetterRetry {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: var(--touch-target);
+  padding: 0;
+  text-decoration: underline;
+}

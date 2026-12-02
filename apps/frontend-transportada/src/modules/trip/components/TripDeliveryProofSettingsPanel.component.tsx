@@ -93,11 +93,17 @@ export function TripDeliveryProofSettingsPanel({
        * `CompanyDeliveryProofSettings`; quem liga/desliga de verdade é `onToggleCanhotoOcr`.
        */
       canhotoOcrEnabled: canhotoOcrEnabled ?? false,
+      appDeliveryBonusPoints: punctuality.resolveValue('appDeliveryBonusPoints'),
       latePenaltyPoints: punctuality.resolveValue('latePenaltyPoints'),
       missingAfterHours: punctuality.resolveValue('missingAfterHours'),
       missingPenaltyPoints: punctuality.resolveValue('missingPenaltyPoints'),
+      orderedFlowBonusPoints: punctuality.resolveValue('orderedFlowBonusPoints'),
       proofRadiusMeters: punctuality.resolveValue('proofRadiusMeters'),
       proofWindowMinutes: punctuality.resolveValue('proofWindowMinutes'),
+      punctualPhotoBonusPoints: punctuality.resolveValue('punctualPhotoBonusPoints'),
+      whatsappPunctualPhotoBonusPoints: punctuality.resolveValue(
+        'whatsappPunctualPhotoBonusPoints',
+      ),
     })
   }
 

@@ -56,6 +56,10 @@ railway logs -s api -e production --since "2026-10-26T14:00:00Z"   # a partir de
   cada ~1h `nfe_distribution_pull_finished`. `status: "rate-limited"` com `fetched: 0` e `ultNsu`
   igual a `maxNsu` significa que a SEFAZ não tem nota nova para o CNPJ; não é falha (conferido em
   26/10/2026, `ultNsu` 54300). Ver também `nfe-distribution.md`.
+- "A nota X não aparece": `tmp/ops/producao-nota-devolvida.sh <números>` (sem `--confirm`, só lê).
+  Se não houver linha em `nfe_documents` e o cursor em `nfe_distribution_cursors` tiver `ult_nsu = max_nsu`
+  com `updated_at` recente, a SEFAZ não entregou a nota ao CNPJ da transportadora (06/11/2026: 924712/13,
+  924725/27/28). O sistema não perdeu nada: falta a nota citar a transportadora, ou importar o XML à mão.
 - Backup e restore: o resultado aparece como monitor `production_restore` no Gatus além do log.
 
 ## 2. Consultar o banco de produção
@@ -106,6 +110,7 @@ Regras que já custaram tempo:
 | `cadastro-motorista/producao-dados-para-convidar.sh`                    | CPF, e-mail e telefone das fichas sem usuário, para convidar                                                                                                                                                                                                                                                                                                                                                                                    | leitura                         |
 | `cadastro-motorista/producao-usuarios-sem-keycloak.sh`                  | confronta cada usuário do banco com o Keycloak (existe/habilitado)                                                                                                                                                                                                                                                                                                                                                                              | leitura                         |
 | `notas/producao-faixa-notas.sh [de] [ate]`                              | notas existentes/faltando numa faixa e itens de importação sem nota (padrão 914060–918210)                                                                                                                                                                                                                                                                                                                                                      | leitura                         |
+| `producao-notas-sem-nosso-cnpj.sh`                                      | notas sem o CNPJ 61156864000191 em nenhum participante e o CT-e/lote que as bloqueia                                                                                                                                                                                                                                                                                                                                                            | leitura                         |
 | `certificado/producao-certificado-validade.sh`                          | validade dos certificados A1, execuções com `certificate_expired` e auditoria                                                                                                                                                                                                                                                                                                                                                                   | leitura                         |
 | `ops/producao-devolucao-notas.sh`                                       | vínculos, status da viagem e eventos de uma lista de NFs (03/11/2026)                                                                                                                                                                                                                                                                                                                                                                           | leitura                         |
 | `ops/producao-soltar-notas-devolvidas.sh [--confirm]`                   | solta (`released_at`) NFs devolvidas pelo escritório para entrarem em outra viagem; sem `--confirm` só simula                                                                                                                                                                                                                                                                                                                                   | escrita                         |
@@ -114,6 +119,10 @@ Regras que já custaram tempo:
 | `scripts/ops/producao-tipos-ocorrencia.sh`                              | tipos de ocorrência de produção com os modos da promoção #678 e a contagem de ocorrências (§ 5.29)                                                                                                                                                                                                                                                                                                                                              | leitura                         |
 | `scripts/ops/producao-pos-promocao-678.sh`                              | conferência pós-deploy da promoção #678 de 11/11/2026: tabelas novas, rotina `whatsapp-inbox.chat.expire` pausada, trava e coleta de canhoto desligadas, lembrete do motorista (§ 5.29)                                                                                                                                                                                                                                                         | leitura                         |
 | `scripts/ops/producao-resultado-confere.sh [de] [ate]`                  | contas do período (mesma regra da API), soma por grupo de custo, contas duplicadas e parcelas fora do total, viagens concluídas e veículos não próprios; confere a tela Resultados (25/11/2026)                                                                                                                                                                                                                                                 | leitura                         |
+| `tmp/ops/prova-sem-comprovante.sh` / `-v2` / `-v3`                      | notas entregues sem comprovante: viagem 8ef309bb e panorama de 30 dias por canal; v2 lê o OCR do canhoto; v3 lista os casos do app e se a foto era exigida (19/11/2026)                                                                                                                                                                                                                                                                         | leitura                         |
+| `tmp/ops/producao-unica-so-canhoto.sh [--confirm]`                      | grava na UNICA a exceção de contratante "só canhoto": foto obrigatória; nome, documento, quem recebeu, assinatura e foto da mercadoria desligados (`delivery_proof_setting_contractor_overrides`, upsert); sem `--confirm` só simula (19/11/2026, pedido do Anderson; não existe contratante SPANI em produção)                                                                                                                                 | escrita (idempotente)           |
+| `tmp/ops/prova-ocr-canhoto.sh`                                          | a leitura do código de barras do canhoto (worker) funciona? provas por dia: com número lido, tentou sem código, casou com a nota; origem da revisão; log do worker (22/11/2026)                                                                                                                                                                                                                                                                 | leitura                         |
+| `tmp/ops/prova-baixa-fotos.sh`                                          | baixa 4 fotos de comprovante da viagem 8ef309bb (leitura do bucket pelo container da api) para `tmp/ops/saidas/fotos/`, para ver se o canhoto mostra código de barras (22/11/2026)                                                                                                                                                                                                                                                              | leitura                         |
 
 Quando uma consulta nova for útil mais de uma vez, copie-a para `scripts/ops/` neste repositório.
 
@@ -186,6 +195,20 @@ railway variables -s api -e production --set DRIVER_TRIP_LOCK_ENABLED=true --set
 # desligar
 railway variables -s api -e production --set DRIVER_TRIP_LOCK_ENABLED=false
 ```
+
+### Cobrança do motorista pelo WhatsApp (spec 299)
+
+- Duas chaves: `DRIVER_REMINDERS_ENABLED` (api **e** worker) e o interruptor da empresa em Configurações > Cobrança do motorista (ATENÇÃO: a tela ainda não existe; hoje só há a API de configuração).
+- Conferir (leitura): `tmp/ops/producao-cobranca-whatsapp-confere.sh` (chaves, config, Evolution, lembretes, viagens na rua, logs).
+- Ligar a chave global (escrita, redeploy): `tmp/ops/producao-cobranca-whatsapp-liga.sh`. Ligada em 10/11/2026 a pedido do Anderson; antes disso a rotina rodava com `enabled:false`.
+- Ligar a empresa (escrita no banco, enquanto não há tela): `tmp/ops/producao-cobranca-whatsapp-liga-empresa.sh` (segunda a sábado, 06:00–20:00; weekday 0=domingo).
+- Por que UMA viagem não foi cobrada (leitura): `tmp/ops/producao-cobranca-viagem-d5fe956c.sh` (estado da viagem, motorista, grupo, paradas, lembretes, execuções da rotina e logs; para outra viagem, troque o id no script).
+- Motivo do adiamento de um lembrete (leitura): `tmp/ops/producao-cobranca-viagem-d5fe956c-motivo.sh` (lembrete, Evolution, logs) e `tmp/ops/producao-cobranca-viagem-d5fe956c-pergunta.sh` (pedidos do grupo, preparos de entrega e rascunhos de ocorrência abertos do motorista). Pista: adiamento de exatos 5 min em `due_at` = pergunta aberta.
+- Destravar lembrete preso por preparo de entrega esquecido (escrita, só com `--confirm`; sem ele é simulação): `tmp/ops/producao-destrava-preparo-nf-918095.sh` (11/11/2026, NF 918095 do Vanderlei, aberta desde 09/11 e segurando o lembrete da viagem d5fe956c como "pergunta aberta"). O preparo é cancelado (`status='cancelled'`, `closed_at=now()`), só se ainda estiver `open`.
+- Desligar: `railway variables -p 62de4c69-216a-4335-93a0-4942c6a95c54 -s api -e production --set DRIVER_REMINDERS_ENABLED=false` (e o mesmo no `worker`).
+- Horário de funcionamento vazio = sempre aberto (cobra de madrugada); hoje só dá para configurar pela API ou pelo banco.
+
+### Prorrogação de boleto: trava de viagem (continuação)
 
 Efeito (API reinicia ao mudar a variável): com `true`, o motorista com outra viagem mais antiga na rua
 e nota abaixo do corte (ou sem nota) recebe `409 DRIVER_TRIP_LOCKED` ao pedir "Cliente pediu prorrogação
@@ -1256,6 +1279,21 @@ Conferir recibos de XML sem o painel: `tmp/ops/recibos-xml-por-remetente.sh <sta
 por DKIM (`sender_not_authenticated`); liberar domínio não resolve, o TI deles precisa corrigir. O WhatsApp funciona.
 Dica: o `ls` do Anderson tem alias; use `command ls` ao listar `tmp/ops/saidas/`.
 
+**Reenviar o evento do Resend não reprocessa um recibo já gravado** (25/11/2026, INTER ATACADISTA). O worker deduplica pelo
+`provider_message_id` (`recordReceipt`, `on conflict do nothing` → `already_recorded`): o reenvio cai no recibo `rejected` e
+não deixa rastro nenhum. Libere o domínio do remetente **real** (o `From`: era `interatacadista.com`, sem `.br`), depois apague
+os recibos recusados com `bash tmp/ops/producao-libera-recibos-recusados.sh <domínio>` (simula, só apaga com "sim"; só mexe em
+`rejected` + `sender_not_allowed` + 0 arquivos) e **só então** reprocesse. Não dependa do Resend: o "reenvio" de lá não criou
+evento nenhum em `contractor_inbound_email_outbox`. O que funcionou foi reabrir as linhas da outbox com os mesmos `created_at`
+dos recibos apagados (`published_at`, `claim_owner` e `claim_expires_at` nulos, `next_attempt_at = now()`): a relay republica,
+o worker baixa o e-mail de novo e importa. Os 9 da INTER ATACADISTA entraram assim (9 notas importadas, 0 recusas), em menos de
+1 min. O consumidor do e-mail não tem outra deduplicação além do recibo.
+
+Perfis da INTER ATACADISTA (CNPJ 30514299000163, Ribeirão Preto), 25/11/2026: regra de frete 4,5%, perfil CT-e casado pelo
+CNPJ do remetente e perfil NFS-e "Transporte municipal - Ribeirão Preto - INTER ATACADISTA" (ISS 2%), clonados da SPANI por
+`tmp/ops/cadastrar-perfis-inter-atacadista.sh <ambiente> [--apply]`. Na emissão da NFS-e o operador escolhe o perfil da INTER:
+o perfil de NFS-e não casa por CNPJ, é a regra dele que dá o valor.
+
 ## Entrada de XML por e-mail e WhatsApp: domínio liberado e emitente contratante (specs 311–313)
 
 - **Domínio liberado** (tela de NF-e, bloco "E-mails liberados a enviar XML"): cada domínio fica amarrado a um contratante. Nota de remetente daquele domínio só entra se o emitente (CNPJ da chave) for o contratante amarrado; senão a recusa é `NFE_IMPORT_ISSUER_NOT_CONTRACTOR`. Coluna `nfe_imports.restricted_contractor_id`.
@@ -1270,6 +1308,9 @@ Dica: o `ls` do Anderson tem alias; use `command ls` ao listar `tmp/ops/saidas/`
   4. Reenviar o evento `email.received` do e-mail recusado pelo Resend (webhook da API de produção, `replay-webhook-event`). A API reprocessa o e-mail inteiro e o recibo passa a `imported`. Reenviar um evento por e-mail, nunca em lote às cegas, para não duplicar nota.
   5. Conferir de novo o passo 1: recibos `imported` com 1 arquivo.
      Se a recusa for `sender_not_authenticated`, é DKIM do remetente e o TI dele precisa corrigir.
+- **Quem foi recusado e falta cadastrar** (somente leitura): `bash tmp/ops/producao-recusadas-por-emitente.sh [ambiente]` agrupa por CNPJ do emitente as recusas `NFE_IMPORT_UNRELATED_CNPJ`/`ISSUER_NOT_CONTRACTOR` cuja chave ainda não virou nota, com o contratante (se existir) e os matchers de perfil CT-e. A nota só passa quando o emitente é **contratante ativo** (`contractors.status = 'active'`); o perfil CT-e não influencia a importação, só a emissão. Para ler o XML recusado no bucket pelo container da api: `new Bun.S3Client({...})` **sem** `virtualHostedStyle` (com ele dá "The specified bucket does not exist"), e `new Bun.SQL(url, { max: 1 })` para usar `begin`. Em 02/12/2026: 1 nota pendente, NF 2109 da SPSUL (61544313000103, Itu) para São José do Rio Preto, recebida 3 vezes pelo WhatsApp em 23–24/11; transportador no XML é outro (ROSANGELA DOS SANTOS, 22844546000161). Recibos de e-mail recusados: só os 4 antigos de 09/11 (DKIM da UNICA e um domínio não liberado).
+  "Não consigo lançar a NF X" sem recusa nenhuma: procure o número em `nfe_documents`, `nfe_import_items` e `nfe_access_key_lookups` por `substring(access_key from 26 for 9)` (nNF com 9 dígitos); nada nas três = o XML nunca chegou (02/12/2026: NFs 22546, 22547 e 22801 do Rogério).
+  SPSUL (02/12/2026): a NF 2109 citava outra transportadora e o emitente fez carta de correção. `tmp/ops/cadastrar-perfis-spsul.sh <ambiente> [--apply]` clonou da INTER o contratante (ativo), a regra de 4,5% e o perfil CT-e (matcher remetente 61544313000103), sem NFS-e; depois `producao-reprocessa-recusadas.mjs` com `IMPORT_ID=<id>` (filtro novo; sem ele, comportamento antigo) reprocessou só a importação do XML avulso, e a nota entrou `authorized`. O item reprocessado fica `imported` mas guarda o `error` antigo (o consumidor não limpa a coluna).
 
 ⚠️ **Script de operação que roda no container do worker não importa de `dist/` além dos entrypoints.** O build empacota (`bun build … --packages=external`) só `main.js` e os `*.main.js`/workers listados no `package.json`; não existe `dist/database/*.js` nem `dist/config/*.js`. Um `import(`${DIST}/database/nfe.schema.js`)` falha com `Cannot find module` (foi o primeiro erro do `producao-reprocessa-recusadas`, 10/11/2026). Use SQL cru com `drizzle-orm` (`sql`) e os nomes de coluna do banco; `producao-consulta-por-chave.mjs` ainda importa de `dist/` e precisa da mesma troca antes de ser usado.
 
@@ -1798,7 +1839,7 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
   `ARG`); a CSP só ganhou a origem depois de um deploy de staging do `client` pelo `deploy.yml`. Conferir com
   `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/348-t3-csp-staging.sh` (só leitura): a CSP de
   `cliente.staging.fernandes-transportadora.com.br` passou a ter a origem em `connect-src` e nada mais mudou.
-- **Produção:** ainda não feita (só com ok do Anderson, depois de staging conferido).
+- **Produção (02/12/2026, ok do Anderson):** mesmo valor do painel de produção (`https://map-tiles-production-production.up.railway.app/map-tiles/area.pmtiles`), conferido antes com `Range` → `206`, `access-control-allow-origin: *` e início `PMTiles`. Gravado no `client` de produção; o rebuild (deployment `7570c0d8`) saiu da fonte da `main` já com o `ARG`, e a CSP de `cliente.fernandes-transportadora.com.br` passou a ter a origem em `connect-src`.
 
 ## 5.62 Modelo do e-mail do XML ao cliente, `nfe.xml-cliente` (01/12/2026, spec 349 T3) — staging
 
@@ -1814,7 +1855,7 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
 - **Alternativa:** o publicador do repositório (`scripts/occurrence-mail-templates-publish.ts --company <uuid>`) também
   lê este modelo (a imagem da API copia a pasta), mas aplica `create` de **todas** as chaves pendentes; o script acima
   grava só esta.
-- **Produção:** não publicado. Só depois de staging conferido e com ok do Anderson.
+- **Produção (02/12/2026, ok do Anderson):** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-349-publica-modelo-nfe-xml-cliente.sh` (cópia do de staging com o texto gerado do `.html` do repositório; mesmo uso e flags). Gravou a v1 na AFR Fernandes; nova simulação responde `same`. Antes de gravar: 0 clientes com `needs_nfe_xml`, 0 paradas com `nfe_xml_required` e 0 envios — o envio automático só começa quando alguém marcar um cliente.
 
 ## 5.63 Validação do XML ao cliente em staging, CA01–CA09 (02/12/2026, spec 349 T8) — staging
 
@@ -1848,3 +1889,80 @@ entregue em `/runtime-config.js`, não compilado). Conferir: abrir o app e pedir
   contagem de linhas por tabela da empresa voltou ao valor de antes. Quatro e-mails de teste chegaram ao endereço de teste
   permitido.
 - **Produção:** nada feito. Só depois do ok do Anderson.
+
+## 5.64 Cidades atendidas em produção (18/11/2026) — somente leitura
+
+Pergunta: "quais cidades a gente atende?". Fonte principal: cidades distintas das paradas das
+viagens (`trip_stops` fora de `draft`/`cancelled`), com o nome vindo de `nfe_addresses` casado pela
+`address_key` (a parada só guarda a chave `city_code|cep|número`, não a cidade). Fonte secundária:
+cadastro de praças de frete (`freight_region_cities` de praças `active`). Script:
+`tmp/ops/producao-cidades-atendidas.sh` (`bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-cidades-atendidas.sh`),
+que grava o JSON em `tmp/ops/saidas/producao-cidades-atendidas-<data>.json` e imprime só o caminho.
+Testado antes contra Postgres local com tabelas mínimas (inclui `city_code` nulo, que a chave
+trata como vazio). Paradas sem nota casada aparecem como `(SEM CIDADE NA NOTA)`.
+
+Resultado de 18/11/2026: 87 cidades com parada em viagem (1.339 paradas), todas em SP, a maioria
+na região de Ribeirão Preto/Franca/São Carlos/Araraquara (Franca, São Carlos e Araraquara lideram).
+O cadastro de praças tem 82 cidades; 8 delas ainda sem parada em viagem. Lista completa em
+`tmp/ops/saidas/cidades-atendidas-lista.txt`.
+
+## 5.65 Ambiente fiscal da NFS-e: segunda trava (30/11/2026)
+
+O ambiente em que a NFS-e é emitida tem duas travas: a variável de provedor da instalação e
+`company_fiscal_profiles.environment` (por CNPJ, `homologation` ou `production`). Perfil em
+`homologation` emite em homologação mesmo com o resto de produção correto.
+
+Scripts (rodar na máquina do Anderson, imprimem só o caminho do arquivo em `tmp/ops/saidas/`):
+
+- `tmp/ops/producao-nfse-ambiente-confere.sh` (somente leitura): perfis fiscais (nome, CNPJ,
+  `environment`), credenciais em `nfse_provider_credentials` (`provider`, `fiscal_environment`,
+  `status`; o provedor não é coluna do perfil) e as 5 últimas tentativas de `nfse_issuance_attempts`.
+- `tmp/ops/producao-nfse-ambiente-ajusta.sh` (escrita): exige `EMPRESA_CNPJ` (14 caracteres), aborta se
+  não houver exatamente 1 perfil, mostra antes, põe `environment = 'production'` e mostra depois.
+  Só altera esse campo desse perfil; nunca emite nota.
+
+Causas das falhas do início: o primeiro conjunto rodou de `~` (`No linked project found`; os scripts agora
+fazem `cd` para o repositório e usam `railway ssh -p 62de4c69-216a-4335-93a0-4942c6a95c54`), e a
+consulta usava `companies.name`, coluna que não existe (o nome vem de `company_fiscal_profiles.legal_name`).
+Há também `tmp/ops/producao-nfse-ambiente-corrige.sh`: lê e, se o perfil da AFR FERNANDES estiver fora de
+`production`, ajusta e mostra antes/depois.
+
+Resultado de 30/11/2026 (conferência `…182006Z` e corrige `…182017Z`): o perfil da AFR FERNANDES
+(CNPJ 61156864000191) **já estava em `production`**, a credencial NFS-e (`notarp`) está em `production`/`active`
+e nada foi alterado. As 5 últimas tentativas são todas `production`: autorizadas em 10/11, 16/11, 25/11 e
+30/11 16:15 UTC, e uma `rejected` em 30/11 15:02 UTC com `FISCAL_VALIDATION_ERROR` (erro de validação da
+nota, não de ambiente). Portanto o ambiente fiscal não é a causa do problema investigado.
+
+## 5.66 Bot do grupo abre ocorrência em vez de "cheguei" (02/12/2026) — somente leitura
+
+Sintoma: o motorista manda "chegou 22949", "parada 3", "iniciar" ou "cheguei no local" e o bot responde
+"Qual ocorrência?"; tudo o que ele manda depois vira "Não achei esse tipo de ocorrência" até 3 tentativas.
+
+Onde olhar: `whatsapp_group_requests` do grupo (`state.transcript` tem o texto de cada turno; `step = 'type'`
+ou `'document'` com `status = 'abandoned'` é o caso). Logs da api: `whatsapp_group_request.opened` seguido de
+`answered` com `step: "type"` e `outcome: "not_understood"`.
+
+Causa (código, não dado): em `whatsapp-group-driver-flow.service.ts` → `start`, o texto do grupo que não é comando
+exato cai em `flows.occurrence.start` (no privado cai no menu). `interpretDriverStopCommand` só aceita até 6
+palavras, `cheguei/chegando/chegamos` (não "chegou"), e recusa palavra fora do enchimento ("local"); "iniciar"
+sem "rota" e "parada N" não são comando. Dentro do passo `type`/`document` da ocorrência não há saída por comando
+(só "cancelar"). E "cancelar" de quem não tem pedido aberto **no grupo** abre um pedido novo (a guarda
+`nothingToCancel` é só do privado), que segura o grupo por `timeout_seconds` (600 s).
+
+Contorno na hora: "@bot cancelar" (marcação cancela pedido de outro dono) e mandar exatamente "cheguei",
+"cheguei 22949", "entreguei 22949" ou a foto do canhoto.
+
+Correção: PR #1052 (staging `dc1c97a29`), promovida a produção em 02/12/2026 pelo PR #1053 (merge `1570c447b`,
+deploy run 46904092536, `/health/ready` com `revision: 1570c44` e `migrations: up`). Frase sem comando abre o menu
+(no grupo também); ocorrência só com a palavra ou um tipo cadastrado no texto; comando de parada sai do passo de
+escolha da ocorrência; "cancelar" sem pedido responde `nothingToCancel` também no grupo.
+
+## 5.67 Promoção staging → main de 02/12/2026 (PR #1053)
+
+66 commits (specs 349, 348, 347, 346, 279 e a correção do bot da 5.66); 4 migrations aditivas
+(`whatsapp_outage_states`, `contractor_address_change_requests`, `contractor_portal_conversation`,
+`nfe_xml_delivery`). O PR nasceu em conflito porque a `main` tinha cherry-picks (Sentry, EdDSA) com outro SHA: a
+`main` foi mesclada na `staging` com `-X ours` (`e53b4964b`, árvore idêntica à da `staging`, conferido com
+`git diff --quiet`) antes de mesclar. Sem erro nos logs de api e worker nos 20 min seguintes.
+
+Os dois passos que ficaram pendentes foram feitos no mesmo dia com ok do Anderson: o modelo `nfe.xml-cliente` (§ 5.62) e o mapa do portal (§ 5.61).

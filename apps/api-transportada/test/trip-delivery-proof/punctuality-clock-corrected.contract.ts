@@ -198,35 +198,35 @@ describe('foto julgada pelo relógio corrigido (spec 234 D4)', () => {
 
 /**
  * Spec 234 D4b (CA6, decisão do usuário P2): entrega sem posição com o app alegando relógio corrigido
- * — a correção é ignorada, a referência é o recebimento (não o `capturedAt`) e a entrega conta como
- * longe. Regra da política, não do caso de uso. Fecha o furo de forjar `clockOffsetMs: 0`.
+ * — a correção é ignorada e a referência é o recebimento (não o `capturedAt`); desde a spec 351 a distância
+ * não pesa sem posição na entrega. Regra da política, não do caso de uso. Fecha o furo de forjar `clockOffsetMs: 0`.
  */
 describe('sem posição na entrega o relógio não vale (spec 234 D4b)', () => {
-  test('flag ligada, recebida 30 min depois da entrega: away', () => {
+  test('flag ligada, recebida 30 min depois da entrega: on_time (351)', () => {
     const result = classify({
       deliveryEventPosition: undefined,
       hasCorrectedClock: true,
       receivedAt: afterDelivery(30 * MILLISECONDS_PER_MINUTE),
     })
 
-    expect(result).toBe('away')
+    expect(result).toBe('on_time')
   })
 
   /** A foto diz 10:00, mas é o envio (61 min depois) que conta: o `capturedAt` não é usado. */
-  test('flag ligada, recebida 61 min depois da entrega: late_and_away', () => {
+  test('flag ligada, recebida 61 min depois da entrega: late (351)', () => {
     const result = classify({
       deliveryEventPosition: undefined,
       hasCorrectedClock: true,
       receivedAt: afterDelivery(61 * MILLISECONDS_PER_MINUTE),
     })
 
-    expect(result).toBe('late_and_away')
+    expect(result).toBe('late')
   })
 
-  test('flag ligada, recebida 30 h depois da entrega: late_and_away', () => {
+  test('flag ligada, recebida 30 h depois da entrega: late (351)', () => {
     const result = classify({ deliveryEventPosition: undefined, hasCorrectedClock: true })
 
-    expect(result).toBe('late_and_away')
+    expect(result).toBe('late')
   })
 
   test('flag ligada e posição na entrega: vale a D4, recebida 30 h depois é on_time', () => {

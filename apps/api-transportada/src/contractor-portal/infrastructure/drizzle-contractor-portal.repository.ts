@@ -7,6 +7,8 @@ import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type {
   ContractorDelivery,
   ContractorDeliveryEvents,
+  ContractorDeliveryPosition,
+  ContractorDeliverySummary,
   ContractorPortalRepositoryPort,
   ContractorScheduleTarget,
 } from '../application/contractor-portal.types.js'
@@ -26,7 +28,11 @@ import { findContractorDeliveryEvents } from './contractor-delivery-events.query
 import {
   findScheduleTargetByAccessKey,
   listContractorDeliveries,
+  listContractorDeliveryPage,
 } from './contractor-delivery.query.js'
+import { summarizeContractorDeliveries } from './contractor-delivery-summary.query.js'
+import { countContractorOpenOccurrences } from './contractor-occurrence.query.js'
+import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -91,6 +97,46 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       limit: input.limit,
       scope: input.scope,
     })
+  }
+
+  public async listDeliveryPage(input: {
+    readonly after: ContractorDeliveryPosition | undefined
+    readonly context: CompanyContext
+    readonly limit: number
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }) {
+    return listContractorDeliveryPage(this.database, {
+      after: input.after,
+      companyId: input.context.companyId,
+      limit: input.limit,
+      period: input.period,
+      scope: input.scope,
+    })
+  }
+
+  public async summarizeDeliveries(input: {
+    readonly context: CompanyContext
+    readonly now: Date
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorDeliverySummary> {
+    const companyId = input.context.companyId
+    const [counts, openOccurrences] = await Promise.all([
+      summarizeContractorDeliveries(this.database, {
+        companyId,
+        now: input.now,
+        period: input.period,
+        scope: input.scope,
+      }),
+      countContractorOpenOccurrences(this.database, { companyId, scope: input.scope }),
+    ])
+
+    return {
+      ...counts,
+      openOccurrences,
+      period: { from: input.period.from.toISOString(), until: input.period.until.toISOString() },
+    }
   }
 
   public async listProfileCompanies(input: {

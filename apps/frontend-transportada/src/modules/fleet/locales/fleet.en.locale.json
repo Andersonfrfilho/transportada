@@ -991,7 +991,18 @@
       "default": "Could not complete. Try again."
     }
   },
-  "driverScoreSectionHint": "The score comes from deliveries with a required photo in the last 90 days — each penalty expires after that window.",
+  "driverScoreSectionHint": "The score comes from deliveries with a required photo in the last 90 days: penalties lower it, gains raise it (0 to 100) and each expires after that window.",
+  "driverGainsTitle": "Gains in effect",
+  "driverGainsCapped": "The score is capped at 100: part of these gains does not show in the score because there is no penalty to offset.",
+  "driverGainsEmpty": "No gain in effect.",
+  "gainKind": {
+    "app_delivery": "Delivery recorded in the app",
+    "ordered_flow": "Stop done in order",
+    "punctual_photo": "On-time photo with location",
+    "whatsapp_punctual_photo": "On-time photo with location (WhatsApp)"
+  },
+  "gainPoints": "+{{points}} points",
+  "gainMeta": "Invoice {{documentNumber}} · delivered on {{deliveredAt}}",
   "driverPenaltiesEmpty": "No penalty in effect.",
   "driverPenaltiesTitle": "Penalties in effect",
   "penaltyReason": {

@@ -1020,7 +1020,18 @@
       "default": "Não foi possível concluir. Tente de novo."
     }
   },
-  "driverScoreSectionHint": "A nota nasce das entregas com foto obrigatória nos últimos 90 dias — cada penalidade expira depois desse prazo.",
+  "driverScoreSectionHint": "A nota nasce das entregas com foto obrigatória nos últimos 90 dias: penalidades descem, ganhos sobem (de 0 a 100) e cada um expira depois desse prazo.",
+  "driverGainsTitle": "Ganhos vigentes",
+  "driverGainsCapped": "A nota não passa de 100: parte destes ganhos não aparece na nota porque não há penalidade para compensar.",
+  "driverGainsEmpty": "Nenhum ganho vigente.",
+  "gainKind": {
+    "app_delivery": "Entrega registrada pelo app",
+    "ordered_flow": "Parada feita na ordem",
+    "punctual_photo": "Foto no prazo e com localização",
+    "whatsapp_punctual_photo": "Foto no prazo e com localização (WhatsApp)"
+  },
+  "gainPoints": "+{{points}} pontos",
+  "gainMeta": "Nota fiscal {{documentNumber}} · entregue em {{deliveredAt}}",
   "driverPenaltiesEmpty": "Nenhuma penalidade vigente.",
   "driverPenaltiesTitle": "Penalidades vigentes",
   "penaltyReason": {

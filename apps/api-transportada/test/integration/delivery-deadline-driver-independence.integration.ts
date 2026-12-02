@@ -136,10 +136,15 @@ describe('o prazo de entrega não mexe no motorista (spec 236 T1.3, CA6)', () =>
     'a mesma nota entregue tarde, com e sem prazo: mesma nota, mesma pontualidade, mesma foto ausente',
     async () => {
       await withCargoDatabase(async (database, tenants) => {
+        // Spec 352: ganhos zerados — este teste mede só as penalidades.
         await database.db.insert(companyDeliveryProofSettings).values({
+          appDeliveryBonusPoints: 0,
           companyId: COMPANY_ID,
           missingAfterHours: MISSING_AFTER_HOURS,
+          orderedFlowBonusPoints: 0,
           photo: 'required',
+          punctualPhotoBonusPoints: 0,
+          whatsappPunctualPhotoBonusPoints: 0,
           scoreEffectiveSince: new Date(NOW.getTime() - 200 * 24 * HOUR_MS),
         })
         const withDeadline = await seedDriver(database)

@@ -10,7 +10,6 @@ export type DeliveryStatusFilter =
   | 'returned'
   | 'separating'
   | 'transit'
-export type DeliveryPeriodFilter = '7' | '30' | '90' | 'all'
 
 export const PAGE_SIZE = 50
 
@@ -37,17 +36,6 @@ export function isLate(delivery: Delivery, now: Date): boolean {
   if (delivery.estimatedArrivalAt === null) return false
 
   return Date.parse(delivery.estimatedArrivalAt) < now.getTime()
-}
-
-export function filterByIssuedPeriod(
-  deliveries: readonly Delivery[],
-  period: DeliveryPeriodFilter,
-  now: Date,
-): readonly Delivery[] {
-  if (period === 'all') return deliveries
-  const from = now.getTime() - Number(period) * 86_400_000
-
-  return deliveries.filter((delivery) => Date.parse(delivery.issuedAt) >= from)
 }
 
 export function matchesStatus(

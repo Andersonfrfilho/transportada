@@ -53,19 +53,24 @@ export class DrizzleDeliveryProofSettingsRepository {
   }): Promise<CompanyDeliveryProofSettings> {
     const [record] = await this.database
       .select({
+        appDeliveryBonusPoints: companyDeliveryProofSettings.appDeliveryBonusPoints,
         canhotoOcrEnabled: companyDeliveryProofSettings.canhotoOcrEnabled,
         cargo: companyDeliveryProofSettings.cargo,
         cargoMinimumCount: companyDeliveryProofSettings.cargoMinimumCount,
         latePenaltyPoints: companyDeliveryProofSettings.latePenaltyPoints,
         missingAfterHours: companyDeliveryProofSettings.missingAfterHours,
         missingPenaltyPoints: companyDeliveryProofSettings.missingPenaltyPoints,
+        orderedFlowBonusPoints: companyDeliveryProofSettings.orderedFlowBonusPoints,
         photo: companyDeliveryProofSettings.photo,
         proofRadiusMeters: companyDeliveryProofSettings.proofRadiusMeters,
         proofWindowMinutes: companyDeliveryProofSettings.proofWindowMinutes,
+        punctualPhotoBonusPoints: companyDeliveryProofSettings.punctualPhotoBonusPoints,
         receivedBy: companyDeliveryProofSettings.receivedBy,
         receiverDocument: companyDeliveryProofSettings.receiverDocument,
         receiverName: companyDeliveryProofSettings.receiverName,
         signature: companyDeliveryProofSettings.signature,
+        whatsappPunctualPhotoBonusPoints:
+          companyDeliveryProofSettings.whatsappPunctualPhotoBonusPoints,
       })
       .from(companyDeliveryProofSettings)
       .where(eq(companyDeliveryProofSettings.companyId, input.companyId))

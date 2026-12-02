@@ -1,6 +1,8 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { InfiniteData } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import type { DeliveryPage, DeliveryPeriodQuery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
   AddressChangeInput,
@@ -16,6 +18,33 @@ const LOCATION_REFRESH_MS = 60_000
 
 export function useDeliveries(client: PortalClient) {
   return useQuery({ queryFn: () => client.listDeliveries(), queryKey: DELIVERIES_KEY })
+}
+
+/** Spec 353: a lista vem por páginas, no período do servidor; "Carregar mais" pede a próxima. */
+export function useDeliveryPages(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useInfiniteQuery<
+    DeliveryPage,
+    Error,
+    InfiniteData<DeliveryPage, string | null>,
+    readonly unknown[],
+    string | null
+  >({
+    enabled: period !== null,
+    getNextPageParam: (page) => page.nextCursor,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      client.listDeliveryPage({ cursor: pageParam, period: period ?? {} }),
+    queryKey: [...DELIVERIES_KEY, 'pages', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
+/** Spec 353: contagens do servidor, no mesmo período da lista. */
+export function useDeliverySummary(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readDeliverySummary(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'summary', period?.from ?? '', period?.to ?? ''],
+  })
 }
 
 /** O número muda raramente: uma leitura por sessão basta, e a falha só esconde o botão. */

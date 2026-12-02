@@ -82,7 +82,17 @@ export const DRIVER_PENALTY_KEYS = [
   'tripDocumentId',
 ] as const
 
+/** Spec 352: `gains` é opcional — a API anterior à spec não o devolve. */
+export const DRIVER_GAIN_KEYS = [
+  'deliveredAt',
+  'documentNumber',
+  'kind',
+  'points',
+  'tripDocumentId',
+] as const
+
 export const DRIVER_SCORE_RESULT_KEYS = ['penalties', 'score'] as const
+export const DRIVER_SCORE_RESULT_OPTIONAL_KEYS = ['gains'] as const
 
 export const FREIGHT_REGION_CITY_KEYS = ['city', 'state'] as const
 

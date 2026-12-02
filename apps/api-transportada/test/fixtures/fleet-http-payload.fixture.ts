@@ -257,8 +257,17 @@ export const VEHICLE_PAGE: FleetVehiclePage = { items: [VEHICLE], nextCursor: nu
 
 export const DRIVER_PAGE: FleetDriverPage = { items: [DRIVER], nextCursor: null }
 
-/** Spec 159 T8: a ficha da nota — uma penalidade de foto ausente, sem nenhuma coordenada. */
+/** Spec 159 T8: a ficha da nota — uma penalidade de foto ausente e um ganho (spec 352), sem nenhuma coordenada. */
 export const DRIVER_SCORE: DriverScoreResult = {
+  gains: [
+    {
+      deliveredAt: new Date('2026-09-17T10:00:00.000Z'),
+      documentNumber: '1235',
+      kind: 'ordered_flow',
+      points: 1,
+      tripDocumentId: '00000000-0000-4000-8000-0000000000e2',
+    },
+  ],
   penalties: [
     {
       deliveredAt: new Date('2026-09-17T11:00:00.000Z'),
