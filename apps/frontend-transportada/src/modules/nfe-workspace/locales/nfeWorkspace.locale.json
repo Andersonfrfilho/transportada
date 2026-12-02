@@ -391,7 +391,8 @@
       "viewPdf": "Ver PDF",
       "downloadXml": "Baixar XML",
       "pending": "Aguarde…",
-      "actionError": "Não foi possível abrir o arquivo. Tente novamente."
+      "actionError": "Não foi possível abrir o arquivo. Tente novamente.",
+      "popupBlocked": "O navegador bloqueou a nova aba; o PDF foi baixado."
     }
   },
   "documentStatus": {

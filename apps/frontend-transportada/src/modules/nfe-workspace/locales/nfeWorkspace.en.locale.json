@@ -210,7 +210,8 @@
       "viewPdf": "View PDF",
       "downloadXml": "Download XML",
       "pending": "Please wait…",
-      "actionError": "Could not open the file. Try again."
+      "actionError": "Could not open the file. Try again.",
+      "popupBlocked": "The browser blocked the new tab; the PDF was downloaded."
     }
   },
   "documentStatus": {

@@ -1085,7 +1085,8 @@
     "error": {
       "notFound": "This invoice has no correction letter.",
       "offline": "No signal. Try again when the connection is back.",
-      "failed": "Could not open the letter now. Tap to try again."
+      "failed": "Could not open the letter now. Tap to try again.",
+      "popupBlocked": "The browser blocked the new tab. Save or share the PDF."
     },
     "retry": "Try again"
   }

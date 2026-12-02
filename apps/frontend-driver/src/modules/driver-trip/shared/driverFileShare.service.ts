@@ -131,6 +131,33 @@ export function openDriverFileInNewTab(input: {
   open(input.url, '_blank', 'noopener')
 }
 
+export const DRIVER_OBJECT_URL_LIFETIME_MS = 60_000
+
+export type DriverPendingTab = {
+  close: () => void
+  opener: unknown
+  location: { href: string }
+}
+
+/** Tem de rodar síncrono no toque: depois de um `await` o iOS trata a aba como pop-up e a bloqueia. `undefined` = bloqueada. */
+export function openDriverPendingTab(
+  open: () => DriverPendingTab | null = () => window.open('', '_blank'),
+): DriverPendingTab | undefined {
+  return open() ?? undefined
+}
+
+export function showDriverBlobInPendingTab(input: {
+  readonly blob: Blob
+  readonly scheduleRevoke?: (callback: () => void, delayMs: number) => unknown
+  readonly tab: DriverPendingTab
+}): void {
+  const url = URL.createObjectURL(input.blob)
+  input.tab.opener = null
+  input.tab.location.href = url
+  const schedule = input.scheduleRevoke ?? setTimeout
+  schedule(() => URL.revokeObjectURL(url), DRIVER_OBJECT_URL_LIFETIME_MS)
+}
+
 /** O link assinado de um arquivo da ocorrência; viagem encerrada e arquivo ausente viram erro tipado. */
 export async function readOccurrenceFileUrl(input: {
   readonly id: string

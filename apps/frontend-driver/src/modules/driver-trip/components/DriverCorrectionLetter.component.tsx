@@ -10,7 +10,12 @@ import clientEmailStyles from '@/modules/client-email/styles/clientEmail.module.
 import { useBackButtonClose } from '@/modules/shared/useBackButtonClose.hook'
 import { useModalDialog } from '@/modules/shared/useModalDialog.hook'
 
-import { openDriverFileInNewTab, shareDriverBlobs } from '../shared/driverFileShare.service'
+import {
+  openDriverPendingTab,
+  type DriverPendingTab,
+  shareDriverBlobs,
+  showDriverBlobInPendingTab,
+} from '../shared/driverFileShare.service'
 import {
   DriverTripRequestError,
   getDriverTripClient,
@@ -23,9 +28,9 @@ import type {
 import styles from '../styles/driverTrip.module.css'
 
 const NOT_FOUND_CODE = 'NFE_CORRECTION_LETTER_NOT_FOUND'
-const OBJECT_URL_LIFETIME_MS = 60_000
 
 type LetterErrorKey = 'failed' | 'notFound' | 'offline'
+type LetterActionMessageKey = LetterErrorKey | 'popupBlocked'
 
 type LetterState =
   | Readonly<{ kind: 'error'; errorKey: LetterErrorKey }>
@@ -115,7 +120,7 @@ function DriverCorrectionLetterSheet({
   const [state, setState] = useState<LetterState>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [isWorking, setWorking] = useState(false)
-  const [actionError, setActionError] = useState<LetterErrorKey | undefined>(undefined)
+  const [actionError, setActionError] = useState<LetterActionMessageKey | undefined>(undefined)
 
   useEffect(() => {
     let isCurrent = true
@@ -133,13 +138,20 @@ function DriverCorrectionLetterSheet({
     }
   }, [documentId, attempt])
 
-  async function runAction(action: (file: DriverTripDocumentFile) => Promise<void>): Promise<void> {
-    if (isWorking) return
+  async function runAction(
+    action: (file: DriverTripDocumentFile) => Promise<void>,
+    pendingTab?: DriverPendingTab,
+  ): Promise<void> {
+    if (isWorking) {
+      pendingTab?.close()
+      return
+    }
     setWorking(true)
     setActionError(undefined)
     try {
       await action(await getDriverTripClient().readCorrectionLetterPdf(documentId))
     } catch (error) {
+      pendingTab?.close()
       setActionError(resolveCorrectionLetterErrorKey(error))
     } finally {
       setWorking(false)
@@ -147,12 +159,18 @@ function DriverCorrectionLetterSheet({
   }
 
   function handleView(): Promise<void> {
-    return runAction((file) => {
-      const url = URL.createObjectURL(file.blob)
-      openDriverFileInNewTab({ url })
-      setTimeout(() => URL.revokeObjectURL(url), OBJECT_URL_LIFETIME_MS)
-      return Promise.resolve()
-    })
+    const pendingTab = openDriverPendingTab()
+    return runAction(async (file) => {
+      if (pendingTab !== undefined) {
+        showDriverBlobInPendingTab({ blob: file.blob, tab: pendingTab })
+        return
+      }
+      setActionError('popupBlocked')
+      await shareDriverBlobs({
+        files: [file],
+        title: t('correctionLetter.shareTitle', { note: noteLabel }),
+      })
+    }, pendingTab)
   }
 
   function handleShare(): Promise<void> {

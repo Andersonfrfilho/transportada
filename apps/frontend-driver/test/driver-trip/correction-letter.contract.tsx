@@ -16,7 +16,12 @@ import {
   readCorrectionLetterSummary,
   toDriverTripSnapshot,
 } from '@/modules/driver-trip/shared/driverTripResponse.validation'
-import { shareDriverBlobs } from '@/modules/driver-trip/shared/driverFileShare.service'
+import {
+  openDriverPendingTab,
+  shareDriverBlobs,
+  showDriverBlobInPendingTab,
+} from '@/modules/driver-trip/shared/driverFileShare.service'
+import { saveDriverFile } from '@/modules/driver-trip/shared/driverFileSave.service'
 import { i18n } from '@/modules/shared/i18n/i18n.service'
 
 /** Spec 350 T2.2: a carta de correção na nota da parada — selo, entrada, leitura e rotas do motorista. */
@@ -218,5 +223,70 @@ describe('carta de correção na nota da parada (spec 350 T2.2)', () => {
     })
     expect(withoutShare).toBe('downloaded')
     expect(saved).toEqual(['cce.pdf'])
+  })
+
+  it('abre a aba em branco no toque e só depois aponta para o PDF, revogando em 60 s', () => {
+    const tab = { close: () => undefined, location: { href: 'about:blank' }, opener: {} }
+    expect(openDriverPendingTab(() => tab)).toBe(tab)
+    expect(openDriverPendingTab(() => null)).toBeUndefined()
+
+    const scheduled: { delay: number; run: () => void }[] = []
+    showDriverBlobInPendingTab({
+      blob: new Blob(['%PDF']),
+      scheduleRevoke: (run, delay) => scheduled.push({ delay, run }),
+      tab,
+    })
+    expect(tab.location.href.startsWith('blob:')).toBe(true)
+    expect(tab.opener).toBeNull()
+    expect(scheduled.map((item) => item.delay)).toEqual([60_000])
+  })
+
+  it('o clique abre a aba antes do await e fecha a aba quando a leitura falha', async () => {
+    const source = await Bun.file(
+      new URL(
+        '../../src/modules/driver-trip/components/DriverCorrectionLetter.component.tsx',
+        import.meta.url,
+      ),
+    ).text()
+    const handleView = source.slice(source.indexOf('function handleView'))
+    expect(handleView.indexOf('openDriverPendingTab()')).toBeLessThan(
+      handleView.indexOf('runAction'),
+    )
+    expect(source).toContain('pendingTab?.close()')
+    expect(source).toContain("setActionError('popupBlocked')")
+    expect(handleView.indexOf("setActionError('popupBlocked')")).toBeLessThan(
+      handleView.indexOf('await shareDriverBlobs'),
+    )
+    expect(i18n.t('correctionLetter.error.popupBlocked', { ns: 'driverTrip' })).not.toBe(
+      'correctionLetter.error.popupBlocked',
+    )
+  })
+
+  it('o download só revoga o blob depois do prazo', () => {
+    const scheduled: { delay: number; run: () => void }[] = []
+    const revoked: string[] = []
+    const original = URL.revokeObjectURL.bind(URL)
+    const originalDocument = globalThis.document
+    const anchor = { click: () => undefined, remove: () => undefined } as Record<string, unknown>
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        body: { append: () => undefined, appendChild: () => undefined },
+        createElement: () => anchor,
+      },
+    })
+    URL.revokeObjectURL = (url: string) => void revoked.push(url)
+    try {
+      saveDriverFile({ blob: new Blob(['x']), fileName: 'cce.pdf' }, (run, delay) =>
+        scheduled.push({ delay, run }),
+      )
+      expect(revoked).toEqual([])
+      expect(scheduled.map((item) => item.delay)).toEqual([60_000])
+      scheduled[0]?.run()
+      expect(revoked).toHaveLength(1)
+    } finally {
+      URL.revokeObjectURL = original
+      Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument })
+    }
   })
 })

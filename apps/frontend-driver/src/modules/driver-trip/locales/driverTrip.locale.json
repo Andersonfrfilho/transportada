@@ -1103,7 +1103,8 @@
     "error": {
       "notFound": "Esta nota não tem carta de correção.",
       "offline": "Sem sinal. Tente de novo quando a conexão voltar.",
-      "failed": "Não foi possível abrir a carta agora. Toque para tentar de novo."
+      "failed": "Não foi possível abrir a carta agora. Toque para tentar de novo.",
+      "popupBlocked": "O navegador bloqueou a nova aba. Salve ou compartilhe o PDF."
     },
     "retry": "Tentar de novo"
   }

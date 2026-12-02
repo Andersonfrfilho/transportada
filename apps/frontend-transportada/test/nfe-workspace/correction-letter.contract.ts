@@ -3,6 +3,11 @@ import { describe, expect, test } from 'bun:test'
 
 import englishLocale from '../../src/modules/nfe-workspace/locales/nfeWorkspace.en.locale.json'
 import locale from '../../src/modules/nfe-workspace/locales/nfeWorkspace.locale.json'
+import {
+  openPendingTab,
+  saveBlobAsFile,
+  showBlobInPendingTab,
+} from '../../src/modules/nfe-workspace/shared/nfeBlobDelivery.service'
 import { createNfeCorrectionLetterClient } from '../../src/modules/nfe-workspace/shared/nfeCorrectionLetterClient.service'
 import { createNfeWorkspaceClient } from '../../src/modules/nfe-workspace/shared/nfeWorkspaceClient.service'
 import { DOCUMENT_LIST_PAGE, SYNTHETIC_ACCESS_TOKEN } from './nfe-workspace.fixture'
@@ -161,5 +166,69 @@ describe('carta de correção na lista de NF-e (spec 350 T2.1)', () => {
     )
     expect(locale.documents.correctionLetter.notFound.length).toBeGreaterThan(0)
     expect(englishLocale.documents.correctionLetterButton.length).toBeGreaterThan(0)
+  })
+
+  test('abre a aba em branco no clique e só depois aponta para o PDF, revogando em 60 s', () => {
+    const tab = { close: () => undefined, location: { href: 'about:blank' }, opener: {} }
+    expect(openPendingTab(() => tab)).toBe(tab)
+    expect(openPendingTab(() => null)).toBeNull()
+
+    const scheduled: { delay: number; run: () => void }[] = []
+    showBlobInPendingTab({
+      blob: new Blob(['%PDF']),
+      scheduleRevoke: (run, delay) => scheduled.push({ delay, run }),
+      tab,
+    })
+    expect(tab.location.href.startsWith('blob:')).toBe(true)
+    expect(tab.opener).toBeNull()
+    expect(scheduled.map((item) => item.delay)).toEqual([60_000])
+  })
+
+  test('o hook abre a aba antes do await, fecha em falha e cai para download com aviso se bloqueada', async () => {
+    const hook = await readApplicationFile(
+      'src/modules/nfe-workspace/hooks/useNfeCorrectionLetterDialog.hook.ts',
+    )
+    expect(hook.indexOf('openPendingTab()')).toBeLessThan(hook.indexOf('await client.downloadPdf'))
+    expect(hook).toContain('pendingTab?.close()')
+    expect(hook).toContain('setPopupBlocked(true)')
+    expect(hook.indexOf('setPopupBlocked(true)')).toBeLessThan(
+      hook.indexOf(
+        'saveBlobAsFile({ blob, fileName: `cce-${target.accessKey}-${query.data.sequence}.pdf`',
+      ),
+    )
+    expect(await readApplicationFile(DIALOG_PATH)).toContain(
+      'documents.correctionLetter.popupBlocked',
+    )
+    expect(locale.documents.correctionLetter.popupBlocked.length).toBeGreaterThan(0)
+  })
+
+  test('o download do arquivo só revoga o blob depois do prazo', () => {
+    const scheduled: { delay: number; run: () => void }[] = []
+    const revoked: string[] = []
+    const original = URL.revokeObjectURL.bind(URL)
+    const originalDocument = globalThis.document
+    const anchor = { click: () => undefined, remove: () => undefined } as Record<string, unknown>
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        body: { append: () => undefined, appendChild: () => undefined },
+        createElement: () => anchor,
+      },
+    })
+    URL.revokeObjectURL = (url: string) => void revoked.push(url)
+    try {
+      saveBlobAsFile({
+        blob: new Blob(['x']),
+        fileName: 'cce.xml',
+        scheduleRevoke: (run, delay) => scheduled.push({ delay, run }),
+      })
+      expect(revoked).toEqual([])
+      expect(scheduled.map((item) => item.delay)).toEqual([60_000])
+      scheduled[0]?.run()
+      expect(revoked).toHaveLength(1)
+    } finally {
+      URL.revokeObjectURL = original
+      Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument })
+    }
   })
 })

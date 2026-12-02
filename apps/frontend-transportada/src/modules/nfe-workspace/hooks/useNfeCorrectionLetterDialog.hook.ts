@@ -6,12 +6,16 @@ import { getIdentityEnvironment } from '@/modules/identity/shared/identityEnviro
 import { getKeycloakAuthProvider } from '@/modules/identity/shared/KeycloakAuthProvider.provider'
 
 import {
+  openPendingTab,
+  saveBlobAsFile,
+  showBlobInPendingTab,
+} from '../shared/nfeBlobDelivery.service'
+import {
   createNfeCorrectionLetterClient,
   type NfeCorrectionLetterClient,
 } from '../shared/nfeCorrectionLetterClient.service'
 
 export const NFE_CORRECTION_LETTER_QUERY_KEY = 'nfe-correction-letter'
-const OBJECT_URL_REVOKE_DELAY_MILLISECONDS = 60_000
 
 export type NfeCorrectionLetterTarget = Readonly<{
   accessKey: string
@@ -34,23 +38,6 @@ function readErrorCode(error: unknown): null | string {
   return error instanceof Error ? error.message : null
 }
 
-function saveBlobAsFile(blob: Blob, fileName: string): void {
-  const objectUrl = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = objectUrl
-  anchor.download = fileName
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(objectUrl)
-}
-
-function openBlobInNewTab(blob: Blob): void {
-  const objectUrl = URL.createObjectURL(blob)
-  window.open(objectUrl, '_blank', 'noopener')
-  setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_REVOKE_DELAY_MILLISECONDS)
-}
-
 export type UseNfeCorrectionLetterDialogInput = Readonly<{
   companyId?: string
 }>
@@ -59,6 +46,7 @@ export function useNfeCorrectionLetterDialog(input: UseNfeCorrectionLetterDialog
   const [target, setTarget] = useState<NfeCorrectionLetterTarget | null>(null)
   const [pendingAction, setPendingAction] = useState<NfeCorrectionLetterAction | null>(null)
   const [actionErrorCode, setActionErrorCode] = useState<null | string>(null)
+  const [isPopupBlocked, setPopupBlocked] = useState(false)
   const client = getNfeCorrectionLetterClient()
   const documentId = target?.documentId ?? null
 
@@ -71,16 +59,25 @@ export function useNfeCorrectionLetterDialog(input: UseNfeCorrectionLetterDialog
 
   async function runAction(action: NfeCorrectionLetterAction): Promise<void> {
     if (target === null || query.data === undefined) return
+    const pendingTab = action === 'pdf' ? openPendingTab() : null
     setPendingAction(action)
     setActionErrorCode(null)
+    setPopupBlocked(false)
     try {
       if (action === 'pdf') {
-        openBlobInNewTab(await client.downloadPdf({ documentId: target.documentId }))
+        const blob = await client.downloadPdf({ documentId: target.documentId })
+        if (pendingTab !== null) {
+          showBlobInPendingTab({ blob, tab: pendingTab })
+          return
+        }
+        setPopupBlocked(true)
+        saveBlobAsFile({ blob, fileName: `cce-${target.accessKey}-${query.data.sequence}.pdf` })
         return
       }
       const blob = await client.downloadXml({ documentId: target.documentId })
-      saveBlobAsFile(blob, `cce-${target.accessKey}-${query.data.sequence}.xml`)
+      saveBlobAsFile({ blob, fileName: `cce-${target.accessKey}-${query.data.sequence}.xml` })
     } catch (error) {
+      pendingTab?.close()
       setActionErrorCode(readErrorCode(error))
     } finally {
       setPendingAction(null)
@@ -92,9 +89,11 @@ export function useNfeCorrectionLetterDialog(input: UseNfeCorrectionLetterDialog
     close: () => {
       setTarget(null)
       setActionErrorCode(null)
+      setPopupBlocked(false)
     },
     errorCode: readErrorCode(query.error),
     isLoading: query.isLoading,
+    isPopupBlocked,
     open: (openTarget: NfeCorrectionLetterTarget) => {
       setActionErrorCode(null)
       setTarget(openTarget)

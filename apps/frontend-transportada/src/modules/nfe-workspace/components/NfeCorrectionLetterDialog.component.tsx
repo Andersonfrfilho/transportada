@@ -134,6 +134,9 @@ export function NfeCorrectionLetterDialog({ controller }: NfeCorrectionLetterDia
             )}
           </p>
         )}
+        {controller.isPopupBlocked && (
+          <p role="status">{t('documents.correctionLetter.popupBlocked')}</p>
+        )}
         <footer className={styles.cteEmissionFooter}>
           <Button
             disabled={controller.summary === null || isBusy}
