@@ -134,7 +134,9 @@ export function buildContentSecurityPolicy({
       ...storage,
     ].sort(),
   ].join(' ')
-  const imageSource = [SELF, ...storage].join(' ')
+  /** A tela de entrar mostra o logotipo da transportadora, servido pela rota pública da API (`<img>` não é `connect-src`). */
+  const apiOrigin = toOrigin(apiBaseUrl)
+  const imageSource = [SELF, ...(apiOrigin === undefined ? [] : [apiOrigin]), ...storage].join(' ')
   /** O áudio do anexo toca por `<audio>`, que é `media-src` (spec 183 T702b/T705). */
   const mediaSource = [SELF, ...storage].join(' ')
   const scriptSource = allowsInlineScript ? `${SELF} ${UNSAFE_INLINE}` : SELF
