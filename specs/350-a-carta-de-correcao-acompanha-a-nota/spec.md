@@ -26,6 +26,9 @@ A carta fica junto da nota dela, e quando a nota tiver carta aparece um ícone p
   correções). A carta da nota é a linha de `nfe_events` com `event_type = '110110'` e **maior `event_sequence`** para
   `(company_id, target_access_key)`. As anteriores seguem no histórico de eventos; ver/baixar/enviar entregam só a vigente.
   A resposta informa `sequence` para quem precisar saber que houve outras.
+- **D1b — Carta recusada não vale** (revisão T4.1, 02/12/2026). Entra na D1 só o `110110` com `status_code` nulo ou
+  `135`/`136` (evento registrado). Uma carta recebida por envio com retorno de rejeição fica no histórico de eventos, mas
+  nunca vira a carta vigente.
 - **D2 — O que é "ver".** Um PDF da carta (DACCE) gerado na hora a partir do XML guardado, no mesmo desenho dos documentos
   auxiliares que já existem (`drawFiscalSheet`, como DACTE e DAMDFE): emitente, chave da NF-e, número/série, sequência,
   data do evento, protocolo, texto da correção e as condições de uso. Nenhum PDF é guardado (é derivado; o XML é a fonte).

@@ -11,26 +11,26 @@ Contrato antes do código. Tudo para `staging`; nada para `main` sem o ok do And
       outra viagem), CA06; OpenAPI. — Modelo: sonnet
 - [x] **T1.2** DACCE em PDF (`dacce-layout.policy.ts` + gateway sobre `drawFiscalSheet`), ligado às rotas `/pdf`; teste do
       layout com fixture. — Modelo: sonnet
-- [ ] **T1.3** Worker D7: reler o id de `stored_objects` no conflito da importação de evento; teste CA07. — Modelo: sonnet
+- [x] **T1.3** Worker D7: reler o id de `stored_objects` no conflito da importação de evento; teste CA07. — Modelo: sonnet
 
 ## Fase 2 — Telas
 
 > 🤖 Modelo: `sonnet`
 
-- [ ] **T2.1** Painel: ícone na linha + diálogo (ver PDF, baixar XML), pt-BR/en, contratos de tela; CA01/CA02. — Modelo: sonnet
-- [ ] **T2.2** App do motorista: selo na nota, "Ver" e "Compartilhar"; contratos de tela; CA04. — Modelo: sonnet
+- [x] **T2.1** Painel: ícone na linha + diálogo (ver PDF, baixar XML), pt-BR/en, contratos de tela; CA01/CA02. — Modelo: sonnet
+- [x] **T2.2** App do motorista: selo na nota, "Ver" e "Compartilhar"; contratos de tela; CA04. — Modelo: sonnet
 
 ## Fase 3 — Bot
 
 > 🤖 Modelo: `sonnet`
 
-- [ ] **T3.1** Item "Carta de correção" no menu do grupo, escolha da nota, envio de PDF + XML, frases; testes CA05/CA06. — Modelo: sonnet
+- [x] **T3.1** Item "Carta de correção" no menu do grupo, escolha da nota, envio de PDF + XML, frases; testes CA05/CA06. — Modelo: sonnet
 
 ## Fase 4 — Fechamento
 
 > 🤖 Modelo: `sonnet`
 
-- [ ] **T4.1** Revisão independente (subagente separado) do código e dos prints (CA08). — Modelo: sonnet
+- [x] **T4.1** Revisão independente (subagente separado) do código e dos prints (CA08). — Modelo: sonnet
 - [ ] **T4.2** Staging: carta real importada, conferir CA01–CA08; `apps/api-transportada/CLAUDE.md` e runbook. — Modelo: sonnet
 
 ## Prompt de execução
