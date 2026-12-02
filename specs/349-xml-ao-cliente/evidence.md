@@ -378,3 +378,15 @@ As duas observações da T8 viraram correção, com teste escrito antes (vermelh
   já era permanente via `head`. Indisponibilidade do bucket continua transitória. Limite: o provedor converte qualquer
   outra falha em `OBJECT_STORAGE_UNAVAILABLE`, então a causa fina de rede/permissão segue fora do alcance do worker.
   Testes: `attachment-storage-failure.contract.ts` e `outbound-consumer.contract.ts`.
+
+## Correções do e-mail (pós-T8)
+
+E-mail de teste de staging ("NF-e 349002") mostrou três defeitos no corpo e no envelope:
+
+| #   | Defeito                                                                                  | Correção                                                                                                                                                                                                                                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | "Fale com o escritório: ." (`contatoEscritorio` vazio)                                   | `findOfficeContact` lê o e-mail/telefone cadastrados da empresa; sem nenhum, cai no remetente do e-mail da contratante (`contractor_mail_settings.sender_address`); a política ainda troca valor vazio pelo nome da transportadora. Teste: `mail-policy.contract.ts`.                                                           |
+| 2   | "entregue por {{motorista}} em {{data}}" era falso no envio automático no despacho       | Texto: "Segue em anexo o XML da NF-e {{nota}}, da carga transportada por {{transportadora}}. Enviado em {{data}}." Vale nas três origens. `motorista` saiu do catálogo de variáveis (única lista, a do editor); `data` passa a ser a data do envio.                                                                             |
+| 3   | Staging não se anunciava (regra global `generic-products.md` §7, `feature-review.md` §9) | Não existia no pipeline. Worker, `send-contractor-mail-outbound-message.use-case.ts`: com `APP_ENV` diferente de `production`, "[Teste]" no assunto e no nome do remetente e a faixa "🚧 Ambiente de homologação — dados de teste" no HTML e no texto, nos dois transportes. Testes: `outbound-homologation-marks.contract.ts`. |
+
+Gates: `tsc` da API e do worker, `bun test` de `nfe-xml-delivery` (108) e `contractor-mail` (261), eslint e prettier nos arquivos alterados. A resposta automática de recibo de XML (`nfe-xml-receipts`) tem envio próprio e não passa por este pipeline.

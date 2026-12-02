@@ -75,11 +75,6 @@ const DAY_FORMAT = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric',
 })
 
-/** `{{motorista}}` é o primeiro nome (T3): o cliente não precisa do nome inteiro de quem entregou. */
-function firstName(name: string): string {
-  return name.trim().split(/\s+/u)[0] ?? ''
-}
-
 export function renderNfeXmlMailFor(input: {
   readonly facts: NfeXmlMailFacts
   readonly template: Pick<NfeXmlMailTemplate, 'body' | 'subject'>
@@ -90,10 +85,9 @@ export function renderNfeXmlMailFor(input: {
     accessKey: facts.accessKey,
     companyDisplayName: facts.carrierName,
     deliveredOn: DAY_FORMAT.format(facts.sentAt),
-    driverName: firstName(facts.driverName),
     issuerName: facts.emitterName,
     number: facts.number,
-    officeContact: facts.officeContact,
+    officeContact: facts.officeContact.trim() === '' ? facts.carrierName : facts.officeContact,
     totalValue: amount ?? '0',
   })
   const rendered = renderNfeXmlClientMail({

@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Spec 349 T3 (D3): o modelo `nfe.xml-cliente` é arquivo versionado, passa na régua, entra no publicador e renderiza com
- * valor escapado. A lista fechada de variáveis é a do contrato (nota, emitente, motorista, data, valor, chaveAcesso,
+ * valor escapado. A lista fechada de variáveis é a do contrato (nota, emitente, data, valor, chaveAcesso,
  * transportadora, contatoEscritorio); CPF, telefone e rastreio nunca entram.
  */
 import { describe, expect, test } from 'bun:test'
@@ -33,7 +33,6 @@ const FACTS = {
   accessKey: '35261112345678000190550010000172341000172349',
   companyDisplayName: 'Transportes <Exemplo> & Cia',
   deliveredOn: '2026-12-01',
-  driverName: 'João',
   issuerName: 'Distribuidora Alfa Ltda',
   number: '17234',
   officeContact: 'contato@transportadora.com.br',
@@ -70,7 +69,6 @@ describe('o modelo nfe.xml-cliente: o arquivo (spec 349 T3)', () => {
       'contatoEscritorio',
       'data',
       'emitente',
-      'motorista',
       'nota',
       'transportadora',
       'valor',
@@ -118,10 +116,11 @@ describe('a renderização do modelo nfe.xml-cliente (spec 349 T3)', () => {
     expect(mail.html).not.toContain('<Exemplo>')
     expect(mail.html).toContain('R$ 8.420,00')
     expect(mail.html).toContain('01/12/2026')
+    expect(mail.html).not.toContain('entregue por')
     expect(mail.html).toContain(FACTS.accessKey)
     expect(mail.html).not.toContain('{{')
-    expect(mail.text).toContain(
-      'Segue em anexo o XML da NF-e 17234, entregue por João em 01/12/2026.',
+    expect(mail.text.replace(/\s+/gu, ' ')).toContain(
+      'Segue em anexo o XML da NF-e 17234, da carga transportada por Transportes <Exemplo> & Cia. Enviado em 01/12/2026.',
     )
     expect(mail.text).toContain('Transportes <Exemplo> & Cia')
     expect(mail.text).not.toContain('<td')

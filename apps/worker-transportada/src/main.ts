@@ -1356,6 +1356,7 @@ export async function startWorkerRuntime(
         ...(config.emailAllowedRecipients === undefined
           ? {}
           : { allowedRecipients: config.emailAllowedRecipients }),
+        ...(config.appEnv === 'production' ? {} : { homologationMarks: true }),
         ...(config.emailResendDisabled === true ? { resendDisabled: true } : {}),
         whiteLogo: toWhiteLogoPng,
         ...(config.contractorMailSandbox === undefined
