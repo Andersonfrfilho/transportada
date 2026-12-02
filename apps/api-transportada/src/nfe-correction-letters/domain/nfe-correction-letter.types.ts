@@ -24,18 +24,3 @@ export type CorrectionLetterSource = Readonly<{
   objectKey: string
   summary: CorrectionLetterSummary
 }>
-
-/** O que o DACCE imprime, lido do XML do evento e de mais nada. */
-export type CorrectionLetterDocument = Readonly<{
-  accessKey: string
-  authorTaxId: string
-  conditionsOfUse: string
-  correctionText: string
-  environment: 'homologation' | 'production' | 'unknown'
-  number: string
-  occurredAt: string
-  protocol: string
-  registeredAt: string
-  sequence: string
-  series: string
-}>
