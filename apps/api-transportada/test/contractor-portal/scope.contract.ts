@@ -78,6 +78,10 @@ describe('o recorte do contratante (spec 063 T003)', () => {
         isBatchWithinScope: async () => false,
         listBatchIds: async () => [],
         listDeliveryEvents: async () => null,
+        listDeliveryPage: async () => ({ deliveries: [], last: undefined }),
+        summarizeDeliveries: async () => {
+          throw new Error('not used')
+        },
         listDeliveries: async (input) => {
           seen.push(input)
           return []
@@ -255,6 +259,10 @@ function emptyRepository(): ContractorPortalRepositoryPort {
     isBatchWithinScope: async () => false,
     listBatchIds: async () => [],
     listDeliveryEvents: async () => null,
+    listDeliveryPage: async () => ({ deliveries: [], last: undefined }),
+    summarizeDeliveries: async () => {
+      throw new Error('not used')
+    },
     listDeliveries: async () => [],
     resolveScope: async () =>
       resolveContractorScope([{ contractorId: 'c1', taxId: '12345678901' }]),

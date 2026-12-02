@@ -8,7 +8,10 @@ import type {
   Delivery,
   DeliveryEvents,
   DeliveryLocation,
+  DeliveryPage,
+  DeliveryPeriodQuery,
   DeliverySchedule,
+  DeliverySummaryCounts,
   Occurrence,
   OccurrenceDecisionInput,
   OccurrenceDecisionResult,
@@ -22,6 +25,7 @@ import type {
   WhatsAppPhoneState,
   WhatsAppVerification,
 } from './portal.types'
+import { periodQueryString } from './deliveryPeriod.service'
 import {
   toPortalProfile,
   toWhatsAppPhoneState,
@@ -31,6 +35,8 @@ import {
   toChargeBatches,
   toConversation,
   toDeliveries,
+  toDeliveryPage,
+  toDeliverySummary,
   toDeliveryEvents,
   toDeliveryLocation,
   toDeliverySchedule,
@@ -43,6 +49,7 @@ import {
 } from './portalResponse.validation'
 
 const DELIVERIES_PATH = '/client/me/deliveries'
+const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
@@ -79,6 +86,12 @@ export type PortalClient = Readonly<{
   decideOccurrence: (input: OccurrenceDecisionInput) => Promise<OccurrenceDecisionResult | null>
   listBatches: () => Promise<readonly ChargeBatch[]>
   listDeliveries: () => Promise<readonly Delivery[]>
+  /** Spec 353: uma página da lista, no período pedido; `cursor` nulo abre a primeira. */
+  listDeliveryPage: (input: {
+    readonly cursor: string | null
+    readonly period: DeliveryPeriodQuery
+  }) => Promise<DeliveryPage>
+  readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
   listOccurrences: () => Promise<readonly Occurrence[]>
   markConversationRead: (ref: string) => Promise<void>
   /** Spec 183 T702b: o PUT direto ao bucket, sem o token — a URL assinada já é a autorização. */
@@ -230,6 +243,29 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
     },
     async listDeliveries() {
       return toDeliveries(await request({ method: 'GET', path: DELIVERIES_PATH }))
+    },
+    async listDeliveryPage({ cursor, period }) {
+      const query = periodQueryString(period)
+      const params = [query, cursor === null ? '' : `cursor=${encodeURIComponent(cursor)}`]
+        .filter((part) => part !== '')
+        .join('&')
+
+      return toDeliveryPage(
+        await request({
+          method: 'GET',
+          path: params === '' ? DELIVERIES_PATH : `${DELIVERIES_PATH}?${params}`,
+        }),
+      )
+    },
+    async readDeliverySummary(period) {
+      const query = periodQueryString(period)
+
+      return toDeliverySummary(
+        await request({
+          method: 'GET',
+          path: query === '' ? DELIVERY_SUMMARY_PATH : `${DELIVERY_SUMMARY_PATH}?${query}`,
+        }),
+      )
     },
     async listOccurrences() {
       return toOccurrences(await request({ method: 'GET', path: OCCURRENCES_PATH }))

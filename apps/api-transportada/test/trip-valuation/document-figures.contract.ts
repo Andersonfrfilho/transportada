@@ -447,7 +447,12 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
   test('a lista de entregas do portal é projeção fechada: dinheiro de avaliação não passa', async () => {
     const leaky: ContractorDelivery = { ...DELIVERY, ...LEAKED_FIGURES }
     const [list] = createContractorDeliveryRoutes({
-      listDeliveries: { execute: () => Promise.resolve([leaky]) },
+      listDeliveries: { execute: () => Promise.resolve({ deliveries: [leaky], nextCursor: null }) },
+      readDeliverySummary: {
+        async execute() {
+          throw new Error('not used')
+        },
+      },
       readDeliveryEvents: {
         async execute() {
           return { destination: null, events: [] }

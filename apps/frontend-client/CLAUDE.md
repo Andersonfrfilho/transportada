@@ -160,3 +160,7 @@ transmissão (o XML nasce no worker, com certificado e rede).
 `src/styles/participantConversation.css` (arquivo gerado — rodar o script ao subir a versão do pacote), e `.conversation__participant`
 em `index.css` mapeia os `--cv-p-*` para os tokens do portal. O contrato `test/occurrences/portal-participant.contract.ts` falha se
 entrar regra global nesse CSS. `OccurrenceConversation.component.tsx` (o balão antigo) ficou sem uso na tela; sai quando o dono aprovar.
+
+**O período e as contagens vêm do servidor** (spec 353): o seletor "Período" (estado do `main.tsx`, comum ao Resumo e às
+Entregas) manda `from`/`to` à API; o Resumo lê `/client/me/delivery-summary` e a lista pagina por cursor ("Carregar mais").
+Nunca recalcular contagem no cliente sobre a página carregada; Relatórios ainda o faz (limite conhecido, spec 353 D8).

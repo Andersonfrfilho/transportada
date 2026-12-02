@@ -1496,3 +1496,11 @@ contato (`DELIVERY_CLIENT_CONTACT_PURPOSES`, com `nfe_xml`) é separada da de ti
 os leitores da 279 filtram `DELIVERY_CLIENT_EMAIL_PURPOSES` até o painel aceitar `nfe_xml` (T4). A thread de e-mail
 `nfe_xml_delivery` não tem contratante. Repetir o POST com a **mesma** chave de idempotência devolve `200` com o pedido guardado (`replayed` no caso de uso, retirado do corpo); `201` só na primeira criação. Na T1 as rotas existem mas **não estão no `main.ts`** (T2). Detalhe em
 `specs/349-xml-ao-cliente/`.
+
+## O resumo e a lista do portal contam no servidor (spec 353)
+
+`GET /client/me/delivery-summary` e `GET /client/me/deliveries` aceitam só `from`/`to` (`AAAA-MM-DD`, Brasília; padrão 30
+dias, teto 366, senão 400) e a lista, `cursor` opaco. Nota em andamento entra **sempre**; as demais pela emissão ou pela
+entrega/devolução no período. Lista e resumo usam a mesma `buildPeriodCondition`; a situação em SQL
+(`contractor-delivery-stage.support.ts`) espelha `toDeliveryView` do portal. O recorte continua só de
+`resolveContractorScope`. Publicar a API antes do portal. Detalhe: `specs/353-*/`.

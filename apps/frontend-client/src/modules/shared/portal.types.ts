@@ -17,6 +17,26 @@ export type Delivery = Readonly<{
   tripStatus: string | null
 }>
 
+/** Spec 353: página da lista; `nextCursor` nulo é a última. */
+export type DeliveryPage = Readonly<{
+  deliveries: readonly Delivery[]
+  nextCursor: string | null
+}>
+
+/** Spec 353: contagens do período, feitas no servidor sobre todas as notas dele. */
+export type DeliverySummaryCounts = Readonly<{
+  delivered: number
+  inTransit: number
+  late: number
+  openOccurrences: number
+  returned: number
+  total: number
+  waiting: number
+}>
+
+/** `from`/`to` no formato `AAAA-MM-DD`; ausentes valem o período padrão do servidor (30 dias). */
+export type DeliveryPeriodQuery = Readonly<{ from?: string; to?: string }>
+
 export type DeliveryLocation = Readonly<{
   latitude: string
   longitude: string

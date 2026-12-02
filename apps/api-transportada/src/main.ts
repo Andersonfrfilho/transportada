@@ -1259,6 +1259,8 @@ import { DrizzleTripLocationRepository } from './trips/infrastructure/drizzle-tr
 import { createScheduleContractorDeliveryUseCase } from './contractor-portal/application/schedule-contractor-delivery.use-case.js'
 import { createContractorExtraChargesUseCase } from './contractor-portal/application/contractor-extra-charges.use-case.js'
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
+import { createReadContractorDeliveryPageUseCase } from './contractor-portal/application/read-contractor-delivery-page.use-case.js'
+import { createReadContractorDeliverySummaryUseCase } from './contractor-portal/application/read-contractor-delivery-summary.use-case.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
 import { createContractorWhatsAppQueries } from './contractor-portal/application/contractor-whatsapp-query.service.js'
@@ -3983,9 +3985,6 @@ function createApplicationRoutes({
     resolveScope: (input: Parameters<typeof contractorPortalRepository.resolveScope>[0]) =>
       contractorPortalRepository.resolveScope(input),
   }
-  const readContractorDeliveries = createReadContractorDeliveriesUseCase({
-    repository: contractorPortalRepository,
-  })
   const readContractorProfile = createReadContractorProfileUseCase({
     repository: contractorPortalRepository,
   })
@@ -4058,6 +4057,13 @@ function createApplicationRoutes({
    * O agendamento do portal escreve pela mesma máquina da 060 — a `tripStopSchedules` acima, não uma
    * cópia. É a ADR-0050 §6: nenhuma regra de agendamento mora no portal.
    */
+  const readContractorDeliveryPage = createReadContractorDeliveryPageUseCase({
+    repository: contractorPortalRepository,
+  })
+  const readContractorDeliverySummary = createReadContractorDeliverySummaryUseCase({
+    clock: () => new Date(),
+    repository: contractorPortalRepository,
+  })
   const readContractorDeliveryEvents = createReadContractorDeliveryEventsUseCase({
     repository: contractorPortalRepository,
   })
@@ -6406,7 +6412,8 @@ function createApplicationRoutes({
     }),
     ...createOccurrenceWatchersRoutes({ useCase: occurrenceWatchers }),
     ...createContractorDeliveryRoutes({
-      listDeliveries: { execute: (input) => readContractorDeliveries(input) },
+      listDeliveries: { execute: (input) => readContractorDeliveryPage(input) },
+      readDeliverySummary: { execute: (input) => readContractorDeliverySummary(input) },
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },

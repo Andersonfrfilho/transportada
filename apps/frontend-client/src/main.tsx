@@ -10,6 +10,8 @@ import { EnvironmentBanner } from '@/components/EnvironmentBanner.component'
 import { ChargeBatchListPage } from '@/modules/charges/ChargeBatchList.page'
 import { DeliveryListPage } from '@/modules/deliveries/DeliveryList.page'
 import { ReportsPage } from '@/modules/reports/Reports.page'
+import { DEFAULT_PERIOD } from '@/modules/shared/deliveryPeriod.service'
+import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { SummaryPage } from '@/modules/reports/Summary.page'
 import { PickupRequestListPage } from '@/modules/pickup-requests/PickupRequestList.page'
 import { ProfilePage } from '@/modules/profile/Profile.page'
@@ -57,6 +59,7 @@ function PageFrame({ children }: PageFrameProps): ReactNode {
 
 function App() {
   const [tab, setTab] = useState<Tab>('summary')
+  const [period, setPeriod] = useState<DeliveryPeriod>(DEFAULT_PERIOD)
   const colorTheme = useColorTheme()
   const client = createPortalClient({
     apiUrl: getClientEnvironment().apiBaseUrl,
@@ -157,10 +160,19 @@ function App() {
               </span>
             </nav>
           </div>
-          {tab === 'summary' && <SummaryPage client={client} onOpen={setTab} />}
+          {tab === 'summary' && (
+            <SummaryPage
+              client={client}
+              onOpen={setTab}
+              onPeriodChange={setPeriod}
+              period={period}
+            />
+          )}
           {tab === 'profile' && <ProfilePage client={client} />}
           {tab === 'reports' && <ReportsPage client={client} />}
-          {tab === 'deliveries' && <DeliveryListPage client={client} />}
+          {tab === 'deliveries' && (
+            <DeliveryListPage client={client} onPeriodChange={setPeriod} period={period} />
+          )}
           {tab === 'charges' && <ChargeBatchListPage client={client} />}
           {tab === 'occurrences' && <OccurrenceListPage client={client} />}
           {tab === 'pickups' && (
