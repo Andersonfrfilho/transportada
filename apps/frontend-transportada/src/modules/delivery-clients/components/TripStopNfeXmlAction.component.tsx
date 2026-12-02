@@ -132,7 +132,9 @@ function Editor({ isSaving, onCancel, onSave, stop }: EditorProps): JSX.Element 
             )}
             {kept.map((row) => (
               <li className={styles.stopXmlChip} key={row.id}>
-                <span className={styles.document}>{row.addressMasked}</span>
+                <span className={styles.document} title={row.addressMasked}>
+                  {row.addressMasked}
+                </span>
                 <Badge variant="secondary">{t('stopXml.onlyThisRoute')}</Badge>
                 <Button
                   aria-label={t('stopXml.removeOf', { address: row.addressMasked })}
@@ -147,7 +149,9 @@ function Editor({ isSaving, onCancel, onSave, stop }: EditorProps): JSX.Element 
             ))}
             {added.map((address) => (
               <li className={styles.stopXmlChip} key={address}>
-                <span className={styles.document}>{address}</span>
+                <span className={styles.document} title={address}>
+                  {address}
+                </span>
                 <Badge variant="secondary">{t('stopXml.onlyThisRoute')}</Badge>
                 <Button
                   aria-label={t('stopXml.removeOf', { address })}

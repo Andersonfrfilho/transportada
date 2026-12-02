@@ -3,10 +3,8 @@
     "address": "Outro e-mail do cliente",
     "button": "Adicionar outro e-mail",
     "invalid": "Confira o e-mail: ele precisa ter o formato nome@dominio.com.",
-    "modeLabel": "O que fazer com este e-mail?",
     "registeredWarning": "O cliente já tem e-mail cadastrado. Marque acima se o XML também vai para ele.",
-    "saveAndSend": "Enviar e guardar para o cliente",
-    "sendOnly": "Só enviar"
+    "saveToClient": "Guardar este e-mail no cadastro do cliente"
   },
   "error": {
     "failed": "Não foi possível enviar. Toque para tentar de novo.",

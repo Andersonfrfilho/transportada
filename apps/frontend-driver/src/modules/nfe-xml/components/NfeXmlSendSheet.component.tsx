@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import clientEmailStyles from '@/modules/client-email/styles/clientEmail.module.css'
 import { useIsOnline } from '@/modules/conversation/hooks/useIsOnline.hook'
@@ -174,12 +175,7 @@ export function NfeXmlSendSheet({
                   const key = recipientKey(option)
                   return (
                     <label className={styles.savedItem} key={key}>
-                      <input
-                        checked={selectedKeys.includes(key)}
-                        className={styles.check}
-                        onChange={() => toggle(key)}
-                        type="checkbox"
-                      />
+                      <Checkbox checked={selectedKeys.includes(key)} onChange={() => toggle(key)} />
                       <span className={styles.savedText}>
                         <strong>{option.addressMasked}</strong>
                         <span className={styles.savedLabel}>
@@ -218,20 +214,13 @@ export function NfeXmlSendSheet({
                     {t('add.registeredWarning')}
                   </p>
                 ) : null}
-                <fieldset className={styles.modeGroup}>
-                  <legend className={styles.legend}>{t('add.modeLabel')}</legend>
-                  {(['send', 'save'] as const).map((value) => (
-                    <label className={styles.modeItem} key={value}>
-                      <input
-                        checked={mode === value}
-                        name="nfe-xml-mode"
-                        onChange={() => setMode(value)}
-                        type="radio"
-                      />
-                      <span>{value === 'send' ? t('add.sendOnly') : t('add.saveAndSend')}</span>
-                    </label>
-                  ))}
-                </fieldset>
+                <label className={styles.modeItem}>
+                  <Checkbox
+                    checked={mode === 'save'}
+                    onChange={(isChecked) => setMode(isChecked ? 'save' : 'send')}
+                  />
+                  <span>{t('add.saveToClient')}</span>
+                </label>
               </div>
             ) : (
               <Button onClick={() => setAdding(true)} type="button" variant="secondary">

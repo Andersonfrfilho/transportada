@@ -1,6 +1,6 @@
 /*
  * Spec 349 (T5): o menu "Mais ações" da nota e o aviso da parada que pediu o XML. O envio fica longe dos botões de
- * entrega (pedido do Anderson): o item é texto com ícone, nunca um botão cheio, e só abre a folha. Alvo de toque de
+ * entrega (pedido do Anderson): o item é um botão de contorno (como o "Enviar ao cliente" da 279) e só abre a folha. Alvo de toque de
  * --touch-target e quebra de palavra para não passar dos 375px.
  */
 .moreActions {
@@ -18,33 +18,14 @@
 }
 
 .morePanel {
-  border-left: var(--space-1) solid var(--color-slate);
   display: grid;
   gap: var(--space-2);
   margin: 0;
   min-width: 0;
-  padding: 0 0 0 var(--space-3);
 }
 
 .moreItem {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  color: var(--color-fog);
-  cursor: pointer;
-  display: inline-flex;
-  font: inherit;
-  gap: var(--space-2);
   justify-self: start;
-  min-height: var(--touch-target);
-  padding: 0;
-  text-align: left;
-  text-decoration: underline;
-}
-
-.moreItem:focus-visible {
-  outline: 2px solid var(--color-copper);
-  outline-offset: 2px;
 }
 
 .sentState {

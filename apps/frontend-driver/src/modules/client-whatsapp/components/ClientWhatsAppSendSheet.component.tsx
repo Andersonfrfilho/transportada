@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import emailStyles from '@/modules/client-email/styles/clientEmail.module.css'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Icon } from '@/components/ui/icon'
 import { useIsOnline } from '@/modules/conversation/hooks/useIsOnline.hook'
 import { useModalDialog } from '@/modules/shared/useModalDialog.hook'
@@ -210,11 +211,7 @@ export function ClientWhatsAppSendSheet({
               {formatClientWhatsAppNumber(parsedNumber)}
             </p>
             <label className={emailStyles.modeItem}>
-              <input
-                checked={shouldSave}
-                onChange={(event) => setShouldSave(event.target.checked)}
-                type="checkbox"
-              />
+              <Checkbox checked={shouldSave} onChange={setShouldSave} />
               <span>{t('confirm.save')}</span>
             </label>
             {isOnline ? null : <p className={emailStyles.note}>{t('sheet.offlineHint')}</p>}
@@ -246,11 +243,9 @@ export function ClientWhatsAppSendSheet({
                 <legend className={emailStyles.legend}>{t('sheet.savedTitle')}</legend>
                 {savedContacts.map((contact) => (
                   <label className={emailStyles.savedItem} key={contact.contactId}>
-                    <input
+                    <Checkbox
                       checked={selectedIds.includes(contact.contactId)}
-                      className={emailStyles.check}
                       onChange={() => toggle(contact.contactId)}
-                      type="checkbox"
                     />
                     <span className={emailStyles.savedText}>
                       <strong>{contact.numberMasked}</strong>

@@ -163,7 +163,7 @@ for (const theme of THEMES) {
       await expect(section).toBeVisible()
       await section.scrollIntoViewIfNeeded()
       await page.screenshot({
-        fullPage: false,
+        fullPage: true,
         path: resolve(PRINTS_DIRECTORY, `painel-rota-parada-xml-${viewport}-${theme}.png`),
       })
       await section.getByRole('button', { name: 'Editar' }).click()
@@ -171,9 +171,11 @@ for (const theme of THEMES) {
       await page.getByLabel('Adicionar e-mail').fill('compras@boacompra.example')
       await page.getByLabel('Adicionar e-mail').press('Enter')
       await page.getByLabel('Guardar esta escolha no cadastro do cliente').check()
-      await section.scrollIntoViewIfNeeded()
+      await expect(page.getByLabel('Guardar esta escolha no cadastro do cliente')).toBeChecked()
+      await expect(page.getByLabel('Guardar esta escolha no cadastro do cliente')).toBeEnabled()
+      await page.waitForTimeout(500)
       await page.screenshot({
-        fullPage: false,
+        fullPage: true,
         path: resolve(PRINTS_DIRECTORY, `painel-rota-parada-xml-editando-${viewport}-${theme}.png`),
       })
     })

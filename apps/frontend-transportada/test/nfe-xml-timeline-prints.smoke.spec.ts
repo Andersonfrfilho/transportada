@@ -121,7 +121,8 @@ for (const viewport of ['desktop', 'mobile'] as const) {
       await expect(section).toBeVisible()
       await expect(section.getByText('Nota 456/1: XML enviado para c***@c***.com.br')).toBeVisible()
       await section.scrollIntoViewIfNeeded()
-      await section.screenshot({
+      await page.screenshot({
+        fullPage: true,
         path: new URL(`timeline-xml-${viewport}-${theme}.png`, PRINTS_DIRECTORY).pathname,
       })
     })
