@@ -88,3 +88,12 @@ Observação: este repositório não tem documento OpenAPI gerado nem teste "tod
   devolve `bigint` como texto (`"2"` ≠ `2n`) — ex.: `company-user-fleet-link.integration.ts` — em suítes que esta spec não toca
   (`git diff origin/staging...HEAD` sem nenhum arquivo de certificado, configuração da empresa, usuário ou banco). A CI (Bun 1.3.14)
   é a medida.
+
+## SDK: DACCE e leitura da carta no fiscal-provider 0.9.0
+
+- API: `@adatechnology/fiscal-provider` 0.8.0 -> 0.9.0 (exato; worker mantido em sua versão). O `test/certificate-validation-gateway.contract.test.ts` que prende a versão foi atualizado.
+- Saiu da API: `domain/dacce-layout.policy.ts`, `infrastructure/nfe-correction-letter-xml.mapper.ts`, o tipo local `CorrectionLetterDocument` e o desenho em `dacce-pdf.gateway.ts`. Passaram a vir do pacote: `parseCorrectionLetterXml`, `buildDacceSheet`, `buildDaccePdf`.
+- Ficou na API: o gateway `createDaccePdfGateway` (mesma porta), que traduz `CorrectionLetterXmlError` em `NfeCorrectionLetterXmlInvalidError` (422, mesmo código e mesma mensagem), e a regra "carta vigente = maior `event_sequence` com `status_code` nulo/135/136".
+- Testes: removido `correction-letter-xml.contract.ts` e as asserções de layout (cobertas no pacote); `dacce-pdf.contract.ts` mantém PDF a partir do XML guardado e o mapeamento do erro.
+- Pacote 0.9.0: `CorrectionLetterDocument` ganhou `authorityCode` e `statusCode` (sem impacto na API).
+- Gates: typecheck da raiz 0 erros; API contrato 16295 pass / 0 fail / 26 skip; integração `nfe-correction-letter` + `whatsapp-group-correction-letter` 7 pass / 0 fail; lint da API limpo.
