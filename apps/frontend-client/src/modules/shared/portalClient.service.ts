@@ -33,6 +33,17 @@ import { periodQueryString } from './deliveryPeriod.service'
 import type { DeliveryBreakdowns } from './deliveryBreakdowns.types'
 import { toDeliveryBreakdowns } from '@/modules/reports/deliveryBreakdowns.validation'
 import {
+  toCoverageCities,
+  toPortalFeatures,
+  toServedRecipients,
+} from '@/modules/recommendations/recommendation.validation'
+import type {
+  CoverageCity,
+  PortalFeatures,
+  ServedRecipients,
+  ServedRecipientsQuery,
+} from './recommendation.types'
+import {
   toPortalProfile,
   toWhatsAppPhoneState,
   toWhatsAppVerification,
@@ -61,6 +72,8 @@ import {
 const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
+const PORTAL_FEATURES_PATH = '/client/me/portal-features'
+const RECOMMENDATIONS_PATH = '/client/me/recommendations'
 const PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
@@ -108,6 +121,15 @@ export type PortalClient = Readonly<{
   }) => Promise<DeliveryPage>
   readDeliveryBreakdowns: (period: DeliveryPeriodQuery) => Promise<DeliveryBreakdowns>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
+  /** Spec 354 B4: o que a empresa ligou para este portal. */
+  readPortalFeatures: () => Promise<PortalFeatures>
+  /** Spec 354 B1: clientes atendidos no período, com página, busca e ordenação feitas no servidor. */
+  listServedRecipients: (input: {
+    readonly period: DeliveryPeriodQuery
+    readonly query: ServedRecipientsQuery
+  }) => Promise<ServedRecipients>
+  /** Spec 354 B2: cidades atendidas pela transportadora onde o contratante ainda não tem cliente. */
+  listCoverageCities: () => Promise<readonly CoverageCity[]>
   listOccurrences: () => Promise<readonly Occurrence[]>
   markConversationRead: (ref: string) => Promise<void>
   /** Spec 183 T702b: o PUT direto ao bucket, sem o token — a URL assinada já é a autorização. */
@@ -305,6 +327,30 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           method: 'GET',
           path: query === '' ? DELIVERY_BREAKDOWNS_PATH : `${DELIVERY_BREAKDOWNS_PATH}?${query}`,
         }),
+      )
+    },
+    async readPortalFeatures() {
+      return toPortalFeatures(await request({ method: 'GET', path: PORTAL_FEATURES_PATH }))
+    },
+    async listServedRecipients({ period, query }) {
+      const parameters = new URLSearchParams(periodQueryString(period))
+      parameters.set('page', String(query.page))
+      parameters.set('perPage', String(query.perPage))
+      parameters.set('sort', query.sort)
+      parameters.set('direction', query.direction)
+      if (query.onlyInactive) parameters.set('inactive', 'true')
+      if (query.search.trim() !== '') parameters.set('q', query.search.trim())
+
+      return toServedRecipients(
+        await request({
+          method: 'GET',
+          path: `${RECOMMENDATIONS_PATH}/recipients?${parameters.toString()}`,
+        }),
+      )
+    },
+    async listCoverageCities() {
+      return toCoverageCities(
+        await request({ method: 'GET', path: `${RECOMMENDATIONS_PATH}/coverage-cities` }),
       )
     },
     async readDeliverySummary(period) {

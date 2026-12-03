@@ -236,7 +236,17 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   **Mutações vistas vermelhas:** sem o piso no `HAVING` (1), piso 2 (1), semanal 11 (1) e 13 (1), sem janela (2), janela 100 e 80 dias (2 e 1), sem teto futuro (2), sem subtrair por código (2), sem subtrair por nome (2), sem filtro de empresa (3), sem `IS_DELIVERED` (1; a primeira rodada
   deu verde porque a fixture não fazia nota devolvida com carimbo de entrega — `returned` acrescentado), `count(*)` em vez de viagens distintas (1), `strictObject` → `object` (1), sem filtro de UF (2), sem filtro de código (2), `max()` no lugar de `mode()` (2), sem `rateLimit` (1).
   A primeira rodada deixou vivos "sem subtrair por código" (o recorte e o vizinho tinham o mesmo nome) e "sem `IS_DELIVERED`": a fixture do recorte passou a se chamar "Rib. Preto".
-- T3.4:
+- T3.4 (03/12/2026): aba "Recomendações" no portal (`apps/frontend-client/src/modules/recommendations/`). A aba só existe quando `portal-features.recommendationsEnabled` é verdadeiro (leitura que falha ou chave desligada = aba escondida,
+  `useHiddenTabs` em `main.tsx`). Tabela zebrada (`data-table`) com cabeçalho que ordena no servidor (seis chaves da lista fechada, `aria-sort`), página de 20 no servidor, total, busca com atraso de 350 ms, botão "Só inativos"
+  e o seletor de período da casa; pílula "Inativo há N dias" (alerta) ou "Ativo". Mapa dos clientes reaproveita `DeliveriesMap`/`StreetMap` (pino de alerta para inativo, legenda Ativos/Inativos, grade de fallback sem tiles).
+  "Cidades sugeridas" (só com `coverageCitiesEnabled`): cidade/UF e a faixa em texto — "toda semana" e "algumas vezes por mês"; nunca número. `CONTRACTOR_NOT_BOUND` usa o `ContractorNotBound` da casa. Planilha CSV (ponto e vírgula, BOM,
+  fórmula neutralizada, sem documento) "desta página" e "todos do filtro" (páginas de 100 pedidas com `Promise.all`, teto de 50). Cliente da API (`portalClient.service.ts`) ganhou `readPortalFeatures`, `listServedRecipients`
+  e `listCoverageCities`; a validação (`recommendation.validation.ts`) descarta campo a mais e faixa numérica.
+  **Desvio (a):** sem planilha Excel (`.xlsx`) — nenhuma aba do portal a tem, só CSV que abre no Excel; **(b):** o mapa mostra os clientes da página (20), não todos do filtro; **(c):** o portal não tem i18n, o texto é pt-BR direto como nas demais abas.
+  Teste novo `test/recommendations/recommendations.contract.ts` (9, agregador `recommendations.contract.test.ts` no script `test` do `package.json`): chaves ausentes = desligado, cidades só com 4 campos, texto das faixas, lista e pino ausente,
+  pino só com coordenada e cor de alerta, CSV, parâmetros da requisição (lista fechada, nunca documento), aba escondida e `CONTRACTOR_NOT_BOUND`, sem estilo na linha nem `<select>`.
+  Gates: `bunx tsc --noEmit` ok · eslint ok · prettier ok · `bun run test` 237 pass / 0 fail · `bun run build` ok.
+  **Mutações vistas vermelhas:** aba sempre visível (1), campo extra repassado (1), faixa numérica aceita (1), texto "toda semana (12+)" (1), inativo sem cor de alerta (1), sem `ContractorNotBound` (1), CSV sem neutralizar fórmula (1).
 - T3.5:
 
 ## Fase 4 — Assistente

@@ -1638,3 +1638,15 @@ button.kpi:hover {
   color: var(--color-copper-ink);
   font-size: var(--field-font-size-compact);
 }
+
+/* Cabeçalho de coluna que ordena no servidor (spec 354 T3.4): botão sem moldura, alvo de toque de 44 px. */
+.table-sort {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: left;
+}

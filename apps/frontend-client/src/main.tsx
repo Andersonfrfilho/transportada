@@ -27,6 +27,8 @@ import { LoginIdentifierPage } from '@/modules/shared/LoginIdentifier.page'
 import { createPortalClient } from '@/modules/shared/portalClient.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { useChargeBatches } from '@/modules/deliveries/queries/portal.query'
+import { RecommendationsPage } from '@/modules/recommendations/Recommendations.page'
+import { usePortalFeatures } from '@/modules/recommendations/queries/recommendation.query'
 import { usePickupRequests } from '@/modules/pickup-requests/queries/pickupRequest.query'
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
@@ -63,7 +65,9 @@ function PageFrame({ children }: PageFrameProps): ReactNode {
 function useHiddenTabs(client: PortalClient): ReadonlySet<Tab> {
   const charges = useChargeBatches(client)
   const pickups = usePickupRequests(client)
+  const features = usePortalFeatures(client)
   const hidden = new Set<Tab>()
+  if (features.data?.recommendationsEnabled !== true) hidden.add('recommendations')
   if (charges.data?.length === 0) hidden.add('charges')
   if (pickups.data?.length === 0) hidden.add('pickups')
 
@@ -75,6 +79,7 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
   const [period, setPeriod] = useState<DeliveryPeriod>(DEFAULT_PERIOD)
   const colorTheme = useColorTheme()
   const hiddenTabs = useHiddenTabs(client)
+  const features = usePortalFeatures(client)
   const tab = hiddenTabs.has(target.tab) ? 'summary' : target.tab
 
   return (
@@ -108,6 +113,14 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
         )}
         {tab === 'charges' && <ChargeBatchListPage client={client} />}
         {tab === 'occurrences' && <OccurrenceListPage client={client} />}
+        {tab === 'recommendations' && features.data !== undefined && (
+          <RecommendationsPage
+            client={client}
+            features={features.data}
+            onPeriodChange={setPeriod}
+            period={period}
+          />
+        )}
         {tab === 'pickups' && (
           <PickupRequestListPage
             client={client}

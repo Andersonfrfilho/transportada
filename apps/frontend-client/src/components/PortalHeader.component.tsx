@@ -7,7 +7,14 @@ import { resolveThemedLogoUrl } from '@/modules/shared/colorTheme.service'
 import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
 import { useInstallationBrand } from '@/modules/shared/useInstallationBrand.hook'
 
-export type PortalTab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'profile' | 'summary'
+export type PortalTab =
+  | 'charges'
+  | 'deliveries'
+  | 'occurrences'
+  | 'pickups'
+  | 'profile'
+  | 'recommendations'
+  | 'summary'
 
 /** Destino de uma navegação entre abas; `accessKey` abre o detalhe daquela nota na aba Entregas. */
 export type PortalTarget = Readonly<{ accessKey?: string; tab: PortalTab }>
@@ -18,6 +25,7 @@ const TABS: readonly { id: PortalTab; label: string }[] = [
   { id: 'occurrences', label: 'Ocorrências' },
   { id: 'charges', label: 'Repasses' },
   { id: 'pickups', label: 'Coletas' },
+  { id: 'recommendations', label: 'Recomendações' },
 ]
 
 type PortalHeaderProps = Readonly<{
