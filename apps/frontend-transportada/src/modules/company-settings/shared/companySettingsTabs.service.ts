@@ -34,6 +34,7 @@ export const SETTINGS_PANELS = [
   'salespeople',
   'expenseCategories',
   'expenseAllocation',
+  'portalProofExports',
 ] as const
 
 export type SettingsPanel = (typeof SETTINGS_PANELS)[number]
@@ -74,6 +75,7 @@ export type SettingsDataSource =
   | 'nfse'
   | 'occurrenceTypeCatalog'
   | 'occurrenceWatchers'
+  | 'portalProofExports'
   | 'quickReplies'
   | 'salespeople'
   | 'scheduledDistribution'
@@ -266,6 +268,12 @@ export const SETTINGS_PANEL_PLACEMENT: Readonly<Record<SettingsPanel, SettingsPa
     source: 'expenseAllocation',
     tab: 'expenseAllocation',
   },
+  /** Spec 354 T1.7: os PDFs de comprovantes pedidos no portal — painel autocontido, aba própria, `settings.manage`. */
+  portalProofExports: {
+    module: 'company-settings',
+    source: 'portalProofExports',
+    tab: 'proofExports',
+  },
 }
 
 export function settingsPanelsOf(
@@ -326,6 +334,7 @@ export function resolveSettingsDataScope(
     nfse: sources.has('nfse'),
     occurrenceTypeCatalog: sources.has('occurrenceTypeCatalog'),
     occurrenceWatchers: sources.has('occurrenceWatchers'),
+    portalProofExports: sources.has('portalProofExports'),
     quickReplies: sources.has('quickReplies'),
     salespeople: sources.has('salespeople'),
     scheduledDistribution: sources.has('scheduledDistribution'),
@@ -353,6 +362,7 @@ export const COMPANY_SETTINGS_TAB_IDS = [
   'salespeople',
   'expenseCategories',
   'expenseAllocation',
+  'proofExports',
 ] as const
 
 export type CompanySettingsTabId = (typeof COMPANY_SETTINGS_TAB_IDS)[number]

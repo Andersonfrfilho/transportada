@@ -1026,6 +1026,13 @@ button:has([data-count-badge]) {
   justify-items: start;
 }
 
+.proofs-pdf__notice {
+  color: var(--color-ready-ink);
+  font-size: var(--field-font-size-compact);
+  margin: 0;
+  max-width: 18rem;
+}
+
 .proofs-pdf__error {
   color: var(--color-copper-ink);
   font-size: var(--field-font-size-compact);
@@ -1548,6 +1555,16 @@ button.kpi:hover {
   position: relative;
 }
 
+.page-head__actions .proofs-pdf__notice {
+  color: var(--color-ready-ink);
+  font-size: var(--field-font-size-compact);
+  margin: 0;
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  white-space: nowrap;
+}
+
 .page-head__actions .proofs-pdf__error {
   position: absolute;
   right: 0;
@@ -1587,4 +1604,37 @@ button.kpi:hover {
 .occurrence-type__count {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* "Meus PDFs": uma linha por pedido, com o estado e a ação à direita. */
+.proof-exports__list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.proof-exports__item {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.proof-exports__info {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.proof-exports__meta {
+  color: var(--color-slate-ink);
+  font-size: var(--field-font-size-compact);
+}
+
+.proof-exports__failure {
+  color: var(--color-copper-ink);
+  font-size: var(--field-font-size-compact);
 }

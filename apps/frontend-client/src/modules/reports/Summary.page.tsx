@@ -9,6 +9,7 @@ import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
 import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
+import { ProofExports } from '@/modules/shared/ProofExports.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import { formatMoney } from '@/modules/shared/reportFormat.service'
 import { CsvExportButton } from './CsvExportButton.component'
@@ -179,6 +180,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
         actions={selector}
         subtitle={`${NUMBER.format(counts.total)} notas no período${counts.times === null ? '' : `, ${formatMoney(counts.times.value.total)} em mercadoria`}. As que ainda estão na estrada entram sempre.`}
       />
+      <ProofExports client={client} />
       <div className="kpi-grid">
         {buildKpis(counts).map((kpi) => (
           <button

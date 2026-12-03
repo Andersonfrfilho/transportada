@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
+import { hasProofExportInProgress, PROOF_EXPORT_POLL_MS } from '../shared/proofExport.service'
 import type {
   DeliveryPage,
   DeliveryPeriodQuery,
@@ -24,6 +25,7 @@ import type {
 export const DELIVERIES_KEY = ['client', 'deliveries'] as const
 export const BATCHES_KEY = ['client', 'extra-charge-batches'] as const
 export const OCCURRENCES_KEY = ['client', 'occurrences'] as const
+export const PROOF_EXPORTS_KEY = ['client', 'proof-exports'] as const
 const LOCATION_REFRESH_MS = 60_000
 
 export function useDeliveries(client: PortalClient) {
@@ -203,6 +205,43 @@ export function useDecideOccurrence(client: PortalClient) {
     mutationFn: (input: OccurrenceDecisionInput) => client.decideOccurrence(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: OCCURRENCES_KEY })
+    },
+  })
+}
+
+/** Spec 354: "Meus PDFs"; atualiza a cada poucos segundos enquanto algum pedido não terminou. */
+export function useProofExports(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.listProofExports(),
+    queryKey: PROOF_EXPORTS_KEY,
+    refetchInterval: (query) =>
+      hasProofExportInProgress(query.state.data ?? []) ? PROOF_EXPORT_POLL_MS : false,
+  })
+}
+
+export function useRequestProofExport(client: PortalClient) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: {
+      readonly filter?:
+        | Readonly<{ search?: string | undefined; status?: string | undefined }>
+        | undefined
+      readonly period: DeliveryPeriodQuery
+    }) => client.requestProofExport(input.period, input.filter),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
+    },
+  })
+}
+
+export function useRetryProofExport(client: PortalClient) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => client.retryProofExport(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
     },
   })
 }

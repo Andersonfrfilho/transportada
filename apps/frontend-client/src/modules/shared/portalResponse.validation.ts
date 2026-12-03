@@ -16,6 +16,9 @@ import type {
   DeliveryEvents,
   DeliveryProof,
   DeliveryProofKind,
+  ProofExport,
+  ProofExportLink,
+  ProofExportStatus,
   DeliveryLocation,
   DeliveryPage,
   DeliverySchedule,
@@ -234,6 +237,58 @@ export function toDeliveryProofs(payload: unknown): readonly DeliveryProof[] {
     if (typeof position !== 'number' || !Number.isInteger(position) || position < 1) return []
     return [{ createdAt, hasThumbnail: item.hasThumbnail === true, kind, position }]
   })
+}
+
+const PROOF_EXPORT_STATUSES: readonly ProofExportStatus[] = [
+  'pending',
+  'generating',
+  'ready',
+  'failed',
+  'expired',
+]
+
+function toProofExportItem(item: unknown): ProofExport | null {
+  if (!isRecord(item)) return null
+  const status = PROOF_EXPORT_STATUSES.find((candidate) => candidate === item.status)
+  const id = readString(item, 'id')
+  const createdAt = readString(item, 'createdAt')
+  if (status === undefined || id === '' || createdAt === '') return null
+  const filter = isRecord(item.filter) ? item.filter : {}
+
+  return {
+    createdAt,
+    expiresAt: readNullableString(item, 'expiresAt'),
+    failureCode: readNullableString(item, 'failureCode'),
+    filter: {
+      from: readNullableString(filter, 'from'),
+      until: readNullableString(filter, 'until'),
+    },
+    id,
+    proofCount: typeof item.proofCount === 'number' ? item.proofCount : null,
+    readyAt: readNullableString(item, 'readyAt'),
+    status,
+  }
+}
+
+/** Pedido que não se lê sai da lista: estado desconhecido não vira linha sem rótulo. */
+export function toProofExports(payload: unknown): readonly ProofExport[] {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) return []
+  return payload.data.flatMap((item: unknown) => {
+    const view = toProofExportItem(item)
+    return view === null ? [] : [view]
+  })
+}
+
+export function toProofExport(payload: unknown): ProofExport | null {
+  return isRecord(payload) ? toProofExportItem(payload.data) : null
+}
+
+export function toProofExportLink(payload: unknown): ProofExportLink | null {
+  if (!isRecord(payload) || !isRecord(payload.data)) return null
+  const url = readString(payload.data, 'url')
+  const expiresAt = readString(payload.data, 'expiresAt')
+
+  return url === '' || expiresAt === '' ? null : { expiresAt, url }
 }
 
 function readNonEmptyString(record: Record<string, unknown>, key: string): string | null {

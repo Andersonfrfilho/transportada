@@ -19,7 +19,8 @@
     "driverReminders": "Cobrança do motorista",
     "salespeople": "Vendedores",
     "expenseCategories": "Categorias de contas",
-    "expenseAllocation": "Rateio das contas"
+    "expenseAllocation": "Rateio das contas",
+    "proofExports": "PDFs do portal"
   },
   "entryKinds": {
     "title": "Espécies de lançamento",
@@ -1156,5 +1157,58 @@
       "loadFailed": "Não foi possível carregar o rateio.",
       "saveFailed": "Não foi possível salvar. Confira o que mudou e tente de novo."
     }
+  },
+  "proofExports": {
+    "title": "PDFs do portal",
+    "subtitle": "Os PDFs de comprovantes que os contratantes pediram no portal. O que falhou ou expirou pode ser gerado de novo.",
+    "loading": "Carregando os PDFs…",
+    "error": "Não foi possível carregar os PDFs agora.",
+    "retryLoad": "Tentar de novo",
+    "empty": "Nenhum PDF pedido com esse filtro.",
+    "total_one": "{{count}} PDF",
+    "total_other": "{{count}} PDFs",
+    "filter": {
+      "status": "Situação",
+      "allStatuses": "Todas",
+      "from": "Pedido a partir de",
+      "to": "Pedido até"
+    },
+    "datePicker": {
+      "chooseYear": "Escolher o ano",
+      "clear": "Limpar a data",
+      "next": "Mês seguinte",
+      "previous": "Mês anterior",
+      "open": "Abrir o calendário",
+      "placeholder": "dd/mm/aaaa"
+    },
+    "statusValue": {
+      "pending": "Na fila",
+      "generating": "Gerando",
+      "ready": "Pronto",
+      "failed": "Falhou",
+      "expired": "Expirado"
+    },
+    "table": {
+      "region": "PDFs de comprovantes",
+      "select": "Selecionar",
+      "requestedAt": "Pedido em",
+      "status": "Situação",
+      "proofCount": "Comprovantes",
+      "reason": "Motivo"
+    },
+    "failure": {
+      "NO_PROOFS": "Nenhum comprovante no período.",
+      "PDF_TOO_LARGE": "O PDF passou do tamanho máximo.",
+      "GENERATION_FAILED": "A geração falhou depois de várias tentativas.",
+      "GENERATION_ABANDONED": "A geração foi interrompida.",
+      "UNKNOWN": "Falha na geração."
+    },
+    "retrySelected_one": "Gerar de novo ({{count}} selecionado)",
+    "retrySelected_other": "Gerar de novo ({{count}} selecionados)",
+    "retrySummary": "{{requeued}} na fila de novo, {{notRetryable}} não puderam ser refeitos, {{notFound}} não encontrados.",
+    "retryError": "Não foi possível pedir a geração agora.",
+    "previousPage": "Página anterior",
+    "nextPage": "Próxima página",
+    "pageOf": "Página {{page}} de {{count}}"
   }
 }

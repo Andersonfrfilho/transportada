@@ -87,7 +87,27 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   **Bloqueio de configuração (b):** o limite padrão de objeto do provedor de bucket é 25 MB (`OBJECT_STORAGE_MAX_OBJECT_SIZE_BYTES`, `nfe-storage-gateway.ts`).
   Um PDF de 500 fotos originais passa disso e termina `failed PDF_TOO_LARGE` (já com mensagem própria, sem 5 tentativas). Antes de ligar o portal novo,
   o dono precisa subir essa variável no serviço worker de staging/produção (ação no Railway, pede aprovação) ou baixar o teto.
-- T1.7:
+- T1.7: portal (frontend-client) e painel (frontend-transportada).
+  **Portal:** `ProofsPdfButton` passa a pedir o PDF (`POST /client/me/delivery-proof-exports`, filtro e período como antes) e avisa
+  "Pedido recebido. Acompanhe em Meus PDFs"; novo `ProofExports` ("Meus PDFs", abaixo do cabeçalho em Resumo e Notas) mostra o estado de cada
+  pedido (Na fila/Gerando/Pronto/Falhou/Expirado), "Baixar" (link assinado de 300 s pedido na hora do clique, `window.location.assign`) e
+  "Gerar de novo" para falhou/expirado; a lista atualiza a cada 3 s só enquanto há pedido na fila ou gerando. Mensagens por código
+  (`PDF_TOO_LARGE`, `NO_PROOFS`, `GENERATION_*`, `CONTRACTOR_PROOF_EXPORT_TOO_LARGE`). `downloadDeliveryProofsPdf` e o `CONTRACTOR_PROOF_PDF_BUSY`
+  saíram do portal (o grep em `apps/frontend-client` está vazio).
+  **Painel:** aba "PDFs do portal" em Configurações (`proofExports`, painel `portalProofExports`, `settings.manage`): tabela zebrada, filtros
+  de situação e de data (DatePicker da casa), total de resultados, paginação no servidor (20 por página), seleção só do que falhou/expirou e
+  "Gerar de novo" em massa com resumo por resultado (na fila de novo / não puderam ser refeitos / não encontrados); atualiza a cada 5 s
+  enquanto há pedido em andamento. Registro em `companySettingsTabs.service.ts` (painel, fonte de dados, aba), locales pt e en.
+  **Comandos:**
+  - frontend-client: `bun run typecheck` (limpo), `bun run lint` (limpo), `bun run test` -> 222 pass / 0 fail, `bun run build` ok, `prettier --check` ok.
+  - frontend-transportada: `bun run typecheck` (limpo), `bun run lint` -> 0 erros (17 avisos que já existiam), `bun run test` -> 1502 pass / 0 fail,
+    `bun run build` ok, `prettier --check` ok.
+  **Mutações (cada asserção nova vista vermelha):** portal: tirar `generating` do "em andamento" (1 fail), tirar `expired` de "gerar de novo" (1 fail),
+  trocar o POST do pedido por GET (1 fail). Painel: reprocesso só de `failed` (1 fail), tirar o `if (!canManage) return null` (1 fail), trocar
+  `/retries` por `/retry` (1 fail), tirar `expired` dos estados (2 fail). Estado sempre restaurado e o verde conferido.
+  **Desvios:** (d) a lista do painel não tem exportação CSV/Excel nem busca por texto: a rota do servidor só filtra situação e datas e o texto da
+  T1.7 não pede; `feature-review.md` §3 pede exportar em toda lista, fica como pendência para o revisor/dono. A aba mora em
+  `company-settings` (registro real dos painéis), não em `modules/contractor-portal-ops/` como o plan.md supunha. Medida de tela (1366/375) é da T1.11.
 - T1.8:
 - T1.9: (login, renovação e logout nos três fronts em staging)
 - T1.10: (aprovação do dono: data e forma)

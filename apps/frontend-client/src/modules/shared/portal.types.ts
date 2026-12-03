@@ -116,6 +116,22 @@ export type DeliveryProof = Readonly<{
 
 export type DeliveryProofImageSize = 'full' | 'thumbnail'
 
+export type ProofExportStatus = 'pending' | 'generating' | 'ready' | 'failed' | 'expired'
+
+/** Spec 354: o PDF de comprovantes é um pedido que o servidor gera em segundo plano. */
+export type ProofExport = Readonly<{
+  createdAt: string
+  expiresAt: string | null
+  failureCode: string | null
+  filter: Readonly<{ from: string | null; until: string | null }>
+  id: string
+  proofCount: number | null
+  readyAt: string | null
+  status: ProofExportStatus
+}>
+
+export type ProofExportLink = Readonly<{ expiresAt: string; url: string }>
+
 /** Spec 340 D4: marco da entrega (tipo e hora) e a coordenada da parada de destino — nunca de quem dirige. */
 export type DeliveryCrew = Readonly<{ driverName: string | null; vehiclePlate: string | null }>
 

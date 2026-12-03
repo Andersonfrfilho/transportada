@@ -23,6 +23,8 @@ import type {
   PortalConversation,
   PortalConversationMessageInput,
   PortalSupport,
+  ProofExport,
+  ProofExportLink,
   ScheduleInput,
   WhatsAppPhoneState,
   WhatsAppVerification,
@@ -46,6 +48,9 @@ import {
   toOccurrenceDecisionResult,
   toOccurrences,
   toPickupRequests,
+  toProofExport,
+  toProofExportLink,
+  toProofExports,
   toSinglePickupRequest,
   toSupport,
   toSingleChargeBatch,
@@ -53,7 +58,7 @@ import {
 
 const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
-const DELIVERY_PROOFS_PDF_PATH = '/client/me/delivery-proofs-pdf'
+const PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
@@ -115,12 +120,15 @@ export type PortalClient = Readonly<{
     readonly position: number
     readonly size: DeliveryProofImageSize
   }) => Promise<Blob>
-  /** Todos os comprovantes do período num PDF; período sem comprovante é erro com código. */
-  /** Mesmo filtro da lista de notas (situação e busca); sem ele, todas as notas do período. */
-  downloadDeliveryProofsPdf: (
+  /** Spec 354: pede o PDF de comprovantes do período; a API gera em segundo plano e devolve o pedido. */
+  requestProofExport: (
     period: DeliveryPeriodQuery,
     filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>,
-  ) => Promise<Blob>
+  ) => Promise<ProofExport>
+  listProofExports: () => Promise<readonly ProofExport[]>
+  /** Link assinado de vida curta do PDF pronto. */
+  readProofExportLink: (id: string) => Promise<ProofExportLink>
+  retryProofExport: (id: string) => Promise<ProofExport>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
   /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
   readSupport: () => Promise<PortalSupport>
@@ -333,18 +341,43 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
       if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
       return response.blob()
     },
-    async downloadDeliveryProofsPdf(period, filter) {
+    async requestProofExport(period, filter) {
       const parameters = new URLSearchParams(periodQueryString(period))
       if (filter?.status !== undefined) parameters.set('status', filter.status)
       const search = filter?.search?.trim() ?? ''
       if (search !== '') parameters.set('q', search)
       const query = parameters.toString()
-      const response = await rawRequest({
-        method: 'GET',
-        path: query === '' ? DELIVERY_PROOFS_PDF_PATH : `${DELIVERY_PROOFS_PDF_PATH}?${query}`,
-      })
-      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
-      return response.blob()
+      const view = toProofExport(
+        await request({
+          method: 'POST',
+          path: query === '' ? PROOF_EXPORTS_PATH : `${PROOF_EXPORTS_PATH}?${query}`,
+        }),
+      )
+      if (view === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return view
+    },
+    async listProofExports() {
+      return toProofExports(await request({ method: 'GET', path: PROOF_EXPORTS_PATH }))
+    },
+    async readProofExportLink(id) {
+      const link = toProofExportLink(
+        await request({
+          method: 'GET',
+          path: `${PROOF_EXPORTS_PATH}/${encodeURIComponent(id)}/link`,
+        }),
+      )
+      if (link === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return link
+    },
+    async retryProofExport(id) {
+      const view = toProofExport(
+        await request({
+          method: 'POST',
+          path: `${PROOF_EXPORTS_PATH}/${encodeURIComponent(id)}/retry`,
+        }),
+      )
+      if (view === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return view
     },
     async readAddressChange(accessKey) {
       return toAddressChangeState(

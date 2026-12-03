@@ -24,6 +24,7 @@ import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
 import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
+import { ProofExports } from '@/modules/shared/ProofExports.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import type { Delivery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -285,6 +286,7 @@ export function DeliveryListPage({
           />
         </div>
       </div>
+      <ProofExports client={client} />
       {all.length > 0 && (
         <>
           <DeliverySummary
