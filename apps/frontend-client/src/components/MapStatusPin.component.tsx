@@ -1,10 +1,10 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import '@/styles/streetMap.css'
 
-import { MAP_STATUS_GLYPH } from '@/modules/deliveries/shared/mapStatus.service'
+import { mapStatusGlyph } from '@/modules/deliveries/shared/mapStatus.service'
 import type { MapStatus } from '@/modules/deliveries/shared/mapStatus.service'
 
-/** Alfinete estático da legenda: mesma cor e glifo do alfinete do mapa. */
+/** Pino estático da legenda: mesma cor e ícone do pino do mapa (veículo genérico em "a caminho"). */
 export function MapStatusPin({ status }: Readonly<{ status: MapStatus }>) {
   return (
     <span
@@ -13,9 +13,11 @@ export function MapStatusPin({ status }: Readonly<{ status: MapStatus }>) {
       data-status={status}
     >
       <svg className="street-map__pin-glyph" viewBox="0 0 24 24">
-        {MAP_STATUS_GLYPH[status].map((path) => (
-          <path d={path} key={path} />
-        ))}
+        <g className={status === 'transit' ? 'street-map__vehicle' : undefined}>
+          {mapStatusGlyph({ status }).map((path) => (
+            <path d={path} key={path} />
+          ))}
+        </g>
       </svg>
     </span>
   )

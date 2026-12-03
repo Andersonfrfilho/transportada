@@ -1,7 +1,9 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 
 import '@/styles/streetMap.css'
+
+import { Button } from '@/components/ui/button'
 
 import {
   computeBounds,
@@ -9,7 +11,8 @@ import {
   projectToBounds,
   type MapMarker,
 } from '@/modules/deliveries/shared/mapBounds.service'
-import { MAP_STATUS_GLYPH } from '@/modules/deliveries/shared/mapStatus.service'
+import { groupMarkers, isMarkerGroupId } from '@/modules/deliveries/shared/mapMarkerGroups.service'
+import { mapStatusGlyph } from '@/modules/deliveries/shared/mapStatus.service'
 import { MAP_VIEWBOX_SIZE } from '@/modules/deliveries/shared/mapProjection.service'
 import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
 
@@ -18,7 +21,8 @@ const StreetMap = lazy(() => import('./StreetMap.component'))
 
 const GRID_STEPS = 4
 /** Lado do glifo dentro do círculo da grade, em unidades do viewBox. */
-const GLYPH_SIZE = 5
+const GLYPH_SIZE = 6
+const PIN_RADIUS = 5
 
 type DeliveriesMapProps = Readonly<{
   ariaLabel: string
@@ -47,18 +51,42 @@ export function DeliveriesMap({
   selectedId,
 }: DeliveriesMapProps) {
   const [failed, setFailed] = useState(false)
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null)
+  const groupedMarkers = useMemo(() => groupMarkers({ markers, selectedId }), [markers, selectedId])
+  const openGroup = groupedMarkers.find((marker) => marker.id === openGroupId)
   if (markers.length === 0) return null
+
+  function handleSelect(id: string): void {
+    if (isMarkerGroupId(id)) {
+      setOpenGroupId((current) => (current === id ? null : id))
+      return
+    }
+    setOpenGroupId(null)
+    onSelect?.(id)
+  }
+
+  const groupList =
+    openGroup?.members === undefined ? null : (
+      <MarkerGroupList
+        members={openGroup.members}
+        onClose={() => setOpenGroupId(null)}
+        onSelect={handleSelect}
+      />
+    )
 
   if (MAP_TILES_URL === null || failed) {
     return (
       fallback ?? (
-        <GridMap
-          ariaLabel={ariaLabel}
-          markers={markers}
-          overview={overview}
-          onSelect={onSelect}
-          selectedId={selectedId}
-        />
+        <>
+          <GridMap
+            ariaLabel={ariaLabel}
+            markers={groupedMarkers}
+            overview={overview}
+            onSelect={handleSelect}
+            selectedId={selectedId}
+          />
+          {groupList}
+        </>
       )
     )
   }
@@ -71,14 +99,49 @@ export function DeliveriesMap({
         <StreetMap
           ariaLabel={ariaLabel}
           className={overview ? 'street-map--overview' : undefined}
-          markers={markers}
+          markers={groupedMarkers}
           onFailure={() => setFailed(true)}
-          onSelect={onSelect}
+          onSelect={handleSelect}
           selectedId={selectedId}
         />
       </Suspense>
+      {groupList}
       {caption !== undefined && <p className="map-legend">{caption}</p>}
     </div>
+  )
+}
+
+type MarkerGroupListProps = Readonly<{
+  members: readonly MapMarker[]
+  onClose: () => void
+  onSelect: (id: string) => void
+}>
+
+/** Lista das notas de um ponto com vários pinos: cada linha abre a nota, como o pino solto abriria. */
+function MarkerGroupList({ members, onClose, onSelect }: MarkerGroupListProps) {
+  return (
+    <section aria-label="Notas neste ponto" className="map-group-list">
+      <div className="map-group-list__head">
+        <strong>{members.length} notas neste ponto</strong>
+        <Button onClick={onClose} size="sm" type="button" variant="ghost">
+          Fechar
+        </Button>
+      </div>
+      <ul className="map-group-list__items">
+        {members.map((member) => (
+          <li key={member.id}>
+            <Button
+              className="map-group-list__item"
+              onClick={() => onSelect(member.id)}
+              type="button"
+              variant="secondary"
+            >
+              {member.label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -150,7 +213,7 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
                   cx={position.x}
                   cy={position.y}
                   fill={`var(--map-status-${marker.status})`}
-                  r={isSelected ? 5 : 4}
+                  r={isSelected ? PIN_RADIUS + 1 : PIN_RADIUS}
                   stroke={isSelected ? 'var(--color-fog)' : 'var(--color-graphite)'}
                   strokeWidth={isSelected ? 1 : 0.6}
                 />
@@ -162,10 +225,22 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
                   strokeWidth={2.2}
                   transform={`translate(${position.x - GLYPH_SIZE / 2} ${position.y - GLYPH_SIZE / 2}) scale(${glyphScale})`}
                 >
-                  {MAP_STATUS_GLYPH[marker.status].map((path) => (
+                  {mapStatusGlyph(marker).map((path) => (
                     <path d={path} key={path} />
                   ))}
                 </g>
+                {marker.members !== undefined && (
+                  <text
+                    fill="var(--color-fog)"
+                    fontSize={3.4}
+                    fontWeight={700}
+                    textAnchor="middle"
+                    x={position.x + PIN_RADIUS}
+                    y={position.y - PIN_RADIUS + 1}
+                  >
+                    {marker.members.length}
+                  </text>
+                )}
               </g>
             </g>
           )

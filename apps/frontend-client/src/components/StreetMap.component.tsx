@@ -13,7 +13,7 @@ import {
   framedPoints,
   type MapMarker,
 } from '@/modules/deliveries/shared/mapBounds.service'
-import { MAP_STATUS_GLYPH, type MapStatus } from '@/modules/deliveries/shared/mapStatus.service'
+import { mapStatusGlyph } from '@/modules/deliveries/shared/mapStatus.service'
 import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
 import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
 import { buildPortalMapStyle } from '@/modules/deliveries/shared/streetMapStyle.service'
@@ -53,24 +53,41 @@ type MarkerEntry = {
   destination: Marker | null
   marker: Marker
   pin: HTMLButtonElement
-  status: MapStatus | null
+  /** Chave do desenho já aplicado (status, veículo, contador): só refaz o ícone quando muda. */
+  appearance: string | null
 }
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
-/** Glifo do status dentro da gota; o CSS desfaz a rotação de 45° do alfinete. */
-function buildPinGlyph(status: MapStatus): SVGSVGElement {
+/** Glifo do status (ou do veículo, em "a caminho") dentro do pino; só o veículo anima. */
+function buildPinGlyph(marker: MapMarker): SVGSVGElement {
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg')
   svg.setAttribute('class', 'street-map__pin-glyph')
   svg.setAttribute('viewBox', '0 0 24 24')
   svg.setAttribute('aria-hidden', 'true')
-  for (const path of MAP_STATUS_GLYPH[status]) {
+  const group = document.createElementNS(SVG_NAMESPACE, 'g')
+  if (marker.status === 'transit') group.setAttribute('class', 'street-map__vehicle')
+  for (const path of mapStatusGlyph(marker)) {
     const element = document.createElementNS(SVG_NAMESPACE, 'path')
     element.setAttribute('d', path)
-    svg.append(element)
+    group.append(element)
   }
+  svg.append(group)
 
   return svg
+}
+
+function buildPinCount(count: number): HTMLSpanElement {
+  const badge = document.createElement('span')
+  badge.className = 'street-map__pin-count'
+  badge.setAttribute('aria-hidden', 'true')
+  badge.textContent = String(count)
+
+  return badge
+}
+
+function pinAppearance(marker: MapMarker): string {
+  return [marker.status, marker.vehicleCategory ?? '', marker.members?.length ?? 1].join('|')
 }
 
 export default function StreetMap({
@@ -186,17 +203,23 @@ export default function StreetMap({
         pin.type = 'button'
         pin.className = 'street-map__pin'
         pin.addEventListener('click', () => selectRef.current?.(item.id))
-        const marker = new Marker({ anchor: 'bottom', element: pin }).setLngLat(target).addTo(map)
-        entries.set(item.id, { destination: null, marker, pin, status: null })
+        const marker = new Marker({ anchor: 'center', element: pin }).setLngLat(target).addTo(map)
+        entries.set(item.id, { appearance: null, destination: null, marker, pin })
       } else {
         glide(existing.marker, target)
       }
       const entry = entries.get(item.id)
       if (entry === undefined) continue
-      if (entry.status !== item.status) {
-        entry.pin.replaceChildren(buildPinGlyph(item.status))
+      const appearance = pinAppearance(item)
+      if (entry.appearance !== appearance) {
+        const count = item.members?.length
+        entry.pin.replaceChildren(
+          buildPinGlyph(item),
+          ...(count === undefined ? [] : [buildPinCount(count)]),
+        )
         entry.pin.dataset.status = item.status
-        entry.status = item.status
+        entry.pin.classList.toggle('street-map__pin--group', count !== undefined)
+        entry.appearance = appearance
       }
       entry.pin.setAttribute('aria-label', item.label)
       entry.pin.classList.toggle('is-selected', item.id === selectedId)

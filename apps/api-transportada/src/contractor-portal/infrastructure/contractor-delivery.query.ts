@@ -7,6 +7,7 @@ import type { SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { nfeAddresses, nfeDocuments, nfeParticipants } from '../../database/nfe.schema.js'
+import { fleetVehicles } from '../../database/fleet.schema.js'
 import { geocodedAddresses } from '../../database/geocoding.schema.js'
 import { tripDocuments, tripStops, trips } from '../../database/trip.schema.js'
 import type {
@@ -17,6 +18,7 @@ import type {
 import type { AssistantNoteReference } from '../domain/assistant/assistant.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import { resolveContractorVehicleCategory } from '../domain/contractor-vehicle-category.policy.js'
 import { buildAssistantCityCondition } from './contractor-assistant-city.support.js'
 import {
   PRIORITY_RANK,
@@ -228,6 +230,8 @@ async function readDeliveryRows(
       separationStatus: tripDocuments.separationStatus,
       series: nfeDocuments.series,
       tripStatus: trips.status,
+      tripTrailerVehicleId: trips.trailerVehicleId,
+      vehicleType: fleetVehicles.vehicleType,
       recipientLegalName: recipient.legalName,
       recipientTradeName: recipient.tradeName,
       destinationCity: nfeAddresses.city,
@@ -266,6 +270,10 @@ async function readDeliveryRows(
     .leftJoin(
       tripStops,
       and(eq(tripStops.companyId, tripDocuments.companyId), eq(tripStops.id, tripDocuments.stopId)),
+    )
+    .leftJoin(
+      fleetVehicles,
+      and(eq(fleetVehicles.companyId, trips.companyId), eq(fleetVehicles.id, trips.vehicleId)),
     )
     .leftJoin(geocodedAddresses, eq(geocodedAddresses.addressKey, tripStops.addressKey))
     .leftJoin(
@@ -332,6 +340,10 @@ function toContractorDelivery(row: DeliveryRow): ContractorDelivery {
     separationStatus: row.separationStatus ?? null,
     series: row.series,
     tripStatus: row.tripStatus ?? null,
+    vehicleCategory: resolveContractorVehicleCategory({
+      hasTrailer: row.tripTrailerVehicleId !== null,
+      vehicleType: row.vehicleType ?? null,
+    }),
   }
 }
 

@@ -56,6 +56,7 @@ function delivery(overrides: Partial<ContractorDelivery> = {}): ContractorDelive
     separationStatus: null,
     series: '1',
     tripStatus: null,
+    vehicleCategory: 'unknown',
     destinationPoint: null,
     lastEvent: null,
     loadedAt: null,

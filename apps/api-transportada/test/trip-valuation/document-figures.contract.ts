@@ -429,6 +429,7 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
     separationStatus: 'loaded',
     series: '1',
     tripStatus: 'dispatched',
+    vehicleCategory: 'van',
     destinationPoint: null,
     lastEvent: null,
     loadedAt: null,

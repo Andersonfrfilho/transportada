@@ -11,8 +11,12 @@ export type MapMarker = Readonly<{
   /** Título e texto de acessibilidade do marcador ("NF 48213 · A caminho · cliente") — nunca endereço nem motorista. */
   label: string
   point: Point
+  /** Notas reunidas num pino de grupo (mesmo ponto ou ~100 m): o contador abre a lista delas. */
+  members?: readonly MapMarker[]
   /** Define a cor e o glifo do alfinete. */
   status: MapStatus
+  /** Categoria do veículo da viagem: escolhe o ícone de "a caminho". Nunca placa. */
+  vehicleCategory?: string | null | undefined
 }>
 
 const FALLBACK_MARGIN = 12

@@ -52,6 +52,7 @@ function delivery(overrides: Partial<ContractorDelivery> = {}): ContractorDelive
     separationStatus: 'loaded',
     series: '1',
     tripStatus: 'in_transit',
+    vehicleCategory: 'truck',
     totalValue: '100.00',
     ...overrides,
   }

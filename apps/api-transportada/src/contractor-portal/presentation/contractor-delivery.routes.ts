@@ -341,5 +341,6 @@ function serialize(delivery: ContractorDelivery): Record<string, unknown> {
     separationStatus: delivery.separationStatus,
     series: delivery.series,
     tripStatus: delivery.tripStatus,
+    vehicleCategory: delivery.vehicleCategory,
   }
 }

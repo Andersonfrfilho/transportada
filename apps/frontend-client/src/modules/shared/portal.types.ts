@@ -10,6 +10,15 @@ export type DeliveryLastEvent = GeoPoint &
     occurredAt: string | null
   }>
 
+/** Só a categoria do veículo da viagem (ícone do mapa); nunca placa. Servidor antigo não manda. */
+export type DeliveryVehicleCategory =
+  | 'motorcycle'
+  | 'semitrailer'
+  | 'truck'
+  | 'unknown'
+  | 'utility'
+  | 'van'
+
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
@@ -29,6 +38,7 @@ export type Delivery = Readonly<{
   separationStatus: string | null
   series: string
   tripStatus: string | null
+  vehicleCategory?: DeliveryVehicleCategory | undefined
 }>
 
 /** Spec 353: página da lista; `nextCursor` nulo é a última. */

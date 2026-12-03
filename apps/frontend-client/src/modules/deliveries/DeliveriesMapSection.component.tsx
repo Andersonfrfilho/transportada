@@ -9,6 +9,7 @@ import {
   automaticScopeLegend,
   MAP_STATUS_LABEL,
   MAP_STATUS_ORDER,
+  MAP_VEHICLE_LEGEND_NOTE,
   mapMarkerLabel,
   toMapStatus,
 } from './shared/mapStatus.service'
@@ -44,6 +45,7 @@ function toMarker(delivery: Delivery, selectedKey: string | null, now: Date): Ma
       label,
       point: event,
       status,
+      vehicleCategory: delivery.vehicleCategory,
     }
   }
   if (destination === null) return null
@@ -55,6 +57,7 @@ function toMarker(delivery: Delivery, selectedKey: string | null, now: Date): Ma
     label,
     point: destination,
     status,
+    vehicleCategory: delivery.vehicleCategory,
   }
 }
 
@@ -126,15 +129,18 @@ export function DeliveriesMapSection({
         />
       )}
       {markers.length > 0 && (
-        <ul aria-label="Legenda do mapa" className="map-status-legend">
-          {countByStatus.map(({ count, status }) => (
-            <li className="map-status-legend__item" key={status}>
-              <MapStatusPin status={status} />
-              <span>{MAP_STATUS_LABEL[status]}</span>
-              <strong>{count}</strong>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul aria-label="Legenda do mapa" className="map-status-legend">
+            {countByStatus.map(({ count, status }) => (
+              <li className="map-status-legend__item" key={status}>
+                <MapStatusPin status={status} />
+                <span>{MAP_STATUS_LABEL[status]}</span>
+                <strong>{count}</strong>
+              </li>
+            ))}
+          </ul>
+          <p className="map-legend">{MAP_VEHICLE_LEGEND_NOTE}</p>
+        </>
       )}
     </section>
   )

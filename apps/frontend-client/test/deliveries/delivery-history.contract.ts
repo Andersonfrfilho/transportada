@@ -127,8 +127,12 @@ describe('a linha do tempo e o diagrama de tempo', () => {
 
 describe('a situação do alfinete no mapa', () => {
   test('cada situação tem o seu status', () => {
-    expect(toMapStatus(delivery(), NOW)).toBe('separating')
-    expect(toMapStatus(delivery({ separationStatus: 'separating' }), NOW)).toBe('separating')
+    expect(toMapStatus(delivery(), NOW)).toBe('received')
+    expect(toMapStatus(delivery({ separationStatus: 'pending' }), NOW)).toBe('received')
+    expect(toMapStatus(delivery({ separationStatus: 'separated' }), NOW)).toBe('separated')
+    expect(toMapStatus(delivery({ separationStatus: 'loaded', tripStatus: 'draft' }), NOW)).toBe(
+      'loading',
+    )
     expect(toMapStatus(delivery({ tripStatus: 'in_transit' }), NOW)).toBe('transit')
     expect(toMapStatus(delivery({ deliveredAt: '2026-12-02T10:00:00Z' }), NOW)).toBe('delivered')
     expect(toMapStatus(delivery({ separationStatus: 'returned' }), NOW)).toBe('returned')
@@ -145,8 +149,10 @@ describe('a situação do alfinete no mapa', () => {
   })
 
   test('o título diz nota, situação e cliente', () => {
-    expect(mapMarkerLabel(delivery(), 'transit')).toBe('NF 48213 · A caminho · Atacado Dois Irmãos')
+    expect(mapMarkerLabel(delivery(), 'transit')).toBe(
+      'NF 48213 · Despachada / a caminho · Atacado Dois Irmãos',
+    )
     expect(mapMarkerLabel(delivery({ recipientName: null }), 'late')).toBe('NF 48213 · Atrasada')
-    expect(MAP_STATUS_ORDER).toHaveLength(5)
+    expect(MAP_STATUS_ORDER).toHaveLength(7)
   })
 })

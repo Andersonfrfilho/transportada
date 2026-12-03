@@ -80,6 +80,41 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
   })
 
   testWithPostgres(
+    'a categoria do veículo vem do tipo; cavalo com carreta vale como carreta, sem viagem é desconhecida e a placa não sai (spec 354 RF-B3)',
+    async () => {
+      await withSharedDatabase(async (database) => {
+        const world = await seedPortal(database)
+        const useCase = createReadContractorDeliveriesUseCase({
+          repository: new DrizzleContractorPortalRepository(database.db),
+        })
+        const readByNumber = async () =>
+          new Map((await useCase({ context: world.context })).map((item) => [item.number, item]))
+
+        const before = await readByNumber()
+        expect(before.get('900001')?.vehicleCategory).toBe('truck')
+        expect(before.get('900002')?.vehicleCategory).toBe('unknown')
+
+        const trailerId = crypto.randomUUID()
+        await database.db.insert(fleetVehicles).values({
+          companyId: world.companyId,
+          id: trailerId,
+          plate: 'ABC1D23',
+          role: 'trailer',
+          state: 'SP',
+        })
+        await database.db
+          .update(trips)
+          .set({ trailerVehicleId: trailerId })
+          .where(and(eq(trips.companyId, world.companyId), eq(trips.id, world.tripId)))
+
+        const after = await readByNumber()
+        expect(after.get('900001')?.vehicleCategory).toBe('semitrailer')
+        expect(JSON.stringify([...after.values()])).not.toMatch(/GCQ8E47|ABC1D23/u)
+      })
+    },
+  )
+
+  testWithPostgres(
     'a conta sem vínculo é recusada, e a de outro contratante não empresta',
     async () => {
       await withSharedDatabase(async (database) => {

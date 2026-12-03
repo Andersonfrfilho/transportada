@@ -11,6 +11,7 @@ import type { ContractorDeliveryStatusFilter } from '../infrastructure/contracto
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import type { ContractorVehicleCategory } from '../domain/contractor-vehicle-category.policy.js'
 
 /**
  * ADR-0050 §4: o **payload mínimo**. Aqui não entra id de viagem, id de vínculo, nome de motorista,
@@ -49,6 +50,8 @@ export type ContractorDelivery = {
   readonly separationStatus: string | null
   readonly series: string
   readonly tripStatus: string | null
+  /** Só a categoria do veículo da viagem (ícone do mapa); nunca placa nem outro dado do veículo. */
+  readonly vehicleCategory: ContractorVehicleCategory
 }
 
 /**

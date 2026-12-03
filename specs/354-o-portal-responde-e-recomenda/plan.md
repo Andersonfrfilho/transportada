@@ -378,6 +378,8 @@ status sem dado** (se "separada" e "carregando" forem um status só no portal, o
 existir). Categoria do veículo: a API do portal devolve `vehicleCategory` ∈ {`motorcycle`, `utility`, `van`, `truck`, `semitrailer`, `unknown`} derivada de
 `fleet_vehicles` (categoria/tipo/carroceria; cavalo com carreta atrelada da spec 147 → `semitrailer`), com `unknown` → caminhão genérico.
 
+**Implementado (T6.3, 03/12/2026).** Mapeamento ícone↔status (só status com dado por trás): `received` (separação nula ou `pending`) → barracão; `separated` → caixa; `loading` (`loaded` com a viagem ainda não saída) → empilhadeira; `transit` (despachada, a caminho, em entrega — um status só, porque o dado não distingue) → veículo animado; `late` → alerta (o mapa não recebe flag de ocorrência aberta, então o alerta fica em "Atrasada"; ocorrência no mapa seria campo novo e não foi inventada); `delivered` mantém o check; `returned` → seta. O veículo segue `vehicleCategory`, derivada em `resolveContractorVehicleCategory` (cavalo com `trailer_vehicle_id` na viagem → `semitrailer`; `car`/`utility` → `utility`; `vuc`/`three_quarter`/`toco`/`truck`/cavalo sem carreta → `truck`; resto → `unknown`, que o portal desenha como caminhão) e usa os ícones `vehicle-*` que o design system já tem. Agrupamento: coordenada arredondada a 3 casas (~110 m), a nota selecionada fica solta, o pino do grupo mostra o status mais urgente e o contador abre a lista (`MarkerGroupList`) abaixo do mapa. A grade de fallback agrupa igual, mas não anima o veículo.
+
 ### B4 — Rota marcada por ordem (confidencialidade)
 
 A API calcula, **dentro do recorte**, `routeOrder` = posição relativa 1..n entre as paradas do próprio contratante na viagem (ordenadas pela posição real,

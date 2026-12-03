@@ -32,6 +32,7 @@ const DELIVERY: ContractorDelivery = {
   separationStatus: 'loaded',
   series: '1',
   tripStatus: 'dispatched',
+  vehicleCategory: 'van',
   destinationPoint: null,
   lastEvent: null,
   loadedAt: null,
@@ -166,6 +167,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       'series',
       'totalValue',
       'tripStatus',
+      'vehicleCategory',
     ])
   })
 

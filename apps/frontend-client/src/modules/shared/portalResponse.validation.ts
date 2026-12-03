@@ -10,6 +10,7 @@ import type {
   DeliveryEventKind,
   DeliveryLastEvent,
   DeliveryTimes,
+  DeliveryVehicleCategory,
   GeoPoint,
   StageDuration,
   DeliveryCrew,
@@ -60,6 +61,20 @@ function readNullableString(record: Record<string, unknown>, key: string): strin
 }
 
 const DECIMAL = /^-?\d+(\.\d+)?$/u
+
+const VEHICLE_CATEGORIES: ReadonlySet<unknown> = new Set([
+  'motorcycle',
+  'semitrailer',
+  'truck',
+  'unknown',
+  'utility',
+  'van',
+])
+
+/** Categoria fora da lista (servidor novo ou antigo) vira `unknown`: o portal desenha o caminhão. */
+function readVehicleCategory(value: unknown): DeliveryVehicleCategory {
+  return VEHICLE_CATEGORIES.has(value) ? (value as DeliveryVehicleCategory) : 'unknown'
+}
 
 function readPoint(value: unknown): GeoPoint | null {
   if (!isRecord(value)) return null
@@ -149,6 +164,7 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
     separationStatus: readNullableString(row, 'separationStatus'),
     series: readString(row, 'series'),
     tripStatus: readNullableString(row, 'tripStatus'),
+    vehicleCategory: readVehicleCategory(row.vehicleCategory),
   }))
 }
 

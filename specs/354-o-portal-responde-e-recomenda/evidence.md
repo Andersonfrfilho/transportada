@@ -390,7 +390,12 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   `.table`) já alternava o tom por `nth-child(even)` (medido no código); a fila de perguntas do painel segue esse mesmo molde quando a T4.6 a criar.
   Gates: `tsc` ok · eslint ok · testes do portal 245 pass / 0 fail. **Mutação vista vermelha:** trocar `even` por `odd` na regra da `ui-table` derruba o contrato.
   Não medido em tema claro por JS: a revisão de telas (T6.9) mede o contraste AA nos dois temas.
-- T6.3:
+- T6.3 (03/12/2026): ícone por status (barracão, caixa, empilhadeira, veículo, alerta, check, seta), veículo por categoria vinda da API, pino redondo que contém o ícone (36 px desktop, 44 px celular/toque), contador de grupo que abre a lista das notas. API: `vehicleCategory` em cada nota (`resolveContractorVehicleCategory`,
+  join com `fleet_vehicles` pelo `trips.vehicle_id`; cavalo com carreta → `semitrailer`); a placa não é selecionada e um contrato de fonte proíbe `fleetVehicles.plate` e afins na consulta. Mapeamento e decisões em plan.md § B3. Contratos novos: API `vehicle-category.contract` (16 casos) + chave `vehicleCategory` na lista fechada da rota + integração
+  (categoria, carreta, sem viagem e placa ausente do JSON); portal `map-icons.contract` (um ícone por status, categoria→ícone, fallback, reduced-motion, tamanhos, agrupamento, escopo negativo: placa nunca copiada).
+  Gates: `tsc` ok (API e portal) · eslint ok (API e portal) · prettier ok · API `contractor-portal.contract.test` 467 pass / 0 fail · integração `contractor-portal.integration` 7 pass contra Postgres · portal `bun run test` 283 pass / 0 fail.
+  **Mutações vistas vermelhas:** ignorar a carreta na política (`hasTrailer && false`) derruba o caso `tractor_unit` com carreta; tirar `.street-map__vehicle` do bloco `prefers-reduced-motion` derruba o contrato de animação.
+  Não medido em 1366/768/375 por JS (T6.9, revisor separado). A grade de fallback agrupa mas não anima o veículo.
 - T6.4:
 - T6.5 (03/12/2026): `AutoRefreshBar` reutilizável (`useAutoRefresh` + funções puras em `autoRefresh.service.ts`) no Resumo e nas Entregas do portal. Padrão 60 s, piso 30 s; contagem "Atualiza em 0:45" com `aria-live="off"`, botão rotulado "Atualizar agora",
   "Atualizado às HH:MM" (24 h). Só invalida `DELIVERIES_KEY` (resumo, páginas e quebras do período): sem recarregar a página, filtro, rolagem e linha aberta ficam. Pausa com aba escondida (`visibilitychange`; ao voltar atualiza se o prazo passou), com
