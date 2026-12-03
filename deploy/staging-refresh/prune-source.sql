@@ -63,6 +63,7 @@ insert into refresh_work.policy (table_key, mode, date_column) values
   ('company_cargo_settings', 'keep', null),
   ('company_cargo_volume_factors', 'keep', null),
   ('company_contacts', 'keep', null),
+  ('company_contractor_portal_settings', 'keep', null),
   ('company_crew_settings', 'keep', null),
   ('company_delivery_proof_settings', 'keep', null),
   ('company_distribution_settings', 'keep', null),

@@ -1239,6 +1239,14 @@ import { createContractorProfileRoutes } from './contractor-portal/presentation/
 import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
 import { createReadContractorSupportUseCase } from './contractor-portal/application/read-contractor-support.use-case.js'
 import { createContractorSupportRoutes } from './contractor-portal/presentation/contractor-support.routes.js'
+import { createContractorPortalFeaturesRoutes } from './contractor-portal/presentation/contractor-portal-features.routes.js'
+import { createReadContractorPortalFeaturesUseCase } from './contractor-portal/application/read-contractor-portal-features.use-case.js'
+import {
+  createGetContractorPortalSettingsUseCase,
+  createSaveContractorPortalSettingsUseCase,
+} from './companies/application/contractor-portal-settings.use-case.js'
+import { DrizzleContractorPortalSettingsRepository } from './companies/infrastructure/drizzle-contractor-portal-settings.repository.js'
+import { createContractorPortalSettingsRoutes } from './companies/presentation/contractor-portal-settings.routes.js'
 import { createContractorDeliveryBreakdownRoutes } from './contractor-portal/presentation/contractor-delivery-breakdown.routes.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
 import {
@@ -4086,9 +4094,14 @@ function createApplicationRoutes({
     clock: () => new Date(),
     repository: contractorPortalRepository,
   })
+  const contractorPortalSettings = new DrizzleContractorPortalSettingsRepository(database)
   const readContractorDeliveryBreakdowns = createReadContractorDeliveryBreakdownsUseCase({
     clock: () => new Date(),
     repository: contractorPortalRepository,
+    settings: contractorPortalSettings,
+  })
+  const readContractorPortalFeatures = createReadContractorPortalFeaturesUseCase({
+    settings: contractorPortalSettings,
   })
   const readContractorDeliveryEvents = createReadContractorDeliveryEventsUseCase({
     repository: contractorPortalRepository,
@@ -6474,6 +6487,12 @@ function createApplicationRoutes({
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
+    }),
+    ...createContractorPortalFeaturesRoutes({ readPortalFeatures: readContractorPortalFeatures }),
+    ...createContractorPortalSettingsRoutes({
+      get: createGetContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
+      resolveClientIp,
+      save: createSaveContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
     }),
     ...createContractorDeliveryBreakdownRoutes({
       readDeliveryBreakdowns: { execute: (input) => readContractorDeliveryBreakdowns(input) },

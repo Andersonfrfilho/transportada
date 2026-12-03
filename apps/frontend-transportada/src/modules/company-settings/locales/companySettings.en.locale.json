@@ -20,7 +20,8 @@
     "salespeople": "Salespeople",
     "expenseCategories": "Expense categories",
     "expenseAllocation": "Expense allocation",
-    "proofExports": "Portal PDFs"
+    "proofExports": "Portal PDFs",
+    "contractorPortal": "Contractor portal"
   },
   "entryKinds": {
     "title": "Entry kinds",
@@ -1225,5 +1226,24 @@
       "sheetName": "Portal PDFs",
       "all_truncated": "The sheet carries up to {{count}} rows; narrow the filter to see the rest."
     }
+  },
+  "contractorPortal": {
+    "kicker": "Contractor portal",
+    "title": "Contractor portal",
+    "hint": "What the portal offers to this company's contractors. Everything starts off; a screen disappears from the portal while its feature is off.",
+    "features": {
+      "title": "Features",
+      "assistant": "Question assistant",
+      "recommendations": "Recommendations (served customers)",
+      "coverageCities": "Coverage cities",
+      "coverageHint": "Coverage cities show in the Recommendations tab with only the city and a frequency band, never another contractor's name or volume. They only apply while Recommendations is on."
+    },
+    "inactiveDays": {
+      "label": "Days without an order before a customer counts as inactive",
+      "hint": "From {{min}} to {{max}} days. Default: 30."
+    },
+    "save": "Save",
+    "saved": "Settings saved.",
+    "error": "Could not complete now (code {{code}})."
   }
 }

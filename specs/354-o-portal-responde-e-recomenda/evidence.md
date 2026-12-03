@@ -188,7 +188,20 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 
 ## Fase 3 — Recomendações
 
-- T3.1:
+- T3.1 (03/12/2026): configuração "Portal do contratante". Banco: `company_contractor_portal_settings` (`company_id` PK, três booleanos `false`, `inactive_recipient_days` 1..365 por CHECK,
+  padrão 30; sem linha = padrão) em migration aditiva `20261203174323_contractor_portal_settings` com `rollback.sql` (derruba a tabela e tira a linha do diário; nenhum dado de negócio se perde);
+  `deploy/staging-refresh/prune-source.sql` como `keep`. API: `GET/PUT /company-settings/contractor-portal` (`settings.manage`, corpo `.strict()`, auditoria `company-contractor-portal.changed`
+  com antes/depois na mesma transação e só quando algo muda, lock por empresa no primeiro PUT) e `GET /client/me/portal-features` (`deliveries.track`, só os quatro valores, `no-store`).
+  O caso de uso do relatório (`read-contractor-delivery-breakdowns`) passou a ler `inactiveRecipientDays` da configuração (antes: padrão 30 fixo, registrado na T2.1/T2.2). Painel: aba "Portal do contratante"
+  (`ContractorPortalSettingsPanel`, três `Checkbox` da casa + prazo em campo numérico da casa, sem controle nativo), painel autocontido como "PDFs do portal".
+  **Desvio (a):** não existe "Stepper da casa" no repositório (busca por `Stepper` vazia em `apps/` e no SDK); o prazo usa o campo de texto `inputMode="numeric"` já usado na cobrança do motorista (299),
+  validado 1..365 antes de habilitar "Salvar". **Desvio (b):** "ligado em staging" é dado, não código: o padrão sem linha é desligado nos dois ambientes e a T5.1 liga em staging pela própria aba
+  (gravar em staging pede aprovação). **Decisão:** cidades de cobertura só valem com as recomendações ligadas (a aba é a das recomendações); o painel diz isso na dica.
+  Gates: `bunx tsc --noEmit` ok (API e painel) · eslint ok (API: arquivos tocados; painel: 0 erros, os 17 avisos são antigos) · prettier ok · contratos da API (`bun --env-file=../../.env.test test --timeout 120000`)
+  16450 pass / 1 fail (o `cargo-preview-workbook-dos`, conhecido, com a máquina carregada) · integração nova `contractor-portal-settings.integration.ts` 6 pass (na lista do `test:integration`) ·
+  migration: `DRIZZLE_TEST_DATABASE_URL=$DATABASE_URL bun test ./test/database-migration.contract.test.ts` 269 pass / 0 fail (o `make migration-test` recusa o Bun 1.4.5 local; é o mesmo teste que ele roda via `db:test`) ·
+  painel `bun run test` 1502 pass / 0 fail · `bun run build` ok.
+  **Mutações vistas vermelhas:** tirar o `.strict()` do corpo (2 fail), teto 365 → 366 (1), padrão do prazo 30 → 31 (2), prazo sem o teto no painel (1), repositório sem o "mesmo valor não audita" (2 da integração).
 - T3.2:
 - T3.3: (mutações do contrato negativo B2-SEG)
 - T3.4:

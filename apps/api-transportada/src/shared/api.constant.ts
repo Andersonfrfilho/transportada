@@ -59,6 +59,8 @@ export const API_COMPANY_SETTINGS_LOCATION_RETENTION_IMPACT_PATH =
   '/company-settings/location-retention/impact'
 /** Spec 264 RF17: a empresa liga ou desliga a transcrição dos áudios das conversas por assunto. */
 export const API_COMPANY_SETTINGS_AUDIO_TRANSCRIPTION_PATH = '/company-settings/audio-transcription'
+/** Spec 354 B4: o que o portal do contratante oferece na empresa (assistente, recomendações, cobertura). */
+export const API_COMPANY_SETTINGS_CONTRACTOR_PORTAL_PATH = '/company-settings/contractor-portal'
 /** Spec 345: o provedor da NFS-e da empresa (`nacional` ou `nota_rp`), com a prontidão para emitir. */
 export const API_COMPANY_SETTINGS_NFSE_PROVIDER_PATH = '/company-settings/nfse-provider'
 /** Spec 322: a empresa liga ou desliga o e-mail do aviso da ocorrência que o motorista registra. */

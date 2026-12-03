@@ -5,6 +5,7 @@ import { DiagnosableError } from '../../shared/diagnosable.error.js'
 
 export const COMPANY_SETTINGS_PERSISTENCE_FAILURE = {
   audioTranscriptionNotPersisted: 'Company audio transcription settings could not be persisted',
+  contractorPortalNotPersisted: 'Company contractor portal settings could not be persisted',
   driverOccurrenceEmailNotPersisted:
     'Company driver occurrence email settings could not be persisted',
   locationRetentionNotPersisted: 'Company location retention settings could not be persisted',

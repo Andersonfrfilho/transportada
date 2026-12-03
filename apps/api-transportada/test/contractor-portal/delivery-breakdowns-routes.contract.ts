@@ -201,6 +201,18 @@ describe('a rota de recortes do relatório (spec 354 T2.2)', () => {
     const useCase = createReadContractorDeliveryBreakdownsUseCase({
       clock: () => new Date('2026-12-02T12:00:00.000Z'),
       repository,
+      settings: {
+        find: async () => ({
+          assistantEnabled: false,
+          coverageCitiesEnabled: false,
+          inactiveRecipientDays: 45,
+          recommendationsEnabled: false,
+          updatedAt: null,
+        }),
+        save: async () => {
+          throw new Error('the report never saves settings')
+        },
+      },
     })
     const period = {
       from: new Date('2026-11-01T03:00:00Z'),
@@ -213,7 +225,7 @@ describe('a rota de recortes do relatório (spec 354 T2.2)', () => {
     expect(received).toEqual([
       {
         context,
-        inactiveDays: 30,
+        inactiveDays: 45,
         now: new Date('2026-12-02T12:00:00.000Z'),
         period,
         scope: { contractorIds: ['c1'], taxIds: ['12345678901'] },

@@ -35,6 +35,7 @@ export const SETTINGS_PANELS = [
   'expenseCategories',
   'expenseAllocation',
   'portalProofExports',
+  'contractorPortalSettings',
 ] as const
 
 export type SettingsPanel = (typeof SETTINGS_PANELS)[number]
@@ -76,6 +77,7 @@ export type SettingsDataSource =
   | 'occurrenceTypeCatalog'
   | 'occurrenceWatchers'
   | 'portalProofExports'
+  | 'contractorPortalSettings'
   | 'quickReplies'
   | 'salespeople'
   | 'scheduledDistribution'
@@ -274,6 +276,12 @@ export const SETTINGS_PANEL_PLACEMENT: Readonly<Record<SettingsPanel, SettingsPa
     source: 'portalProofExports',
     tab: 'proofExports',
   },
+  /** Spec 354 T3.1: assistente, recomendações e cobertura do portal — painel autocontido, aba própria, `settings.manage`. */
+  contractorPortalSettings: {
+    module: 'company-settings',
+    source: 'contractorPortalSettings',
+    tab: 'contractorPortal',
+  },
 }
 
 export function settingsPanelsOf(
@@ -335,6 +343,7 @@ export function resolveSettingsDataScope(
     occurrenceTypeCatalog: sources.has('occurrenceTypeCatalog'),
     occurrenceWatchers: sources.has('occurrenceWatchers'),
     portalProofExports: sources.has('portalProofExports'),
+    contractorPortalSettings: sources.has('contractorPortalSettings'),
     quickReplies: sources.has('quickReplies'),
     salespeople: sources.has('salespeople'),
     scheduledDistribution: sources.has('scheduledDistribution'),
@@ -363,6 +372,7 @@ export const COMPANY_SETTINGS_TAB_IDS = [
   'expenseCategories',
   'expenseAllocation',
   'proofExports',
+  'contractorPortal',
 ] as const
 
 export type CompanySettingsTabId = (typeof COMPANY_SETTINGS_TAB_IDS)[number]

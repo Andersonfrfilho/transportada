@@ -35,6 +35,7 @@ import {
   EXPENSES_MANAGE_PERMISSION,
   EXPENSES_READ_PERMISSION,
 } from '@/modules/expenses/shared/expenses.types'
+import { ContractorPortalSettingsPanel } from '../components/ContractorPortalSettingsPanel.component'
 import { ProofExportsPanel } from '../components/ProofExportsPanel.component'
 import { SalespeoplePanel } from '../components/SalespeoplePanel.component'
 import { ExpenseAllocationPanel } from '../components/ExpenseAllocationPanel.component'
@@ -282,6 +283,9 @@ function renderTabPanel(tab: CompanySettingsTabId, props: SettingsBodyProps) {
   if (tab === 'salespeople') return <SalespeoplePanel canManage={props.canManageSettings} />
   /** Spec 354 T1.7: painel autocontido — busca os próprios dados, só com `settings.manage`. */
   if (tab === 'proofExports') return <ProofExportsPanel canManage={props.canManageSettings} />
+  /** Spec 354 T3.1: painel autocontido — busca os próprios dados, só com `settings.manage`. */
+  if (tab === 'contractorPortal')
+    return <ContractorPortalSettingsPanel canManage={props.canManageSettings} />
   /** Spec 325 T2.3: painel autocontido — as permissões próprias são `expenses.read` e `expenses.manage`. */
   if (tab === 'expenseCategories')
     return (

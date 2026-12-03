@@ -20,7 +20,8 @@
     "salespeople": "Vendedores",
     "expenseCategories": "Categorias de contas",
     "expenseAllocation": "Rateio das contas",
-    "proofExports": "PDFs do portal"
+    "proofExports": "PDFs do portal",
+    "contractorPortal": "Portal do contratante"
   },
   "entryKinds": {
     "title": "Espécies de lançamento",
@@ -1225,5 +1226,24 @@
       "sheetName": "PDFs do portal",
       "all_truncated": "A planilha leva até {{count}} linhas; refine o filtro para ver o resto."
     }
+  },
+  "contractorPortal": {
+    "kicker": "Portal do contratante",
+    "title": "Portal do contratante",
+    "hint": "O que o portal oferece aos contratantes desta empresa. Tudo nasce desligado; a tela some do portal quando o recurso está desligado.",
+    "features": {
+      "title": "Recursos",
+      "assistant": "Assistente de perguntas",
+      "recommendations": "Recomendações (clientes atendidos)",
+      "coverageCities": "Cidades de cobertura",
+      "coverageHint": "As cidades de cobertura aparecem na aba Recomendações e mostram só a cidade e a frequência por faixa, nunca nome nem volume de outro contratante. Só valem com as Recomendações ligadas."
+    },
+    "inactiveDays": {
+      "label": "Dias sem pedido para o cliente contar como inativo",
+      "hint": "De {{min}} a {{max}} dias. Padrão: 30."
+    },
+    "save": "Salvar",
+    "saved": "Configuração salva.",
+    "error": "Não foi possível concluir agora (código {{code}})."
   }
 }
