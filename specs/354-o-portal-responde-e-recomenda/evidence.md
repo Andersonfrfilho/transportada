@@ -52,7 +52,41 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   → contrato "passou de 500 comprovantes…".
   Decisão registrada: o link do download usa `createSignedDownload` com `disposition: 'attachment'` e o bucket único do ambiente; o `scope_kind='all'`
   não é produzido pela API (o recorte do portal é sempre `bound`).
-- T1.6: (pico de memória com 500 comprovantes em staging)
+- T1.6 (03/12/2026): worker — trilho `contractor-proof-export.v1` (RabbitMQ main/retry/dead, `prefetch` 1), outbox
+  (`DrizzleContractorProofExportOutboxRepository` + relay de 1 s, molde da prévia de carga), caso de uso
+  `generate-contractor-proof-export.use-case.ts`, renderer em arquivo temporário (`contractor-proof-pdf.renderer.ts`, cópia do desenho da 253:
+  o `create-only` do bucket exige tamanho e sha-256 antes do envio), repositório com SQL cru (claim por `UPDATE ... RETURNING`,
+  recorte/filtro repetidos do pedido) e passada de recuperação (`pg_try_advisory_xact_lock`: claim vencido volta a `pending`
+  ou, no limite, a `failed GENERATION_ABANDONED`; `pending` sem evento há 15 min ganha evento novo; pronto vencido apaga o objeto e vira `expired`).
+  Nova tentativa persistida: `pending` + `next_attempt_at = agora + 30 s · 2^(tentativa-1)` + evento novo na outbox na mesma transação
+  (a mensagem é ack; reinício não perde). Falhas definitivas com código: `NO_PROOFS`, `PDF_TOO_LARGE`, `GENERATION_FAILED` (5 tentativas).
+  Fiação em `main.ts` (tópologia, publisher, consumidor, relay, passada de 60 s, desligamento). `pdfkit` 0.19.1 + `@types/pdfkit` 0.17.6
+  entram no worker (mesmas versões da API; `bun.lock` só ganhou as duas linhas).
+  Paridade com a API (contrato `contractor-proof-export/parity.contract.ts`): constantes compartilhadas (texto da declaração), colunas das duas
+  tabelas, condições de situação em SQL (`IS_*`, `PRIORITY_RANK`, atraso — renderizadas e comparadas com o texto da API) e golden das linhas do PDF
+  (`proof-pdf-lines.golden.json`, lido pelo worker **e** por `api-transportada/test/contractor-portal/proof-pdf-lines-golden.contract.ts`).
+  Contratos novos (`contractor-proof-export.contract.test.ts`, na lista do `test`): 22 pass. Integração nova
+  `test/integration/contractor-proof-export.integration.ts` (na lista do `test:integration`, banco `*_worker_integration` migrado pela API): 13 pass —
+  consulta do recorte (outro CNPJ não vê; `all` não restringe; busca e filtros executam; canhoto recusado não sai, inclusive o recusado de uma
+  nota que também tem um aceito), claim uma vez só, nova tentativa só reclamável depois da data, recuperação/expiração e relay.
+  A integração achou um defeito real na 1ª rodada: `${JSON.stringify(x)}::jsonb` em SQL cru grava **string** JSON e o CHECK
+  `contractor_proof_export_outbox_payload_check` recusa; o payload agora é `jsonb_build_object(...)`.
+  Gates: `bunx tsc --noEmit` ok · `bun run lint` ok · prettier ok · `bun --env-file=../../.env.test run test` do worker: 3333 pass / 5 fail
+  (as 5 de `canhoto-read` — `exit 13` na thread de decodificação com o Bun 1.4.5 local — falham igual na árvore principal em `staging`, conferido lá;
+  a 1ª rodada tinha mais 4, de `nfe-runtime` e `shutdown-signals`, corrigidas abaixo).
+  Mutações (todas vermelhas): recorte (`scopeCondition`) removido; filtro de recusado removido da consulta de comprovantes; claim sem `next_attempt_at`;
+  varredura com a comparação do claim invertida; espera constante em vez de exponencial; detecção de objeto grande desligada; `IS_RETURNED` do SQL
+  alterado; envelope sem `strictObject`; texto "Anexado em" alterado (worker **e** API); `dead-letter` trocado por `retry`; publisher fora da lista de fechamento
+  (`nfe-runtime`). Duas mutações de recusado davam verde até a consulta de comprovantes ganhar uma nota com um canhoto aceito e um recusado.
+  Ajuste de registro: `nfe-runtime` e `shutdown-signals` injetam os consumidores — o novo entrou nos dois (e na ordem de cancelamento e de fechamento).
+  **Pendente, não medido aqui:** pico de memória do worker com 500 comprovantes em staging (o `bufferPages` do pdfkit segura as páginas; as fotos são
+  lidas uma de cada vez). Acima de ~300 MB, baixar `CONTRACTOR_PROOF_EXPORT_MAX_PROOFS` nas duas pontas.
+  **Desvio da spec (a) — alerta no sino não implementado:** `code-standart.md` §18.6 pede alerta (sino/e-mail da equipe) quando a falha esgota; o
+  sino exige modelo novo no catálogo de notificação, fora do escopo da T1.6. No lugar: log de erro estruturado (`contractor_proof_export_abandoned`
+  e `contractor_proof_export_failed`, sem PII) que vai ao Sentry, e a lista da equipe (T1.7) mostra `failed` com motivo e reprocesso.
+  **Bloqueio de configuração (b):** o limite padrão de objeto do provedor de bucket é 25 MB (`OBJECT_STORAGE_MAX_OBJECT_SIZE_BYTES`, `nfe-storage-gateway.ts`).
+  Um PDF de 500 fotos originais passa disso e termina `failed PDF_TOO_LARGE` (já com mensagem própria, sem 5 tentativas). Antes de ligar o portal novo,
+  o dono precisa subir essa variável no serviço worker de staging/produção (ação no Railway, pede aprovação) ou baixar o teto.
 - T1.7:
 - T1.8:
 - T1.9: (login, renovação e logout nos três fronts em staging)
