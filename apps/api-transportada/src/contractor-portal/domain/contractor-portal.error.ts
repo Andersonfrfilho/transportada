@@ -193,3 +193,25 @@ export class ContractorDeliveryProofsEmptyError extends ApiError {
     })
   }
 }
+
+/** O PDF passou do teto de comprovantes: o cliente escolhe um período menor ou filtra as notas. */
+export class ContractorProofExportTooLargeError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_PROOF_EXPORT_TOO_LARGE',
+      message: 'Too many delivery proofs for a single PDF',
+      status: 422,
+    })
+  }
+}
+
+/** Pedido de outro usuário, de outra empresa, de recorte que mudou ou que ainda não está pronto: todos respondem igual. */
+export class PortalProofExportNotFoundError extends ApiError {
+  public constructor() {
+    super({
+      code: 'PORTAL_PROOF_EXPORT_NOT_FOUND',
+      message: 'Proof export was not found',
+      status: 404,
+    })
+  }
+}

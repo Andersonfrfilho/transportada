@@ -120,6 +120,8 @@ insert into refresh_work.policy (table_key, mode, date_column) values
   ('contractor_occurrence_channels', 'empty', null),
   ('contractor_occurrence_watchers', 'keep', null),
   ('contractor_portal_bindings', 'keep', null),
+  ('contractor_proof_export_outbox', 'empty', null),
+  ('contractor_proof_exports', 'empty', null),
   ('contractor_receiving_profiles', 'keep', null),
   ('contractor_recipient_aliases', 'keep', null),
   ('contractor_salesperson_clients', 'keep', null),

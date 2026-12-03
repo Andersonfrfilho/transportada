@@ -93,6 +93,8 @@ export const API_FREIGHT_QUOTES_PATH = '/freight-quotes'
 export const API_FREIGHT_QUOTES_BY_ADDRESS_PATH = '/freight-quotes/by-address'
 /** Spec 339: o escritório decide; o portal pede por `/client/me/pickup-requests`. */
 export const API_PICKUP_REQUESTS_PATH = '/pickup-requests'
+export const API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
+export const API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH = '/contractor-portal/proof-exports'
 export const API_CLIENT_PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
 /** Spec 060: o cliente que tem hora e tem preço, e o embarcador que paga o repasse. */
 export const API_DELIVERY_CLIENTS_PATH = '/delivery-clients'

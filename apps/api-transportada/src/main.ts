@@ -1255,6 +1255,19 @@ import {
 import { createExportContractorProofPdfUseCase } from './contractor-portal/application/export-contractor-proof-pdf.use-case.js'
 import { DrizzleContractorDeliveryProofRepository } from './contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.js'
 import { createContractorDeliveryProofRoutes } from './contractor-portal/presentation/contractor-delivery-proof.routes.js'
+import {
+  createListContractorProofExportsForCompanyUseCase,
+  createRetryContractorProofExportsUseCase,
+} from './contractor-portal/application/contractor-proof-export-admin.use-case.js'
+import { createListContractorProofExportsUseCase } from './contractor-portal/application/list-contractor-proof-exports.use-case.js'
+import { createReadContractorProofExportLinkUseCase } from './contractor-portal/application/read-contractor-proof-export-link.use-case.js'
+import { createRequestContractorProofExportUseCase } from './contractor-portal/application/request-contractor-proof-export.use-case.js'
+import { createRetryContractorProofExportUseCase } from './contractor-portal/application/retry-contractor-proof-export.use-case.js'
+import { DrizzleContractorProofExportRepository } from './contractor-portal/infrastructure/drizzle-contractor-proof-export.repository.js'
+import {
+  createContractorProofExportAdminRoutes,
+  createContractorProofExportRoutes,
+} from './contractor-portal/presentation/contractor-proof-export.routes.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createMeClientDiagnosticsRoutes } from './trips/presentation/me-client-diagnostics.routes.js'
 import { createMeLocationRoutes } from './trips/presentation/me-location.routes.js'
@@ -4106,6 +4119,13 @@ function createApplicationRoutes({
     repository: contractorPortalRepository,
     storage: contractorProofStorage,
   })
+  const contractorProofExportRepository = new DrizzleContractorProofExportRepository(database)
+  const requestContractorProofExport = createRequestContractorProofExportUseCase({
+    clock: () => new Date(),
+    portal: contractorPortalRepository,
+    proofs: contractorProofs,
+    repository: contractorProofExportRepository,
+  })
   /** O ciclo do lançamento é o da 060 — o portal acrescenta o recorte, não uma segunda máquina. */
   const contractorExtraCharges = createContractorExtraChargesUseCase({
     batches: {
@@ -6453,6 +6473,32 @@ function createApplicationRoutes({
       exportProofPdf: exportContractorProofPdf,
       listProofs: listContractorDeliveryProofs,
       readProofImage: readContractorDeliveryProofImage,
+    }),
+    ...createContractorProofExportRoutes({
+      link: createReadContractorProofExportLinkUseCase({
+        bucket: storageBucket,
+        clock: () => new Date(),
+        portal: contractorPortalRepository,
+        repository: contractorProofExportRepository,
+        storage: storageGateway,
+      }),
+      list: createListContractorProofExportsUseCase({
+        repository: contractorProofExportRepository,
+      }),
+      request: requestContractorProofExport,
+      retry: createRetryContractorProofExportUseCase({
+        repository: contractorProofExportRepository,
+        requestExport: requestContractorProofExport,
+      }),
+    }),
+    ...createContractorProofExportAdminRoutes({
+      list: createListContractorProofExportsForCompanyUseCase({
+        repository: contractorProofExportRepository,
+      }),
+      retryMany: createRetryContractorProofExportsUseCase({
+        clock: () => new Date(),
+        repository: contractorProofExportRepository,
+      }),
     }),
     ...createContractorProfileRoutes({
       readProfile: { execute: (input) => readContractorProfile(input) },
