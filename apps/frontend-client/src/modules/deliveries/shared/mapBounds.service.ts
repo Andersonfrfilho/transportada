@@ -5,6 +5,8 @@ export type MapMarker = Readonly<{
   /** Destino da carga, quando a parada tem coordenada; desenhado só no marcador selecionado. */
   destination: Point | null
   id: string
+  /** `destination`: a nota ainda não tem posição e aparece no endereço de entrega. */
+  kind?: 'destination' | 'position'
   /** Texto de acessibilidade do marcador (nota e situação) — nunca endereço nem motorista. */
   label: string
   point: Point

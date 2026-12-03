@@ -1284,3 +1284,102 @@ button.kpi:hover {
     transform: none;
   }
 }
+
+/* Valor e números de relatório alinhados à direita, com algarismos de mesma largura. */
+.cell-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Relatórios: tempos por etapa, previsão e entregas por dia. */
+.stage-times {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stage-time {
+  border-left: 3px solid var(--color-copper);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+}
+
+.stage-time__label,
+.stage-time__hint {
+  color: var(--color-slate);
+  font-size: 0.85rem;
+}
+
+.stage-time__value {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.report-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+}
+
+.forecast-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0 0 var(--space-4);
+}
+
+.forecast-grid dt {
+  color: var(--color-slate);
+  font-size: 0.85rem;
+}
+
+.forecast-grid dd {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  margin: 0;
+}
+
+.forecast-grid__alert dd {
+  color: var(--color-alert);
+}
+
+.bar-chart {
+  align-items: flex-end;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-slate) 30%, transparent);
+  display: flex;
+  gap: 3px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bar-chart__bar {
+  background: var(--color-copper);
+  border-radius: 3px 3px 0 0;
+  flex: 1 1 0;
+  min-width: 3px;
+}
+
+.bar-chart__bar:hover {
+  background: var(--color-ready);
+}
+
+.bar-chart__axis {
+  color: var(--color-slate);
+  display: flex;
+  font-size: 0.8rem;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+}
+
+.report-status {
+  width: 100%;
+}

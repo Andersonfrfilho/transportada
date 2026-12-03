@@ -30,7 +30,10 @@ import {
   listContractorDeliveries,
   listContractorDeliveryPage,
 } from './contractor-delivery.query.js'
-import { summarizeContractorDeliveries } from './contractor-delivery-summary.query.js'
+import {
+  summarizeContractorDeliveries,
+  summarizeContractorDeliveryTimes,
+} from './contractor-delivery-summary.query.js'
 import { countContractorOpenOccurrences } from './contractor-occurrence.query.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 
@@ -122,19 +125,17 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
     readonly scope: ContractorScope
   }): Promise<ContractorDeliverySummary> {
     const companyId = input.context.companyId
-    const [counts, openOccurrences] = await Promise.all([
-      summarizeContractorDeliveries(this.database, {
-        companyId,
-        now: input.now,
-        period: input.period,
-        scope: input.scope,
-      }),
+    const scoped = { companyId, now: input.now, period: input.period, scope: input.scope }
+    const [counts, times, openOccurrences] = await Promise.all([
+      summarizeContractorDeliveries(this.database, scoped),
+      summarizeContractorDeliveryTimes(this.database, scoped),
       countContractorOpenOccurrences(this.database, { companyId, scope: input.scope }),
     ])
 
     return {
       ...counts,
       openOccurrences,
+      times,
       period: { from: input.period.from.toISOString(), until: input.period.until.toISOString() },
     }
   }

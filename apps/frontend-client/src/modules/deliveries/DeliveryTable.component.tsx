@@ -10,7 +10,9 @@ import { DeliveryDetail } from './DeliveryDetail.component'
 import { deliveryProgress, destinationLabel, isLate } from './shared/deliveryList.service'
 import { toDeliveryView } from './shared/deliveryStatus.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
-import type { Delivery } from '@/modules/shared/portal.types'
+import type { Delivery, DeliveryTimes } from '@/modules/shared/portal.types'
+import { forecastDelivery } from './shared/deliveryForecast.service'
+import { formatMoney, formatShortDateTime } from '@/modules/shared/reportFormat.service'
 
 export type DeliveryColumn = 'eta' | 'progress' | 'status'
 
@@ -21,13 +23,37 @@ type DeliveryTableProps = Readonly<{
   now: Date
   onToggle: (accessKey: string) => void
   openKey: string | null
+  /** Médias do período: base da previsão estimada quando a parada não tem previsão. */
+  times: DeliveryTimes | null
 }>
 
-function formatEta(value: string | null): string {
-  if (value === null) return '—'
-  const date = new Date(value)
+/** Entregue mostra quando entregou; em aberto, a previsão (com "≈" quando é estimada pela média). */
+function ForecastCell({
+  delivery,
+  times,
+}: Readonly<{ delivery: Delivery; times: DeliveryTimes | null }>) {
+  if (delivery.deliveredAt !== null) {
+    return (
+      <>
+        <span className="cell-main">{formatShortDateTime(delivery.deliveredAt)}</span>
+        <span className="cell-sub">entregue</span>
+      </>
+    )
+  }
+  const forecast = forecastDelivery(delivery, times)
+  if (forecast === null) return <>—</>
 
-  return `${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+  return (
+    <>
+      <span className="cell-main">
+        {forecast.isEstimated ? '≈ ' : ''}
+        {formatShortDateTime(forecast.at)}
+      </span>
+      <span className="cell-sub">
+        {forecast.isEstimated ? 'pela média do período' : 'previsão da rota'}
+      </span>
+    </>
+  )
 }
 
 const BADGE_VARIANT = {
@@ -69,9 +95,10 @@ export function DeliveryTable({
   now,
   onToggle,
   openKey,
+  times,
 }: DeliveryTableProps) {
   const columns =
-    3 +
+    4 +
     (hidden.has('status') ? 0 : 1) +
     (hidden.has('progress') ? 0 : 1) +
     (hidden.has('eta') ? 0 : 1)
@@ -83,6 +110,9 @@ export function DeliveryTable({
           <tr>
             <th scope="col">Nota</th>
             <th scope="col">Destino</th>
+            <th className="cell-number" scope="col">
+              Valor
+            </th>
             {!hidden.has('status') && (
               <th className="col-wide" scope="col">
                 Situação
@@ -95,7 +125,7 @@ export function DeliveryTable({
             )}
             {!hidden.has('eta') && (
               <th className="col-wide" scope="col">
-                Previsão
+                Previsão de conclusão
               </th>
             )}
             <th scope="col">Ações</th>
@@ -123,6 +153,7 @@ export function DeliveryTable({
                       <Progress delivery={delivery} />
                     </span>
                   </td>
+                  <td className="cell-number">{formatMoney(delivery.totalValue)}</td>
                   {!hidden.has('status') && (
                     <td className="col-wide">
                       <StatusBadge delivery={delivery} now={now} />
@@ -134,7 +165,9 @@ export function DeliveryTable({
                     </td>
                   )}
                   {!hidden.has('eta') && (
-                    <td className="col-wide">{formatEta(delivery.estimatedArrivalAt)}</td>
+                    <td className="col-wide">
+                      <ForecastCell delivery={delivery} times={times} />
+                    </td>
                   )}
                   <td>
                     <Button

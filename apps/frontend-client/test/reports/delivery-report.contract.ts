@@ -7,11 +7,17 @@ import {
   summarizeDeliveries,
 } from '../../src/modules/reports/deliveryReport.service'
 import type { Delivery } from '../../src/modules/shared/portal.types'
+import { forecastDelivery } from '../../src/modules/deliveries/shared/deliveryForecast.service'
+import { formatDuration, formatMoney } from '../../src/modules/shared/reportFormat.service'
 
 const BASE: Delivery = {
   accessKey: '1'.repeat(44),
   deliveredAt: null,
   destinationCity: null,
+  destinationPoint: null,
+  lastEvent: null,
+  loadedAt: null,
+  totalValue: '',
   destinationState: null,
   estimatedArrivalAt: null,
   issuedAt: '2026-11-01T10:00:00.000Z',
@@ -55,12 +61,55 @@ describe('relatório de entregas (spec 340)', () => {
     expect(escapeCsvCell('a,b')).toBe('"a,b"')
   })
 
-  test('o CSV não carrega chave de acesso nem valor', () => {
+  test('o CSV não carrega chave de acesso, e leva destino e valor da nota (dono, 03/12/2026)', () => {
     const csv = deliveriesToCsv([BASE])
 
     expect(csv).not.toContain(BASE.accessKey)
     expect(csv.split('\r\n')[0]).toBe(
-      'Nota,Série,Emissão,Situação,Previsão,Entregue em,Motivo da devolução',
+      'Nota,Série,Emissão,Destino,Destinatário,Valor,Situação,Previsão,Entregue em,Motivo da devolução',
     )
+  })
+
+  test('previsão: a da rota vale; sem ela, a média do período; concluída não tem', () => {
+    const times = {
+      daily: [],
+      forecast: { completesBy: null, open: 0, overdue: 0, remainingHours: null, withForecast: 0 },
+      onTime: 0,
+      stages: {
+        issuedToDelivered: { hours: 48, samples: 10 },
+        issuedToSeparated: { hours: null, samples: 0 },
+        loadedToDelivered: { hours: 6, samples: 10 },
+        separatedToLoaded: { hours: null, samples: 0 },
+      },
+      value: { delivered: '0', inTransit: '0', total: '0' },
+      withEstimate: 0,
+    }
+    const transit = {
+      ...BASE,
+      loadedAt: '2026-12-01T10:00:00.000Z',
+      separationStatus: 'loaded',
+      tripStatus: 'dispatched',
+    }
+
+    expect(forecastDelivery(transit, times)).toEqual({
+      at: '2026-12-01T16:00:00.000Z',
+      isEstimated: true,
+    })
+    expect(
+      forecastDelivery({ ...transit, estimatedArrivalAt: '2026-12-02T08:00:00.000Z' }, times),
+    ).toEqual({ at: '2026-12-02T08:00:00.000Z', isEstimated: false })
+    expect(
+      forecastDelivery({ ...transit, deliveredAt: '2026-12-01T12:00:00.000Z' }, times),
+    ).toBeNull()
+    expect(forecastDelivery(transit, null)).toBeNull()
+  })
+
+  test('duração e valor em português', () => {
+    expect(formatDuration(0.5)).toBe('30 min')
+    expect(formatDuration(5.5)).toBe('5 h 30 min')
+    expect(formatDuration(76)).toBe('3 d 4 h')
+    expect(formatDuration(null)).toBe('sem dados')
+    expect(formatMoney('1530.4').replace(/\s/gu, ' ')).toBe('R$ 1.530,40')
+    expect(formatMoney('')).toBe('—')
   })
 })

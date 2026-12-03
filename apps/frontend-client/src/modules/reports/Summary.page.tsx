@@ -193,7 +193,6 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
         </ul>
       </section>
       <DeliveriesMapSection
-        client={client}
         deliveries={loaded}
         onSelect={() => onOpen('deliveries')}
         selectedKey={null}

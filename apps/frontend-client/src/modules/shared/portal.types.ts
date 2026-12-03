@@ -1,14 +1,28 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 
 /** O payload mínimo da API (ADR-0050 §4). O portal não conhece id de nota, de viagem nem de parada. */
+export type GeoPoint = Readonly<{ latitude: string; longitude: string }>
+
+/** Último evento da viagem com coordenada: onde a carga foi vista pela última vez. */
+export type DeliveryLastEvent = GeoPoint &
+  Readonly<{
+    kind: string
+    occurredAt: string | null
+  }>
+
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
   /** Spec 348 D17: cidade/UF do destino e nome do destinatário — sem endereço completo. */
   destinationCity: string | null
+  destinationPoint: GeoPoint | null
   destinationState: string | null
   estimatedArrivalAt: string | null
   issuedAt: string
+  lastEvent: DeliveryLastEvent | null
+  loadedAt: string | null
+  /** Valor total da NF-e, decimal em texto (`"1530.40"`); vazio quando o servidor não mandou. */
+  totalValue: string
   number: string
   recipientName: string | null
   returnReason: string | null
@@ -30,8 +44,33 @@ export type DeliverySummaryCounts = Readonly<{
   late: number
   openOccurrences: number
   returned: number
+  /** `null` com servidor antigo, que ainda não manda os tempos. */
+  times: DeliveryTimes | null
   total: number
   waiting: number
+}>
+
+/** Média de uma etapa em horas; `null` quando nenhuma nota do período tem os dois carimbos. */
+export type StageDuration = Readonly<{ hours: number | null; samples: number }>
+
+export type DeliveryTimes = Readonly<{
+  daily: readonly Readonly<{ day: string; delivered: number }>[]
+  forecast: Readonly<{
+    completesBy: string | null
+    open: number
+    overdue: number
+    remainingHours: number | null
+    withForecast: number
+  }>
+  onTime: number
+  stages: Readonly<{
+    issuedToDelivered: StageDuration
+    issuedToSeparated: StageDuration
+    loadedToDelivered: StageDuration
+    separatedToLoaded: StageDuration
+  }>
+  value: Readonly<{ delivered: string; inTransit: string; total: string }>
+  withEstimate: number
 }>
 
 /** `from`/`to` no formato `AAAA-MM-DD`; ausentes valem o período padrão do servidor (30 dias). */

@@ -36,6 +36,8 @@ function joinsOf(source: string): readonly string[] {
 describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () => {
   test('toda junção leva o companyId, e o resumo filtra pela empresa e pelo recorte', () => {
     for (const join of [...joinsOf(SUMMARY), ...joinsOf(DELIVERY)]) {
+      // `geocoded_addresses` não tem empresa de propósito (a coordenada de um endereço não é de ninguém).
+      if (join.startsWith('geocodedAddresses,')) continue
       expect(join).toInclude('ompanyId')
     }
     expect(SUMMARY).toInclude('eq(nfeDocuments.companyId, input.companyId)')

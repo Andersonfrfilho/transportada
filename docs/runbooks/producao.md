@@ -1966,3 +1966,11 @@ escolha da ocorrência; "cancelar" sem pedido responde `nothingToCancel` também
 `git diff --quiet`) antes de mesclar. Sem erro nos logs de api e worker nos 20 min seguintes.
 
 Os dois passos que ficaram pendentes foram feitos no mesmo dia com ok do Anderson: o modelo `nfe.xml-cliente` (§ 5.62) e o mapa do portal (§ 5.61).
+
+## 5.68 Promoção staging → main de 02/12/2026, noite (PR #1063): portal para computador
+
+Um commit, só `apps/frontend-client` (`d9cc09b5f`), sem migration e sem mudança de API. Merge `6ff083f15`, deploy
+run 47018039761 verde; o bundle de `cliente.fernandes-transportadora.com.br` já serve o topo novo
+(`portal-header__account`). Quem estiver com o portal aberto precisa recarregar (Ctrl+Shift+R): o service worker do
+PWA guarda o bundle antigo. Entregas e Relatórios passam a contar no servidor (antes "Entregues 0" sobre as 100 notas
+carregadas); o mapa fica no topo e, sem posição ao vivo, explica e lista as notas a caminho em vez de sumir.

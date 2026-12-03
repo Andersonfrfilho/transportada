@@ -287,15 +287,22 @@ function parseAccessKey(value: string): string {
  * - **motorista, placa e roteiro** — é a operação da transportadora, não a carga do cliente. Saber
  *   que a mesma carreta leva a carga do concorrente é informação comercial de graça;
  * - **valor de frete** — o que o contratante paga está na fatura dele, não no acompanhamento.
+ *
+ * O valor **da nota** (a mercadoria dele) e a posição do último evento da viagem entram por decisão
+ * do dono em 03/12/2026: o cliente acompanha quanto está na estrada e onde a carga foi vista.
  */
 function serialize(delivery: ContractorDelivery): Record<string, unknown> {
   return {
     accessKey: delivery.accessKey,
     deliveredAt: delivery.deliveredAt,
     destinationCity: delivery.destinationCity,
+    destinationPoint: delivery.destinationPoint,
     destinationState: delivery.destinationState,
     estimatedArrivalAt: delivery.estimatedArrivalAt,
     issuedAt: delivery.issuedAt,
+    lastEvent: delivery.lastEvent,
+    loadedAt: delivery.loadedAt,
+    totalValue: delivery.totalValue,
     number: delivery.number,
     recipientName: delivery.recipientName,
     returnReason: delivery.returnReason,

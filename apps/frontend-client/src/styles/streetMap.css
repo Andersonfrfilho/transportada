@@ -115,3 +115,14 @@
     height: 24rem;
   }
 }
+
+/* Nota sem posição: aparece no endereço de entrega, em verde e sem pulso. */
+.street-map__pin--destination {
+  background: var(--color-ready);
+  border-radius: 0.25rem;
+}
+
+.street-map__pin--destination::after {
+  animation: none;
+  border-color: transparent;
+}

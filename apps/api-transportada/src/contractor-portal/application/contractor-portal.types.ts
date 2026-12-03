@@ -13,14 +13,29 @@ import type { ContractorScope } from '../domain/contractor-scope.policy.js'
  * `separationStatus` e `tripStatus` são nulos enquanto a nota não entrou em viagem: nota importada
  * e ainda parada é estado legítimo, e é o que o portal chama de "recebida".
  */
+/** Onde e quando foi o último evento da viagem com coordenada (decisão do dono, 03/12/2026). */
+export type ContractorDeliveryLastEvent = {
+  readonly kind: string
+  readonly latitude: string
+  readonly longitude: string
+  readonly occurredAt: string | null
+}
+
 export type ContractorDelivery = {
   readonly accessKey: string
   readonly deliveredAt: string | null
   readonly destinationCity: string | null
+  /** Coordenada do endereço de entrega (geocodificado), quando a parada já existe. */
+  readonly destinationPoint: { readonly latitude: string; readonly longitude: string } | null
   readonly destinationState: string | null
   readonly documentId: string
   readonly estimatedArrivalAt: string | null
   readonly issuedAt: string
+  readonly lastEvent: ContractorDeliveryLastEvent | null
+  /** Quando a nota foi carregada: base da previsão estimada quando a parada não tem previsão. */
+  readonly loadedAt: string | null
+  /** Valor total da NF-e (decimal em texto), a mercadoria do próprio cliente — nunca o frete. */
+  readonly totalValue: string
   readonly number: string
   readonly recipientName: string | null
   readonly returnReason: string | null
@@ -78,8 +93,45 @@ export type ContractorDeliverySummaryCounts = {
   readonly waiting: number
 }
 
+/** Média de uma etapa em horas; `null` quando nenhuma nota do período tem os dois carimbos. */
+export type ContractorStageDuration = {
+  readonly hours: number | null
+  readonly samples: number
+}
+
+export type ContractorDeliveryDay = { readonly day: string; readonly delivered: number }
+
+/** Previsão de conclusão das notas em aberto (a caminho e em separação). */
+export type ContractorDeliveryForecast = {
+  /** Última conclusão prevista entre as notas em aberto, ISO; `null` sem base de cálculo. */
+  readonly completesBy: string | null
+  readonly open: number
+  /** Notas cuja previsão já passou e seguem em aberto. */
+  readonly overdue: number
+  /** Tempo médio que falta, em horas, para as que ainda estão no prazo previsto. */
+  readonly remainingHours: number | null
+  readonly withForecast: number
+}
+
+export type ContractorDeliveryTimes = {
+  readonly daily: readonly ContractorDeliveryDay[]
+  readonly forecast: ContractorDeliveryForecast
+  /** Entregues até a previsão da parada, entre as que tinham previsão (`withEstimate`). */
+  readonly onTime: number
+  readonly stages: {
+    readonly issuedToDelivered: ContractorStageDuration
+    readonly issuedToSeparated: ContractorStageDuration
+    readonly loadedToDelivered: ContractorStageDuration
+    readonly separatedToLoaded: ContractorStageDuration
+  }
+  /** Soma do valor das notas do período (decimal em texto): todas, entregues e a caminho. */
+  readonly value: { readonly delivered: string; readonly inTransit: string; readonly total: string }
+  readonly withEstimate: number
+}
+
 export type ContractorDeliverySummary = ContractorDeliverySummaryCounts & {
   readonly openOccurrences: number
+  readonly times: ContractorDeliveryTimes
   readonly period: { readonly from: string; readonly until: string }
 }
 

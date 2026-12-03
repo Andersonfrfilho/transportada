@@ -7,9 +7,11 @@ import type { SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { nfeAddresses, nfeDocuments, nfeParticipants } from '../../database/nfe.schema.js'
+import { geocodedAddresses } from '../../database/geocoding.schema.js'
 import { tripDocuments, tripStops, trips } from '../../database/trip.schema.js'
 import type {
   ContractorDelivery,
+  ContractorDeliveryLastEvent,
   ContractorDeliveryPosition,
 } from '../application/contractor-portal.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
@@ -17,6 +19,18 @@ import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import { PRIORITY_RANK, buildPeriodCondition } from './contractor-delivery-stage.support.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
+
+/**
+ * Último evento da viagem com coordenada (saída, chegada, entrega, devolução, ocorrência): é a
+ * posição conhecida da carga sem depender do rastro ao vivo. `jsonb` porque a lista usa
+ * `select distinct` e `json` não tem igualdade.
+ */
+const LAST_EVENT_POSITION = sql<{
+  at: string
+  kind: string
+  latitude: string
+  longitude: string
+} | null>`(select jsonb_build_object('at', coalesce(e.occurred_at, e.created_at), 'kind', e.kind, 'latitude', e.latitude::text, 'longitude', e.longitude::text) from trip_stop_events e join trip_stops s on s.company_id = e.company_id and s.id = e.stop_id where s.company_id = ${trips.companyId} and s.trip_id = ${trips.id} and e.latitude is not null and e.longitude is not null and e.kind <> 'departure_cancelled' order by coalesce(e.occurred_at, e.created_at) desc limit 1)`
 
 /**
  * Os dois papéis que fazem a nota ser "do contratante": ele despachou ou ele recebe. Restringir ao
@@ -110,8 +124,13 @@ async function readDeliveryRows(
     .selectDistinct({
       accessKey: nfeDocuments.accessKey,
       deliveredAt: tripDocuments.deliveredAt,
+      destinationLatitude: geocodedAddresses.latitude,
+      destinationLongitude: geocodedAddresses.longitude,
       documentId: nfeDocuments.id,
       estimatedArrivalAt: tripStops.estimatedArrivalAt,
+      lastEvent: LAST_EVENT_POSITION,
+      loadedAt: tripDocuments.loadedAt,
+      totalValue: nfeDocuments.totalValue,
       issuedAt: nfeDocuments.issuedAt,
       number: nfeDocuments.number,
       returnReason: tripDocuments.returnReason,
@@ -157,6 +176,7 @@ async function readDeliveryRows(
       tripStops,
       and(eq(tripStops.companyId, tripDocuments.companyId), eq(tripStops.id, tripDocuments.stopId)),
     )
+    .leftJoin(geocodedAddresses, eq(geocodedAddresses.addressKey, tripStops.addressKey))
     .leftJoin(
       recipient,
       and(
@@ -205,13 +225,38 @@ function toContractorDelivery(row: DeliveryRow): ContractorDelivery {
     recipientName: (row.recipientLegalName ?? row.recipientTradeName)?.trim() || null,
     deliveredAt: row.deliveredAt?.toISOString() ?? null,
     documentId: row.documentId,
+    destinationPoint:
+      row.destinationLatitude === null || row.destinationLongitude === null
+        ? null
+        : { latitude: row.destinationLatitude, longitude: row.destinationLongitude },
     estimatedArrivalAt: row.estimatedArrivalAt?.toISOString() ?? null,
     issuedAt: row.issuedAt.toISOString(),
+    lastEvent: toLastEvent(row.lastEvent),
+    loadedAt: row.loadedAt?.toISOString() ?? null,
+    totalValue: row.totalValue,
     number: row.number,
     returnReason: row.returnReason ?? null,
     separationStatus: row.separationStatus ?? null,
     series: row.series,
     tripStatus: row.tripStatus ?? null,
+  }
+}
+
+function toLastEvent(value: unknown): ContractorDeliveryLastEvent | null {
+  if (typeof value !== 'object' || value === null) return null
+  const record = value as Record<string, unknown>
+  const { at, kind, latitude, longitude } = record
+  if (typeof latitude !== 'string' || typeof longitude !== 'string' || typeof kind !== 'string') {
+    return null
+  }
+  const occurredAt = typeof at === 'string' ? new Date(at) : null
+
+  return {
+    kind,
+    latitude,
+    longitude,
+    occurredAt:
+      occurredAt === null || Number.isNaN(occurredAt.getTime()) ? null : occurredAt.toISOString(),
   }
 }
 

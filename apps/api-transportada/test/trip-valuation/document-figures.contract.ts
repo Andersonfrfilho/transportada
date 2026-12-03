@@ -429,6 +429,10 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
     separationStatus: 'loaded',
     series: '1',
     tripStatus: 'dispatched',
+    destinationPoint: null,
+    lastEvent: null,
+    loadedAt: null,
+    totalValue: '1530.40',
   }
 
   async function bodyOf(response: Response) {

@@ -243,12 +243,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             selected={status}
             total={serverCounts?.total ?? inPeriod.length}
           />
-          <DeliveriesMapSection
-            client={client}
-            deliveries={inPeriod}
-            onSelect={setOpenKey}
-            selectedKey={openKey}
-          />
+          <DeliveriesMapSection deliveries={inPeriod} onSelect={setOpenKey} selectedKey={openKey} />
           <div className="panel">
             <div className="panel__row toolbar">
               <h2 className="panel__title">Notas</h2>
@@ -345,6 +340,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                 client={client}
                 deliveries={rows.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE)}
                 hidden={hidden}
+                times={serverCounts?.times ?? null}
                 now={now}
                 onToggle={(accessKey) =>
                   setOpenKey((current) => (current === accessKey ? null : accessKey))

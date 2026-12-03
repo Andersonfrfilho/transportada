@@ -172,6 +172,8 @@ export default function StreetMap({
       if (entry === undefined) continue
       entry.pin.setAttribute('aria-label', item.label)
       entry.pin.classList.toggle('is-selected', item.id === selectedId)
+      entry.pin.classList.toggle('street-map__pin--destination', item.kind === 'destination')
+      entry.pin.title = item.label
       entry.pin.setAttribute('aria-pressed', String(item.id === selectedId))
 
       const showDestination = item.id === selectedId && item.destination !== null

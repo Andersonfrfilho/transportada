@@ -54,6 +54,7 @@ describe('a página e o resumo do servidor (spec 353)', () => {
       late: 0,
       openOccurrences: 0,
       returned: 0,
+      times: null,
       total: 5420,
       waiting: 0,
     })
@@ -91,6 +92,10 @@ describe('a situação do portal tem a mesma regra do SQL do resumo', () => {
     accessKey: 'k',
     deliveredAt: null,
     destinationCity: null,
+    destinationPoint: null,
+    lastEvent: null,
+    loadedAt: null,
+    totalValue: '',
     destinationState: null,
     estimatedArrivalAt: null,
     issuedAt: '2026-12-01T00:00:00Z',

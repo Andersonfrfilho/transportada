@@ -21,6 +21,10 @@ function delivery(overrides: Partial<Delivery> = {}): Delivery {
     accessKey: `3526${'1'.repeat(40)}`,
     deliveredAt: null,
     destinationCity: 'Franca',
+    destinationPoint: null,
+    lastEvent: null,
+    loadedAt: null,
+    totalValue: '',
     destinationState: 'SP',
     estimatedArrivalAt: null,
     issuedAt: '2026-11-30T09:00:00.000Z',
@@ -124,6 +128,7 @@ describe('contadores da lista vêm do servidor', () => {
     late: 2,
     openOccurrences: 0,
     returned: 10,
+    times: null,
     total: 1676,
     waiting: 94,
   }
