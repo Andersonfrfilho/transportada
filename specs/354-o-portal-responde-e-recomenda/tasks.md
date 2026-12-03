@@ -171,7 +171,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 > 🤖 Modelo: `sonnet` (desenho em `plan.md` § Fase 6). Executar na ordem abaixo; T6.x entram antes da T5.1.
 
 - [x] **T6.1** (sonnet) RF-X1: faixa de homologação de largura total, fixa no topo, fora do contêiner, em portal, painel e app do motorista. Aceite: contrato de render (primeiro elemento da raiz, fora do contêiner) por app.
-- [ ] **T6.2** (sonnet) RF-X2: zebra no componente base (`ui-table`, cartões, listas do painel). Aceite: contrato de estilo no componente base; AA nos dois temas.
+- [x] **T6.2** (sonnet) RF-X2: zebra no componente base (`ui-table`, cartões, listas do painel). Aceite: contrato de estilo no componente base; AA nos dois temas.
 - [ ] **T6.3** (sonnet) RF-B3: ícone por status, veículo por tipo (API `vehicleCategory` + mapeamento), pino que contém o ícone, agrupamento de pinos coincidentes. Aceite: contrato do portal (um ícone por status, fallback, reduced-motion, agrupamento) + contrato da API (só categoria, nunca placa).
 - [ ] **T6.4** (sonnet) RF-B4: rota marcada por ordem relativa. Aceite: contrato negativo (nenhum `position` real, nenhuma parada alheia, ordem relativa 1..n) + render.
 - [ ] **T6.5** (sonnet) RF-B5: atualização automática. Aceite: contratos de contagem, pausa oculta, pausa com detalhe aberto e backoff em 429.

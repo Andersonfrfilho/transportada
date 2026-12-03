@@ -21,6 +21,7 @@
   --color-ready-ink: #71b292;
   --color-copper-ink: #d78f4e;
   --color-slate-ink: #90a4ae;
+  --zebra-row-background: color-mix(in srgb, var(--color-slate) 7%, transparent);
   --color-alert-ink: #ff6b63;
   /* O portal usa uma fonte só (pedido do dono, 02/12/2026): nada de display em caixa alta nem mono. */
   --font-body: Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -1342,9 +1343,24 @@ button.kpi:hover {
   width: 100%;
 }
 
+/* Zebra por token, no componente base: toda tabela e lista de dados alterna o tom, nunca tabela a tabela. */
+.ui-table:not(.data-table) tbody tr:nth-child(even) td {
+  background: var(--zebra-row-background);
+}
+
+.occurrence-types > .occurrence-type,
+.stage-times > .stage-time {
+  padding: var(--space-2) var(--space-3);
+}
+
+.occurrence-types > .occurrence-type:nth-child(even),
+.stage-times > .stage-time:nth-child(even) {
+  background: var(--zebra-row-background);
+}
+
 /* Tabela zebrada: a linha de detalhe aberta acompanha a cor da linha dela. */
 .data-table tbody tr:nth-child(even of .data-table__row) td {
-  background: color-mix(in srgb, var(--color-slate) 7%, transparent);
+  background: var(--zebra-row-background);
 }
 
 .data-table tbody tr.data-table__row:hover td {
@@ -1379,7 +1395,7 @@ button.kpi:hover {
 }
 
 .report-table .panel__row:nth-child(even) {
-  background: color-mix(in srgb, var(--color-slate) 6%, transparent);
+  background: var(--zebra-row-background);
 }
 
 .report-table .panel__row:first-child {

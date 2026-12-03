@@ -361,7 +361,11 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   componente publica a altura real (ResizeObserver) em `--environment-banner-height`, que empurra a barra lateral (fixa/sticky). Contratos: CSS da faixa nas três apps, primeiro elemento da raiz, altura publicada.
   Gates: `tsc` ok nas três · eslint ok (portal, motorista; painel ver abaixo) · testes portal 238 / motorista 2411 / painel 9107+1502, 0 falha. **Mutação vista vermelha:** `position: static` na faixa do portal derruba o contrato.
   Não medido por JS em 1366/768/375: a revisão de telas é a T6.9, por agente separado.
-- T6.2:
+- T6.2 (03/12/2026): zebra por token (`--zebra-row-background`, cinza da paleta a 7 %) no CSS base do portal: `ui-table` (menos a `data-table`, que já alternava só as linhas de dado e ganhou o mesmo token), lista de ocorrências por tipo, cartões de
+  tempo por etapa e linhas do relatório. Contrato: o token é da paleta, cada seletor alterna o tom, e **toda `<table>` do portal usa a classe base `ui-table`** (tabela nova sem a classe reprova). No painel, "PDFs do portal" (`businessCalendar.module.css`
+  `.table`) já alternava o tom por `nth-child(even)` (medido no código); a fila de perguntas do painel segue esse mesmo molde quando a T4.6 a criar.
+  Gates: `tsc` ok · eslint ok · testes do portal 245 pass / 0 fail. **Mutação vista vermelha:** trocar `even` por `odd` na regra da `ui-table` derruba o contrato.
+  Não medido em tema claro por JS: a revisão de telas (T6.9) mede o contraste AA nos dois temas.
 - T6.3:
 - T6.4:
 - T6.5:
