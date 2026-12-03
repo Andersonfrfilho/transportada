@@ -25,6 +25,9 @@ const BREAKDOWN = read(
 const OCCURRENCE_STAGE = read(
   '../../src/contractor-portal/infrastructure/contractor-occurrence-stage.query.ts',
 )
+const RECIPIENT_DWELL = read(
+  '../../src/contractor-portal/infrastructure/contractor-recipient-dwell.query.ts',
+)
 const TIMING_ROUTES = read(
   '../../src/contractor-portal/presentation/contractor-delivery-timing.routes.ts',
 )
@@ -72,6 +75,7 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
       ...joinsOf(DELIVERY),
       ...joinsOf(ROUTE_QUERY),
       ...joinsOf(OCCURRENCE_STAGE),
+      ...joinsOf(RECIPIENT_DWELL),
     ]) {
       // `geocoded_addresses` não tem empresa de propósito (a coordenada de um endereço não é de ninguém).
       if (join.startsWith('geocodedAddresses,')) continue
@@ -86,7 +90,9 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
     expect(BREAKDOWN).not.toInclude('.where(')
     expect(BREAKDOWN).not.toInclude('exists(')
     expect(DELIVERY).toInclude('buildPeriodCondition(input.period)')
-    // Etapa da ocorrência (spec 354 T6.7): filtra empresa, período e escopo.
+    // Os tempos (spec 354 T6.7/T6.8): o dwell passa pela base única e a etapa da ocorrência filtra empresa, período e escopo.
+    expect(RECIPIENT_DWELL).toInclude('withContractorScope(')
+    expect(RECIPIENT_DWELL).not.toInclude('.where(sql')
     expect(OCCURRENCE_STAGE).toInclude('eq(tripDocumentOccurrences.companyId, input.companyId)')
     expect(OCCURRENCE_STAGE).toInclude(
       'buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT)',

@@ -1,15 +1,17 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 354 T6.7 — o tempo por etapa da ocorrência contra Postgres: média por tipo só com as duas pontas da etapa,
- * primeira resolução pela ordem de gravação (`seq`), resposta automática e conversa do motorista fora da conta, e
- * nada do contratante vizinho.
+ * Spec 354 T6.7/T6.8 — o tempo por etapa da ocorrência e o tempo no cliente contra Postgres: média por tipo só
+ * com as duas pontas da etapa, primeira resolução pela ordem de gravação (`seq`), resposta automática e conversa
+ * do motorista fora da conta, e nada do contratante vizinho. No cliente: média, mediana, entregas acima de 1 h,
+ * par sem ponta ou invertido fora, e `recordedTogether` fora da conta, contado à parte.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { and, eq } from 'drizzle-orm'
 
 import { resolveContractorDeliveryPeriod } from '../../src/contractor-portal/domain/contractor-delivery-period.policy.js'
 import { summarizeContractorOccurrenceStages } from '../../src/contractor-portal/infrastructure/contractor-occurrence-stage.query.js'
+import { summarizeContractorRecipientDwell } from '../../src/contractor-portal/infrastructure/contractor-recipient-dwell.query.js'
 import { nfeDocuments } from '../../src/database/nfe.schema.js'
 import {
   occurrenceConversationMessages,
@@ -21,6 +23,7 @@ import {
   tripDocumentOccurrences,
   tripDocuments,
   tripOccurrenceCases,
+  tripStopEvents,
 } from '../../src/database/trip.schema.js'
 import {
   NEIGHBOR_TAX_ID,
@@ -104,6 +107,59 @@ async function findLink(index: number) {
   if (link === undefined || link.stopId === null) throw new Error(`nota ${index} sem parada`)
 
   return { stopId: link.stopId, tripDocumentId: link.tripDocumentId }
+}
+
+type StopEventSeed = {
+  readonly arrivedAt?: Date
+  readonly arrivedTogether?: boolean
+  readonly deliveredAt?: Date
+  readonly deliveredTogether?: boolean
+}
+
+async function seedStopEvents(index: number, seed: StopEventSeed): Promise<void> {
+  const { db } =
+    shared?.database ??
+    (() => {
+      throw new Error('database')
+    })()
+  const { stopId, tripDocumentId } = await findLink(index)
+  const base = { actorUserId: world.context.userId, companyId: world.companyId, stopId }
+  if (seed.arrivedAt !== undefined) {
+    await db.insert(tripStopEvents).values({
+      ...base,
+      kind: 'arrived',
+      occurredAt: seed.arrivedAt,
+      recordedTogether: seed.arrivedTogether ?? false,
+    })
+  }
+  if (seed.deliveredAt !== undefined) {
+    await db.insert(tripStopEvents).values({
+      ...base,
+      kind: 'delivered',
+      occurredAt: seed.deliveredAt,
+      recordedTogether: seed.deliveredTogether ?? false,
+      tripDocumentId,
+    })
+  }
+}
+
+async function seedDwell(): Promise<void> {
+  const start = '2026-11-10T10:00:00Z'
+  await seedStopEvents(0, { arrivedAt: at(start), deliveredAt: at(start, 30 * MINUTE_MS) })
+  await seedStopEvents(1, { arrivedAt: at(start), deliveredAt: at(start, 2 * HOUR_MS) })
+  await seedStopEvents(2, { arrivedAt: at(start), deliveredAt: at(start, 10 * MINUTE_MS) })
+  // Chegada e baixa gravadas juntas: intervalo zero por construção, fora da conta.
+  await seedStopEvents(3, {
+    arrivedAt: at(start),
+    arrivedTogether: true,
+    deliveredAt: at(start),
+    deliveredTogether: true,
+  })
+  await seedStopEvents(4, { deliveredAt: at(start, HOUR_MS) })
+  await seedStopEvents(5, { arrivedAt: at(start) })
+  // Baixa retroativa antes da chegada: dwell negativo, fora.
+  await seedStopEvents(6, { arrivedAt: at(start, HOUR_MS), deliveredAt: at(start) })
+  await seedStopEvents(7, { arrivedAt: at(start), deliveredAt: at(start, 500 * MINUTE_MS) })
 }
 
 const OCCURRENCE_CREATED_AT = '2026-11-12T10:00:00Z'
@@ -331,11 +387,12 @@ function input() {
   return { companyId: world.companyId, period, scope: world.scope }
 }
 
-describe('tempo por etapa da ocorrência contra Postgres (spec 354 T6.7)', () => {
+describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8)', () => {
   beforeAll(async () => {
     if (databaseUrl === undefined) return
     shared = await openSharedWorldDatabase(databaseUrl, 'transportada_354_timing')
     world = await seedPortalWorld(shared.database, NOTES)
+    await seedDwell()
     await seedOccurrences()
   }, 120_000)
 
@@ -372,6 +429,53 @@ describe('tempo por etapa da ocorrência contra Postgres (spec 354 T6.7)', () =>
       expect(JSON.stringify(result)).not.toContain('16.')
       // Se o vizinho (1000 min) entrasse, a decisão deixaria de ser 1440 exato.
       expect(result.rows.find((row) => row.stage === 'decision')?.samples).toBe(1)
+    },
+  )
+
+  testWithPostgres(
+    'tempo no cliente: média, mediana, entregas acima de 1 h, do mais lento ao mais rápido',
+    async () => {
+      const result = await summarizeContractorRecipientDwell(shared?.database.db as never, input())
+
+      expect(result.rows).toEqual([
+        {
+          averageMinutes: 75,
+          deliveries: 2,
+          label: 'Mercado Aurora',
+          medianMinutes: 75,
+          overOneHour: 1,
+        },
+        {
+          averageMinutes: 10,
+          deliveries: 1,
+          label: 'Padaria Sol',
+          medianMinutes: 10,
+          overOneHour: 0,
+        },
+      ])
+      expect(result.recipientTotal).toBe(2)
+    },
+  )
+
+  testWithPostgres(
+    'tempo no cliente: recordedTogether fica de fora e é contado à parte; sem ponta ou invertido, fora',
+    async () => {
+      const result = await summarizeContractorRecipientDwell(shared?.database.db as never, input())
+
+      expect(result.recordedTogether).toBe(1)
+      expect(result.rows.map((row) => row.label)).not.toContain('Loja Lua')
+      expect(result.rows.map((row) => row.label)).not.toContain('Cliente do Vizinho')
+    },
+  )
+
+  testWithPostgres(
+    'tempo no cliente: destinatário de outro contratante nunca aparece, nem o documento',
+    async () => {
+      const result = await summarizeContractorRecipientDwell(shared?.database.db as never, input())
+
+      expect(JSON.stringify(result)).not.toContain('Vizinho')
+      expect(JSON.stringify(result)).not.toContain('99999999000199')
+      expect(JSON.stringify(result)).not.toContain('11111111000191')
     },
   )
 })

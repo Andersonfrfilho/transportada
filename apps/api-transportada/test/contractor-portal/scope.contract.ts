@@ -92,6 +92,9 @@ describe('o recorte do contratante (spec 063 T003)', () => {
         summarizeOccurrenceStages: async () => {
           throw new Error('not used')
         },
+        summarizeRecipientDwell: async () => {
+          throw new Error('not used')
+        },
         summarizeDeliveries: async () => {
           throw new Error('not used')
         },
@@ -284,6 +287,9 @@ function emptyRepository(): ContractorPortalRepositoryPort {
       throw new Error('not used')
     },
     summarizeOccurrenceStages: async () => {
+      throw new Error('not used')
+    },
+    summarizeRecipientDwell: async () => {
       throw new Error('not used')
     },
     summarizeDeliveries: async () => {

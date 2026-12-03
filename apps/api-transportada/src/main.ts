@@ -1317,7 +1317,10 @@ import { createContractorExtraChargesUseCase } from './contractor-portal/applica
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveryPageUseCase } from './contractor-portal/application/read-contractor-delivery-page.use-case.js'
 import { createReadContractorDeliveryBreakdownsUseCase } from './contractor-portal/application/read-contractor-delivery-breakdowns.use-case.js'
-import { createReadContractorOccurrenceStagesUseCase } from './contractor-portal/application/read-contractor-delivery-timing.use-case.js'
+import {
+  createReadContractorOccurrenceStagesUseCase,
+  createReadContractorRecipientDwellUseCase,
+} from './contractor-portal/application/read-contractor-delivery-timing.use-case.js'
 import { createReadContractorDeliverySummaryUseCase } from './contractor-portal/application/read-contractor-delivery-summary.use-case.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
@@ -4136,6 +4139,9 @@ function createApplicationRoutes({
   const readContractorOccurrenceStages = createReadContractorOccurrenceStagesUseCase({
     repository: contractorPortalRepository,
   })
+  const readContractorRecipientDwell = createReadContractorRecipientDwellUseCase({
+    repository: contractorPortalRepository,
+  })
   const readContractorDeliveryRoutes = createReadContractorDeliveryRoutesUseCase({
     repository: contractorPortalRepository,
   })
@@ -6617,6 +6623,7 @@ function createApplicationRoutes({
     }),
     ...createContractorDeliveryTimingRoutes({
       readOccurrenceStages: { execute: (input) => readContractorOccurrenceStages(input) },
+      readRecipientDwell: { execute: (input) => readContractorRecipientDwell(input) },
     }),
     ...createContractorDeliveryProofRoutes({
       exportProofPdf: exportContractorProofPdf,

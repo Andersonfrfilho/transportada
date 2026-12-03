@@ -1540,3 +1540,12 @@ inteiros e por tipo, de aberta → primeira resposta do escritório (primeira me
 nunca `created_at`). Etapa sem as duas pontas não entra na amostra e etapa sem amostra não sai na resposta. Recorte pela
 fronteira da 164 (`buildScopeCondition`) + empresa + `created_at` no período; uma passada no banco (subselect por ocorrência,
 agrupamento por tipo). Consulta em `contractor-occurrence-stage.query.ts`.
+
+## O tempo no cliente (spec 354, RF-B2)
+
+`GET /client/me/delivery-breakdowns/recipient-dwell` (mesmo molde e schema estrito): permanência da chegada (`arrived`, da
+parada) à baixa (`delivered`, da nota) por destinatário, ambos no `deliveredMomentSql`. A chegada vale só se não passa da baixa
+(baixa antes da chegada, sem chegada ou sem baixa ficam fora). Par com `recorded_together` (ADR-0113) fica fora da conta e é
+contado em `recordedTogether`. Lista da maior mediana à menor (média, `percentile_cont(0.5)`, entregas, acima de 60 min), até 50
+linhas + `recipientTotal`; o documento do cliente nunca sai. Base única `withContractorScope`; consulta em
+`contractor-recipient-dwell.query.ts`; índice `trip_stop_events_company_stop_created_at_idx`.

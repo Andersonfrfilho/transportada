@@ -105,6 +105,15 @@ export function useOccurrenceStages(client: PortalClient, period: DeliveryPeriod
   })
 }
 
+/** Spec 354 T6.8: o tempo no cliente, no mesmo período do relatório. */
+export function useRecipientDwell(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readRecipientDwell(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'recipient-dwell', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
 /** O número muda raramente: uma leitura por sessão basta, e a falha só esconde o botão. */
 export function useSupport(client: PortalClient) {
   return useQuery({

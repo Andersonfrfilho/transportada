@@ -11,3 +11,17 @@ export type OccurrenceStageRow = Readonly<{
 }>
 
 export type OccurrenceStages = Readonly<{ rows: readonly OccurrenceStageRow[] }>
+
+export type RecipientDwellRow = Readonly<{
+  averageMinutes: number
+  deliveries: number
+  label: string | null
+  medianMinutes: number
+  overOneHour: number
+}>
+
+export type RecipientDwell = Readonly<{
+  recipientTotal: number
+  recordedTogether: number
+  rows: readonly RecipientDwellRow[]
+}>

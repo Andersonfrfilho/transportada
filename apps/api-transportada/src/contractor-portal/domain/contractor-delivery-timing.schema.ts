@@ -24,3 +24,19 @@ export const contractorOccurrenceStagesSchema = z.strictObject({
     )
     .max(MAX_ROWS * OCCURRENCE_STAGES.length),
 })
+
+export const contractorRecipientDwellSchema = z.strictObject({
+  recipientTotal: count,
+  recordedTogether: count,
+  rows: z
+    .array(
+      z.strictObject({
+        averageMinutes: minutes,
+        deliveries: count,
+        label: z.string().nullable(),
+        medianMinutes: minutes,
+        overOneHour: count,
+      }),
+    )
+    .max(MAX_ROWS),
+})

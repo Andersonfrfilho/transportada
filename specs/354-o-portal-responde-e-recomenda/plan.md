@@ -373,6 +373,8 @@ o total delas aparece como "N registradas juntas (fora da conta)". Lista ordenad
 (`percentile_cont(0.5)`), entregas e quantas passaram de 1 h; reaproveita `contractor-delivery-scope.support.ts` (recorte dentro do SQL, nunca filtrado
 depois). Teste negativo: destinatário de outro contratante nunca aparece.
 
+**Implementado (T6.8, 03/12/2026).** `GET /client/me/delivery-breakdowns/recipient-dwell`: por nota, a última baixa e a última chegada da parada que não passa dela (laterais sobre o índice de eventos por parada), agregadas por destinatário no banco (média, `percentile_cont(0.5)`, entregas, acima de 60 min), do mais lento ao mais rápido, até 50 linhas e `recipientTotal`. `recordedTogether` (chegada ou baixa) fica fora e volta em `recordedTogether`; a tela escreve "N registradas juntas, fora da conta". Duração com o formatador único da T6.7. Sem índice novo.
+
 ### B3 — Ícones por status, veículo por tipo, pinos
 
 O conjunto de status é o de `mapStatus.service.ts`/`deliveryStage`; o mapeamento ícone↔status é documentado aqui na hora da implementação, **sem criar

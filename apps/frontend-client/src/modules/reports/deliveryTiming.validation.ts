@@ -3,6 +3,7 @@ import type {
   OccurrenceStageKey,
   OccurrenceStageRow,
   OccurrenceStages,
+  RecipientDwell,
 } from '@/modules/shared/deliveryTiming.types'
 
 type UnknownRecord = Record<string, unknown>
@@ -44,4 +45,20 @@ function readStage(row: UnknownRecord): OccurrenceStageRow | null {
 
 export function toOccurrenceStages(payload: unknown): OccurrenceStages {
   return { rows: rowsOf(dataOf(payload).rows, readStage) }
+}
+
+export function toRecipientDwell(payload: unknown): RecipientDwell {
+  const data = dataOf(payload)
+
+  return {
+    recipientTotal: count(data, 'recipientTotal'),
+    recordedTogether: count(data, 'recordedTogether'),
+    rows: rowsOf(data.rows, (row) => ({
+      averageMinutes: count(row, 'averageMinutes'),
+      deliveries: count(row, 'deliveries'),
+      label: typeof row.label === 'string' ? row.label : null,
+      medianMinutes: count(row, 'medianMinutes'),
+      overOneHour: count(row, 'overOneHour'),
+    })),
+  }
 }

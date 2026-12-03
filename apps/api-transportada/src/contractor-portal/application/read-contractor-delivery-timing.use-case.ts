@@ -5,7 +5,10 @@
  */
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
-import type { ContractorOccurrenceStages } from './contractor-delivery-timing.types.js'
+import type {
+  ContractorOccurrenceStages,
+  ContractorRecipientDwell,
+} from './contractor-delivery-timing.types.js'
 import type { ContractorPortalRepositoryPort } from './contractor-portal.types.js'
 
 type TimingInput = {
@@ -16,6 +19,9 @@ type TimingInput = {
 export type ReadContractorOccurrenceStagesUseCase = (
   input: TimingInput,
 ) => Promise<ContractorOccurrenceStages>
+export type ReadContractorRecipientDwellUseCase = (
+  input: TimingInput,
+) => Promise<ContractorRecipientDwell>
 
 export function createReadContractorOccurrenceStagesUseCase(dependencies: {
   readonly repository: ContractorPortalRepositoryPort
@@ -24,5 +30,15 @@ export function createReadContractorOccurrenceStagesUseCase(dependencies: {
     const scope = await dependencies.repository.resolveScope({ context })
 
     return dependencies.repository.summarizeOccurrenceStages({ context, period, scope })
+  }
+}
+
+export function createReadContractorRecipientDwellUseCase(dependencies: {
+  readonly repository: ContractorPortalRepositoryPort
+}): ReadContractorRecipientDwellUseCase {
+  return async ({ context, period }) => {
+    const scope = await dependencies.repository.resolveScope({ context })
+
+    return dependencies.repository.summarizeRecipientDwell({ context, period, scope })
   }
 }

@@ -32,7 +32,7 @@ import type {
 } from './portal.types'
 import { periodQueryString } from './deliveryPeriod.service'
 import type { DeliveryBreakdowns } from './deliveryBreakdowns.types'
-import type { OccurrenceStages } from './deliveryTiming.types'
+import type { OccurrenceStages, RecipientDwell } from './deliveryTiming.types'
 import { toAssistantReply, toMyAssistantQuestions } from '@/modules/assistant/assistant.validation'
 import type {
   AssistantQuestionInput,
@@ -40,7 +40,7 @@ import type {
   MyAssistantQuestion,
 } from '@/modules/assistant/assistant.types'
 import { toDeliveryBreakdowns } from '@/modules/reports/deliveryBreakdowns.validation'
-import { toOccurrenceStages } from '@/modules/reports/deliveryTiming.validation'
+import { toOccurrenceStages, toRecipientDwell } from '@/modules/reports/deliveryTiming.validation'
 import { toDeliveryRoutes } from '@/modules/deliveries/shared/deliveryRoutes.validation'
 import {
   toCoverageCities,
@@ -83,6 +83,7 @@ const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
 const OCCURRENCE_STAGES_PATH = `${DELIVERY_BREAKDOWNS_PATH}/occurrence-stages`
+const RECIPIENT_DWELL_PATH = `${DELIVERY_BREAKDOWNS_PATH}/recipient-dwell`
 const DELIVERY_ROUTES_PATH = '/client/me/delivery-routes'
 const PORTAL_FEATURES_PATH = '/client/me/portal-features'
 const RECOMMENDATIONS_PATH = '/client/me/recommendations'
@@ -135,6 +136,8 @@ export type PortalClient = Readonly<{
   readDeliveryBreakdowns: (period: DeliveryPeriodQuery) => Promise<DeliveryBreakdowns>
   /** Spec 354 T6.7: tempo médio por etapa da ocorrência, por tipo. */
   readOccurrenceStages: (period: DeliveryPeriodQuery) => Promise<OccurrenceStages>
+  /** Spec 354 T6.8: permanência da chegada à baixa, por cliente destinatário. */
+  readRecipientDwell: (period: DeliveryPeriodQuery) => Promise<RecipientDwell>
   /** Spec 354 RF-B4: a rota numerada (ordem relativa) das viagens em rota do contratante. */
   readDeliveryRoutes: () => Promise<readonly DeliveryRoute[]>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
@@ -360,6 +363,16 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
         await request({
           method: 'GET',
           path: query === '' ? OCCURRENCE_STAGES_PATH : `${OCCURRENCE_STAGES_PATH}?${query}`,
+        }),
+      )
+    },
+    async readRecipientDwell(period) {
+      const query = periodQueryString(period)
+
+      return toRecipientDwell(
+        await request({
+          method: 'GET',
+          path: query === '' ? RECIPIENT_DWELL_PATH : `${RECIPIENT_DWELL_PATH}?${query}`,
         }),
       )
     },

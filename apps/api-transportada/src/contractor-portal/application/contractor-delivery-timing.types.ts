@@ -19,3 +19,19 @@ export type ContractorOccurrenceStageRow = {
 export type ContractorOccurrenceStages = {
   readonly rows: readonly ContractorOccurrenceStageRow[]
 }
+
+export type ContractorRecipientDwellRow = {
+  readonly averageMinutes: number
+  readonly deliveries: number
+  readonly label: string | null
+  readonly medianMinutes: number
+  readonly overOneHour: number
+}
+
+export type ContractorRecipientDwell = {
+  /** Entregas em que chegada e baixa foram gravadas juntas: ficam fora da conta (intervalo zero por construção). */
+  readonly recordedTogether: number
+  /** Clientes com ao menos uma permanência medida; a lista traz no máximo 50, do mais lento ao mais rápido. */
+  readonly recipientTotal: number
+  readonly rows: readonly ContractorRecipientDwellRow[]
+}

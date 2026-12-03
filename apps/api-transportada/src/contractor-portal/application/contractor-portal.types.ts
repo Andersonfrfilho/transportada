@@ -2,7 +2,10 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { ContractorDeliveryBreakdowns } from './contractor-delivery-breakdown.types.js'
-import type { ContractorOccurrenceStages } from './contractor-delivery-timing.types.js'
+import type {
+  ContractorOccurrenceStages,
+  ContractorRecipientDwell,
+} from './contractor-delivery-timing.types.js'
 import type {
   ContractorCoverageCity,
   ContractorServedRecipients,
@@ -192,6 +195,11 @@ export type ContractorPortalRepositoryPort = {
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
   }): Promise<ContractorOccurrenceStages>
+  summarizeRecipientDwell(input: {
+    readonly context: CompanyContext
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorRecipientDwell>
   summarizeDeliveries(input: {
     readonly context: CompanyContext
     readonly now: Date

@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 354 T6.7/T6.8: `GET /client/me/delivery-breakdowns/occurrence-stages` e . Só o período
+ * Spec 354 T6.7/T6.8: `GET /client/me/delivery-breakdowns/occurrence-stages` e `.../recipient-dwell`. Só o período
  * entra (as regras da 353); o recorte do contratante sai de `resolveScope` no caso de uso e a resposta passa pelo
  * schema fechado antes de sair.
  */
@@ -10,14 +10,21 @@ import type { ZodType } from 'zod'
 import { defineRoute } from '../../http/router.service.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import { JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
-import type { ContractorOccurrenceStages } from '../application/contractor-delivery-timing.types.js'
+import type {
+  ContractorOccurrenceStages,
+  ContractorRecipientDwell,
+} from '../application/contractor-delivery-timing.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
-import { contractorOccurrenceStagesSchema } from '../domain/contractor-delivery-timing.schema.js'
+import {
+  contractorOccurrenceStagesSchema,
+  contractorRecipientDwellSchema,
+} from '../domain/contractor-delivery-timing.schema.js'
 import { DELIVERY_BREAKDOWNS_PATH } from './contractor-delivery-breakdown.routes.js'
 import { parseContractorPeriod } from './contractor-delivery.routes.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 export const OCCURRENCE_STAGES_PATH = `${DELIVERY_BREAKDOWNS_PATH}/occurrence-stages`
+export const RECIPIENT_DWELL_PATH = `${DELIVERY_BREAKDOWNS_PATH}/recipient-dwell`
 
 type TimingReader<TResult> = {
   execute(input: {
@@ -28,6 +35,7 @@ type TimingReader<TResult> = {
 
 export type ContractorDeliveryTimingRoutesDependencies = {
   readonly readOccurrenceStages: TimingReader<ContractorOccurrenceStages>
+  readonly readRecipientDwell: TimingReader<ContractorRecipientDwell>
 }
 
 function createTimingRoute<TResult>(input: {
@@ -61,6 +69,11 @@ export function createContractorDeliveryTimingRoutes(
       pathname: OCCURRENCE_STAGES_PATH,
       reader: dependencies.readOccurrenceStages,
       schema: contractorOccurrenceStagesSchema,
+    }),
+    createTimingRoute({
+      pathname: RECIPIENT_DWELL_PATH,
+      reader: dependencies.readRecipientDwell,
+      schema: contractorRecipientDwellSchema,
     }),
   ]
 }

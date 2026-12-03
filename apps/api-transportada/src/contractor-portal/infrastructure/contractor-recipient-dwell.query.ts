@@ -1,0 +1,178 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ *
+ * Spec 354 T6.8 (RF-B2): quanto o motorista fica em cada cliente — da chegada (`arrived`, da parada) à baixa
+ * (`delivered`, da nota), os dois no momento `deliveredMomentSql` (hora corrigida do toque). Sobre a base única de
+ * recorte e período; cada nota pega a última baixa e a última chegada que não passa dela (laterais sobre o índice
+ * `trip_stop_events_company_stop_created_at_idx`). Par sem chegada, sem baixa ou com baixa antes da chegada não
+ * entra; par gravado junto (`recorded_together`, ADR-0113) fica fora da conta e é contado à parte.
+ */
+import { and, desc, eq, sql } from 'drizzle-orm'
+import type { PgSelect } from 'drizzle-orm/pg-core'
+
+import { deliveredMomentSql } from '../../database/delivered-moment.support.js'
+import { nfeDocuments } from '../../database/nfe.schema.js'
+import { tripDocuments, tripStopEvents, tripStops } from '../../database/trip.schema.js'
+import type {
+  ContractorRecipientDwell,
+  ContractorRecipientDwellRow,
+} from '../application/contractor-delivery-timing.types.js'
+import { CONTRACTOR_BREAKDOWN_ROW_LIMIT } from '../domain/contractor-delivery-breakdown.policy.js'
+import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
+import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import {
+  RECIPIENT,
+  recipient,
+  toNumber,
+  withRecipient,
+} from './contractor-delivery-breakdown.query.js'
+import {
+  withContractorScope,
+  type ContractorScopeDatabase as Database,
+} from './contractor-delivery-scope.support.js'
+
+export const ONE_HOUR_MINUTES = 60
+
+const EVENT_MOMENT = deliveredMomentSql(tripStopEvents)
+
+/** As lateriais ficam dentro de uma função: cada chamada monta subselects próprios (apelido por consulta). */
+function buildDwellSource(database: Database) {
+  const deliveredEvent = database
+    .select({ moment: EVENT_MOMENT.as('moment'), together: tripStopEvents.recordedTogether })
+    .from(tripStopEvents)
+    .where(
+      and(
+        eq(tripStopEvents.companyId, tripDocuments.companyId),
+        eq(tripStopEvents.stopId, tripStops.id),
+        eq(tripStopEvents.tripDocumentId, tripDocuments.id),
+        eq(tripStopEvents.kind, 'delivered'),
+      ),
+    )
+    .orderBy(desc(EVENT_MOMENT))
+    .limit(1)
+    .as('dwell_delivered_event')
+  const arrivedEvent = database
+    .select({ moment: EVENT_MOMENT.as('moment'), together: tripStopEvents.recordedTogether })
+    .from(tripStopEvents)
+    .where(
+      and(
+        eq(tripStopEvents.companyId, tripStops.companyId),
+        eq(tripStopEvents.stopId, tripStops.id),
+        eq(tripStopEvents.kind, 'arrived'),
+        // Só a chegada que não passa da baixa: baixa antes da chegada fica sem par e sai da conta.
+        sql`${EVENT_MOMENT} <= ${deliveredEvent.moment}`,
+      ),
+    )
+    .orderBy(desc(EVENT_MOMENT))
+    .limit(1)
+    .as('dwell_arrived_event')
+
+  return { arrivedEvent, deliveredEvent }
+}
+
+type DwellSource = ReturnType<typeof buildDwellSource>
+
+function withStopEvents<T extends PgSelect>(query: T, source: DwellSource): T {
+  const joined = query
+    .leftJoinLateral(source.deliveredEvent, sql`true`)
+    .leftJoinLateral(source.arrivedEvent, sql`true`)
+
+  return joined as unknown as T
+}
+
+function buildPerNoteQuery(
+  database: Database,
+  input: {
+    readonly companyId: string
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  },
+) {
+  const source = buildDwellSource(database)
+  const hasBoth = sql`(${source.deliveredEvent.moment} is not null and ${source.arrivedEvent.moment} is not null)`
+  const together = sql`(${hasBoth} and (${source.deliveredEvent.together} or ${source.arrivedEvent.together}))`
+  const base = database
+    .select({
+      isTogether: together.mapWith(Boolean).as('is_together'),
+      key: RECIPIENT.key.as('recipient_key'),
+      label: sql<
+        string | null
+      >`nullif(coalesce(nullif(btrim(${recipient.legalName}), ''), nullif(btrim(${recipient.tradeName}), '')), '')`.as(
+        'recipient_label',
+      ),
+      minutes: sql<
+        number | null
+      >`(case when ${hasBoth} and not ${together} then extract(epoch from (${source.deliveredEvent.moment} - ${source.arrivedEvent.moment})) / 60.0 end)`.as(
+        'dwell_minutes',
+      ),
+    })
+    .from(nfeDocuments)
+    .$dynamic()
+
+  return withStopEvents(withRecipient(withContractorScope(base, database, input)), source).as(
+    'recipient_dwell_per_note',
+  )
+}
+
+type DwellInput = Parameters<typeof buildPerNoteQuery>[1]
+
+export async function summarizeContractorRecipientDwell(
+  database: Database,
+  input: DwellInput,
+): Promise<ContractorRecipientDwell> {
+  const perNote = buildPerNoteQuery(database, input)
+  const [groups, [totals]] = await Promise.all([
+    database
+      .select({
+        averageMinutes: sql<string>`avg(${perNote.minutes})`,
+        deliveries: sql<number>`count(${perNote.minutes})`.mapWith(Number),
+        label: sql<string | null>`max(${perNote.label})`,
+        medianMinutes: sql<string>`percentile_cont(0.5) within group (order by ${perNote.minutes})`,
+        overOneHour:
+          sql<number>`count(${perNote.minutes}) filter (where ${perNote.minutes} > ${ONE_HOUR_MINUTES})`.mapWith(
+            Number,
+          ),
+      })
+      .from(perNote)
+      .groupBy(perNote.key)
+      .having(sql`count(${perNote.minutes}) > 0`)
+      .orderBy(
+        sql`percentile_cont(0.5) within group (order by ${perNote.minutes}) desc`,
+        perNote.key,
+      )
+      .limit(CONTRACTOR_BREAKDOWN_ROW_LIMIT),
+    database
+      .select({
+        recipientTotal:
+          sql<number>`count(distinct ${perNote.key}) filter (where ${perNote.minutes} is not null)`.mapWith(
+            Number,
+          ),
+        recordedTogether: sql<number>`count(*) filter (where ${perNote.isTogether})`.mapWith(
+          Number,
+        ),
+      })
+      .from(perNote),
+  ])
+
+  return {
+    recipientTotal: toNumber(totals?.recipientTotal),
+    recordedTogether: toNumber(totals?.recordedTogether),
+    rows: groups.map(toDwellRow),
+  }
+}
+
+function toDwellRow(row: {
+  readonly averageMinutes: string
+  readonly deliveries: number
+  readonly label: string | null
+  readonly medianMinutes: string
+  readonly overOneHour: number
+}): ContractorRecipientDwellRow {
+  return {
+    averageMinutes: Math.round(Number(row.averageMinutes)),
+    deliveries: row.deliveries,
+    label: row.label,
+    medianMinutes: Math.round(Number(row.medianMinutes)),
+    overOneHour: row.overOneHour,
+  }
+}
