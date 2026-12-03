@@ -201,6 +201,12 @@ const CATALOG = [
     job: 'pickup-request.notify',
     minimumIntervalSeconds: 300,
   },
+  {
+    /** Spec 354 T4.8: apaga a pergunta do portal tratada há mais de 180 dias. */
+    failureOutcomes: [],
+    job: 'contractor-assistant-question.purge',
+    minimumIntervalSeconds: 86_400,
+  },
 ] as const
 
 describe('worker job catalog', () => {

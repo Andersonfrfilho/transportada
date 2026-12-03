@@ -376,6 +376,16 @@ export const JOB_CATALOG = [
     job: 'pickup-request.notify',
     minimumIntervalSeconds: 300,
   },
+  {
+    /**
+     * Spec 354 T4.8 (A7): a pergunta do portal já tratada (respondida, automática ou descartada) é apagada 180 dias depois
+     * de tratada: o texto é conteúdo do cliente. A rotina só toca o próprio banco — vocabulário de falha vazio.
+     */
+    failureOutcomes: [],
+    job: 'contractor-assistant-question.purge',
+    /** Um dia: o corte é de 180 dias, e correr mais fino não muda a retenção real. */
+    minimumIntervalSeconds: 86_400,
+  },
 ] as const
 
 export type JobCatalogEntry = (typeof JOB_CATALOG)[number]

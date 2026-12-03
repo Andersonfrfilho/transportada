@@ -332,6 +332,9 @@ import {
 import { createTripCargoLayoutPurgeRoutine } from './trip-cargo-layout-purge/application/trip-cargo-layout-purge.routine.js'
 import { TRIP_CARGO_LAYOUT_PURGE_JOB } from './trip-cargo-layout-purge/domain/trip-cargo-layout-purge.constant.js'
 import { createDrizzlePurgeStaleCargoLayoutPreviews } from './trip-cargo-layout-purge/infrastructure/drizzle-trip-cargo-layout-purge.repository.js'
+import { createContractorAssistantQuestionPurgeRoutine } from './contractor-assistant-question-purge/application/contractor-assistant-question-purge.routine.js'
+import { CONTRACTOR_ASSISTANT_QUESTION_PURGE_JOB } from './contractor-assistant-question-purge/domain/contractor-assistant-question-purge.constant.js'
+import { createDrizzlePurgeHandledContractorAssistantQuestions } from './contractor-assistant-question-purge/infrastructure/drizzle-contractor-assistant-question-purge.repository.js'
 import { createRateLimitWindowPurgeRoutine } from './rate-limit-window-purge/application/rate-limit-window-purge.routine.js'
 import { RATE_LIMIT_WINDOW_PURGE_JOB } from './rate-limit-window-purge/domain/rate-limit-window-purge.constant.js'
 import { createDrizzlePurgeExpiredRateLimitWindows } from './rate-limit-window-purge/infrastructure/drizzle-rate-limit-window-purge.repository.js'
@@ -1752,6 +1755,14 @@ export async function startWorkerRuntime(
             logger,
             now: () => new Date(),
             purge: createDrizzlePurgeExpiredRateLimitWindows(
+              database.db as ReturnType<typeof createDrizzleProvider>['db'],
+            ),
+          }),
+          /** Spec 354 T4.8: sempre registrada — a pergunta do portal tratada há mais de 180 dias é apagada. */
+          [CONTRACTOR_ASSISTANT_QUESTION_PURGE_JOB]: createContractorAssistantQuestionPurgeRoutine({
+            logger,
+            now: () => new Date(),
+            purge: createDrizzlePurgeHandledContractorAssistantQuestions(
               database.db as ReturnType<typeof createDrizzleProvider>['db'],
             ),
           }),

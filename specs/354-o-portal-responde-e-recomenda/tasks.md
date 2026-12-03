@@ -148,7 +148,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
       da T1.2, "Minhas perguntas" com selo de não lida. Aceite: testes do painel e do portal verdes.
 - [ ] **T4.7** (haiku) Bot da 348 passa a usar o normalizador e o extrator comuns, **sem mudar comportamento**. Aceite:
       contratos atuais do bot verdes sem edição de expectativa.
-- [ ] **T4.8** (sonnet) Rotina do worker `contractor-assistant-question-purge` (diária, tratadas há > 180 dias, trava
+- [x] **T4.8** (sonnet) Rotina do worker `contractor-assistant-question-purge` (diária, tratadas há > 180 dias, trava
       consultiva). Aceite: teste do worker verde.
 - [ ] **T4.9** (sonnet) Revisor de telas separado no assistente (portal) e na fila (painel), 4 larguras, medidas por JS.
       Aceite: tabela de medidas no `evidence.md`.

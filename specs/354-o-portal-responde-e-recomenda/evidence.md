@@ -342,7 +342,12 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   **Mutação vista vermelha:** `dedupeKey` por usuário em vez de por pergunta derruba o contrato do envio.
 - T4.6:
 - T4.7:
-- T4.8:
+- T4.8 (03/12/2026): rotina diária `contractor-assistant-question.purge` no worker (lotes de 500, teto de 100 lotes, `FOR UPDATE SKIP LOCKED`; só `status <> 'pending'` com `handled_at` anterior a 180 dias; log só com contagens). A trava
+  consultiva é a do relógio de rotinas (uma execução aberta por job). Migration aditiva `20261203212442` (CHECK de `job` nas duas tabelas + linha do relógio **ligada** — decisão de retenção é do dono; o assistente segue desligado por empresa), rollback manual e entrada
+  no encadeamento de rollback do teste de migration. Catálogo de rotinas atualizado nos quatro lugares (API, cron, worker, painel) e nos três contratos.
+  Gates: `tsc` (worker e API) ok · eslint ok · prettier ok · worker `bun run test` 3337 pass / 5 fail (todos `canhoto-read`/decoder, conhecidos com o Bun 1.4.5) · contrato 3 pass · integração 1 pass contra Postgres (banco `transportada_worker_integration` migrado) ·
+  `database-migration.contract` 273 pass (migration + rollback + reaplicação) · catálogos API/cron/worker verdes.
+  **Mutação vista vermelha:** o expurgo por `created_at` em vez de `handled_at` (apagaria a pendente velha) derruba a integração.
 - T4.9:
 
 ## Fase 5 — Publicação

@@ -210,6 +210,12 @@ const CATALOG = [
     job: 'pickup-request.notify',
     minimumIntervalSeconds: 300,
   },
+  {
+    /** Spec 354 T4.8: apaga a pergunta do portal tratada há mais de 180 dias. */
+    failureOutcomes: [],
+    job: 'contractor-assistant-question.purge',
+    minimumIntervalSeconds: 86_400,
+  },
 ] as const
 
 /**
@@ -242,6 +248,7 @@ const SEED_MIGRATIONS = [
   '20261113201500_company_expense_occurrence_job',
   '20261114160259_company_expense_reminder_job',
   '20261115140000_pickup_request_notifications',
+  '20261203212442_contractor_assistant_question_purge_job',
   '20261115150000_integration_api_keys',
   '20261115160000_pickup_request_extras',
 ] as const
