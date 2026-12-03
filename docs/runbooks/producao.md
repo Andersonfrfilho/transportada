@@ -1985,3 +1985,12 @@ carregadas); o mapa fica no topo e, sem posição ao vivo, explica e lista as no
 - Previsão de conclusão sem previsão na parada = carregada + média carregada→entregue (ou emitida + média
   emitida→entregue) do próprio período; aparece com "≈" no portal.
 - Os comprovantes no portal (`e646a2379`) ficaram em staging, fora desta promoção.
+
+## 5.70 Promoção staging → main de 03/12/2026 (PR #1065): comprovantes, filtros no servidor e relatório no Resumo
+
+- Merge `f8cda72cb`, deploy run `47117460226` verde. Bundle do portal em produção contém "Comprovantes",
+  "Exportar planilha", "Previsão de conclusão" e "Primeira".
+- Entra: comprovantes de entrega na nota e PDF do período (`e646a2379`); `GET /v1/contractor-portal/deliveries` aceita
+  `status` (`delivered|late|returned|separating|transit`, inválido → 400) e `q` (até 80 caracteres); resumo traz
+  `occurrencesByType`; aba Relatórios virou o Resumo; Repasses/Coletas somem quando a contratante não tem nenhum.
+- Sem migration. Rollback: reverter o merge na `main`.
