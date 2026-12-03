@@ -19,12 +19,13 @@ import {
   ReportStageTimes,
 } from './ReportSections.component'
 import type { DeliverySummaryCounts } from '@/modules/shared/portal.types'
+import type { PortalTarget } from '@/components/PortalHeader.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
 
 type SummaryPageProps = Readonly<{
   client: PortalClient
-  onOpen: (tab: 'deliveries' | 'occurrences') => void
+  onOpen: (target: PortalTarget) => void
   onPeriodChange: (period: DeliveryPeriod) => void
   period: DeliveryPeriod
 }>
@@ -183,7 +184,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
           <button
             className={`kpi kpi--${kpi.tone}`}
             key={kpi.label}
-            onClick={() => onOpen(kpi.target)}
+            onClick={() => onOpen({ tab: kpi.target })}
             type="button"
           >
             <span className="kpi__label">{kpi.label}</span>
@@ -228,7 +229,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
       <ReportOccurrenceTypes types={counts.occurrencesByType} />
       <DeliveriesMapSection
         deliveries={loaded}
-        onSelect={() => onOpen('deliveries')}
+        onSelect={(accessKey) => onOpen({ accessKey, tab: 'deliveries' })}
         selectedKey={null}
       />
     </section>

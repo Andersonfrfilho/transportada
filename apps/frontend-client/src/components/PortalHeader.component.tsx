@@ -9,6 +9,9 @@ import { useInstallationBrand } from '@/modules/shared/useInstallationBrand.hook
 
 export type PortalTab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'profile' | 'summary'
 
+/** Destino de uma navegação entre abas; `accessKey` abre o detalhe daquela nota na aba Entregas. */
+export type PortalTarget = Readonly<{ accessKey?: string; tab: PortalTab }>
+
 const TABS: readonly { id: PortalTab; label: string }[] = [
   { id: 'summary', label: 'Resumo' },
   { id: 'deliveries', label: 'Entregas' },

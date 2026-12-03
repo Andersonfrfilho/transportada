@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { CountBadge } from '@/components/ui/count-badge'
@@ -64,11 +64,20 @@ function dedupeByAccessKey(deliveries: readonly Delivery[]): readonly Delivery[]
 
 type DeliveryListPageProps = Readonly<{
   client: PortalClient
+  /** Nota a abrir ao entrar na aba (pino do Resumo); consumida uma vez. */
+  initialAccessKey: string | null
   onPeriodChange: (period: DeliveryPeriod) => void
+  onTargetConsumed: () => void
   period: DeliveryPeriod
 }>
 
-export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryListPageProps) {
+export function DeliveryListPage({
+  client,
+  initialAccessKey,
+  onPeriodChange,
+  onTargetConsumed,
+  period,
+}: DeliveryListPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
   const [status, setStatus] = useState<DeliveryStatusFilter>('all')
   const [search, setSearch] = useState('')
@@ -115,12 +124,21 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
   const isPageCountExact = !deliveries.hasNextPage || knownTotal !== null
 
   /** Alfinete do mapa: vai à página da nota, abre o detalhe dela e rola até a linha. */
-  function openFromMap(accessKey: string) {
-    const index = rows.findIndex((row) => row.accessKey === accessKey)
-    if (index >= 0) setPage(Math.floor(index / ROWS_PER_PAGE))
-    pendingScrollKeyRef.current = accessKey
-    setOpenKey(accessKey)
-  }
+  const openFromMap = useCallback(
+    (accessKey: string) => {
+      const index = rows.findIndex((row) => row.accessKey === accessKey)
+      if (index >= 0) setPage(Math.floor(index / ROWS_PER_PAGE))
+      pendingScrollKeyRef.current = accessKey
+      setOpenKey(accessKey)
+    },
+    [rows],
+  )
+
+  useEffect(() => {
+    if (initialAccessKey === null || deliveries.isLoading) return
+    openFromMap(initialAccessKey)
+    onTargetConsumed()
+  }, [initialAccessKey, deliveries.isLoading, openFromMap, onTargetConsumed])
 
   useEffect(() => {
     const key = pendingScrollKeyRef.current

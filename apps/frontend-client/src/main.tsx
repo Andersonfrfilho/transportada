@@ -11,7 +11,7 @@ import { DEFAULT_PERIOD } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { SummaryPage } from '@/modules/reports/Summary.page'
 import { PortalHeader } from '@/components/PortalHeader.component'
-import type { PortalTab } from '@/components/PortalHeader.component'
+import type { PortalTab, PortalTarget } from '@/components/PortalHeader.component'
 import { PickupRequestListPage } from '@/modules/pickup-requests/PickupRequestList.page'
 import { ProfilePage } from '@/modules/profile/Profile.page'
 import { OccurrenceListPage } from '@/modules/occurrences/OccurrenceList.page'
@@ -71,11 +71,11 @@ function useHiddenTabs(client: PortalClient): ReadonlySet<Tab> {
 }
 
 function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
-  const [selectedTab, setTab] = useState<Tab>('summary')
+  const [target, setTarget] = useState<PortalTarget>({ tab: 'summary' })
   const [period, setPeriod] = useState<DeliveryPeriod>(DEFAULT_PERIOD)
   const colorTheme = useColorTheme()
   const hiddenTabs = useHiddenTabs(client)
-  const tab = hiddenTabs.has(selectedTab) ? 'summary' : selectedTab
+  const tab = hiddenTabs.has(target.tab) ? 'summary' : target.tab
 
   return (
     <PageFrame>
@@ -84,16 +84,27 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
           hiddenTabs={hiddenTabs}
           isDark={colorTheme.theme === 'dark'}
           onLogout={() => void getKeycloakAuthProvider().logout()}
-          onSelect={setTab}
+          onSelect={(selected) => setTarget({ tab: selected })}
           onToggleTheme={colorTheme.toggleTheme}
           tab={tab}
         />
         {tab === 'summary' && (
-          <SummaryPage client={client} onOpen={setTab} onPeriodChange={setPeriod} period={period} />
+          <SummaryPage
+            client={client}
+            onOpen={setTarget}
+            onPeriodChange={setPeriod}
+            period={period}
+          />
         )}
         {tab === 'profile' && <ProfilePage client={client} />}
         {tab === 'deliveries' && (
-          <DeliveryListPage client={client} onPeriodChange={setPeriod} period={period} />
+          <DeliveryListPage
+            client={client}
+            initialAccessKey={target.accessKey ?? null}
+            onPeriodChange={setPeriod}
+            onTargetConsumed={() => setTarget({ tab: 'deliveries' })}
+            period={period}
+          />
         )}
         {tab === 'charges' && <ChargeBatchListPage client={client} />}
         {tab === 'occurrences' && <OccurrenceListPage client={client} />}

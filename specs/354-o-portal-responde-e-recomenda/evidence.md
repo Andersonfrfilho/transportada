@@ -13,7 +13,11 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   Contrato novo `apps/frontend-client/test/reports/summary-not-bound.contract.ts` (no agregador `deliveries.contract.test.ts`).
   `bun run typecheck` ok · `bun run lint` ok · `bun run test` → 213 pass / 0 fail · `prettier --check` ok.
   Mutação: trocar `<ContractorNotBound title="Resumo" />` por `<p>x</p>` no Resumo → 1 fail ("usam o mesmo componente").
-- T1.2:
+- T1.2 (03/12/2026): alvo `PortalTarget { tab, accessKey? }` em `main.tsx` (estado `target`); Resumo passa a chave do pino;
+  `DeliveryList.page.tsx` recebe `initialAccessKey` + `onTargetConsumed` e abre por `openFromMap` (agora `useCallback`) quando a
+  lista terminou de carregar; alvo limpo após abrir. `PortalHeader` só ganhou o tipo exportado. Contrato novo
+  `test/deliveries/map-navigation.contract.ts`. typecheck ok · lint ok · `bun run test` → 216 pass / 0 fail · prettier ok.
+  Mutação: trocar `onTargetConsumed()` por comentário na lista → contrato "a lista abre o alvo..." vermelho.
 - T1.3:
 - T1.4: (rollback escrito)
 - T1.5:
