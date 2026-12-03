@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -14,8 +14,10 @@ import type {
   ContractorDeliveryLastEvent,
   ContractorDeliveryPosition,
 } from '../application/contractor-portal.types.js'
+import type { AssistantNoteReference } from '../domain/assistant/assistant.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import { buildAssistantCityCondition } from './contractor-assistant-city.support.js'
 import {
   PRIORITY_RANK,
   buildDeliverySearchCondition,
@@ -77,6 +79,10 @@ export async function listContractorDeliveryPage(
     readonly scope: ContractorScope
     readonly search?: string | undefined
     readonly status?: ContractorDeliveryStatusFilter | undefined
+    /** Spec 354 T4.2: a cidade/UF do destinatário, pela chave sem acento (o assistente). */
+    readonly destination?: { readonly name: string; readonly state: string } | undefined
+    /** Spec 354 T4.2: só a previsão da parada dentro do intervalo ("o que chega hoje"). */
+    readonly estimatedArrival?: ContractorDeliveryPeriod | undefined
   },
 ): Promise<{
   readonly deliveries: readonly ContractorDelivery[]
@@ -92,6 +98,10 @@ export async function listContractorDeliveryPage(
       buildPeriodCondition(input.period),
       ...(input.status === undefined ? [] : [buildStatusCondition(input.status, input.now)]),
       ...(input.after === undefined ? [] : [buildAfterCondition(input.after)]),
+      ...(input.destination === undefined ? [] : [buildAssistantCityCondition(input.destination)]),
+      ...(input.estimatedArrival === undefined
+        ? []
+        : [buildEstimatedArrivalCondition(input.estimatedArrival)]),
     ],
   })
   const unique = dedupe(rows)
@@ -110,6 +120,68 @@ export async function listContractorDeliveryPage(
           }
         : undefined,
   }
+}
+
+function buildEstimatedArrivalCondition(period: ContractorDeliveryPeriod): SQL {
+  const condition = and(
+    gte(tripStops.estimatedArrivalAt, period.from),
+    lt(tripStops.estimatedArrivalAt, period.until),
+  )
+  if (condition === undefined) throw new Error('estimated arrival condition is always defined')
+  return condition
+}
+
+/** Maior número da NF-e (9 dígitos) e da série (3): a busca compara todas as formas com zeros à esquerda. */
+const NOTE_NUMBER_DIGITS = 9
+const NOTE_SERIES_DIGITS = 3
+
+/** "48213" → "48213", "048213", … "000048213": igualdade exata que usa índice, sem `ltrim` na coluna. */
+function withLeadingZeros(value: string, digits: number): readonly string[] {
+  const bare = value.replace(/^0+(?=\d)/u, '')
+  return Array.from(
+    { length: Math.max(digits - bare.length + 1, 1) },
+    (_, zeros) => `${'0'.repeat(zeros)}${bare}`,
+  )
+}
+
+function buildNoteCondition(note: AssistantNoteReference): SQL {
+  if (note.kind === 'access_key') return eq(nfeDocuments.accessKey, note.accessKey)
+  const number = inArray(nfeDocuments.number, [
+    ...withLeadingZeros(note.number, NOTE_NUMBER_DIGITS),
+  ])
+  if (note.series === null) return number
+  const condition = and(
+    number,
+    inArray(nfeDocuments.series, [...withLeadingZeros(note.series, NOTE_SERIES_DIGITS)]),
+  )
+  if (condition === undefined) throw new Error('note condition is always defined')
+  return condition
+}
+
+/**
+ * Spec 354 T4.2 (A2): a nota pelo número (série opcional) ou pela chave, no recorte **inteiro** — sem o teto de 100
+ * da lista, que deixava a nota antiga de fora. O recorte é o mesmo `readDeliveryRows` da lista (no SQL, nunca
+ * depois); nota de outro contratante simplesmente não volta, igual à que não existe.
+ */
+export async function findContractorDeliveriesByNumber(
+  database: Database,
+  input: {
+    readonly companyId: string
+    readonly limit: number
+    readonly note: AssistantNoteReference
+    readonly scope: ContractorScope
+  },
+): Promise<readonly ContractorDelivery[]> {
+  const rows = await readDeliveryRows(database, {
+    companyId: input.companyId,
+    // Folga para a nota repetida por mais de um endereço do destinatário, que `dedupe` junta.
+    limit: input.limit * 2,
+    order: [desc(nfeDocuments.issuedAt), desc(nfeDocuments.accessKey)],
+    scope: input.scope,
+    where: [buildNoteCondition(input.note)],
+  })
+
+  return dedupe(rows).slice(0, input.limit).map(toContractorDelivery)
 }
 
 function buildAfterCondition(after: ContractorDeliveryPosition): SQL {

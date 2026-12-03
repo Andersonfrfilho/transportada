@@ -23,6 +23,10 @@ export type AssistantIntent = (typeof ASSISTANT_INTENTS)[number]
 /** Teto do texto da pergunta (A1); a rota recusa acima disso, o motor corta por defesa. */
 export const ASSISTANT_QUESTION_MAX_LENGTH = 300
 
+/** A2: quantas notas a busca por número devolve (número repetido em séries diferentes) e o teto das listas. */
+export const ASSISTANT_NOTE_MATCH_LIMIT = 5
+export const ASSISTANT_LIST_LIMIT = 10
+
 /** Tolerância de digitação (A1): distância ≤ 1 só em palavras com 5+ letras, contra as formas exatas abaixo. */
 export const ASSISTANT_TYPO_MIN_LENGTH = 5
 

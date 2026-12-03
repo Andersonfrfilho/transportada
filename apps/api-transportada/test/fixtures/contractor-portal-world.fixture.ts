@@ -38,12 +38,17 @@ export type WorldNote = {
   readonly cityCode?: string
   readonly deliveredAt?: string
   readonly emitterTax?: string
+  /** Previsão da parada (spec 354 T4.2: atrasadas e "o que chega hoje"). */
+  readonly estimatedArrivalAt?: string
   readonly issuedAt: string
   readonly note?: string
+  /** Sem ele, `97NNNN` pelo índice; com ele, notas de mesmo número (spec 354 T4.2). */
+  readonly number?: string
   readonly recipientName: string
   readonly recipientTax: string
   /** Nota devolvida: continua com carimbo de entrega, mas não é entrega concluída. */
   readonly returned?: boolean
+  readonly series?: string
   readonly state?: string
   /** Notas com a mesma chave vão na mesma viagem; a cobertura conta viagens distintas. */
   readonly tripKey?: string
@@ -138,14 +143,14 @@ async function seedNote(input: {
   const documentId = crypto.randomUUID()
   const xmlObjectId = crypto.randomUUID()
   const recipientId = crypto.randomUUID()
-  const number = `97${String(index).padStart(4, '0')}`
+  const number = item.number ?? `97${String(index).padStart(4, '0')}`
   const value = `${item.value ?? '100.00'}00`
   await database.db.insert(storedObjects).values({
     bucket: 'integration',
     companyId,
     id: xmlObjectId,
     mimeType: 'application/xml',
-    objectKey: `nfe/world-${number}.xml`,
+    objectKey: `nfe/world-${index}.xml`,
     provider: 's3',
     purpose: 'nfe_document',
     sha256: String(index + 1).padStart(64, '0'),
@@ -166,7 +171,7 @@ async function seedNote(input: {
     operationNature: 'Venda',
     operationType: '1',
     productsValue: value,
-    series: '1',
+    series: item.series ?? '1',
     source: 'upload',
     status: 'authorized',
     totalValue: value,
@@ -200,8 +205,11 @@ async function seedNote(input: {
   })
   const stopId = crypto.randomUUID()
   await database.db.insert(tripStops).values({
-    addressKey: item.addressKey ?? `stop-${number}`,
+    addressKey: item.addressKey ?? `stop-${index}`,
     companyId,
+    ...(item.estimatedArrivalAt === undefined
+      ? {}
+      : { estimatedArrivalAt: new Date(item.estimatedArrivalAt) }),
     id: stopId,
     label: 'Parada',
     sequence: BigInt(index + 1),

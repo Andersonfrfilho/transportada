@@ -34,6 +34,11 @@ import {
   toVariationPercent,
 } from '../domain/contractor-delivery-breakdown.policy.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
+import {
+  assistantCityKeySql,
+  assistantStateSql,
+  toAssistantCityKey,
+} from './contractor-assistant-city.support.js'
 import { IS_DELIVERED, IS_RETURNED } from './contractor-delivery-stage.support.js'
 import {
   DELIVERED,
@@ -459,6 +464,29 @@ function toHoursRow(
     loadedToDeliveredHours: averageOf(row['loadedHours'], loadedSamples),
     loadedToDeliveredSamples: loadedSamples,
   }
+}
+
+/**
+ * Spec 354 T4.2: as horas de **uma** cidade, agrupada pela chave sem acento (as grafias do cadastro somam juntas).
+ * Mesmas medidas da tabela por cidade, mas sem o teto de 50 linhas: a cidade pedida nunca cai no "Outros".
+ */
+export async function summarizeDeliveryHoursForCity(
+  database: Database,
+  input: ContractorBreakdownInput & {
+    readonly city: { readonly name: string; readonly state: string }
+  },
+): Promise<ContractorDeliveryHoursRow | null> {
+  const key = sql<string>`(${assistantCityKeySql(nfeAddresses.city)} || '/' || ${assistantStateSql(nfeAddresses.state)})`
+  const target = `${toAssistantCityKey(input.city.name)}/${input.city.state.trim().toUpperCase()}`
+  const [row] = (await scopedGroups(database, input, {
+    dimension: { key, label: CITY.label },
+    having: sql`${HOURS_MEASURES['delivered']} > 0 and ${key} = ${target}`,
+    limit: 1,
+    measures: HOURS_MEASURES,
+    order: [],
+  })) as readonly GroupRow[]
+
+  return row === undefined ? null : toHoursRow(row)
 }
 
 /** A média do "Outros" sai das somas de horas e de amostras (média de médias seria errada). */

@@ -154,6 +154,8 @@ const MATCHING: readonly (readonly [string, AssistantIntent])[] = [
   ['opções', 'help'],
   ['obrigado', 'help'],
   ['ola, tudo bem?', 'help'],
+  // Decisão do dono (T4.2): cumprimento e agradecimento sozinhos são ajuda, nunca fila.
+  ['tudo bem', 'help'],
   // Revisão do architect (T4.1): pontuação, formato do DANFE, vocabulário.
   ['cadê a nota 1234.', 'note_status'],
   ['Bom dia, a nota 48213, chegou?', 'note_status'],
@@ -203,6 +205,8 @@ const NOT_MATCHING: readonly (readonly [string, AssistantUnansweredReason])[] = 
   ['o que chegou hoje', 'no_intent'],
   ['quantas entregas fizemos hoje', 'no_intent'],
   ['tive um problema para acessar o portal', 'no_intent'],
+  // Decisão do dono (T4.2): "problema" sozinho não é ocorrência.
+  ['problema', 'no_intent'],
   ['resumo dos últimos 3 meses', 'unsupported_period'],
   ['resumo do mês que vem', 'unsupported_period'],
   ['o que chega amanhã', 'unsupported_period'],

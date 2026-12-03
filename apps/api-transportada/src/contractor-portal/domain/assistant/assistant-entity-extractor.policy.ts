@@ -94,7 +94,7 @@ type CityGroup = {
 function groupByName(scopeCities: readonly AssistantCity[]): readonly CityGroup[] {
   const groups = new Map<string, { cities: AssistantCity[]; tokens: readonly string[] }>()
   for (const city of scopeCities) {
-    const tokens = normalizeAssistantText(city.name).tokens
+    const tokens = city.tokens ?? normalizeAssistantText(city.name).tokens
     if (tokens.length === 0) continue
     const key = tokens.join(' ')
     const group = groups.get(key) ?? { cities: [], tokens }

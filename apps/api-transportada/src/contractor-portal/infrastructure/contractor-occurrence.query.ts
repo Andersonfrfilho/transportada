@@ -377,7 +377,13 @@ export type ContractorOccurrenceTypeCount = {
 
 export async function listContractorOccurrences(
   database: Database,
-  input: { readonly companyId: string; readonly limit: number; readonly scope: ContractorScope },
+  input: {
+    readonly companyId: string
+    readonly limit: number
+    /** Spec 354 T4.2: só destas notas (ids vindos da busca recortada); o recorte abaixo vale do mesmo jeito. */
+    readonly nfeDocumentIds?: readonly string[] | undefined
+    readonly scope: ContractorScope
+  },
 ): Promise<readonly ContractorOccurrenceListItem[]> {
   const rows = await database
     .select({
@@ -436,6 +442,9 @@ export async function listContractorOccurrences(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
         buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),
+        input.nfeDocumentIds === undefined
+          ? undefined
+          : inArray(nfeDocuments.id, [...input.nfeDocumentIds]),
       ),
     )
     .orderBy(desc(tripOccurrenceCases.openedAt))

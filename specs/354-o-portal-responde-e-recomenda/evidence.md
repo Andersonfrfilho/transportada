@@ -295,7 +295,34 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   sem o formato do DANFE (2), sem "série" à parte (1), sem apagar CNPJ (1), sem série no grupo (2), chave sem separador (2), UF em qualquer lugar da frase (1), UF não desempata (2), cidade curta antes da longa (1), palavra de cidade vira conceito (1),
   nota genérica antes do canhoto (7), ajuda sem `only` (1), cidade ambígua escolhe a primeira (3), falta de dado não vira motivo (15), "mês" vence nome do mês (3), semana começa no domingo (1), mês sem ano = ano corrente (1), fuso UTC (3), assinatura sem `#` (1)
   e com palavras vazias (2), serviço que chama o respondedor sem resposta (1). Duas sobreviveram na primeira rodada e viraram teste: `toMatchObject` com `Date` não compara o instante (períodos passaram a ser conferidos em ISO) e "em atraso" era redundante com "atraso" (sinônimo retirado).
-- T4.2:
+- T4.2 (03/12/2026): `findContractorDeliveriesByNumber` em `contractor-delivery.query.ts` sobre o mesmo `readDeliveryRows` da lista (recorte no SQL, nunca depois): número com série opcional ou chave, recorte
+  **inteiro** (sem o teto de 100 da lista), até 5 (`ASSISTANT_NOTE_MATCH_LIMIT`), emissão mais recente primeiro; os zeros à esquerda viram `IN` das formas com zeros (até 9 dígitos no número, 3 na série), igualdade que não
+  precisa de `ltrim` na coluna. Respondedores em `application/assistant/contractor-assistant-responder.service.ts` (dispatch + lista/resumo) e `contractor-assistant-note-answers.service.ts` (os três de nota), um por
+  intent, sobre a porta `ContractorAssistantDataPort` (tipos) implementada por `infrastructure/drizzle-contractor-assistant.repository.ts`, que só delega às consultas existentes: `listContractorDeliveryPage`
+  (late/transit, ganhou `destination` e `estimatedArrival` opcionais), `summarizeContractorDeliveries/Times`, `summarizeReturnsByReason`, `countContractorOpenOccurrences` + `summarizeContractorOccurrencesByType`,
+  `listContractorOccurrences` (ganhou `nfeDocumentIds` opcional; o recorte dela continua valendo), `listDocumentProofs` do repositório de comprovantes, e `summarizeDeliveryHoursForCity` (nova, no arquivo do relatório,
+  mesmas medidas do tempo por cidade sem o teto de 50, para a cidade pedida nunca cair em "Outros"). Nenhuma condição de recorte copiada. Cartões novos na união `ContractorAssistantCard`: `see_all` (lista passou de 10),
+  `note_proofs` (contagem e miniatura, nunca chave de objeto), `note_occurrences` (tipo, abertura, decidida; sem o texto do motorista), `open_occurrences`, `period_summary`, `returns` (total com o "Outros"), `city_delivery_time`.
+  Sem período na pergunta, o padrão do portal (30 dias). Sugestões: as seis menos o intent respondido.
+  **Cidades:** `ContractorAssistantCityPort` implementada já na T4.2 (o brief pediu; o plano a punha na T4.3): `createContractorAssistantCityCache` (5 min por empresa + conta + recorte inteiro, teto de 1000 entradas)
+  sobre `listContractorScopeCities` (destinatários do recorte por `withContractorScope` + `withRecipient`, a grafia mais frequente primeiro). O cache guarda as cidades **já normalizadas** (`AssistantCity.tokens`,
+  campo opcional novo que o extrator usa quando vem — mudança de uma linha no motor) e junta grafias que normalizam igual ("São Paulo"/"Sao Paulo") para não virar `ambiguous_city`. A cidade casa com o endereço
+  por uma chave sem acento, caixa nem pontuação: `translate` no SQL (o banco não tem `unaccent`) e NFD no TypeScript (`contractor-assistant-city.support.ts`), com os literais inlinados para o `GROUP BY`.
+  **Decisões do dono conferidas no motor (nenhuma divergência):** "oi", "obrigado", "tudo bem" sozinhos → `help`; "problema" sozinho → fila (`no_intent`); "o que chegou hoje" → fila; semana de segunda a domingo (já no contrato);
+  nota de outro cliente = nota inexistente. Frases novas no contrato do motor: "tudo bem" (help) e "problema" (no_intent).
+  Contrato novo `assistant-responder.contract.ts` (17, no agregador `contractor-portal.contract.test.ts`). Integração nova `contractor-portal-assistant.integration.ts` (10, no `test:integration` do `package.json`): nota de 2024
+  achada atrás de 101 mais novas (e ausente da lista de 100 do portal), zeros à esquerda e série, mesmo número em 6 séries → 5 da mais recente, **nota do vizinho responde igual (`toEqual` do payload inteiro) à nota
+  inexistente** nos três intents de nota e pela chave, canhoto e ocorrência da nota, cidades só do recorte (Manaus do vizinho fora), "a caminho para Campinas" 10 + "ver todas", "chega hoje" só as 3 de previsão no dia,
+  2 atrasadas, tempo por cidade juntando "São José do Rio Preto" e "SAO JOSE DO RIO PRETO", devoluções e resumo de novembro, e de ponta a ponta pelo `createAskContractorAssistant` (texto → nota antiga; cidade com outra
+  grafia; "previsão para Manaus" → `missing_city`). Fixture `contractor-portal-world` ganhou `estimatedArrivalAt`, `number` e `series` opcionais.
+  Gates: `bunx tsc --noEmit` ok · `bun run lint` ok · prettier ok · contratos da API 16656 pass / 1 fail (o `cargo-preview-workbook-dos`, conhecido) · contrato novo 17 pass · integração nova 10 pass; `test:integration` inteiro 2292 pass / 50 fail, todos em 13 arquivos que não importam o portal (`holiday-provider-settings`, `company-user-fleet-link`, `contractor-mail-settings-repository` etc.) — **anteriores**: três deles rodados num worktree limpo de `origin/staging` (58f8c1a4e) dão os mesmos 17 pass / 4 fail.
+  **Mutações vistas vermelhas (32):** etapa fixa (1), recorte copiado em vez da mesma referência (1), canhoto sem nota vira lista vazia (1), miniatura sempre falsa (1), decidida invertida (1), ocorrência da nota sempre
+  não encontrada (1, integração), ocorrência e comprovante de outra nota do mesmo número no cartão (1 e 1), período padrão errado (2), "ver todas" sem a cidade (2), "hoje" sem corte de previsão (1), devolvidas sem o
+  "Outros" (1), cidade sem entrega vira 1 (1), sugestões repetem o intent (1), cache vale no instante de expirar (1), cache sem a conta (1), sem o recorte (1), sem juntar grafias (1), sem tokens (1); na integração:
+  teto da busca ignorado (1), busca da mais antiga (1), série ignorada (1), sem zeros à esquerda (1), **recorte fora do documento no `readDeliveryRows` (1)**, cidade sem tirar acento (1), lista sem filtro de cidade (1),
+  lista sem corte de previsão (1), cidades pela grafia menos frequente (2), horas sem filtrar a cidade (1), ocorrências sem o filtro de nota (1); no motor: "tudo bem" fora da ajuda (2), "problema" vira ocorrência (2).
+  Duas sobreviveram na primeira rodada e viraram teste: "sem zeros à esquerda" (a massa não tinha número gravado com zeros — nota `000777` acrescentada) e "ocorrência/comprovante de outra nota" (o contrato só tinha
+  uma nota — caso de duas séries acrescentado). Mutante equivalente: o extrator ignorar `tokens` (mesmo resultado, só custo).
 - T4.3:
 - T4.4:
 - T4.5: (caminho de envio é fila persistente? onde)

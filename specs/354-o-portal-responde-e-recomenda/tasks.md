@@ -126,7 +126,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
       assinatura. **Contrato primeiro**: tabela com ≥ 60 frases que casam (acento, erro de digitação, abreviação, número
       com série, chave, cidade do recorte, período) e ≥ 15 que não casam (CA07). Revisão do vocabulário e das prioridades
       por `architect` (opus). Aceite: contrato da API verde, mutações (tirar sinônimo, tirar tolerância) registradas.
-- [ ] **T4.2** (sonnet) `findContractorDeliveriesByNumber` (recorte inteiro, até 5, sem teto de 100) e os 10 respondedores
+- [x] **T4.2** (sonnet) `findContractorDeliveriesByNumber` (recorte inteiro, até 5, sem teto de 100) e os 10 respondedores
       reusando as consultas existentes e as da Fase 2. Aceite: integração verde (nota antiga achada; nota de outro
       contratante = não encontrada).
 - [ ] **T4.3** (sonnet) Banco `contractor_assistant_questions` (migration aditiva, `make migration-test`); caso de uso

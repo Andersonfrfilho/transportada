@@ -32,6 +32,8 @@ export type AssistantPeriod = {
 export type AssistantCity = {
   readonly name: string
   readonly state: string
+  /** `normalizeAssistantText(name).tokens` já calculado pela porta (cache); sem ele, o extrator calcula. */
+  readonly tokens?: readonly string[]
 }
 
 export type AssistantEntities = {
