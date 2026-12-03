@@ -29,6 +29,11 @@ function stripAccents(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/gu, '')
 }
 
+/** Minúsculas, sem acento e com espaços simples: a base que o assistente do portal e o bot do WhatsApp dividem. */
+export function foldAssistantText(text: string): string {
+  return stripAccents(text).toLowerCase().replace(/\s+/gu, ' ').trim()
+}
+
 function rewritePhrases(text: string): string {
   let padded = ` ${text} `
   for (const [phrase, canonical] of PHRASES_LONGEST_FIRST) {

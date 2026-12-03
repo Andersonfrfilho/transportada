@@ -146,7 +146,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
       servidor, CSV e Excel "todos do filtro"/"só esta página", agrupadas, responder em diálogo, ações em massa). Portal:
       botão e painel do assistente (folha de tela cheia no celular), sugestões, cartões com "abrir nota" pela navegação
       da T1.2, "Minhas perguntas" com selo de não lida. Aceite: testes do painel e do portal verdes.
-- [ ] **T4.7** (haiku) Bot da 348 passa a usar o normalizador e o extrator comuns, **sem mudar comportamento**. Aceite:
+- [x] **T4.7** (haiku) Bot da 348 passa a usar o normalizador e o extrator comuns, **sem mudar comportamento**. Aceite:
       contratos atuais do bot verdes sem edição de expectativa.
 - [x] **T4.8** (sonnet) Rotina do worker `contractor-assistant-question-purge` (diária, tratadas há > 180 dias, trava
       consultiva). Aceite: teste do worker verde.

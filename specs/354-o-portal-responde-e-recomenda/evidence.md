@@ -341,7 +341,11 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   Contratos (3): payload e chave, falha engolida com log só do nome do erro, texto de partida sem variável/corpo. Gates: `tsc` ok · eslint ok · prettier ok · contratos da API 16721 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido).
   **Mutação vista vermelha:** `dedupeKey` por usuário em vez de por pergunta derruba o contrato do envio.
 - T4.6:
-- T4.7:
+- T4.7 (03/12/2026): **entrega parcial, com desvio justificado.** O bot passa a usar a base de normalização comum (`foldAssistantText`, minúsculas + sem acento + espaços simples, exportada do normalizador do assistente);
+  `normalizeContractorWhatsAppText` virou uma chamada dela, byte a byte igual ao anterior. **O extrator NÃO foi trocado:** as regras do bot são conservadoras de propósito (número solto só com palavra de pergunta, ajuda por palavra
+  exata, chave só com 44 dígitos colados) e as do assistente são mais largas (tolerância a erro de digitação, intents); trocar mudaria o comportamento, e o aceite da tarefa é "sem mudar comportamento". Contratos do bot
+  (`whatsapp-query.contract.ts`) verdes **sem edição de expectativa**; contrato novo de paridade (4 frases). Gates: `tsc` ok · prettier ok · contratos da API 16725 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido).
+  Decisão pendente do dono, se quiser unificar o extrator: aceitar que o bot ganhe a tolerância do assistente (mudança de comportamento, com contrato novo).
 - T4.8 (03/12/2026): rotina diária `contractor-assistant-question.purge` no worker (lotes de 500, teto de 100 lotes, `FOR UPDATE SKIP LOCKED`; só `status <> 'pending'` com `handled_at` anterior a 180 dias; log só com contagens). A trava
   consultiva é a do relógio de rotinas (uma execução aberta por job). Migration aditiva `20261203212442` (CHECK de `job` nas duas tabelas + linha do relógio **ligada** — decisão de retenção é do dono; o assistente segue desligado por empresa), rollback manual e entrada
   no encadeamento de rollback do teste de migration. Catálogo de rotinas atualizado nos quatro lugares (API, cron, worker, painel) e nos três contratos.

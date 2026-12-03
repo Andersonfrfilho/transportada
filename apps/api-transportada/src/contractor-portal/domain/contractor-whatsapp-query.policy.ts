@@ -9,6 +9,7 @@
  *
  * Só leitura e lista fechada: situação, previsão e quando foi entregue. Sem motorista, placa, endereço nem valor.
  */
+import { foldAssistantText } from './assistant/assistant-text-normalizer.policy.js'
 import type { ContractorDelivery } from '../application/contractor-portal.types.js'
 
 /** O fuso da operação: a previsão e o "hoje" da contratante são de Brasília, não do servidor. */
@@ -62,7 +63,7 @@ const LIST_SCOPE = /\b(?:hoje|minhas|nossas|meus|nossos|do dia)\b/u
 
 /** Minúsculas, sem acento e com espaços simples: "Cadê a NF-e nº 48213?" → "cade a nf-e nº 48213?". */
 export function normalizeContractorWhatsAppText(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase().replace(/\s+/gu, ' ').trim()
+  return foldAssistantText(text)
 }
 
 /**
