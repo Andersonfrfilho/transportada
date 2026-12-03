@@ -173,6 +173,17 @@ export class ContractorAddressChangeNotInTripError extends ApiError {
  * O período escolhido não tem comprovante visível: a tela avisa em vez de baixar um PDF vazio. Não
  * revela nada que a lista do mesmo período já não mostre.
  */
+/** Um PDF por pessoa de cada vez: clicar de novo não dispara outra montagem em paralelo. */
+export class ContractorProofPdfBusyError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_PROOF_PDF_BUSY',
+      message: 'A proof PDF is already being generated for this user',
+      status: 429,
+    })
+  }
+}
+
 export class ContractorDeliveryProofsEmptyError extends ApiError {
   public constructor() {
     super({

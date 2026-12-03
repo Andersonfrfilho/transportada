@@ -4,6 +4,7 @@ import type {
   DeliveryTimes,
   StageDuration,
 } from '@/modules/shared/portal.types'
+import { Tooltip } from '@/components/ui/tooltip'
 import { formatDuration, formatShortDateTime } from '@/modules/shared/reportFormat.service'
 
 const NUMBER = new Intl.NumberFormat('pt-BR')
@@ -90,7 +91,25 @@ export function ReportForecast({ times }: Readonly<{ times: DeliveryTimes }>) {
 
 const CHART_HEIGHT = 120
 
-/** Entregas por dia em barras; cada barra diz o dia e a quantidade ao passar o mouse ou o leitor. */
+function formatDayLabel(day: string): string {
+  return `${day.slice(8, 10)}/${day.slice(5, 7)}`
+}
+
+/** "terça-feira, 02/12 · 373 entregas" — o meio-dia evita virar o dia por causa do fuso. */
+function describeDay(day: string, delivered: number): string {
+  const weekday = new Date(`${day}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long' })
+
+  return `${weekday}, ${formatDayLabel(day)} · ${NUMBER.format(delivered)} ${delivered === 1 ? 'entrega' : 'entregas'}`
+}
+
+function tooltipAlign(index: number, count: number): 'center' | 'end' | 'start' {
+  if (index < count * 0.15) return 'start'
+  if (index >= count * 0.85) return 'end'
+
+  return 'center'
+}
+
+/** Entregas por dia em barras; cada barra abre um balão com o dia e a quantidade (mouse, foco e toque). */
 export function ReportDailyChart({ times }: Readonly<{ times: DeliveryTimes }>) {
   const days = times.daily
   const max = Math.max(1, ...days.map((day) => day.delivered))
@@ -105,24 +124,26 @@ export function ReportDailyChart({ times }: Readonly<{ times: DeliveryTimes }>) 
         <p className="map-panel__empty">Nenhuma entrega registrada no período.</p>
       ) : (
         <ul className="bar-chart" style={{ height: CHART_HEIGHT }}>
-          {days.map((day) => {
-            const label = `${day.day.slice(8, 10)}/${day.day.slice(5, 7)}`
-            return (
-              <li
-                aria-label={`${label}: ${day.delivered} entregas`}
-                className="bar-chart__bar"
-                key={day.day}
-                style={{ height: `${Math.max(4, (day.delivered / max) * 100)}%` }}
-                title={`${label}: ${NUMBER.format(day.delivered)} entregas`}
-              />
-            )
-          })}
+          {days.map((day, index) => (
+            <li className="bar-chart__slot" key={day.day}>
+              <Tooltip
+                align={tooltipAlign(index, days.length)}
+                className="bar-chart__hit"
+                content={describeDay(day.day, day.delivered)}
+              >
+                <span
+                  className="bar-chart__bar"
+                  style={{ height: `${Math.max(4, (day.delivered / max) * 100)}%` }}
+                />
+              </Tooltip>
+            </li>
+          ))}
         </ul>
       )}
       {days.length > 0 && (
         <div className="bar-chart__axis">
-          <span>{`${days[0]?.day.slice(8, 10)}/${days[0]?.day.slice(5, 7)}`}</span>
-          <span>{`${days.at(-1)?.day.slice(8, 10)}/${days.at(-1)?.day.slice(5, 7)}`}</span>
+          <span>{formatDayLabel(days[0]?.day ?? '')}</span>
+          <span>{formatDayLabel(days.at(-1)?.day ?? '')}</span>
         </div>
       )}
     </section>
@@ -131,7 +152,7 @@ export function ReportDailyChart({ times }: Readonly<{ times: DeliveryTimes }>) 
 
 type OccurrenceTypeCount = DeliverySummaryCounts['occurrencesByType'][number]
 
-/** Ocorrências do período por tipo: quantas houve e quantas já foram resolvidas. */
+/** Ocorrências do período por tipo: quantas houve, quantas já foram resolvidas e em quanto tempo, em média. */
 export function ReportOccurrenceTypes({
   types,
 }: Readonly<{ types: readonly OccurrenceTypeCount[] }>) {
@@ -160,6 +181,12 @@ export function ReportOccurrenceTypes({
               <span className="occurrence-type__count">
                 <strong>{NUMBER.format(type.total)}</strong> · {NUMBER.format(type.resolved)}{' '}
                 {type.resolved === 1 ? 'resolvida' : 'resolvidas'}
+                {type.averageResolutionHours === null ? null : (
+                  <>
+                    {' · resolvida em média em '}
+                    <strong>{formatDuration(type.averageResolutionHours)}</strong>
+                  </>
+                )}
               </span>
             </li>
           ))}

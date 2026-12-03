@@ -14,6 +14,7 @@ export const PROOF_KIND_LABELS: Readonly<Record<DeliveryProofKind, string>> = {
 }
 
 const PROOFS_EMPTY_CODE = 'CONTRACTOR_DELIVERY_PROOFS_EMPTY'
+const PROOFS_PDF_BUSY_CODE = 'CONTRACTOR_PROOF_PDF_BUSY'
 const TOO_MANY_REQUESTS_STATUS = 429
 
 /** "Canhoto" quando é o único do tipo; "Canhoto 2" quando a nota tem mais de um. */
@@ -33,6 +34,9 @@ export function proofCaption(proof: DeliveryProof): string {
 export function proofsPdfErrorMessage(error: unknown): string {
   if (error instanceof PortalRequestError && error.code === PROOFS_EMPTY_CODE) {
     return 'Nenhum comprovante de entrega neste período.'
+  }
+  if (error instanceof PortalRequestError && error.code === PROOFS_PDF_BUSY_CODE) {
+    return 'O PDF anterior ainda está sendo gerado. Aguarde ele terminar.'
   }
   if (error instanceof PortalRequestError && error.status === TOO_MANY_REQUESTS_STATUS) {
     return 'Muitos pedidos seguidos. Tente de novo em alguns minutos.'

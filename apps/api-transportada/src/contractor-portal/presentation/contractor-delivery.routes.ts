@@ -135,18 +135,10 @@ export function createContractorDeliveryRoutes(
         const cursor = query.get('cursor')
         const after = cursor === null ? undefined : decodeContractorDeliveryCursor(cursor)
         if (cursor !== null && after === null) throw new ApiError(HTTP_ERROR.invalidRequest)
-        const status = query.get('status')
-        if (status !== null && !isContractorDeliveryStatusFilter(status)) {
-          throw new ApiError(HTTP_ERROR.invalidRequest)
-        }
-        const search = query.get('q')?.trim() ?? ''
-        if (search.length > MAX_SEARCH_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
-
         return {
           after: after ?? undefined,
           period: parseContractorPeriod(query),
-          search: search === '' ? undefined : search,
-          status: status ?? undefined,
+          ...parseContractorDeliveryFilter(query),
         }
       },
       pathname: API_CLIENT_DELIVERIES_PATH,
@@ -218,10 +210,11 @@ export function createContractorDeliveryRoutes(
           context: context.scope,
         })
 
-        /** Lista fechada: só tipo e hora de cada marco e a coordenada da parada de destino. */
+        /** Lista fechada: tipo e hora de cada marco, a parada de destino e quem leva (motorista e placa). */
         return new Response(
           JSON.stringify({
             data: {
+              crew: result.crew,
               destination: result.destination,
               events: result.events.map((event) => ({
                 kind: event.kind,
@@ -293,6 +286,20 @@ export function parseContractorPeriod(query: URLSearchParams): ContractorDeliver
   if (period === null) throw new ApiError(HTTP_ERROR.invalidRequest)
 
   return period
+}
+
+/** Situação (`status`) e busca (`q`, até 80 caracteres) da lista; o PDF de comprovantes usa o mesmo. */
+export function parseContractorDeliveryFilter(query: URLSearchParams): {
+  readonly search: string | undefined
+  readonly status: ContractorDeliveryStatusFilter | undefined
+} {
+  const status = query.get('status')
+  if (status !== null && !isContractorDeliveryStatusFilter(status)) {
+    throw new ApiError(HTTP_ERROR.invalidRequest)
+  }
+  const search = query.get('q')?.trim() ?? ''
+  if (search.length > MAX_SEARCH_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
+  return { search: search === '' ? undefined : search, status: status ?? undefined }
 }
 
 /** Canonicaliza antes de conferir, como a listagem de notas: a etiqueta chega na caixa que imprimiu. */

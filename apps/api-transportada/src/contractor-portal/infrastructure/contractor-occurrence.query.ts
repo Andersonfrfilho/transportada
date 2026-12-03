@@ -314,9 +314,14 @@ export async function summarizeContractorOccurrencesByType(
     readonly until: Date
   },
 ): Promise<readonly ContractorOccurrenceTypeCount[]> {
-  const resolved = sql<boolean>`coalesce((select r.kind from trip_occurrence_resolution_events r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} order by r.seq desc limit 1) = 'resolved', false)`
+  const lastEvent = sql`(select r.kind, r.created_at from trip_occurrence_resolution_events r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} order by r.seq desc limit 1)`
+  const resolved = sql<boolean>`coalesce((select last.kind from ${lastEvent} last) = 'resolved', false)`
+  const resolvedAt = sql`(select last.created_at from ${lastEvent} last where last.kind = 'resolved')`
   const rows = await database
     .select({
+      averageResolutionHours: sql<
+        string | null
+      >`avg(extract(epoch from (${resolvedAt} - ${tripDocumentOccurrences.createdAt})) / 3600) filter (where ${resolved})`,
       resolved: sql<number>`count(*) filter (where ${resolved})`.mapWith(Number),
       total: count(),
       typeName: companyOccurrenceTypes.name,
@@ -354,10 +359,17 @@ export async function summarizeContractorOccurrencesByType(
     .groupBy(companyOccurrenceTypes.name)
     .orderBy(desc(count()), companyOccurrenceTypes.name)
 
-  return rows.map((row) => ({ resolved: row.resolved, total: row.total, typeName: row.typeName }))
+  return rows.map((row) => ({
+    averageResolutionHours:
+      row.averageResolutionHours === null ? null : Number(row.averageResolutionHours),
+    resolved: row.resolved,
+    total: row.total,
+    typeName: row.typeName,
+  }))
 }
 
 export type ContractorOccurrenceTypeCount = {
+  readonly averageResolutionHours: number | null
   readonly resolved: number
   readonly total: number
   readonly typeName: string

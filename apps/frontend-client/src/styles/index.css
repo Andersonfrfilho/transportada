@@ -489,20 +489,6 @@ input[type='file']::file-selector-button {
   font-family: var(--font-body);
 }
 
-.timeline {
-  border-left: 2px solid var(--color-slate);
-  list-style: none;
-  margin: var(--space-3) 0;
-  padding: 0 0 0 var(--space-4);
-}
-
-.timeline__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-}
-
 .summary-grid {
   display: grid;
   gap: var(--space-3);
@@ -867,6 +853,34 @@ button:has([data-count-badge]) {
   font-size: 0.85rem;
 }
 
+/* Pílulas, "limpar filtros" e a contagem numa linha só: contagem à direita, mesma altura dos controles. */
+.filter-summary {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.filter-summary > :first-child {
+  margin-bottom: 0;
+}
+
+.filter-summary__count {
+  color: var(--color-fog);
+  font-size: var(--field-font-size);
+  margin: 0 0 0 auto;
+}
+
+.cell-client {
+  display: block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .cell-mobile {
   display: grid;
   gap: var(--space-2);
@@ -1208,13 +1222,25 @@ button.kpi:hover {
   display: flex;
   gap: 2px;
   height: 0.75rem;
-  overflow: hidden;
   background: color-mix(in srgb, var(--color-slate) 15%, transparent);
 }
 
+/* Sem `overflow: hidden` (cortaria o balão): as pontas arredondam pelos próprios segmentos. */
 .stage-bar__segment {
   flex-basis: 0;
   min-width: 4px;
+}
+
+.stage-bar__segment:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.stage-bar__segment:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.stage-bar__segment:only-child {
+  border-radius: 999px;
 }
 
 .stage--slate {
@@ -1467,14 +1493,28 @@ button.kpi:hover {
   padding: 0;
 }
 
-.bar-chart__bar {
-  background: var(--color-copper);
-  border-radius: 3px 3px 0 0;
+.bar-chart__slot {
+  display: flex;
   flex: 1 1 0;
+  height: 100%;
   min-width: 3px;
 }
 
-.bar-chart__bar:hover {
+.bar-chart__hit {
+  align-items: flex-end;
+  height: 100%;
+  width: 100%;
+}
+
+.bar-chart__bar {
+  background: var(--color-copper);
+  border-radius: 3px 3px 0 0;
+  display: block;
+  width: 100%;
+}
+
+.bar-chart__hit:hover .bar-chart__bar,
+.bar-chart__hit:focus-visible .bar-chart__bar {
   background: var(--color-ready);
 }
 

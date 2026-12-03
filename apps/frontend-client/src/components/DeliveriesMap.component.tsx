@@ -9,6 +9,7 @@ import {
   projectToBounds,
   type MapMarker,
 } from '@/modules/deliveries/shared/mapBounds.service'
+import { MAP_STATUS_GLYPH } from '@/modules/deliveries/shared/mapStatus.service'
 import { MAP_VIEWBOX_SIZE } from '@/modules/deliveries/shared/mapProjection.service'
 import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
 
@@ -16,6 +17,8 @@ import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.servi
 const StreetMap = lazy(() => import('./StreetMap.component'))
 
 const GRID_STEPS = 4
+/** Lado do glifo dentro do círculo da grade, em unidades do viewBox. */
+const GLYPH_SIZE = 5
 
 type DeliveriesMapProps = Readonly<{
   ariaLabel: string
@@ -116,6 +119,7 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
               ? projectToBounds({ bounds, point: marker.destination })
               : null
           const isSelected = marker.id === selectedId
+          const glyphScale = GLYPH_SIZE / 24
           return (
             <g key={marker.id}>
               {target !== null && (
@@ -129,24 +133,40 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
                   <title>Destino</title>
                 </rect>
               )}
-              <circle
+              <g
                 aria-label={marker.label}
-                opacity={marker.kind === 'destination' ? 0.55 : 1}
                 aria-pressed={isSelected}
-                cx={position.x}
-                cy={position.y}
-                fill={isSelected ? 'var(--color-fog)' : 'var(--color-copper)'}
                 onClick={() => onSelect?.(marker.id)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') onSelect?.(marker.id)
                 }}
-                r={isSelected ? 3.5 : 3}
+                opacity={marker.kind === 'destination' ? 0.8 : 1}
                 role="button"
-                stroke="var(--color-copper)"
-                strokeWidth={isSelected ? 1 : 0}
                 style={{ cursor: onSelect === undefined ? 'default' : 'pointer' }}
                 tabIndex={0}
-              />
+              >
+                <title>{marker.label}</title>
+                <circle
+                  cx={position.x}
+                  cy={position.y}
+                  fill={`var(--map-status-${marker.status})`}
+                  r={isSelected ? 5 : 4}
+                  stroke={isSelected ? 'var(--color-fog)' : 'var(--color-graphite)'}
+                  strokeWidth={isSelected ? 1 : 0.6}
+                />
+                <g
+                  fill="none"
+                  stroke="var(--color-ink-on-accent)"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2.2}
+                  transform={`translate(${position.x - GLYPH_SIZE / 2} ${position.y - GLYPH_SIZE / 2}) scale(${glyphScale})`}
+                >
+                  {MAP_STATUS_GLYPH[marker.status].map((path) => (
+                    <path d={path} key={path} />
+                  ))}
+                </g>
+              </g>
             </g>
           )
         })}

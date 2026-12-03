@@ -67,6 +67,8 @@ export type ContractorDeliveryEvent = {
 }
 
 export type ContractorDeliveryEvents = {
+  /** Quem leva a nota: o motorista principal da viagem e a placa do veículo. Nulo fora de viagem. */
+  readonly crew: { readonly driverName: string | null; readonly vehiclePlate: string | null } | null
   readonly destination: { readonly latitude: string; readonly longitude: string } | null
   readonly events: readonly ContractorDeliveryEvent[]
 }
@@ -131,8 +133,9 @@ export type ContractorDeliveryTimes = {
 }
 
 export type ContractorDeliverySummary = ContractorDeliverySummaryCounts & {
-  /** Ocorrências das notas dele abertas no período, por tipo (total e resolvidas). */
+  /** Ocorrências das notas dele abertas no período, por tipo (total, resolvidas e tempo médio até resolver). */
   readonly occurrencesByType: readonly {
+    readonly averageResolutionHours: number | null
     readonly resolved: number
     readonly total: number
     readonly typeName: string

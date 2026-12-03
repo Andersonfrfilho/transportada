@@ -4,6 +4,14 @@
 import type { TripDeliveryProofKind } from '../../database/trip.schema.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import type { ContractorDeliveryStatusFilter } from '../infrastructure/contractor-delivery-stage.support.js'
+
+/** O mesmo filtro da lista de notas: situação e busca por número, destinatário ou cidade. */
+export type ContractorProofNoteFilter = {
+  readonly now: Date
+  readonly search?: string | undefined
+  readonly status?: ContractorDeliveryStatusFilter | undefined
+}
 
 /** `bucket` e `objectKey` nunca saem do servidor. */
 export type ContractorProofObject = {
@@ -62,6 +70,7 @@ export type ContractorDeliveryProofPort = {
   /** Notas do período e do recorte que têm comprovante, da emissão mais recente para a mais antiga. */
   listPeriodNotes(input: {
     readonly companyId: string
+    readonly filter: ContractorProofNoteFilter
     readonly limit: number
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope

@@ -18,15 +18,26 @@
   }
 }
 
-/* Alfinete de mapa: gota com a ponta no local (o marcador ancora pela base). Laranja = onde a viagem
-   foi vista; verde = endereço de entrega. */
+/* Cor do status: tokens do tema; o glifo usa a tinta de acento, que contrasta nos dois temas. */
+:root {
+  --map-status-delivered: var(--color-ready);
+  --map-status-late: var(--color-alert);
+  --map-status-returned: light-dark(#7a52b8, #b79df0);
+  --map-status-separating: var(--color-slate);
+  --map-status-transit: var(--color-copper);
+}
+
+/* Alfinete de mapa: gota com a ponta no local (o marcador ancora pela base); cor e glifo dizem a situação. */
 .street-map__pin {
+  --pin-color: var(--color-copper);
+
   align-items: center;
-  background: var(--color-copper);
+  background: var(--pin-color);
   border: 2px solid var(--color-graphite);
   border-radius: 50% 50% 50% 0;
   box-shadow: 0 3px 8px rgb(0 0 0 / 35%);
   box-sizing: border-box;
+  color: var(--color-ink-on-accent);
   cursor: pointer;
   display: flex;
   height: 1.75rem;
@@ -44,11 +55,36 @@
   width: 1.75rem;
 }
 
-.street-map__pin-dot {
-  background: var(--color-graphite);
-  border-radius: 50%;
-  height: 0.55rem;
-  width: 0.55rem;
+.street-map__pin[data-status='delivered'] {
+  --pin-color: var(--map-status-delivered);
+}
+
+.street-map__pin[data-status='late'] {
+  --pin-color: var(--map-status-late);
+}
+
+.street-map__pin[data-status='returned'] {
+  --pin-color: var(--map-status-returned);
+}
+
+.street-map__pin[data-status='separating'] {
+  --pin-color: var(--map-status-separating);
+}
+
+.street-map__pin[data-status='transit'] {
+  --pin-color: var(--map-status-transit);
+}
+
+/* Desfaz a rotação da gota para o glifo ficar em pé. */
+.street-map__pin-glyph {
+  fill: none;
+  height: 62%;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+  transform: rotate(45deg);
+  width: 62%;
 }
 
 .street-map__pin::before {
@@ -57,9 +93,10 @@
   position: absolute;
 }
 
-.street-map__pin::after {
+/* Só quem está na estrada pulsa. */
+.street-map__pin[data-status='transit']::after {
   animation: street-map-pulse 2s ease-out infinite;
-  border: 2px solid var(--color-copper);
+  border: 2px solid var(--pin-color);
   border-radius: 50%;
   content: '';
   inset: -0.5rem;
@@ -84,10 +121,6 @@
   height: 2.4rem;
   width: 2.4rem;
   z-index: 4;
-}
-
-.street-map__pin.is-selected .street-map__pin-dot {
-  background: var(--color-fog);
 }
 
 .street-map__destination {
@@ -141,12 +174,42 @@
   }
 }
 
-/* Nota sem posição: aparece no endereço de entrega, em verde e sem pulso. */
+/* Nota sem posição: aparece no endereço de entrega, com borda tracejada e sem pulso. */
 .street-map__pin--destination {
-  background: var(--color-ready);
+  border-style: dashed;
 }
 
 .street-map__pin--destination::after {
   animation: none;
-  border-color: transparent;
+}
+
+/* Legenda do mapa: o mesmo alfinete, parado, com o nome do status e quantos há no mapa. */
+.map-status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.map-status-legend__item {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.street-map__pin--legend {
+  box-shadow: none;
+  cursor: default;
+  flex: none;
+  height: 1.25rem;
+  margin: 0 0.15rem 0 0;
+  transform: rotate(-45deg);
+  width: 1.25rem;
+}
+
+.street-map__pin--legend:hover {
+  height: 1.25rem;
+  width: 1.25rem;
 }

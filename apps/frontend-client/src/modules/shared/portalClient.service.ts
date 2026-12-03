@@ -116,7 +116,11 @@ export type PortalClient = Readonly<{
     readonly size: DeliveryProofImageSize
   }) => Promise<Blob>
   /** Todos os comprovantes do período num PDF; período sem comprovante é erro com código. */
-  downloadDeliveryProofsPdf: (period: DeliveryPeriodQuery) => Promise<Blob>
+  /** Mesmo filtro da lista de notas (situação e busca); sem ele, todas as notas do período. */
+  downloadDeliveryProofsPdf: (
+    period: DeliveryPeriodQuery,
+    filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>,
+  ) => Promise<Blob>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
   /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
   readSupport: () => Promise<PortalSupport>
@@ -329,8 +333,12 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
       if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
       return response.blob()
     },
-    async downloadDeliveryProofsPdf(period) {
-      const query = periodQueryString(period)
+    async downloadDeliveryProofsPdf(period, filter) {
+      const parameters = new URLSearchParams(periodQueryString(period))
+      if (filter?.status !== undefined) parameters.set('status', filter.status)
+      const search = filter?.search?.trim() ?? ''
+      if (search !== '') parameters.set('q', search)
+      const query = parameters.toString()
       const response = await rawRequest({
         method: 'GET',
         path: query === '' ? DELIVERY_PROOFS_PDF_PATH : `${DELIVERY_PROOFS_PDF_PATH}?${query}`,

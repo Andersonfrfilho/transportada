@@ -18,6 +18,7 @@ import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-per
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import {
   PRIORITY_RANK,
+  buildDeliverySearchCondition,
   buildPeriodCondition,
   buildStatusCondition,
 } from './contractor-delivery-stage.support.js'
@@ -130,15 +131,13 @@ async function readDeliveryRows(
 ) {
   /** Spec 348 D17: o destinatário da nota (nome e cidade/UF), sem endereço completo. */
   const recipient = alias(nfeParticipants, 'delivery_recipient')
-  const term = input.search?.trim() ?? ''
-  /** Busca por número da nota (prefixo), destinatário ou cidade; `%`/`_` do usuário são literais. */
-  const like = `%${term.replace(/[\\%_]/gu, (character) => `\\${character}`)}%`
-  const searchCondition: readonly SQL[] =
-    term === ''
-      ? []
-      : [
-          sql`(${nfeDocuments.number} like ${`${term.replace(/[\\%_]/gu, (character) => `\\${character}`)}%`} or ${recipient.legalName} ilike ${like} or ${recipient.tradeName} ilike ${like} or ${nfeAddresses.city} ilike ${like})`,
-        ]
+  const search = buildDeliverySearchCondition({
+    recipientCity: sql`${nfeAddresses.city}`,
+    recipientLegalName: recipient.legalName,
+    recipientTradeName: recipient.tradeName,
+    term: input.search ?? '',
+  })
+  const searchCondition: readonly SQL[] = search === undefined ? [] : [search]
 
   const rows = await database
     .selectDistinct({

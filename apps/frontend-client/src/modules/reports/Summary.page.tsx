@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { DeliveriesMapSection } from '@/modules/deliveries/DeliveriesMapSection.component'
 import { useDeliveryPages, useDeliverySummary } from '@/modules/deliveries/queries/portal.query'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
@@ -163,6 +164,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
   }
 
   const stages = buildStages(counts)
+  const visibleStages = stages.filter((stage) => stage.value > 0)
   return (
     <section className="page">
       <SummaryHeader
@@ -185,20 +187,16 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
       </div>
       <section aria-label="Andamento das notas por etapa" className="panel stage-panel">
         <h2 className="panel__title">Andamento do período</h2>
-        <div
-          className="stage-bar"
-          role="img"
-          aria-label={stages.map((stage) => `${stage.label}: ${stage.value}`).join(', ')}
-        >
-          {stages.map((stage) =>
-            stage.value === 0 ? null : (
-              <span
-                className={`stage-bar__segment stage--${stage.tone}`}
-                key={stage.label}
-                style={{ flexGrow: stage.value }}
-              />
-            ),
-          )}
+        <div aria-label="Notas por etapa" className="stage-bar" role="group">
+          {visibleStages.map((stage, index) => (
+            <Tooltip
+              align={index === 0 ? 'start' : index === visibleStages.length - 1 ? 'end' : 'center'}
+              className={`stage-bar__segment stage--${stage.tone}`}
+              content={`${stage.label}: ${NUMBER.format(stage.value)} ${stage.value === 1 ? 'nota' : 'notas'} (${percent(stage.value, counts.total)}%)`}
+              key={stage.label}
+              style={{ flexGrow: stage.value }}
+            />
+          ))}
         </div>
         <ul className="stage-legend">
           {stages.map((stage) => (
