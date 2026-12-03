@@ -16,6 +16,12 @@ function read(path: string): string {
 const SUMMARY = read(
   '../../src/contractor-portal/infrastructure/contractor-delivery-summary.query.ts',
 )
+const SCOPE = read(
+  '../../src/contractor-portal/infrastructure/contractor-delivery-scope.support.ts',
+)
+const BREAKDOWN = read(
+  '../../src/contractor-portal/infrastructure/contractor-delivery-breakdown.query.ts',
+)
 const DELIVERY = read('../../src/contractor-portal/infrastructure/contractor-delivery.query.ts')
 const OCCURRENCE = read('../../src/contractor-portal/infrastructure/contractor-occurrence.query.ts')
 const REPOSITORY = read(
@@ -45,14 +51,24 @@ function joinsOf(source: string): readonly string[] {
 
 describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () => {
   test('toda junção leva o companyId, e o resumo filtra pela empresa e pelo recorte', () => {
-    for (const join of [...joinsOf(SUMMARY), ...joinsOf(DELIVERY)]) {
+    for (const join of [
+      ...joinsOf(SUMMARY),
+      ...joinsOf(SCOPE),
+      ...joinsOf(BREAKDOWN),
+      ...joinsOf(DELIVERY),
+    ]) {
       // `geocoded_addresses` não tem empresa de propósito (a coordenada de um endereço não é de ninguém).
       if (join.startsWith('geocodedAddresses,')) continue
       expect(join).toInclude('ompanyId')
     }
-    expect(SUMMARY).toInclude('eq(nfeDocuments.companyId, input.companyId)')
-    expect(SUMMARY).toInclude('input.scope.taxIds')
-    expect(SUMMARY).toInclude('buildPeriodCondition(input.period)')
+    // O recorte mora num lugar só (a base do resumo e dos recortes do relatório); as consultas passam por ele.
+    expect(SCOPE).toInclude('eq(nfeDocuments.companyId, input.companyId)')
+    expect(SCOPE).toInclude('input.scope.taxIds')
+    expect(SCOPE).toInclude('buildPeriodCondition(input.period)')
+    expect(SUMMARY).toInclude('withContractorScope(')
+    expect(SUMMARY).not.toInclude('.where(')
+    expect(BREAKDOWN).not.toInclude('.where(')
+    expect(BREAKDOWN).not.toInclude('exists(')
     expect(DELIVERY).toInclude('buildPeriodCondition(input.period)')
   })
 

@@ -1,13 +1,11 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
-import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, eq, exists, inArray, isNull, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
-import type { PgSelect } from 'drizzle-orm/pg-core'
 
-import { nfeDocuments, nfeParticipants } from '../../database/nfe.schema.js'
-import { tripDocuments, tripStops, trips } from '../../database/trip.schema.js'
+import { nfeDocuments } from '../../database/nfe.schema.js'
+import { tripStops } from '../../database/trip.schema.js'
 import type {
   ContractorDeliveryDay,
   ContractorDeliveryForecast,
@@ -16,42 +14,32 @@ import type {
   ContractorStageDuration,
 } from '../application/contractor-portal.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
-import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import {
   IS_DELIVERED,
   IS_IN_TRANSIT,
   IS_RETURNED,
   IS_WAITING,
   buildLateCondition,
-  buildPeriodCondition,
 } from './contractor-delivery-stage.support.js'
-import { CONTRACTOR_ROLES } from './contractor-delivery.query.js'
+import {
+  DELIVERED,
+  ISSUED,
+  LOADED,
+  ON_TIME_CONDITION,
+  REPORT_TIME_ZONE,
+  SEPARATED,
+  WITH_ESTIMATE_CONDITION,
+  countWhere,
+  stageCondition,
+  sumValueWhere,
+  withContractorScope,
+  type ContractorScopeDatabase as Database,
+  type ContractorScopeInput,
+} from './contractor-delivery-scope.support.js'
 
-type Database = ReturnType<typeof createDrizzleProvider>['db']
-
-type SummaryInput = {
-  readonly companyId: string
+type SummaryInput = ContractorScopeInput & {
   readonly now: Date
   readonly period: ContractorDeliveryPeriod
-  readonly scope: ContractorScope
-}
-
-/** Fuso das datas do relatório: o dia da entrega é o dia no Brasil, não em UTC. */
-// Literal fixo (nunca do usuário) inlinado: como parâmetro, o GROUP BY não reconhece a expressão do SELECT.
-const REPORT_TIME_ZONE = sql.raw(`'America/Sao_Paulo'`)
-
-function countWhere(condition: SQL): SQL<number> {
-  return sql<number>`count(distinct ${nfeDocuments.id}) filter (where ${condition})`.mapWith(Number)
-}
-
-/** Soma do valor das notas (texto decimal, duas casas); o vínculo ativo é um por nota. */
-function sumValueWhere(condition: SQL): SQL<string> {
-  return sql<string>`coalesce(sum(${nfeDocuments.totalValue}) filter (where ${condition}), 0)::numeric(18, 2)::text`
-}
-
-/** Etapa medida só nas notas que têm os dois carimbos, na ordem certa. */
-function stageCondition(from: SQL, to: SQL): SQL {
-  return sql`(${from} is not null and ${to} is not null and ${to} >= ${from})`
 }
 
 function averageHours(from: SQL, to: SQL): SQL<number | null> {
@@ -60,62 +48,6 @@ function averageHours(from: SQL, to: SQL): SQL<number | null> {
   >`avg(extract(epoch from (${to} - ${from})) / 3600.0) filter (where ${stageCondition(from, to)})`.mapWith(
     (value: unknown) => (value === null ? null : Number(value)),
   )
-}
-
-const ISSUED = sql`${nfeDocuments.issuedAt}`
-const SEPARATED = sql`${tripDocuments.separatedAt}`
-const LOADED = sql`${tripDocuments.loadedAt}`
-const DELIVERED = sql`${tripDocuments.deliveredAt}`
-
-/**
- * O recorte do contratante, igual para contagem, tempos e série diária: vínculo ativo da nota com a
- * viagem e a parada, notas em que o contratante é parte, dentro do período. `exists` no recorte
- * (não `join`): a nota que casa como emitente e como destinatário conta uma vez.
- */
-function withContractorScope<T extends PgSelect>(
-  query: T,
-  database: Database,
-  input: SummaryInput,
-): T {
-  // As junções não mudam a seleção (ela é explícita), só o tipo interno do construtor.
-  const scoped = query
-    .leftJoin(
-      tripDocuments,
-      and(
-        eq(tripDocuments.companyId, nfeDocuments.companyId),
-        eq(tripDocuments.nfeDocumentId, nfeDocuments.id),
-        isNull(tripDocuments.releasedAt),
-      ),
-    )
-    .leftJoin(
-      trips,
-      and(eq(trips.companyId, tripDocuments.companyId), eq(trips.id, tripDocuments.tripId)),
-    )
-    .leftJoin(
-      tripStops,
-      and(eq(tripStops.companyId, tripDocuments.companyId), eq(tripStops.id, tripDocuments.stopId)),
-    )
-    .where(
-      and(
-        eq(nfeDocuments.companyId, input.companyId),
-        exists(
-          database
-            .select({ one: nfeParticipants.id })
-            .from(nfeParticipants)
-            .where(
-              and(
-                eq(nfeParticipants.companyId, nfeDocuments.companyId),
-                eq(nfeParticipants.documentId, nfeDocuments.id),
-                inArray(nfeParticipants.role, [...CONTRACTOR_ROLES]),
-                inArray(nfeParticipants.taxId, [...input.scope.taxIds]),
-              ),
-            ),
-        ),
-        buildPeriodCondition(input.period),
-      ),
-    )
-
-  return scoped as unknown as T
 }
 
 /**
@@ -179,17 +111,13 @@ export async function summarizeContractorDeliveryTimes(
         issuedToSeparatedSamples: countWhere(stageCondition(ISSUED, SEPARATED)),
         loadedToDelivered: averageHours(LOADED, DELIVERED),
         loadedToDeliveredSamples: countWhere(stageCondition(LOADED, DELIVERED)),
-        onTime: countWhere(
-          sql`${IS_DELIVERED} and ${DELIVERED} is not null and ${tripStops.estimatedArrivalAt} is not null and ${DELIVERED} <= ${tripStops.estimatedArrivalAt}`,
-        ),
+        onTime: countWhere(ON_TIME_CONDITION),
         separatedToLoaded: averageHours(SEPARATED, LOADED),
         separatedToLoadedSamples: countWhere(stageCondition(SEPARATED, LOADED)),
         valueDelivered: sumValueWhere(IS_DELIVERED),
         valueInTransit: sumValueWhere(IS_IN_TRANSIT),
         valueTotal: sumValueWhere(sql`true`),
-        withEstimate: countWhere(
-          sql`${IS_DELIVERED} and ${DELIVERED} is not null and ${tripStops.estimatedArrivalAt} is not null`,
-        ),
+        withEstimate: countWhere(WITH_ESTIMATE_CONDITION),
       })
       .from(nfeDocuments)
       .$dynamic(),

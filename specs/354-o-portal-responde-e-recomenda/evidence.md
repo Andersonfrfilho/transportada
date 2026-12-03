@@ -148,7 +148,24 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 
 ## Fase 2 — Relatório
 
-- T2.1:
+- T2.1: consultas de recortes em `contractor-delivery-breakdown.query.ts` sobre a base comum extraída para `contractor-delivery-scope.support.ts`
+  (`withContractorScope` com período opcional, `countWhere`, `sumValueWhere`, carimbos e a regra de "no prazo" em constantes; o resumo da 353 passou a importar
+  tudo de lá e a usar `ON_TIME_CONDITION`/`WITH_ESTIMATE_CONDITION` — nenhuma condição copiada). Regra de aritmética em `contractor-delivery-breakdown.policy.ts`
+  (centavos inteiros em `bigint`, percentuais, junção do motivo). **Decisão do motivo de devolução:** o banco não tem `unaccent` (nenhuma migration cria a extensão e a
+  spec veda migration de extensão), então o SQL agrupa o texto cru aparado (`coalesce(btrim(return_reason), '')`, até 1000 textos distintos) e a junção por acento, caixa e
+  espaço extra é feita em TypeScript (`NFD` sem marcas, minúsculas, espaços colapsados); o rótulo é a variante mais frequente e vazio é `reason: null` ("Sem motivo informado"
+  é texto do portal). O que passa de 1000 textos distintos ou de 50 linhas cai em "Outros" pelo **total** (consulta sem `GROUP BY`), nunca se perde. **Outros** vem à parte
+  (`others`), não como linha especial; nas horas por cidade ele sai das somas de horas e de amostras (média de médias seria errada). **Período anterior:** mesma duração
+  imediatamente antes; a janela anterior é empurrada pela duração para o mesmo eixo de buckets (semana ISO por segunda-feira, mês, fuso de Brasília), então a comparação é
+  por posição. **Pararam de comprar:** `listStoppedRecipients` olha todo o histórico do contratante (sem período), destinatário com pedido e última nota emitida há mais de N
+  dias (N é parâmetro; a rota da T2.2 passa o padrão 30 até a T3.1 trazer a configuração), 50 linhas por última nota mais recente e o total de parados à parte; é a mesma
+  consulta que a T3.2 reaproveita. Grupos sem entrega ficam fora do no prazo e das horas (`having delivered > 0`).
+  Integração nova `contractor-portal-breakdowns.integration.ts` (6 testes, no `test:integration` do `package.json`): linhas + "Outros" = `delivered` do resumo (53 clientes
+  e 53 cidades -> 50 + resto 3), devolvidas = `returned` do resumo, no prazo 1 de 2 (50,0), motivos "Endereço não localizado" e "endereco nao localizado" num grupo só, valor mensal
+  1800.75 contra 400.00 anterior (+350,2%), semanas 2026-11-09 e 2026-11-16, top 10 por valor, horas por cidade com amostra (88 h, 2 amostras; carregada->entrega 24 h, 1),
+  parados 30 dias = 1 e 100 dias = 0, valores sempre `^\d+\.\d{2}$` e o vizinho (cidade e cliente próprios, R$ 9999) ausente de todo resultado. Mutações vistas vermelhas:
+  janela anterior sem deslocamento, N dos parados fixo em 30, sem resto para "Outros", motivo sem remover acento. Contrato novo `delivery-breakdown-policy.contract.ts`
+  (4 testes). API: typecheck e lint limpos, contratos do portal 209 pass, integrações do portal 16 pass.
 - T2.2:
 - T2.3:
 - T2.4:
