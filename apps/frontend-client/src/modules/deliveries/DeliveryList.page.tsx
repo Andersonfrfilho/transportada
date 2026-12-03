@@ -68,6 +68,9 @@ type DeliveryListPageProps = Readonly<{
   client: PortalClient
   /** Nota a abrir ao entrar na aba (pino do Resumo); consumida uma vez. */
   initialAccessKey: string | null
+  /** Busca e situação com que a lista abre (cartão "ver todas" do assistente). */
+  initialSearch?: string
+  initialStatus?: DeliveryStatusFilter
   onPeriodChange: (period: DeliveryPeriod) => void
   onTargetConsumed: () => void
   period: DeliveryPeriod
@@ -76,14 +79,16 @@ type DeliveryListPageProps = Readonly<{
 export function DeliveryListPage({
   client,
   initialAccessKey,
+  initialSearch = '',
+  initialStatus = 'all',
   onPeriodChange,
   onTargetConsumed,
   period,
 }: DeliveryListPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
-  const [status, setStatus] = useState<DeliveryStatusFilter>('all')
-  const [search, setSearch] = useState('')
-  const [appliedSearch, setAppliedSearch] = useState('')
+  const [status, setStatus] = useState<DeliveryStatusFilter>(initialStatus)
+  const [search, setSearch] = useState(initialSearch)
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch)
   useEffect(() => {
     const timer = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DELAY_MS)
     return () => clearTimeout(timer)

@@ -68,6 +68,8 @@ const EXPECTED_WORKSPACE_PERMISSIONS: Readonly<Record<string, readonly string[]>
   'cargo-receiving': ['fleet.read'],
   // pickup-request.routes.ts (API, spec 339): o escritório lê e decide com pickup.manage
   'pickup-requests': ['pickup.manage'],
+  // contractor-assistant-question-admin.routes.ts (API, spec 354): a fila do portal exige portal-questions.answer
+  'portal-questions': ['portal-questions.answer'],
 }
 
 describe('mapa de permissão por workspace — cobertura', () => {

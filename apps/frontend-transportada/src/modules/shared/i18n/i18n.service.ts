@@ -32,6 +32,8 @@ import accessKeyLookupLocale from '@/modules/nfe-access-key-lookup/locales/acces
 import accessKeyLookupEnglishLocale from '@/modules/nfe-access-key-lookup/locales/accessKeyLookup.en.locale.json'
 import expensesLocale from '@/modules/expenses/locales/expenses.locale.json'
 import expensesEnglishLocale from '@/modules/expenses/locales/expenses.en.locale.json'
+import portalQuestionsLocale from '@/modules/portal-questions/locales/portalQuestions.locale.json'
+import portalQuestionsEnglishLocale from '@/modules/portal-questions/locales/portalQuestions.en.locale.json'
 import pickupRequestsLocale from '@/modules/pickup-requests/locales/pickupRequests.locale.json'
 import pickupRequestsEnglishLocale from '@/modules/pickup-requests/locales/pickupRequests.en.locale.json'
 import freightQuoteLocale from '@/modules/freight-quote/locales/freightQuote.locale.json'
@@ -95,6 +97,7 @@ void i18n.use(initReactI18next).init({
       expenses: expensesEnglishLocale,
       freightQuote: freightQuoteEnglishLocale,
       pickupRequests: pickupRequestsEnglishLocale,
+      portalQuestions: portalQuestionsEnglishLocale,
       extraCharges: extraChargesEnglishLocale,
       fleet: fleetEnglishLocale,
       identity: identityEnglishLocale,
@@ -131,6 +134,7 @@ void i18n.use(initReactI18next).init({
       expenses: expensesLocale,
       freightQuote: freightQuoteLocale,
       pickupRequests: pickupRequestsLocale,
+      portalQuestions: portalQuestionsLocale,
       extraCharges: extraChargesLocale,
       fleet: fleetLocale,
       identity: identityLocale,

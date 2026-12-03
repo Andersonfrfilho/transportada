@@ -27,6 +27,7 @@ import { LoginIdentifierPage } from '@/modules/shared/LoginIdentifier.page'
 import { createPortalClient } from '@/modules/shared/portalClient.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { useChargeBatches } from '@/modules/deliveries/queries/portal.query'
+import { AssistantLauncher } from '@/modules/assistant/AssistantLauncher.component'
 import { RecommendationsPage } from '@/modules/recommendations/Recommendations.page'
 import { usePortalFeatures } from '@/modules/recommendations/queries/recommendation.query'
 import { usePickupRequests } from '@/modules/pickup-requests/queries/pickupRequest.query'
@@ -86,6 +87,11 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
     <PageFrame>
       <main>
         <PortalHeader
+          accountExtras={
+            features.data?.assistantEnabled === true ? (
+              <AssistantLauncher client={client} onOpen={setTarget} />
+            ) : undefined
+          }
           hiddenTabs={hiddenTabs}
           isDark={colorTheme.theme === 'dark'}
           onLogout={() => void getKeycloakAuthProvider().logout()}
@@ -106,6 +112,9 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
           <DeliveryListPage
             client={client}
             initialAccessKey={target.accessKey ?? null}
+            initialSearch={target.search ?? ''}
+            initialStatus={target.status ?? 'all'}
+            key={`${target.status ?? ''}|${target.search ?? ''}`}
             onPeriodChange={setPeriod}
             onTargetConsumed={() => setTarget({ tab: 'deliveries' })}
             period={period}

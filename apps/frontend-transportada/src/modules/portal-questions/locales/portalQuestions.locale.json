@@ -1,0 +1,111 @@
+{
+  "title": "Perguntas do portal",
+  "subtitle": "Perguntas que o assistente do portal dos contratantes não soube responder. A resposta aparece para quem perguntou, em Minhas perguntas; o e-mail só avisa.",
+  "forbidden": "Você não tem permissão para ver as perguntas do portal.",
+  "loading": "Carregando as perguntas",
+  "error": "Não foi possível carregar as perguntas.",
+  "retryLoad": "Tentar de novo",
+  "empty": "Nenhuma pergunta com esses filtros.",
+  "total_one": "{{count}} pergunta",
+  "total_other": "{{count}} perguntas",
+  "previousPage": "Anterior",
+  "nextPage": "Próxima",
+  "pageOf": "Página {{page}} de {{count}}",
+  "filter": {
+    "search": "Buscar",
+    "searchPlaceholder": "Texto da pergunta, contratante ou quem perguntou",
+    "status": "Situação",
+    "allStatuses": "Todas",
+    "from": "De",
+    "to": "Até",
+    "view": "Visão"
+  },
+  "view": { "questions": "Todas as perguntas", "groups": "Agrupadas por assunto" },
+  "statusValue": {
+    "pending": "Pendente",
+    "answered": "Respondida",
+    "automated": "Virou automação",
+    "dismissed": "Descartada"
+  },
+  "datePicker": {
+    "chooseYear": "Escolher o ano",
+    "clear": "Limpar",
+    "next": "Mês seguinte",
+    "open": "Abrir o calendário",
+    "placeholder": "dd/mm/aaaa",
+    "previous": "Mês anterior"
+  },
+  "table": {
+    "region": "Perguntas do portal",
+    "select": "Selecionar",
+    "askedAt": "Perguntada em",
+    "contractor": "Contratante",
+    "asker": "Quem perguntou",
+    "text": "Pergunta",
+    "status": "Situação",
+    "actions": "Ações",
+    "answer": "Responder"
+  },
+  "groups": {
+    "region": "Perguntas agrupadas por assunto",
+    "sampleText": "Pergunta de exemplo",
+    "count": "Perguntas",
+    "pendingCount": "Pendentes",
+    "firstAskedAt": "Primeira em",
+    "lastAskedAt": "Última em",
+    "answer_one": "Responder a {{count}} pendente",
+    "answer_other": "Responder a {{count}} pendentes"
+  },
+  "bulk": {
+    "answer_one": "Responder à selecionada",
+    "answer_other": "Responder às {{count}} selecionadas",
+    "automate_one": "Marcar como automação",
+    "automate_other": "Marcar {{count}} como automação",
+    "dismiss_one": "Descartar a selecionada",
+    "dismiss_other": "Descartar as {{count}} selecionadas",
+    "error": "Não foi possível concluir a ação em massa. Tente de novo.",
+    "summary": "{{done}} tratadas, {{alreadyHandled}} já tratadas por outra pessoa, {{notFound}} não encontradas, {{failed}} com falha."
+  },
+  "dialog": {
+    "cancel": "Cancelar",
+    "sending": "Enviando",
+    "counter": "{{current}} de {{max}} caracteres",
+    "answer": {
+      "title_one": "Responder à pergunta",
+      "title_other": "Responder a {{count}} perguntas",
+      "label": "Resposta da equipe",
+      "confirm": "Enviar resposta"
+    },
+    "automate": {
+      "title_one": "Marcar como automação",
+      "title_other": "Marcar {{count}} perguntas como automação",
+      "label": "Nota para a equipe de desenvolvimento",
+      "confirm": "Marcar como automação"
+    }
+  },
+  "export": {
+    "format": "Formato",
+    "csv": "CSV",
+    "excel": "Excel",
+    "all": "Exportar todos do filtro",
+    "page": "Exportar só esta página",
+    "pending": "Exportando",
+    "error": "Não foi possível exportar.",
+    "truncated": "A exportação de todos do filtro vai até {{count}} linhas.",
+    "sheetName": "Perguntas",
+    "column": {
+      "askedAt": "Perguntada em",
+      "contractor": "Contratante",
+      "asker": "Quem perguntou",
+      "text": "Pergunta",
+      "status": "Situação",
+      "answer": "Resposta ou nota",
+      "handledAt": "Tratada em",
+      "sampleText": "Pergunta de exemplo",
+      "count": "Perguntas",
+      "pendingCount": "Pendentes",
+      "firstAskedAt": "Primeira em",
+      "lastAskedAt": "Última em"
+    }
+  }
+}

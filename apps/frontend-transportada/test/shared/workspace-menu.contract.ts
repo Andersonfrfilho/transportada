@@ -51,6 +51,7 @@ const COMPANY_ADMIN_PERMISSIONS = [
   'cargo.measure',
   'occurrences.resolve',
   'pickup.manage',
+  'portal-questions.answer',
 ] as const
 
 const SEPARATOR_PERMISSIONS = [
@@ -198,6 +199,7 @@ describe('o menu filtra por permissão — company-admin (CA02)', () => {
         'expenses',
         'freight-quote',
         'pickup-requests',
+        'portal-questions',
       ].sort(),
     )
   })

@@ -142,7 +142,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
       `assistant-answered:<questionId>`. **Conferir primeiro que o caminho de envio é fila persistente** (§18); se não for,
       parar e registrar no `evidence.md` antes de seguir. Gravar o modelo em staging pede aprovação. Aceite: contrato do
       renderer (sem corpo da resposta no e-mail, HTML válido) e integração do envio verdes.
-- [ ] **T4.6** (sonnet) Painel: página "Perguntas do portal" (zebrada, busca primeiro, filtros, total, paginação no
+- [x] **T4.6** (sonnet) Painel: página "Perguntas do portal" (zebrada, busca primeiro, filtros, total, paginação no
       servidor, CSV e Excel "todos do filtro"/"só esta página", agrupadas, responder em diálogo, ações em massa). Portal:
       botão e painel do assistente (folha de tela cheia no celular), sugestões, cartões com "abrir nota" pela navegação
       da T1.2, "Minhas perguntas" com selo de não lida. Aceite: testes do painel e do portal verdes.

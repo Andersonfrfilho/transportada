@@ -1348,13 +1348,27 @@ button.kpi:hover {
   background: var(--zebra-row-background);
 }
 
+.assistant-questions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.assistant-questions > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
 .occurrence-types > .occurrence-type,
 .stage-times > .stage-time {
   padding: var(--space-2) var(--space-3);
 }
 
 .occurrence-types > .occurrence-type:nth-child(even),
-.stage-times > .stage-time:nth-child(even) {
+.stage-times > .stage-time:nth-child(even),
+.assistant-questions > li:nth-child(even) {
   background: var(--zebra-row-background);
 }
 

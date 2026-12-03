@@ -150,6 +150,7 @@ function resolveOpenGroups(
       'trip-occurrences',
       'cargo-receiving',
       'pickup-requests',
+      'portal-questions',
       'driver-trip',
     ].includes(workspace),
     registries: ['cte-profiles', 'fleet'].includes(workspace),
@@ -199,6 +200,7 @@ function resolveWorkspaceFromPath(): WorkspaceNavigationItem['key'] | undefined 
   if (window.location.pathname === '/freight') return 'freight'
   if (window.location.pathname === '/orcamento') return 'freight-quote'
   if (window.location.pathname === '/coletas') return 'pickup-requests'
+  if (window.location.pathname === '/perguntas-do-portal') return 'portal-questions'
   if (window.location.pathname === '/usuarios') return 'users'
   if (window.location.pathname === '/papeis') return 'access-profiles'
 
@@ -235,6 +237,7 @@ function resolveCurrentWorkspaceWithSource(): Readonly<{
     storedWorkspace === 'freight' ||
     storedWorkspace === 'freight-quote' ||
     storedWorkspace === 'pickup-requests' ||
+    storedWorkspace === 'portal-questions' ||
     storedWorkspace === 'trip' ||
     storedWorkspace === 'users' ||
     storedWorkspace === 'access-profiles'
@@ -311,6 +314,10 @@ const FinancialResultsWorkspacePage = lazy(async () => ({
 }))
 const FleetWorkspacePage = lazy(async () => ({
   default: (await import('@/modules/fleet/pages/FleetWorkspace.page')).FleetWorkspacePage,
+}))
+const PortalQuestionsPage = lazy(async () => ({
+  default: (await import('@/modules/portal-questions/pages/PortalQuestions.page'))
+    .PortalQuestionsPage,
 }))
 const PickupRequestsPage = lazy(async () => ({
   default: (await import('@/modules/pickup-requests/pages/PickupRequests.page')).PickupRequestsPage,
@@ -441,6 +448,8 @@ function resolvePage(
       return <FreightQuotePage />
     case 'pickup-requests':
       return <PickupRequestsPage />
+    case 'portal-questions':
+      return <PortalQuestionsPage />
     case 'users':
       return <UserAdministrationPage />
     case 'access-profiles':

@@ -74,6 +74,7 @@ export const NOTIFICATION_PREVIEW_PAYLOAD: Readonly<Record<string, string>> = {
   errorCode: 'ZIP_CORRUPT',
   batchName: 'Lote CT-e julho',
   documentLabel: '883658/1',
+  linkMinhasPerguntas: 'portal.exemplo.com.br',
   daysLeft: '15',
   dueDate: '10/09/2026',
   expiresAt: '10/11/2026',

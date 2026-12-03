@@ -30,6 +30,7 @@ describe('zebra das listas do portal', () => {
     ['.report-table .panel__row:nth-child(even)'],
     ['.occurrence-types > .occurrence-type:nth-child(even)'],
     ['.stage-times > .stage-time:nth-child(even)'],
+    ['.assistant-questions > li:nth-child(even)'],
   ])('alterna o tom em %s', async (selector) => {
     const stylesheet = await readApplicationFile('src/styles/index.css')
     const start = stylesheet.indexOf(selector)

@@ -31,6 +31,12 @@ import type {
 } from './portal.types'
 import { periodQueryString } from './deliveryPeriod.service'
 import type { DeliveryBreakdowns } from './deliveryBreakdowns.types'
+import { toAssistantReply, toMyAssistantQuestions } from '@/modules/assistant/assistant.validation'
+import type {
+  AssistantQuestionInput,
+  AssistantReply,
+  MyAssistantQuestion,
+} from '@/modules/assistant/assistant.types'
 import { toDeliveryBreakdowns } from '@/modules/reports/deliveryBreakdowns.validation'
 import {
   toCoverageCities,
@@ -74,6 +80,7 @@ const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
 const PORTAL_FEATURES_PATH = '/client/me/portal-features'
 const RECOMMENDATIONS_PATH = '/client/me/recommendations'
+const ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
 const PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
@@ -121,6 +128,10 @@ export type PortalClient = Readonly<{
   }) => Promise<DeliveryPage>
   readDeliveryBreakdowns: (period: DeliveryPeriodQuery) => Promise<DeliveryBreakdowns>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
+  /** Spec 354 T4.6: pergunta ao assistente (texto livre ou sugestão); corpo ilegível vira `RESPONSE_INVALID`. */
+  askAssistant: (input: AssistantQuestionInput) => Promise<AssistantReply>
+  listAssistantQuestions: () => Promise<readonly MyAssistantQuestion[]>
+  markAssistantAnswerRead: (questionId: string) => Promise<void>
   /** Spec 354 B4: o que a empresa ligou para este portal. */
   readPortalFeatures: () => Promise<PortalFeatures>
   /** Spec 354 B1: clientes atendidos no período, com página, busca e ordenação feitas no servidor. */
@@ -328,6 +339,24 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           path: query === '' ? DELIVERY_BREAKDOWNS_PATH : `${DELIVERY_BREAKDOWNS_PATH}?${query}`,
         }),
       )
+    },
+    async askAssistant(input) {
+      const reply = toAssistantReply(
+        await request({ body: input, method: 'POST', path: ASSISTANT_QUESTIONS_PATH }),
+      )
+      if (reply === null) throw new PortalRequestError('RESPONSE_INVALID', 200)
+      return reply
+    },
+    async listAssistantQuestions() {
+      return toMyAssistantQuestions(
+        await request({ method: 'GET', path: ASSISTANT_QUESTIONS_PATH }),
+      )
+    },
+    async markAssistantAnswerRead(questionId) {
+      await request({
+        method: 'POST',
+        path: `${ASSISTANT_QUESTIONS_PATH}/${encodeURIComponent(questionId)}/read`,
+      })
     },
     async readPortalFeatures() {
       return toPortalFeatures(await request({ method: 'GET', path: PORTAL_FEATURES_PATH }))
