@@ -2009,3 +2009,16 @@ carregadas); o mapa fica no topo e, sem posição ao vivo, explica e lista as no
 
 - Enviados pela aba Importações → Manual do painel de produção, a pedido do dono. Lote `e4cbdb86`: 45 importadas,
   0 duplicadas, 0 inválidas, 0 de terceiros, 0 falhas.
+
+## 5.73 Promoção staging → main de 03/12/2026 (PR #1066): mapa por situação, histórico com motorista, admin no portal
+
+- Promovido um retrato fixo (`096c9a5f9`, branch `promote/portal-20261203b`) para não levar a fase 1 da spec 354 em
+  andamento. Merge `34112e016`, deploy run `47153964908` verde. Bundle do portal com "Entregue por", "Tempo total",
+  coluna Cliente e "resolvida em média".
+- Entra: mapa por situação (cor, ícone, legenda, clique abre a nota); histórico da nota com diagrama de tempo e
+  motorista/placa (`crew` em `/client/me/deliveries/:accessKey/events`); tempo médio de resolução por tipo de
+  ocorrência; PDF de comprovantes com filtro da lista (`status`, `q`), teto de 60, leitura paralela e um por pessoa
+  (429 `CONTRACTOR_PROOF_PDF_BUSY`).
+- `company-admin` recebe `deliveries.track` e, sem vínculo, vê no portal todos os contratantes (revisão da ADR-0050,
+  decisão do dono). Conversa e decisão de ocorrência seguem exigindo vínculo.
+- Sem migration. Rollback: reverter o merge na `main`.
