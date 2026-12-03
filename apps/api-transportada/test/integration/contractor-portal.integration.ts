@@ -95,6 +95,30 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
     },
   )
 
+  testWithPostgres(
+    'fora de produção o admin sem vínculo vê todos os contratantes; em produção segue recusado',
+    async () => {
+      await withSharedDatabase(async (database) => {
+        const world = await seedPortal(database)
+        const admin: CompanyContext = { ...world.unboundContext, roles: ['company-admin'] }
+        const preview = new DrizzleContractorPortalRepository(database.db, { staffPreview: true })
+        const production = new DrizzleContractorPortalRepository(database.db, {
+          staffPreview: false,
+        })
+
+        const scope = await preview.resolveScope({ context: admin })
+        expect([...scope.taxIds].sort()).toEqual([OTHER_TAX_ID, OWN_TAX_ID].sort())
+        await expect(production.resolveScope({ context: admin })).rejects.toBeInstanceOf(
+          ContractorNotBoundError,
+        )
+        await expect(
+          preview.resolveScope({ context: { ...world.unboundContext, roles: ['operator'] } }),
+        ).rejects.toBeInstanceOf(ContractorNotBoundError)
+        await expect(preview.resolveConversationScope({ context: admin })).rejects.toBeDefined()
+      })
+    },
+  )
+
   testWithPostgres('contratante inativado fecha o portal da conta dele', async () => {
     await withSharedDatabase(async (database) => {
       const world = await seedPortal(database)

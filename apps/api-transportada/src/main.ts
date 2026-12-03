@@ -2849,6 +2849,7 @@ export function bootstrap(): Bun.Server<undefined> {
         cargoLayoutTimeBudgetMs: config.cargoLayoutTimeBudgetMs,
         contractorMailRateLimit: config.contractorMailRateLimit,
         contractorMailSandbox: config.contractorMailSandbox,
+        contractorPortalStaffPreview: config.appEnv !== 'production',
         database: database.db,
         notifications,
         envelopeKeyRing: config.cryptography.envelopeKeyRing,
@@ -3852,6 +3853,8 @@ type CreateApplicationRoutesParams = {
   /** Spec 150 RF18: o teto do envio de correção e do e-mail de teste, do ambiente. */
   readonly contractorMailRateLimit: ApiEnvironment['contractorMailRateLimit']
   /** Spec 268: o modo sandbox do e-mail da contratante; ausente em produção. */
+  /** Fora de produção, o admin sem vínculo vê no portal as notas de todos os contratantes (teste). */
+  readonly contractorPortalStaffPreview: boolean
   readonly contractorMailSandbox: ApiEnvironment['contractorMailSandbox']
   readonly database: CompanySettingsDatabase
   /** O módulo de notificação, para o envio de teste do editor de template sair pelo caminho real. */
@@ -3938,6 +3941,7 @@ function createApplicationRoutes({
   cargoLayoutTimeBudgetMs,
   contractorMailRateLimit,
   contractorMailSandbox,
+  contractorPortalStaffPreview,
   database,
   googleMapsApiKey,
   messaging,
@@ -3975,7 +3979,9 @@ function createApplicationRoutes({
   const contractorPortalBindings = new DrizzleContractorPortalBindingRepository(database)
   const tripLocationRepository = new DrizzleTripLocationRepository(database)
   const recordTripLocation = createRecordTripLocationUseCase({ repository: tripLocationRepository })
-  const contractorPortalRepository = new DrizzleContractorPortalRepository(database)
+  const contractorPortalRepository = new DrizzleContractorPortalRepository(database, {
+    staffPreview: contractorPortalStaffPreview,
+  })
   /**
    * Spec 348 D21: a conversa do portal (ler, escrever, anexar, marcar lida) só no recorte dos clientes
    * autorizados a conversar — o mesmo porto, com o recorte de conversa no lugar do de consulta.
