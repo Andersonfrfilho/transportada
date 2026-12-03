@@ -36,8 +36,8 @@ export const CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENTS = Object.values(
   CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT,
 )
 
-/** Decisão provisória do dono (03/12/2026), a confirmar pela medida de memória em staging. */
-export const CONTRACTOR_PROOF_EXPORT_MAX_PROOFS = 500
+/** Cada foto entra no PDF a ~200 KB no pior caso medido; 100 cabem folgados nos 25 MB do bucket (evidence.md, T1.x). */
+export const CONTRACTOR_PROOF_EXPORT_MAX_PROOFS = 100
 
 /** Quanto o arquivo pronto fica no bucket privado antes de expirar. */
 export const CONTRACTOR_PROOF_EXPORT_RETENTION_DAYS = 7

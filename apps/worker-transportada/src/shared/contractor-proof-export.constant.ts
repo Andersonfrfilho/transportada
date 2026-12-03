@@ -23,7 +23,7 @@ export const CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT = { requested: 'requested' } a
 export type ContractorProofExportOutboxEvent =
   (typeof CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT)[keyof typeof CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT]
 
-export const CONTRACTOR_PROOF_EXPORT_MAX_PROOFS = 500
+export const CONTRACTOR_PROOF_EXPORT_MAX_PROOFS = 100
 export const CONTRACTOR_PROOF_EXPORT_RETENTION_DAYS = 7
 export const CONTRACTOR_PROOF_EXPORT_MAX_ATTEMPTS = 5
 export const CONTRACTOR_PROOF_EXPORT_OBJECT_PREFIX = 'contractor-proof-exports'

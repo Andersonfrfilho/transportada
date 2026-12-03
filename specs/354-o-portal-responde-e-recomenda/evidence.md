@@ -87,6 +87,15 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   **Bloqueio de configuração (b):** o limite padrão de objeto do provedor de bucket é 25 MB (`OBJECT_STORAGE_MAX_OBJECT_SIZE_BYTES`, `nfe-storage-gateway.ts`).
   Um PDF de 500 fotos originais passa disso e termina `failed PDF_TOO_LARGE` (já com mensagem própria, sem 5 tentativas). Antes de ligar o portal novo,
   o dono precisa subir essa variável no serviço worker de staging/produção (ação no Railway, pede aprovação) ou baixar o teto.
+- T1.6/A1 (Fase 2, correção do teto de 25 MB): o renderer do worker passa a reduzir cada foto antes de embutir (`sharp`, já dependência do worker: orientação EXIF
+  aplicada, lado maior 1280 px, JPEG q65, fundo branco) e `CONTRACTOR_PROOF_EXPORT_MAX_PROOFS` cai de 500 para 100 nas duas pontas (a paridade da D1 cobra os dois
+  arquivos; a nota de fechamento "primeiros N comprovantes" interpola a constante, então acompanha). **Conta:** medido com `sharp` 0.33.5: foto texturizada (ruído gaussiano
+  borrado) 1280x960 q75 = 209 KB, 1600x1200 q75 = 327 KB; ruído branco puro (limite teórico, não existe em foto) 1280x960 q70 = 631 KB. Orçamento adotado: 200 KB por
+  comprovante (q65 fica abaixo dos 209 KB de q75) x 100 = 20 MB + páginas/texto (<1 MB) < 25 MB. Com 500 o mesmo orçamento daria 100 MB. Foto real de canhoto (papel claro)
+  pesa menos que o caso texturizado medido. Ruído branco puro passaria de 25 MB mesmo a 100 e continua terminando `PDF_TOO_LARGE` (rede de segurança que já existe, sem retentativa).
+  Teste novo no renderer: JPEG 4000x3000 de > 2 MB gera PDF < 400 KB; mutação (embutir os bytes originais) deixou o teste vermelho, restaurado e verde. Worker: typecheck/lint/
+  prettier limpos, `bun run test` 3334 pass / 5 fail (os 5 `canhoto-read`, Bun local 1.4.5); API: typecheck limpo e `proof-export-use-case.contract.ts` 20 pass. Nenhuma variável do Railway
+  tocada; a pendência (b) acima deixa de existir para o teto. Memória do worker com 100 fotos continua a medir em staging.
 - T1.7: portal (frontend-client) e painel (frontend-transportada).
   **Portal:** `ProofsPdfButton` passa a pedir o PDF (`POST /client/me/delivery-proof-exports`, filtro e período como antes) e avisa
   "Pedido recebido. Acompanhe em Meus PDFs"; novo `ProofExports` ("Meus PDFs", abaixo do cabeçalho em Resumo e Notas) mostra o estado de cada

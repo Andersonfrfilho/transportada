@@ -10,6 +10,7 @@ import { createWriteStream } from 'node:fs'
 import { once } from 'node:events'
 
 import PDFDocument from 'pdfkit'
+import sharp from 'sharp'
 
 import {
   PROOF_BLOCK_GAP_CM,
@@ -51,6 +52,10 @@ const FOOTER_OFFSET_POINTS = 1.1 * POINTS_PER_CM
 const LINE_HEIGHT_POINTS = 11
 const DEFAULT_EXIF_ORIENTATION = 1
 const FIRST_TRANSPOSED_EXIF_ORIENTATION = 5
+/** 1280 px cobrem a largura útil da A4 a ~190 dpi; o teto de 25 MB do bucket pede fotos pequenas. */
+const EMBEDDED_IMAGE_MAX_SIDE_PX = 1280
+const EMBEDDED_IMAGE_JPEG_QUALITY = 65
+const EMBEDDED_IMAGE_BACKGROUND = '#ffffff'
 
 type Document = PDFKit.PDFDocument
 /** `openImage` existe no pdfkit, mas falta nos tipos instalados. */
@@ -135,7 +140,7 @@ async function prepareBlock(input: {
   try {
     const bytes = await input.readImage(block.image)
     if (bytes === undefined) return unavailable
-    const image = (document as ImageOpeningDocument).openImage(Buffer.from(bytes))
+    const image = (document as ImageOpeningDocument).openImage(await shrinkProofImage(bytes))
     const imageHeightCm = resolveProofImageHeightCm(readOrientedSize(image))
     return {
       blockHeightCm: resolveProofBlockHeightCm(imageHeightCm),
@@ -145,6 +150,21 @@ async function prepareBlock(input: {
   } catch {
     return unavailable
   }
+}
+
+/** Aplica a orientação EXIF, reduz e recomprime em JPEG: o PDF carrega a cópia, nunca o original. */
+async function shrinkProofImage(bytes: Uint8Array): Promise<Buffer> {
+  return sharp(bytes)
+    .rotate()
+    .resize({
+      fit: 'inside',
+      height: EMBEDDED_IMAGE_MAX_SIDE_PX,
+      width: EMBEDDED_IMAGE_MAX_SIDE_PX,
+      withoutEnlargement: true,
+    })
+    .flatten({ background: EMBEDDED_IMAGE_BACKGROUND })
+    .jpeg({ quality: EMBEDDED_IMAGE_JPEG_QUALITY })
+    .toBuffer()
 }
 
 /** O objeto de `openImage` é o que `image()` aceita, só não está nos tipos. */

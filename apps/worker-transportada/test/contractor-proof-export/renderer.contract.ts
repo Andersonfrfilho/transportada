@@ -102,4 +102,31 @@ describe('renderer do PDF de comprovantes (spec 354 D1)', () => {
     })
     expect(pageCount(await readFile(outputPath))).toBeGreaterThan(1)
   })
+
+  test('a foto entra no PDF reduzida e recomprimida, nunca o original', async () => {
+    const original = new Uint8Array(
+      await sharp({
+        create: {
+          background: '#808080',
+          channels: 3,
+          height: 3000,
+          noise: { mean: 128, sigma: 40, type: 'gaussian' },
+          width: 4000,
+        },
+      })
+        .jpeg({ quality: 95 })
+        .toBuffer(),
+    )
+    const outputPath = join(directory, 'shrunk.pdf')
+    await renderer.render({
+      ...base,
+      blocks: [block(1, 'image/jpeg')],
+      closingNote: undefined,
+      outputPath,
+      readImage: async () => original,
+    })
+    const pdf = await readFile(outputPath)
+    expect(original.byteLength).toBeGreaterThan(2_000_000)
+    expect(pdf.byteLength).toBeLessThan(400_000)
+  })
 })
