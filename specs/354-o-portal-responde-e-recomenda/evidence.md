@@ -9,7 +9,10 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 
 ## Fase 1 — Correções
 
-- T1.1:
+- T1.1 (03/12/2026): `ContractorNotBound.component.tsx` extraído; Resumo e lista usam o mesmo componente.
+  Contrato novo `apps/frontend-client/test/reports/summary-not-bound.contract.ts` (no agregador `deliveries.contract.test.ts`).
+  `bun run typecheck` ok · `bun run lint` ok · `bun run test` → 213 pass / 0 fail · `prettier --check` ok.
+  Mutação: trocar `<ContractorNotBound title="Resumo" />` por `<p>x</p>` no Resumo → 1 fail ("usam o mesmo componente").
 - T1.2:
 - T1.3:
 - T1.4: (rollback escrito)

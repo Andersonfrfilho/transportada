@@ -8,6 +8,7 @@ import { useDeliveryPages, useDeliverySummary } from '@/modules/deliveries/queri
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import { formatMoney } from '@/modules/shared/reportFormat.service'
 import { CsvExportButton } from './CsvExportButton.component'
@@ -19,6 +20,7 @@ import {
 } from './ReportSections.component'
 import type { DeliverySummaryCounts } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
+import { PortalRequestError } from '@/modules/shared/portalClient.service'
 
 type SummaryPageProps = Readonly<{
   client: PortalClient
@@ -26,6 +28,8 @@ type SummaryPageProps = Readonly<{
   onPeriodChange: (period: DeliveryPeriod) => void
   period: DeliveryPeriod
 }>
+
+const NOT_BOUND_CODE = 'CONTRACTOR_NOT_BOUND'
 
 type Tone = 'alert' | 'copper' | 'ready' | 'slate'
 
@@ -142,6 +146,9 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
         <SummaryHeader actions={selector} subtitle="Escolha um período válido de até um ano." />
       </section>
     )
+  }
+  if (summary.error instanceof PortalRequestError && summary.error.code === NOT_BOUND_CODE) {
+    return <ContractorNotBound title="Resumo" />
   }
   if (summary.error !== null) {
     return (

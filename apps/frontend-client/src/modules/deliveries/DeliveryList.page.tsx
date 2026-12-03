@@ -23,6 +23,7 @@ import type { DeliveryStatusFilter } from './shared/deliveryList.service'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import type { Delivery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -167,15 +168,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
    * respeito sozinha, e "não foi possível carregar" a deixaria tentando de novo para sempre.
    */
   if (deliveries.error instanceof PortalRequestError && deliveries.error.code === NOT_BOUND_CODE) {
-    return (
-      <section className="page">
-        <h1 className="page__title">Minhas entregas</h1>
-        <p className="page__subtitle">
-          Sua conta ainda não está ligada a um CNPJ. Peça à transportadora para vincular o documento
-          da sua empresa ao seu acesso.
-        </p>
-      </section>
-    )
+    return <ContractorNotBound title="Minhas entregas" />
   }
 
   if (deliveries.error !== null) {
