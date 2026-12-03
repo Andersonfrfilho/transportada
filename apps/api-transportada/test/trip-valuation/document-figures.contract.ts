@@ -459,7 +459,7 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
       },
       readDeliveryEvents: {
         async execute() {
-          return { destination: null, events: [] }
+          return { crew: null, destination: null, events: [] }
         },
       },
       readDeliveryLocation: { execute: () => Promise.resolve(null) },

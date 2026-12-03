@@ -12,6 +12,7 @@ import type {
   DeliveryTimes,
   GeoPoint,
   StageDuration,
+  DeliveryCrew,
   DeliveryEvents,
   DeliveryProof,
   DeliveryProofKind,
@@ -175,6 +176,7 @@ export function toDeliverySummary(payload: unknown): DeliverySummaryCounts {
     occurrencesByType: (Array.isArray(data.occurrencesByType) ? data.occurrencesByType : [])
       .filter(isRecord)
       .map((row) => ({
+        averageResolutionHours: readNullableNumber(row, 'averageResolutionHours'),
         resolved: readCount(row, 'resolved'),
         total: readCount(row, 'total'),
         typeName: readString(row, 'typeName'),
@@ -234,8 +236,21 @@ export function toDeliveryProofs(payload: unknown): readonly DeliveryProof[] {
   })
 }
 
+function readNonEmptyString(record: Record<string, unknown>, key: string): string | null {
+  const value = readString(record, key).trim()
+  return value === '' ? null : value
+}
+
+function toDeliveryCrew(value: unknown): DeliveryCrew | null {
+  if (!isRecord(value)) return null
+  const driverName = readNonEmptyString(value, 'driverName')
+  const vehiclePlate = readNonEmptyString(value, 'vehiclePlate')
+
+  return driverName === null && vehiclePlate === null ? null : { driverName, vehiclePlate }
+}
+
 export function toDeliveryEvents(payload: unknown): DeliveryEvents {
-  const empty: DeliveryEvents = { destination: null, events: [] }
+  const empty: DeliveryEvents = { crew: null, destination: null, events: [] }
   if (!isRecord(payload) || !isRecord(payload.data)) return empty
   const row = payload.data
   const rawEvents: unknown[] = Array.isArray(row.events) ? row.events : []
@@ -250,6 +265,7 @@ export function toDeliveryEvents(payload: unknown): DeliveryEvents {
   const longitude = destination === null ? '' : readString(destination, 'longitude')
 
   return {
+    crew: toDeliveryCrew(row.crew),
     destination: latitude === '' || longitude === '' ? null : { latitude, longitude },
     events,
   }

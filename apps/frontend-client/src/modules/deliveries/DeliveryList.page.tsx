@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { CountBadge } from '@/components/ui/count-badge'
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
-import { DeliveryTable } from './DeliveryTable.component'
+import { DeliveryTable, deliveryRowId } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
 import { useDeliveryPages, useDeliverySummary } from './queries/portal.query'
 import {
@@ -84,6 +84,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
   const [hidden, setHidden] = useState<ReadonlySet<DeliveryColumn>>(new Set())
   const [page, setPage] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const pendingScrollKeyRef = useRef<string | null>(null)
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
 
   const inPeriod = useMemo(
@@ -111,6 +112,25 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
     Math.ceil((deliveries.hasNextPage ? (knownTotal ?? rows.length) : rows.length) / ROWS_PER_PAGE),
   )
   const isPageCountExact = !deliveries.hasNextPage || knownTotal !== null
+
+  /** Alfinete do mapa: vai à página da nota, abre o detalhe dela e rola até a linha. */
+  function openFromMap(accessKey: string) {
+    const index = rows.findIndex((row) => row.accessKey === accessKey)
+    if (index >= 0) setPage(Math.floor(index / ROWS_PER_PAGE))
+    pendingScrollKeyRef.current = accessKey
+    setOpenKey(accessKey)
+  }
+
+  useEffect(() => {
+    const key = pendingScrollKeyRef.current
+    if (key === null || key !== openKey) return
+    const row = document.getElementById(deliveryRowId(key))
+    if (row === null) return
+    pendingScrollKeyRef.current = null
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    row.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    row.querySelector('button')?.focus({ preventScroll: true })
+  }, [openKey, page, rows])
 
   /** Vai à página pedida, buscando no servidor as páginas que faltam até ela (ou até a última). */
   async function goToPage(target: number) {
@@ -247,7 +267,11 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             onChange={onPeriodChange}
             period={period}
           />
-          <ProofsPdfButton client={client} period={periodQuery} />
+          <ProofsPdfButton
+            client={client}
+            filter={{ search: appliedSearch, status: status === 'all' ? undefined : status }}
+            period={periodQuery}
+          />
         </div>
       </div>
       {all.length > 0 && (
@@ -273,7 +297,8 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                   ? 'Notas da busca'
                   : STATUS_LABELS[status]
             }
-            onSelect={setOpenKey}
+            now={now}
+            onSelect={openFromMap}
             selectedKey={openKey}
           />
           <div className="panel">
@@ -360,13 +385,15 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                 </div>
               </div>
             )}
-            <FilterPills clearAllLabel="Limpar filtros" onClearAll={clearFilters} pills={pills} />
-            <p aria-live="polite" className="panel__label">
-              {knownTotal ?? rows.length}
-              {knownTotal === null && deliveries.hasNextPage ? '+' : ''}{' '}
-              {(knownTotal ?? rows.length) === 1 ? 'nota' : 'notas'}
-              {status === 'all' ? '' : ` — ${STATUS_LABELS[status].toLowerCase()}`}
-            </p>
+            <div className="filter-summary">
+              <FilterPills clearAllLabel="Limpar filtros" onClearAll={clearFilters} pills={pills} />
+              <p aria-live="polite" className="filter-summary__count">
+                {knownTotal ?? rows.length}
+                {knownTotal === null && deliveries.hasNextPage ? '+' : ''}{' '}
+                {(knownTotal ?? rows.length) === 1 ? 'nota' : 'notas'}
+                {status === 'all' ? '' : ` — ${STATUS_LABELS[status].toLowerCase()}`}
+              </p>
+            </div>
             {rows.length === 0 ? (
               <p className="page__subtitle">Nenhuma nota com esses filtros.</p>
             ) : (

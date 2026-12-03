@@ -1,0 +1,163 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+.root {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-3) 0;
+}
+
+.crew {
+  margin: 0;
+}
+
+.diagram {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.total {
+  margin: 0;
+}
+
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  min-width: 6px;
+  height: 100%;
+}
+
+.hit {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.segment {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.hit:hover .segment,
+.hit:focus-visible .segment {
+  filter: brightness(1.2);
+}
+
+/* Uma cor por etapa; "embarcada" usa o azul porque a paleta do portal só tem três cores além do vermelho. */
+.receivedToSeparated {
+  background: var(--color-slate);
+}
+
+.separatedToLoaded {
+  background: light-dark(#1f5f9e, #6bb0ec);
+}
+
+.loadedToArrived {
+  background: var(--color-copper);
+}
+
+.arrivedToDelivered {
+  background: var(--color-ready);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+}
+
+.legendLabel {
+  color: var(--color-slate);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  --marker-color: var(--color-ready);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  padding: 0 0 var(--space-4) var(--space-6);
+}
+
+.item:last-child {
+  padding-bottom: 0;
+}
+
+.item::before {
+  position: absolute;
+  top: 0.9rem;
+  bottom: -0.1rem;
+  left: 0.4rem;
+  width: 2px;
+  content: '';
+  background: color-mix(in srgb, var(--color-slate) 45%, transparent);
+}
+
+.item:last-child::before {
+  display: none;
+}
+
+.current {
+  --marker-color: var(--color-copper);
+}
+
+.returned {
+  --marker-color: var(--color-alert);
+}
+
+.marker {
+  position: absolute;
+  top: 0.3rem;
+  left: 0;
+  box-sizing: border-box;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid var(--color-graphite);
+  border-radius: 999px;
+  background: var(--marker-color);
+  box-shadow: 0 0 0 2px var(--marker-color);
+}
+
+.when {
+  color: var(--color-slate);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.elapsed {
+  grid-column: 1 / -1;
+  color: var(--color-slate);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}

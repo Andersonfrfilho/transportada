@@ -42,7 +42,7 @@ const SUMMARY = {
   delivered: 3,
   inTransit: 2,
   late: 1,
-  occurrencesByType: [{ resolved: 1, total: 3, typeName: 'Avaria' }],
+  occurrencesByType: [{ averageResolutionHours: 5.5, resolved: 1, total: 3, typeName: 'Avaria' }],
   openOccurrences: 4,
   period: { from: '2026-11-02T12:00:00.000Z', until: '2026-12-02T12:00:00.000Z' },
   returned: 0,
@@ -107,7 +107,7 @@ function createFixture(permissions?: CompanyContext['permissions']) {
         },
         readDeliveryEvents: {
           async execute() {
-            return { destination: null, events: [] }
+            return { crew: null, destination: null, events: [] }
           },
         },
         readDeliveryLocation: {
@@ -179,9 +179,10 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
 
     expect(response.status).toBe(200)
     const body = (await response.json()) as {
-      data: { destination: unknown; events: readonly Record<string, unknown>[] }
+      data: { crew: unknown; destination: unknown; events: readonly Record<string, unknown>[] }
     }
-    expect(Object.keys(body.data).sort()).toEqual(['destination', 'events'])
+    // Decisão do dono (03/12/2026): o cliente vê quem leva a nota — motorista principal e placa.
+    expect(Object.keys(body.data).sort()).toEqual(['crew', 'destination', 'events'])
     for (const event of body.data.events) {
       expect(Object.keys(event).sort()).toEqual(['kind', 'occurredAt'])
     }
@@ -266,7 +267,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       },
       readDeliveryEvents: {
         async execute() {
-          return { destination: null, events: [] }
+          return { crew: null, destination: null, events: [] }
         },
       },
       readDeliveryLocation: {
@@ -396,7 +397,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
           },
           readDeliveryEvents: {
             async execute() {
-              return { destination: null, events: [] }
+              return { crew: null, destination: null, events: [] }
             },
           },
           readDeliveryLocation: {

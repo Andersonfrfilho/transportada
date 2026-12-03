@@ -45,7 +45,12 @@ export type DeliverySummaryCounts = Readonly<{
   openOccurrences: number
   returned: number
   /** Ocorrências do período por tipo; vazio com servidor antigo. */
-  occurrencesByType: readonly Readonly<{ resolved: number; total: number; typeName: string }>[]
+  occurrencesByType: readonly Readonly<{
+    averageResolutionHours: number | null
+    resolved: number
+    total: number
+    typeName: string
+  }>[]
   /** `null` com servidor antigo, que ainda não manda os tempos. */
   times: DeliveryTimes | null
   total: number
@@ -112,7 +117,11 @@ export type DeliveryProof = Readonly<{
 export type DeliveryProofImageSize = 'full' | 'thumbnail'
 
 /** Spec 340 D4: marco da entrega (tipo e hora) e a coordenada da parada de destino — nunca de quem dirige. */
+export type DeliveryCrew = Readonly<{ driverName: string | null; vehiclePlate: string | null }>
+
 export type DeliveryEvents = Readonly<{
+  /** Quem entregou (ou está em rota); `null` quando a viagem ainda não tem motorista ou o servidor é antigo. */
+  crew: DeliveryCrew | null
   destination: Readonly<{ latitude: string; longitude: string }> | null
   events: readonly Readonly<{ kind: DeliveryEventKind; occurredAt: string }>[]
 }>

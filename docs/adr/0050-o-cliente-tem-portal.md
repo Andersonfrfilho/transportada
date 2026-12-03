@@ -179,3 +179,13 @@ repassada à tela de login do Keycloak. As apps continuam sem compartilhar bundl
 `test/shared/design-system.contract.ts` compara tokens e componentes com o painel para não divergirem em silêncio.
 Tela ou componente novo do portal usa esses componentes; input, select ou botão com estilo próprio é proibido.
 Continua sem Playwright na CI: os prints claro/escuro, desktop/celular ficam em `specs/348-*` e passam por revisor.
+
+## Revisão de 03/12/2026 — o admin da transportadora abre o portal
+
+Decisão do dono: o `company-admin` recebe `deliveries.track` e, quando a conta dele **não tem vínculo** com
+contratante, o portal mostra as notas de **todos** os contratantes da empresa (o recorte vira a lista de documentos de
+todos os contratantes cadastrados). Vale em staging e em produção. Motivo: testar e acompanhar o portal sem criar
+conta de contratante; o admin já lê essas notas, mais amplas, em `invoices.read`. Conversa e decisão de ocorrência
+continuam exigindo vínculo (`resolveConversationScope`). Os demais papéis da transportadora seguem sem
+`deliveries.track`. Contrato: `test/integration/contractor-portal.integration.ts` e a matriz de
+`test/authorization.contract.test.ts`.

@@ -12,15 +12,17 @@ import type { PortalClient } from './portalClient.service'
 
 type ProofsPdfButtonProps = Readonly<{
   client: PortalClient
+  /** O filtro em uso na lista de notas; o PDF traz só os comprovantes dessas notas. */
+  filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>
   /** `null` quando o período escolhido é inválido: o botão fica desligado. */
   period: DeliveryPeriodQuery | null
 }>
 
-/** Todos os comprovantes das notas do período num PDF só, gerado pela API. */
-export function ProofsPdfButton({ client, period }: ProofsPdfButtonProps) {
+/** Os comprovantes das notas do período (e do filtro, quando há) num PDF só, gerado pela API. */
+export function ProofsPdfButton({ client, filter, period }: ProofsPdfButtonProps) {
   const download = useMutation({
     mutationFn: async (query: DeliveryPeriodQuery) => {
-      const pdf = await client.downloadDeliveryProofsPdf(query)
+      const pdf = await client.downloadDeliveryProofsPdf(query, filter)
       saveFile(pdf, proofsPdfFileName(query))
     },
   })

@@ -55,6 +55,7 @@ const marker = (
   id,
   label: id,
   point: { latitude, longitude },
+  status: 'transit',
 })
 
 describe('a grade de fallback para várias cargas', () => {

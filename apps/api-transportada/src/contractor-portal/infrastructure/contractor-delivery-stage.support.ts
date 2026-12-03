@@ -6,7 +6,7 @@
  * O contrato `delivery-stage-parity.contract.ts` confere os dois lados.
  */
 import { and, gte, lt, or, sql } from 'drizzle-orm'
-import type { SQL } from 'drizzle-orm'
+import type { AnyColumn, SQL } from 'drizzle-orm'
 
 import { tripDocuments, tripStops, trips } from '../../database/trip.schema.js'
 import { nfeDocuments } from '../../database/nfe.schema.js'
@@ -64,6 +64,23 @@ export function isContractorDeliveryStatusFilter(
 /** Atrasada: a caminho com a previsão vencida, ou entregue depois da previsão — igual ao resumo. */
 export function buildLateCondition(now: Date): SQL {
   return sql`((${IS_IN_TRANSIT} and ${tripStops.estimatedArrivalAt} < ${now.toISOString()}::timestamptz) or (${IS_DELIVERED} and ${tripDocuments.deliveredAt} is not null and ${tripStops.estimatedArrivalAt} is not null and ${tripDocuments.deliveredAt} > ${tripStops.estimatedArrivalAt}))`
+}
+
+/**
+ * Busca do contratante: número da nota (prefixo), nome do destinatário ou cidade dele. `%`, `_` e `\`
+ * digitados são literais. `recipientCity` é a expressão da cidade no SELECT de quem chama.
+ */
+export function buildDeliverySearchCondition(input: {
+  readonly recipientCity: SQL
+  readonly recipientLegalName: SQL | AnyColumn
+  readonly recipientTradeName: SQL | AnyColumn
+  readonly term: string
+}): SQL | undefined {
+  const term = input.term.trim()
+  if (term === '') return undefined
+  const escaped = term.replace(/[\\%_]/gu, (character) => `\\${character}`)
+  const like = `%${escaped}%`
+  return sql`(${nfeDocuments.number} like ${`${escaped}%`} or ${input.recipientLegalName} ilike ${like} or ${input.recipientTradeName} ilike ${like} or ${input.recipientCity} ilike ${like})`
 }
 
 export function buildStatusCondition(status: ContractorDeliveryStatusFilter, now: Date): SQL {

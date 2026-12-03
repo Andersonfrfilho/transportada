@@ -3,54 +3,46 @@ import { useMemo } from 'react'
 
 import { DeliveriesMap } from '@/components/DeliveriesMap.component'
 import type { MapMarker } from './shared/mapBounds.service'
-import { isTrackable, toDeliveryView } from './shared/deliveryStatus.service'
+import { MapStatusPin } from '@/components/MapStatusPin.component'
+import { isTrackable } from './shared/deliveryStatus.service'
+import {
+  MAP_STATUS_LABEL,
+  MAP_STATUS_ORDER,
+  mapMarkerLabel,
+  toMapStatus,
+} from './shared/mapStatus.service'
 import { toPoint } from './shared/mapProjection.service'
-import { formatShortDateTime } from '@/modules/shared/reportFormat.service'
 import type { Delivery } from '@/modules/shared/portal.types'
 
 /** Com nada na estrada o mapa mostra os destinos do período; acima disso fica ilegível. */
 const MAX_DESTINATIONS = 300
 
-const EVENT_LABEL: Readonly<Record<string, string>> = {
-  arrived: 'chegada',
-  delivered: 'entrega',
-  departed: 'saída',
-  occurrence: 'ocorrência',
-  returned: 'devolução',
-}
-
 type DeliveriesMapSectionProps = Readonly<{
   deliveries: readonly Delivery[]
   /** Nome do filtro da lista quando há um ativo ("A caminho", "Entregues"…): o mapa mostra só essas notas. */
   filterLabel?: string | null
+  /** Hora de referência de "atrasada"; sem ela vale a do momento da renderização. */
+  now?: Date
   /** Chave de acesso da nota selecionada na lista (ou `null`). Clicar no marcador chama `onSelect`. */
   selectedKey: string | null
   onSelect: (accessKey: string) => void
 }>
 
-function noteLabel(delivery: Delivery): string {
-  return `Nota ${delivery.number}/${delivery.series}`
-}
-
 /** Posição do último evento da viagem (saída, chegada, entrega…), senão o endereço de entrega. */
-function toMarker(delivery: Delivery, selectedKey: string | null): MapMarker | null {
+function toMarker(delivery: Delivery, selectedKey: string | null, now: Date): MapMarker | null {
   const event = delivery.lastEvent === null ? null : toPoint(delivery.lastEvent)
   const destination = delivery.destinationPoint === null ? null : toPoint(delivery.destinationPoint)
-  const status = toDeliveryView(delivery).label
-  const isTransit = isTrackable(delivery)
+  const status = toMapStatus(delivery, now)
+  const label = mapMarkerLabel(delivery, status)
 
-  if (isTransit && event !== null && delivery.lastEvent !== null) {
-    const kind = EVENT_LABEL[delivery.lastEvent.kind] ?? 'evento'
-    const when =
-      delivery.lastEvent.occurredAt === null
-        ? ''
-        : ` às ${formatShortDateTime(delivery.lastEvent.occurredAt)}`
+  if (isTrackable(delivery) && event !== null) {
     return {
       destination: delivery.accessKey === selectedKey ? destination : null,
       id: delivery.accessKey,
       kind: 'position',
-      label: `${noteLabel(delivery)} · ${status} · última ${kind}${when}`,
+      label,
       point: event,
+      status,
     }
   }
   if (destination === null) return null
@@ -59,8 +51,9 @@ function toMarker(delivery: Delivery, selectedKey: string | null): MapMarker | n
     destination: null,
     id: delivery.accessKey,
     kind: 'destination',
-    label: `${noteLabel(delivery)} · ${status} · destino ${[delivery.destinationCity, delivery.destinationState].filter(Boolean).join('/')}`,
+    label,
     point: destination,
+    status,
   }
 }
 
@@ -73,6 +66,7 @@ function toMarker(delivery: Delivery, selectedKey: string | null): MapMarker | n
 export function DeliveriesMapSection({
   deliveries,
   filterLabel = null,
+  now,
   onSelect,
   selectedKey,
 }: DeliveriesMapSectionProps) {
@@ -80,12 +74,13 @@ export function DeliveriesMapSection({
   const isFiltered = filterLabel !== null
   const showingTransit = !isFiltered && inTransit.length > 0
   const markers = useMemo<MapMarker[]>(() => {
+    const reference = now ?? new Date()
     const source = showingTransit ? inTransit : deliveries.slice(0, MAX_DESTINATIONS)
     return source.flatMap((delivery) => {
-      const marker = toMarker(delivery, selectedKey)
+      const marker = toMarker(delivery, selectedKey, reference)
       return marker === null ? [] : [marker]
     })
-  }, [deliveries, inTransit, selectedKey, showingTransit])
+  }, [deliveries, inTransit, now, selectedKey, showingTransit])
 
   const withPosition = markers.filter((marker) => marker.kind === 'position').length
   const title = isFiltered
@@ -100,8 +95,12 @@ export function DeliveriesMapSection({
       : `${markers.length} destinos no mapa`
   const caption =
     showingTransit || isFiltered
-      ? 'Laranja: onde a viagem registrou o último evento. Verde: endereço de entrega da nota sem posição ainda. Clique para ver a nota.'
-      : 'Nenhuma nota na estrada agora; cada ponto é o endereço de entrega de uma nota do período.'
+      ? 'Cada pino é onde a viagem registrou o último evento, ou o endereço de entrega quando ainda não há posição. Clique para abrir a nota.'
+      : 'Nenhuma nota na estrada agora; cada ponto é o endereço de entrega de uma nota do período. Clique para abrir a nota.'
+  const countByStatus = MAP_STATUS_ORDER.map((status) => ({
+    count: markers.filter((marker) => marker.status === status).length,
+    status,
+  }))
 
   return (
     <section aria-label="Mapa das entregas" className="panel map-panel">
@@ -122,6 +121,17 @@ export function DeliveriesMapSection({
           overview
           selectedId={selectedKey}
         />
+      )}
+      {markers.length > 0 && (
+        <ul aria-label="Legenda do mapa" className="map-status-legend">
+          {countByStatus.map(({ count, status }) => (
+            <li className="map-status-legend__item" key={status}>
+              <MapStatusPin status={status} />
+              <span>{MAP_STATUS_LABEL[status]}</span>
+              <strong>{count}</strong>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )

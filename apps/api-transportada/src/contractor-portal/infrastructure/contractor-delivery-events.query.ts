@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 
 import { geocodedAddresses } from '../../database/geocoding.schema.js'
 import { nfeDocuments, nfeParticipants } from '../../database/nfe.schema.js'
@@ -33,6 +33,9 @@ export async function findContractorDeliveryEvents(
       addressKey: tripStops.addressKey,
       arrivedAt: tripStops.arrivedAt,
       deliveredAt: tripDocuments.deliveredAt,
+      driverName: sql<
+        string | null
+      >`(select d.driver_name from trip_drivers d where d.company_id = ${tripDocuments.companyId} and d.trip_id = ${tripDocuments.tripId} and d.role = 'driver' order by d.position limit 1)`,
       enRouteSince: tripStops.enRouteSince,
       issuedAt: nfeDocuments.issuedAt,
       latitude: geocodedAddresses.latitude,
@@ -40,6 +43,9 @@ export async function findContractorDeliveryEvents(
       longitude: geocodedAddresses.longitude,
       returnedAt: tripDocuments.returnedAt,
       separatedAt: tripDocuments.separatedAt,
+      vehiclePlate: sql<
+        string | null
+      >`(select v.plate from trips t join fleet_vehicles v on v.company_id = t.company_id and v.id = t.vehicle_id where t.company_id = ${tripDocuments.companyId} and t.id = ${tripDocuments.tripId})`,
     })
     .from(nfeDocuments)
     .innerJoin(
@@ -85,6 +91,10 @@ export async function findContractorDeliveryEvents(
   )
 
   return {
+    crew:
+      row.driverName === null && row.vehiclePlate === null
+        ? null
+        : { driverName: row.driverName, vehiclePlate: row.vehiclePlate },
     destination:
       row.latitude === null || row.longitude === null
         ? null

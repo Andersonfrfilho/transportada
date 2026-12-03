@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import type { MapStatus } from './mapStatus.service'
 import { MAP_VIEWBOX_SIZE, type Point, type ProjectedPoint } from './mapProjection.service'
 
 export type MapMarker = Readonly<{
@@ -7,9 +8,11 @@ export type MapMarker = Readonly<{
   id: string
   /** `destination`: a nota ainda não tem posição e aparece no endereço de entrega. */
   kind?: 'destination' | 'position'
-  /** Texto de acessibilidade do marcador (nota e situação) — nunca endereço nem motorista. */
+  /** Título e texto de acessibilidade do marcador ("NF 48213 · A caminho · cliente") — nunca endereço nem motorista. */
   label: string
   point: Point
+  /** Define a cor e o glifo do alfinete. */
+  status: MapStatus
 }>
 
 const FALLBACK_MARGIN = 12

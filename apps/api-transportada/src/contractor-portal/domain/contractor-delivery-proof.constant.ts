@@ -6,8 +6,14 @@
  */
 import type { TripDeliveryProofKind } from '../../database/trip.schema.js'
 
-/** O mesmo teto do PDF do painel: o PDF é montado em memória, uma imagem de cada vez. */
-export const CONTRACTOR_PROOF_PDF_MAX_PROOFS = 200
+/**
+ * O PDF é montado em memória com a foto original: 200 levaram até 42 s em produção (03/12/2026) e o
+ * cliente desistiu. Com 60 fica em poucos segundos; o resto sai filtrando período ou situação.
+ */
+export const CONTRACTOR_PROOF_PDF_MAX_PROOFS = 60
+
+/** Fotos lidas do bucket ao mesmo tempo por PDF: rápido sem abrir dezenas de conexões. */
+export const CONTRACTOR_PROOF_PDF_READ_CONCURRENCY = 6
 
 export const CONTRACTOR_PROOF_PDF_FILENAME_PREFIX = 'comprovantes'
 
@@ -31,5 +37,5 @@ export const CONTRACTOR_PROOF_PDF_TEXT = {
   documentTitle: 'NF-e',
   of: 'de',
   returnedAt: 'Devolvida em',
-  truncated: `Este PDF traz os ${CONTRACTOR_PROOF_PDF_MAX_PROOFS} primeiros comprovantes do período. Escolha um período menor para ver os demais.`,
+  truncated: `Este PDF traz os ${CONTRACTOR_PROOF_PDF_MAX_PROOFS} primeiros comprovantes. Escolha um período menor ou filtre as notas para ver os demais.`,
 } as const

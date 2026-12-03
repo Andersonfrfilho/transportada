@@ -95,6 +95,24 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
     },
   )
 
+  testWithPostgres(
+    'o admin sem vínculo vê todos os contratantes; outro papel sem vínculo segue recusado',
+    async () => {
+      await withSharedDatabase(async (database) => {
+        const world = await seedPortal(database)
+        const admin: CompanyContext = { ...world.unboundContext, roles: ['company-admin'] }
+        const repository = new DrizzleContractorPortalRepository(database.db)
+
+        const scope = await repository.resolveScope({ context: admin })
+        expect([...scope.taxIds].sort()).toEqual([OTHER_TAX_ID, OWN_TAX_ID].sort())
+        await expect(
+          repository.resolveScope({ context: { ...world.unboundContext, roles: ['operator'] } }),
+        ).rejects.toBeInstanceOf(ContractorNotBoundError)
+        await expect(repository.resolveConversationScope({ context: admin })).rejects.toBeDefined()
+      })
+    },
+  )
+
   testWithPostgres('contratante inativado fecha o portal da conta dele', async () => {
     await withSharedDatabase(async (database) => {
       const world = await seedPortal(database)
@@ -378,7 +396,12 @@ async function seedPortal(database: TestDatabase): Promise<World> {
 
   return {
     companyId,
-    context: { companyId, membershipId, userId } as unknown as CompanyContext,
+    context: {
+      companyId,
+      membershipId,
+      roles: ['contractor'],
+      userId,
+    } as unknown as CompanyContext,
     contractorId,
     otherContractorId,
     trackedAccessKey: `9${'1'.repeat(43)}`,
@@ -386,6 +409,7 @@ async function seedPortal(database: TestDatabase): Promise<World> {
     unboundContext: {
       companyId,
       membershipId: unboundMembershipId,
+      roles: ['contractor'],
       userId: unboundUserId,
     } as unknown as CompanyContext,
     userId,

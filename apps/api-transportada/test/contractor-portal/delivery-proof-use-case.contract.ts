@@ -9,6 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import type {
   ContractorDeliveryProofPort,
   ContractorProofNote,
+  ContractorProofNoteFilter,
   ContractorProofRecord,
 } from '../../src/contractor-portal/application/contractor-delivery-proof.types.js'
 import { createExportContractorProofPdfUseCase } from '../../src/contractor-portal/application/export-contractor-proof-pdf.use-case.js'
@@ -20,6 +21,7 @@ import { CONTRACTOR_PROOF_PDF_MAX_PROOFS } from '../../src/contractor-portal/dom
 import {
   ContractorDeliveryNotFoundError,
   ContractorDeliveryProofsEmptyError,
+  ContractorProofPdfBusyError,
 } from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import type { ContractorScope } from '../../src/contractor-portal/domain/contractor-scope.policy.js'
 import type { CompanyContext } from '../../src/identity/domain/tenant-context.js'
@@ -72,6 +74,7 @@ function createProofs(input: {
   readonly records?: readonly ContractorProofRecord[]
 }) {
   const scopes: ContractorScope[] = []
+  const filters: ContractorProofNoteFilter[] = []
   const port: ContractorDeliveryProofPort = {
     findDocumentId: async (params) => {
       scopes.push(params.scope)
@@ -80,10 +83,11 @@ function createProofs(input: {
     listDocumentProofs: async () => input.records ?? [],
     listPeriodNotes: async (params) => {
       scopes.push(params.scope)
+      filters.push(params.filter)
       return (input.notes ?? []).slice(0, params.limit)
     },
   }
-  return { port, scopes }
+  return { filters, port, scopes }
 }
 
 const repository = { resolveScope: async () => SCOPE }
@@ -162,7 +166,7 @@ describe('casos de uso dos comprovantes do portal', () => {
         return new Response('%PDF').body as ReadableStream<Uint8Array>
       },
     }
-    const { port } = createProofs({ notes: input.notes, records: input.records })
+    const { filters, port } = createProofs({ notes: input.notes, records: input.records })
     const exportPdf = createExportContractorProofPdfUseCase({
       clock: () => new Date('2026-12-03T12:00:00.000Z'),
       proofs: port,
@@ -176,8 +180,64 @@ describe('casos de uso dos comprovantes do portal', () => {
         getObjectStream: async () => new Response('x').body as ReadableStream<Uint8Array>,
       },
     })
-    return { exportPdf, rendered }
+    return { exportPdf, filters, rendered }
   }
+
+  test('o PDF repassa o filtro da lista (situação e busca) com o relógio do pedido', async () => {
+    const first = note(1)
+    const { exportPdf, filters } = createExport({
+      notes: [first],
+      records: [record({ nfeDocumentId: first.nfeDocumentId })],
+    })
+
+    await exportPdf({
+      context: CONTEXT,
+      filter: { search: '1001', status: 'delivered' },
+      period: PERIOD,
+    })
+
+    expect(filters).toEqual([
+      { now: new Date('2026-12-03T12:00:00.000Z'), search: '1001', status: 'delivered' },
+    ])
+  })
+
+  test('um PDF por pessoa de cada vez: o segundo clique recebe 429 e o primeiro termina', async () => {
+    const first = note(1)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const { port } = createProofs({
+      notes: [first],
+      records: [record({ nfeDocumentId: first.nfeDocumentId })],
+    })
+    const exportPdf = createExportContractorProofPdfUseCase({
+      clock: () => new Date('2026-12-03T12:00:00.000Z'),
+      proofs: port,
+      renderer: {
+        render: async () => {
+          await gate
+          return new Response('%PDF').body as ReadableStream<Uint8Array>
+        },
+      },
+      report: {
+        findExporterName: async () => undefined,
+        findLetterhead: async () => ({ legalName: 'Transp', logoBytes: undefined, taxLine: '' }),
+      },
+      repository,
+      storage: {
+        getObjectStream: async () => new Response('x').body as ReadableStream<Uint8Array>,
+      },
+    })
+
+    const running = exportPdf({ context: CONTEXT, period: PERIOD })
+    await expect(exportPdf({ context: CONTEXT, period: PERIOD })).rejects.toBeInstanceOf(
+      ContractorProofPdfBusyError,
+    )
+    release()
+    await running
+    await expect(exportPdf({ context: CONTEXT, period: PERIOD })).resolves.toBeDefined()
+  })
 
   test('o PDF traz um bloco por comprovante, com a nota e sem id interno', async () => {
     const first = note(1)

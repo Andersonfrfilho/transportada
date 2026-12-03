@@ -107,6 +107,7 @@ describe('authorization contract', () => {
     ])
     expect(COMPANY_ROLE_PERMISSIONS).toEqual({
       'company-admin': [
+        'deliveries.track',
         'users.manage',
         'users.reveal',
         'groups.manage',
@@ -547,9 +548,8 @@ describe('authorization contract', () => {
      */
     const companyPermissions = TRANSPORTADA_PERMISSIONS.filter(
       /**
-       * ADR-0050: `deliveries.track` sai junto — ela é do contratante, e o recorte dela não é o
-       * papel e sim o vínculo com o documento. Somá-la a um papel da transportadora daria a alguém
-       * de dentro uma leitura que já existe mais ampla em `invoices.read`.
+       * As do contratante saem junto: o recorte delas é o vínculo com o documento. A exceção é
+       * `deliveries.track`, que o `company-admin` recebe por decisão do dono (03/12/2026).
        */
       (permission) =>
         permission !== 'companies.manage' &&
@@ -559,7 +559,6 @@ describe('authorization contract', () => {
         permission !== 'trip.stop-reminder-dispatch' &&
         permission !== 'occurrence.automatic-mail' &&
         permission !== 'driver.cnh-picture' &&
-        permission !== 'deliveries.track' &&
         permission !== 'pickup.request' &&
         permission !== 'charges.decide' &&
         permission !== 'occurrences.decide',

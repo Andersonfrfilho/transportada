@@ -14,9 +14,16 @@ import type {
   ContractorProofImageSize,
   ContractorProofSummary,
 } from '../application/contractor-delivery-proof.types.js'
-import type { ExportContractorProofPdfResult } from '../application/export-contractor-proof-pdf.use-case.js'
+import type {
+  ExportContractorProofPdfFilter,
+  ExportContractorProofPdfResult,
+} from '../application/export-contractor-proof-pdf.use-case.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
-import { parseContractorAccessKey, parseContractorPeriod } from './contractor-delivery.routes.js'
+import {
+  parseContractorAccessKey,
+  parseContractorDeliveryFilter,
+  parseContractorPeriod,
+} from './contractor-delivery.routes.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 
@@ -38,6 +45,7 @@ const PROOF_PDF_RATE_LIMIT = {
 export type ContractorDeliveryProofRoutesDependencies = {
   readonly exportProofPdf: (input: {
     readonly context: CompanyContext
+    readonly filter?: ExportContractorProofPdfFilter | undefined
     readonly period: ContractorDeliveryPeriod
   }) => Promise<ExportContractorProofPdfResult>
   readonly listProofs: (input: {
@@ -118,10 +126,14 @@ export function createContractorDeliveryProofRoutes(
       pathname: DELIVERY_PROOF_IMAGE_PATH,
       policy: TRACK_POLICY,
     }),
-    defineRoute<{ readonly period: ContractorDeliveryPeriod }>({
+    defineRoute<{
+      readonly filter: ExportContractorProofPdfFilter
+      readonly period: ContractorDeliveryPeriod
+    }>({
       async handle({ context, input }): Promise<Response> {
         const result = await dependencies.exportProofPdf({
           context: context.scope,
+          filter: input.filter,
           period: input.period,
         })
         return new Response(result.stream, {
@@ -134,9 +146,13 @@ export function createContractorDeliveryProofRoutes(
         })
       },
       method: 'GET',
-      parse: ({ request }) => ({
-        period: parseContractorPeriod(new URL(request.url).searchParams),
-      }),
+      parse: ({ request }) => {
+        const query = new URL(request.url).searchParams
+        return {
+          filter: parseContractorDeliveryFilter(query),
+          period: parseContractorPeriod(query),
+        }
+      },
       pathname: DELIVERY_PROOFS_PDF_PATH,
       policy: TRACK_POLICY,
       rateLimit: PROOF_PDF_RATE_LIMIT,

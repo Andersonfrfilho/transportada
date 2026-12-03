@@ -2,6 +2,9 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
+import { eq } from 'drizzle-orm'
+
+import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type {
@@ -172,7 +175,21 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       membershipId: input.context.membershipId,
     })
 
+    // Decisão do dono (03/12/2026): o admin da transportadora sem vínculo vê todos os contratantes.
+    if (bindings.length === 0 && input.context.roles.includes('company-admin')) {
+      return resolveContractorScope(await this.listAllContractorBindings(input.context.companyId))
+    }
     return resolveContractorScope(bindings)
+  }
+
+  private async listAllContractorBindings(
+    companyId: string,
+  ): Promise<readonly { readonly contractorId: string; readonly taxId: string }[]> {
+    const rows = await this.database
+      .select({ contractorId: contractors.id, taxId: contractors.taxId })
+      .from(contractors)
+      .where(eq(contractors.companyId, companyId))
+    return rows
   }
 
   /** Spec 348 D21: o recorte de conversa e decisão de ocorrência — 403 sem cliente autorizado. */

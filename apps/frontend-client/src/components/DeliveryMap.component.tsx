@@ -43,6 +43,7 @@ export function DeliveryMap({ destination = null, location }: DeliveryMapProps) 
           id: 'delivery',
           label: 'Posição da carga',
           point,
+          status: 'transit',
         },
       ]}
       selectedId="delivery"

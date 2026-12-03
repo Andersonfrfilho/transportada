@@ -6,7 +6,7 @@
  * pela nota, por qualquer vínculo dela com viagem (a reentrega deixa o vínculo antigo liberado).
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, desc, eq, exists, inArray, isNull, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, exists, inArray, isNull, ne, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -17,16 +17,22 @@ import {
   tripDeliveryProofs,
   tripDocuments,
   tripStopEvents,
+  tripStops,
   trips,
 } from '../../database/trip.schema.js'
 import type {
   ContractorDeliveryProofPort,
   ContractorProofNote,
+  ContractorProofNoteFilter,
   ContractorProofRecord,
 } from '../application/contractor-delivery-proof.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
-import { buildPeriodCondition } from './contractor-delivery-stage.support.js'
+import {
+  buildDeliverySearchCondition,
+  buildPeriodCondition,
+  buildStatusCondition,
+} from './contractor-delivery-stage.support.js'
 import { CONTRACTOR_ROLES } from './contractor-delivery.query.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
@@ -121,6 +127,7 @@ export class DrizzleContractorDeliveryProofRepository implements ContractorDeliv
 
   public async listPeriodNotes(input: {
     readonly companyId: string
+    readonly filter: ContractorProofNoteFilter
     readonly limit: number
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
@@ -150,6 +157,13 @@ export class DrizzleContractorDeliveryProofRepository implements ContractorDeliv
         and(eq(trips.companyId, tripDocuments.companyId), eq(trips.id, tripDocuments.tripId)),
       )
       .leftJoin(
+        tripStops,
+        and(
+          eq(tripStops.companyId, tripDocuments.companyId),
+          eq(tripStops.id, tripDocuments.stopId),
+        ),
+      )
+      .leftJoin(
         recipient,
         and(
           eq(recipient.companyId, nfeDocuments.companyId),
@@ -163,6 +177,15 @@ export class DrizzleContractorDeliveryProofRepository implements ContractorDeliv
           this.isWithinScope(input.scope),
           this.hasVisibleProof(),
           buildPeriodCondition(input.period),
+          input.filter.status === undefined
+            ? undefined
+            : buildStatusCondition(input.filter.status, input.filter.now),
+          buildDeliverySearchCondition({
+            recipientCity: sql`(select a.city from nfe_addresses a where a.company_id = ${recipient.companyId} and a.participant_id = ${recipient.id} order by a.created_at, a.id limit 1)`,
+            recipientLegalName: recipient.legalName,
+            recipientTradeName: recipient.tradeName,
+            term: input.filter.search ?? '',
+          }),
         ),
       )
       .orderBy(desc(nfeDocuments.issuedAt), desc(nfeDocuments.accessKey))

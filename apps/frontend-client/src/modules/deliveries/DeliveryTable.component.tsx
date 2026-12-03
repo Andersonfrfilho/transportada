@@ -14,6 +14,11 @@ import type { Delivery, DeliveryTimes } from '@/modules/shared/portal.types'
 import { forecastDelivery } from './shared/deliveryForecast.service'
 import { formatMoney, formatShortDateTime } from '@/modules/shared/reportFormat.service'
 
+/** Id da linha da nota: o mapa rola até ela quando o alfinete é aberto. */
+export function deliveryRowId(accessKey: string): string {
+  return `delivery-row-${accessKey}`
+}
+
 export type DeliveryColumn = 'eta' | 'progress' | 'status'
 
 type DeliveryTableProps = Readonly<{
@@ -98,7 +103,7 @@ export function DeliveryTable({
   times,
 }: DeliveryTableProps) {
   const columns =
-    4 +
+    5 +
     (hidden.has('status') ? 0 : 1) +
     (hidden.has('progress') ? 0 : 1) +
     (hidden.has('eta') ? 0 : 1)
@@ -110,6 +115,9 @@ export function DeliveryTable({
           <tr>
             <th scope="col">Nota</th>
             <th scope="col">Destino</th>
+            <th className="col-wide" scope="col">
+              Cliente
+            </th>
             <th className="cell-number" scope="col">
               Valor
             </th>
@@ -135,11 +143,13 @@ export function DeliveryTable({
           {deliveries.map((delivery, index) => {
             const isOpen = openKey === delivery.accessKey
             const place = destinationLabel(delivery)
+            const recipient = delivery.recipientName?.trim() ?? ''
 
             return (
               <Fragment key={delivery.accessKey}>
                 <tr
                   className="data-table__row"
+                  id={deliveryRowId(delivery.accessKey)}
                   style={{ '--i': Math.min(index, 12) } as CSSProperties}
                 >
                   <td className="panel__value">
@@ -147,10 +157,15 @@ export function DeliveryTable({
                   </td>
                   <td>
                     <span className="cell-main">{place === '' ? '—' : place}</span>
-                    <span className="cell-sub">{delivery.recipientName ?? ''}</span>
                     <span className="cell-mobile">
+                      {recipient !== '' && <span className="cell-client">{recipient}</span>}
                       <StatusBadge delivery={delivery} now={now} />
                       <Progress delivery={delivery} />
+                    </span>
+                  </td>
+                  <td className="col-wide">
+                    <span className="cell-client" title={recipient}>
+                      {recipient === '' ? '—' : recipient}
                     </span>
                   </td>
                   <td className="cell-number">{formatMoney(delivery.totalValue)}</td>

@@ -1985,3 +1985,27 @@ carregadas); o mapa fica no topo e, sem posição ao vivo, explica e lista as no
 - Previsão de conclusão sem previsão na parada = carregada + média carregada→entregue (ou emitida + média
   emitida→entregue) do próprio período; aparece com "≈" no portal.
 - Os comprovantes no portal (`e646a2379`) ficaram em staging, fora desta promoção.
+
+## 5.70 Promoção staging → main de 03/12/2026 (PR #1065): comprovantes, filtros no servidor e relatório no Resumo
+
+- Merge `f8cda72cb`, deploy run `47117460226` verde. Bundle do portal em produção contém "Comprovantes",
+  "Exportar planilha", "Previsão de conclusão" e "Primeira".
+- Entra: comprovantes de entrega na nota e PDF do período (`e646a2379`); `GET /v1/contractor-portal/deliveries` aceita
+  `status` (`delivered|late|returned|separating|transit`, inválido → 400) e `q` (até 80 caracteres); resumo traz
+  `occurrencesByType`; aba Relatórios virou o Resumo; Repasses/Coletas somem quando a contratante não tem nenhum.
+- Sem migration. Rollback: reverter o merge na `main`.
+
+## 5.71 Login de produção sem nome e logo da transportadora (03/12/2026)
+
+- Sintoma: a tela de login mostrava "TRANSPORT ADA" (o nome do produto) em vez do nome e do logo da empresa.
+- Causa: o painel manda o login para `transportada-afr-fernandes-auth.up.railway.app`, e essa origem não estava no
+  `FRONTEND_ORIGIN` da API. O `installation-brand.js` do tema não conseguia ler `/public/landing-settings`
+  (bloqueado pelo CORS) e caía no `displayName` do realm. O `FRONTEND_ORIGIN` só tinha `auth.fernandes-transportadora.com.br`.
+- Correção (com ok do dono): origem acrescentada ao `FRONTEND_ORIGIN` da API de produção. Conferido: a resposta traz
+  `access-control-allow-origin` com a origem do login.
+- Pendente: o painel deveria usar o domínio próprio `auth.fernandes-transportadora.com.br` no login, não o `*.up.railway.app`.
+
+## 5.72 Importação manual de 45 XMLs de NF-e (03/12/2026)
+
+- Enviados pela aba Importações → Manual do painel de produção, a pedido do dono. Lote `e4cbdb86`: 45 importadas,
+  0 duplicadas, 0 inválidas, 0 de terceiros, 0 falhas.
