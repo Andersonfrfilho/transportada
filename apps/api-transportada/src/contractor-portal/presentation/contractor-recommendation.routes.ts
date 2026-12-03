@@ -9,6 +9,7 @@ import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import { HTTP_ERROR, JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
 import { ApiError } from '../../shared/api.error.js'
 import type {
+  ContractorCoverageCity,
   ContractorServedRecipients,
   ListContractorServedRecipientsFilter,
 } from '../application/contractor-recommendation.types.js'
@@ -24,11 +25,19 @@ import {
   type ContractorServedRecipientSortKey,
   type ContractorSortDirection,
 } from '../domain/contractor-recommendation.policy.js'
+import { contractorCoverageCitiesSchema } from '../domain/contractor-coverage.schema.js'
 import { contractorServedRecipientsSchema } from '../domain/contractor-recommendation.schema.js'
 import { parseContractorPeriod } from './contractor-delivery.routes.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 export const SERVED_RECIPIENTS_PATH = '/client/me/recommendations/recipients'
+const RECOMMENDATION_RATE_LIMIT = {
+  maxRequests: 60,
+  scope: 'contractor-recommendations',
+  store: 'postgres',
+  windowSeconds: 300,
+} as const
+export const COVERAGE_CITIES_PATH = '/client/me/recommendations/coverage-cities'
 
 type RecipientsInput = {
   readonly filter: ListContractorServedRecipientsFilter
@@ -36,6 +45,9 @@ type RecipientsInput = {
 }
 
 export type ContractorRecommendationRoutesDependencies = {
+  readonly readCoverageCities: {
+    execute(input: { readonly context: CompanyContext }): Promise<readonly ContractorCoverageCity[]>
+  }
   readonly readServedRecipients: {
     execute(input: {
       readonly context: CompanyContext
@@ -72,6 +84,25 @@ export function createContractorRecommendationRoutes(
       },
       pathname: SERVED_RECIPIENTS_PATH,
       policy: TRACK_POLICY,
+      rateLimit: RECOMMENDATION_RATE_LIMIT,
+    }),
+    defineRoute<undefined>({
+      async handle({ context }): Promise<Response> {
+        const cities = await dependencies.readCoverageCities.execute({ context: context.scope })
+
+        return new Response(
+          JSON.stringify({ data: contractorCoverageCitiesSchema.parse({ cities }) }),
+          {
+            headers: { 'cache-control': 'no-store', 'content-type': JSON_CONTENT_TYPE },
+            status: 200,
+          },
+        )
+      },
+      method: 'GET',
+      parse: () => undefined,
+      pathname: COVERAGE_CITIES_PATH,
+      policy: TRACK_POLICY,
+      rateLimit: RECOMMENDATION_RATE_LIMIT,
     }),
   ]
 }

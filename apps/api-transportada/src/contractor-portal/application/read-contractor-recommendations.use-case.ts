@@ -10,6 +10,7 @@ import { HTTP_ERROR } from '../../shared/api.constant.js'
 import { ApiError } from '../../shared/api.error.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type {
+  ContractorCoverageCity,
   ContractorServedRecipients,
   ListContractorServedRecipientsFilter,
 } from './contractor-recommendation.types.js'
@@ -41,6 +42,29 @@ export function createReadContractorServedRecipientsUseCase(
       inactiveDays: settings.inactiveRecipientDays,
       now: dependencies.clock(),
       period,
+      scope,
+    })
+  }
+}
+
+export type ReadContractorCoverageCitiesUseCase = (input: {
+  readonly context: CompanyContext
+}) => Promise<readonly ContractorCoverageCity[]>
+
+/** Cobertura é um recurso à parte (B2): precisa das recomendações **e** das cidades de cobertura ligadas. */
+export function createReadContractorCoverageCitiesUseCase(
+  dependencies: Dependencies,
+): ReadContractorCoverageCitiesUseCase {
+  return async ({ context }) => {
+    const settings = await dependencies.settings.find({ companyId: context.companyId })
+    if (!settings.recommendationsEnabled || !settings.coverageCitiesEnabled) {
+      throw new ApiError(HTTP_ERROR.notFound)
+    }
+    const scope = await dependencies.repository.resolveScope({ context })
+
+    return dependencies.repository.listCoverageCities({
+      context,
+      now: dependencies.clock(),
       scope,
     })
   }

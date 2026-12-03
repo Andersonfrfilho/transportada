@@ -98,6 +98,11 @@ function createFixture(options: {
     router: createTestRouter({
       context: authenticatedContext(options.permissions ?? TRACK_PERMISSIONS),
       routes: createContractorRecommendationRoutes({
+        readCoverageCities: {
+          execute: async () => {
+            throw new Error('not used')
+          },
+        },
         readServedRecipients: { execute: (input) => useCase(input) },
       }),
     }),

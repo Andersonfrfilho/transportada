@@ -3,6 +3,7 @@
  */
 import type { ContractorDeliveryBreakdowns } from './contractor-delivery-breakdown.types.js'
 import type {
+  ContractorCoverageCity,
   ContractorServedRecipients,
   ListContractorServedRecipientsFilter,
 } from './contractor-recommendation.types.js'
@@ -157,6 +158,11 @@ export type ContractorDeliveryPage = {
 }
 
 export type ContractorPortalRepositoryPort = {
+  listCoverageCities(input: {
+    readonly context: CompanyContext
+    readonly now: Date
+    readonly scope: ContractorScope
+  }): Promise<readonly ContractorCoverageCity[]>
   listServedRecipients(input: {
     readonly context: CompanyContext
     readonly filter: ListContractorServedRecipientsFilter

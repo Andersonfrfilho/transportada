@@ -26,3 +26,26 @@ export type ContractorSortDirection = (typeof CONTRACTOR_SORT_DIRECTIONS)[number
 export const CONTRACTOR_SERVED_RECIPIENT_DEFAULT_SORT: ContractorServedRecipientSortKey =
   'lastOrderAt'
 export const CONTRACTOR_SERVED_RECIPIENT_DEFAULT_DIRECTION: ContractorSortDirection = 'asc'
+
+/**
+ * B2-SEG (confidencialidade comercial): a cobertura é um agregado da transportadora por cidade, em faixa. Só o servidor
+ * conhece a contagem de viagens; para o portal sai a faixa, e cidade com menos viagens que o piso nem aparece.
+ */
+export const CONTRACTOR_COVERAGE_WINDOW_DAYS = 90
+export const CONTRACTOR_COVERAGE_MIN_TRIPS = 3
+export const CONTRACTOR_COVERAGE_WEEKLY_MIN_TRIPS = 12
+export const CONTRACTOR_COVERAGE_ROW_LIMIT = 200
+
+export const CONTRACTOR_COVERAGE_FREQUENCY = { monthly: 'monthly', weekly: 'weekly' } as const
+export type ContractorCoverageFrequency =
+  (typeof CONTRACTOR_COVERAGE_FREQUENCY)[keyof typeof CONTRACTOR_COVERAGE_FREQUENCY]
+
+/** `undefined` abaixo do piso: a cidade não é mostrada. */
+export function toCoverageFrequency(
+  distinctTrips: number,
+): ContractorCoverageFrequency | undefined {
+  if (distinctTrips < CONTRACTOR_COVERAGE_MIN_TRIPS) return undefined
+  return distinctTrips >= CONTRACTOR_COVERAGE_WEEKLY_MIN_TRIPS
+    ? CONTRACTOR_COVERAGE_FREQUENCY.weekly
+    : CONTRACTOR_COVERAGE_FREQUENCY.monthly
+}

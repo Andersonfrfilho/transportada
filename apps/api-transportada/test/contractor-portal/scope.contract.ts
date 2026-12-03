@@ -79,6 +79,9 @@ describe('o recorte do contratante (spec 063 T003)', () => {
         listBatchIds: async () => [],
         listDeliveryEvents: async () => null,
         listDeliveryPage: async () => ({ deliveries: [], last: undefined }),
+        listCoverageCities: async () => {
+          throw new Error('not used')
+        },
         listServedRecipients: async () => {
           throw new Error('not used')
         },
@@ -266,6 +269,9 @@ function emptyRepository(): ContractorPortalRepositoryPort {
     listBatchIds: async () => [],
     listDeliveryEvents: async () => null,
     listDeliveryPage: async () => ({ deliveries: [], last: undefined }),
+    listCoverageCities: async () => {
+      throw new Error('not used')
+    },
     listServedRecipients: async () => {
       throw new Error('not used')
     },

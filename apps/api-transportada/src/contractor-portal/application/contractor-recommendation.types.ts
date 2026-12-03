@@ -5,6 +5,7 @@
  * o nome sai (como na lista de notas), o documento nunca; a coordenada é a da última parada entregue dele.
  */
 import type {
+  ContractorCoverageFrequency,
   ContractorServedRecipientSortKey,
   ContractorSortDirection,
 } from '../domain/contractor-recommendation.policy.js'
@@ -41,4 +42,15 @@ export type ListContractorServedRecipientsFilter = {
   readonly perPage: number
   readonly search: string | undefined
   readonly sort: ContractorServedRecipientSortKey
+}
+
+/**
+ * B2-SEG: o **único** formato que a cobertura tem. Nenhum campo de participante, quantidade, valor ou endereço: a
+ * faixa de frequência é calculada no banco e a contagem exata nunca sai dele.
+ */
+export type ContractorCoverageCity = {
+  readonly city: string
+  readonly cityCode: string
+  readonly frequency: ContractorCoverageFrequency
+  readonly state: string
 }

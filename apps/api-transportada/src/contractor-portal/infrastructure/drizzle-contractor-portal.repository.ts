@@ -8,7 +8,10 @@ import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
-import type { ContractorServedRecipients } from '../application/contractor-recommendation.types.js'
+import type {
+  ContractorCoverageCity,
+  ContractorServedRecipients,
+} from '../application/contractor-recommendation.types.js'
 import type {
   ContractorDelivery,
   ContractorDeliveryEvents,
@@ -47,6 +50,7 @@ import {
   summarizeReturnsByReason,
   summarizeReturnsByRecipient,
 } from './contractor-delivery-breakdown.query.js'
+import { listCoverageCities } from './contractor-coverage-city.query.js'
 import { listServedRecipients } from './contractor-recommendation.query.js'
 import {
   summarizeContractorDeliveries,
@@ -143,6 +147,16 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       scope: input.scope,
       search: input.search,
       status: input.status,
+    })
+  }
+
+  public async listCoverageCities(
+    input: Parameters<ContractorPortalRepositoryPort['listCoverageCities']>[0],
+  ): Promise<readonly ContractorCoverageCity[]> {
+    return listCoverageCities(this.database, {
+      companyId: input.context.companyId,
+      now: input.now,
+      scope: input.scope,
     })
   }
 

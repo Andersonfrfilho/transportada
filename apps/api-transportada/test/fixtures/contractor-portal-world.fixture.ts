@@ -42,6 +42,8 @@ export type WorldNote = {
   readonly note?: string
   readonly recipientName: string
   readonly recipientTax: string
+  /** Nota devolvida: continua com carimbo de entrega, mas não é entrega concluída. */
+  readonly returned?: boolean
   readonly state?: string
   /** Notas com a mesma chave vão na mesma viagem; a cobertura conta viagens distintas. */
   readonly tripKey?: string
@@ -209,9 +211,11 @@ async function seedNote(input: {
     companyId,
     id: crypto.randomUUID(),
     nfeDocumentId: documentId,
-    separationStatus: item.deliveredAt === undefined ? 'loaded' : 'delivered',
+    separationStatus:
+      item.returned === true ? 'returned' : item.deliveredAt === undefined ? 'loaded' : 'delivered',
     stopId,
     tripId,
+    ...(item.returned === true ? { returnReason: 'recipient_absent' } : {}),
     ...(item.deliveredAt === undefined ? {} : { deliveredAt: new Date(item.deliveredAt) }),
   })
 }

@@ -217,7 +217,25 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   Gates: `bunx tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16464 pass / 1 fail (o `cargo-preview-workbook-dos`, conhecido) · integrações do portal (relatório + recomendações) 11 pass.
   **Mutações vistas vermelhas:** sem a guarda de recurso (2 fail), N fixo em 30 (1), sem o schema (1), teto de `perPage` 100 → 1000 (1), linha do schema sem `strictObject` (1); na consulta: sem o filtro de inativo (1),
   limiar de inativo invertido (1), `isInactive` invertido (1), busca que casa tudo (1), período sem o fim (1; a primeira rodada deu verde porque a massa não tinha entrega depois do período — a nota de 01/12 foi acrescentada).
-- T3.3: (mutações do contrato negativo B2-SEG)
+- T3.3 (03/12/2026): cidades de cobertura (B2 + B2-SEG). `GET /client/me/recommendations/coverage-cities` (`deliveries.track`, `no-store`, teto de 60 pedidos/300 s no Postgres, registrado em `rate-limited-routes.contract.test.ts`):
+  cidades onde a **empresa** entregou nos últimos 90 dias (janela fechada à meia-noite de Brasília de hoje: o resultado muda uma vez por dia), com no mínimo 3 viagens **distintas** (`HAVING count(distinct trip_id) >= 3`) e onde o recorte do
+  contratante não tem destinatário (subtração por código IBGE e por `cidade/UF` normalizado pela **mesma** expressão SQL dos dois lados). A seleção final tem quatro colunas (código, cidade, UF e a faixa `weekly` >= 12 viagens / `monthly`);
+  a contagem existe só no `HAVING`, no `CASE` e no `ORDER BY` como booleano — nunca como coluna. Nenhuma coluna de participante, valor, número, chave ou rua é lida. A grafia da cidade é a mais frequente do código (`mode()`), nunca a maior em ordem alfabética.
+  Resposta por `contractorCoverageCitiesSchema` (`strictObject`, código `^\d{7}$`). Recurso só com `recommendationsEnabled` **e** `coverageCitiesEnabled`, senão `404` antes de qualquer consulta. Arquivo próprio
+  (`contractor-coverage-city.query.ts`, não junto da consulta da T3.2 como o plano previa) para o contrato de texto isolar a consulta. Fixture ganhou `returned` (nota devolvida com carimbo de entrega).
+  Contrato (`coverage-city-confidentiality.contract.ts`, 6): payload só de 4 chaves, 404 com qualquer das duas chaves desligada (consulta nem roda), recorte só do vínculo (`?taxId=`/`?companyId=` ignorados), 403 sem permissão,
+  campo excedente (nome, documento, contagem) e faixa numérica = 500 sem o conteúdo, texto de fonte (consulta sem `legalName`/`tradeName`/`taxId`/`totalValue`/`addressKey`/`accessKey`/`street`/`district`/`postalCode`; as duas rotas com `rateLimit`).
+  Integração (`contractor-portal-coverage.integration.ts`, 4): só `city/cityCode/frequency/state` e nenhum nome, documento, valor ou número no JSON; bordas do piso (2 oculta, 3 mensal) e da faixa (11 mensal, 12 semanal, 13 semanal); cidade do recorte
+  some por código **e** por nome (endereço sem código), fora da janela (92 dias oculta, 88 aparece), entrega com data futura, outra empresa, nota devolvida com carimbo de entrega e nota ainda na rua, dado sujo (UF de 1 letra, código de 3 dígitos) sem derrubar a lista,
+  grafia "ZZ Loja Secreta" nunca sai, duas notas na mesma viagem contam uma vez.
+  **Revisão `security-reviewer` (opus):** 0 crítico, 0 alto, 1 médio, 4 baixos. M1 (dado sujo de um registro derrubava a rota com 500 para todos): corrigido, filtros de código `^[0-9]{7}$`, cidade não vazia e UF `^[A-Z]{2}$` na consulta. B1 (texto livre de outro contratante via `max()`): `mode()`.
+  B2 (janela ao milissegundo revela hora e contagem exata nas transições): janela cortada no dia de Brasília. B3 (duas normalizações de nome diferentes): uma expressão SQL só. B4 (sem teto de pedidos): `rateLimit` nas duas rotas de recomendação.
+  Lacunas de teste apontadas (janela 89/91, data futura, dado sujo, grafias, rua/bairro/CEP no texto de fonte): fechadas. Fora: `isNull(releasedAt)` é redundante com a entrega (`trip_documents_delivered_locks_release_check`: entregue nunca tem `released_at`), mutante equivalente.
+  **Risco residual (decisão do dono, não do código):** o piso é por viagens, sem k-anonimato por contratante distinto — cidade com 3+ viagens todas de um só outro contratante revela que ele atende ali. A spec aceita; fica registrado.
+  Gates: `bunx tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16472 pass / 1 fail (o `cargo-preview-workbook-dos`, conhecido) · integrações do portal 9 pass · rate-limit/CA03 1038 pass.
+  **Mutações vistas vermelhas:** sem o piso no `HAVING` (1), piso 2 (1), semanal 11 (1) e 13 (1), sem janela (2), janela 100 e 80 dias (2 e 1), sem teto futuro (2), sem subtrair por código (2), sem subtrair por nome (2), sem filtro de empresa (3), sem `IS_DELIVERED` (1; a primeira rodada
+  deu verde porque a fixture não fazia nota devolvida com carimbo de entrega — `returned` acrescentado), `count(*)` em vez de viagens distintas (1), `strictObject` → `object` (1), sem filtro de UF (2), sem filtro de código (2), `max()` no lugar de `mode()` (2), sem `rateLimit` (1).
+  A primeira rodada deixou vivos "sem subtrair por código" (o recorte e o vizinho tinham o mesmo nome) e "sem `IS_DELIVERED`": a fixture do recorte passou a se chamar "Rib. Preto".
 - T3.4:
 - T3.5:
 
