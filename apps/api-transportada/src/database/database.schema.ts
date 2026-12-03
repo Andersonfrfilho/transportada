@@ -183,6 +183,10 @@ import {
 import { contractorPortalBindings, tripLocationPings } from './client-portal.schema.js'
 import { contractorAddressChangeRequests } from './contractor-address-change.schema.js'
 import {
+  contractorProofExportOutbox,
+  contractorProofExports,
+} from './contractor-proof-export.schema.js'
+import {
   contractorContacts,
   contractorInboundEmailOutbox,
   contractorMailMessages,
@@ -314,6 +318,7 @@ export * from './contractor-recipient-alias.schema.js'
 export * from './trip-financial.schema.js'
 export * from './client-portal.schema.js'
 export * from './contractor-address-change.schema.js'
+export * from './contractor-proof-export.schema.js'
 export * from './contractor-mail.schema.js'
 export * from './contractor-occurrence-channel.schema.js'
 export * from './whatsapp-channel.schema.js'
@@ -494,6 +499,8 @@ export const databaseSchema = {
   contractorMailThreads,
   contractorPortalBindings,
   contractorAddressChangeRequests,
+  contractorProofExportOutbox,
+  contractorProofExports,
   tripCostEntries,
   tripDispatchSnapshots,
   tripLocationPings,
