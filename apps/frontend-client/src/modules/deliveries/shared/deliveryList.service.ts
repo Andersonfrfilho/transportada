@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { toDeliveryView } from '@/modules/deliveries/shared/deliveryStatus.service'
-import type { Delivery } from '@/modules/shared/portal.types'
+import type { Delivery, DeliverySummaryCounts } from '@/modules/shared/portal.types'
 
 /** Spec 348 D13: o que o contador/filtro de situação aceita. `late` atravessa as etapas (D15). */
 export type DeliveryStatusFilter =
@@ -120,4 +120,22 @@ export function overallProgress(deliveries: readonly Delivery[]): number {
   const sum = deliveries.reduce((total, delivery) => total + deliveryProgress(delivery), 0)
 
   return Math.round(sum / deliveries.length)
+}
+
+/** Spec 353: os contadores da lista vêm do servidor, sobre todas as notas do período — não só as páginas carregadas. */
+export function toDeliveryCounters(counts: DeliverySummaryCounts): DeliveryCounters {
+  return {
+    delivered: counts.delivered,
+    late: counts.late,
+    returned: counts.returned,
+    separating: counts.waiting,
+    transit: counts.inTransit,
+  }
+}
+
+/** Parte do período já concluída (entregue ou devolvida), em porcentagem inteira. */
+export function completedShare(counts: DeliverySummaryCounts): number {
+  if (counts.total === 0) return 0
+
+  return Math.round(((counts.delivered + counts.returned) / counts.total) * 100)
 }

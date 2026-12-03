@@ -60,8 +60,6 @@
 .brandName {
   font-family: var(--font-display);
   font-size: 1.25rem;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
 }
 
 /*

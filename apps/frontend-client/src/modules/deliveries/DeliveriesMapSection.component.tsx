@@ -80,19 +80,60 @@ export function DeliveriesMapSection({
     ],
   )
 
-  if (markers.length === 0) return null
+  if (inTransit.length === 0) {
+    return (
+      <section aria-label="Mapa das entregas a caminho" className="panel map-panel">
+        <h2 className="panel__title">A caminho agora</h2>
+        <p className="map-panel__empty">Nenhuma nota na estrada neste momento.</p>
+      </section>
+    )
+  }
 
+  const withoutPosition = inTransit.length - markers.length
   return (
-    <section aria-label="Mapa das entregas a caminho" className="panel">
-      <h2 className="panel__label">A caminho agora · {markers.length}</h2>
-      <DeliveriesMap
-        ariaLabel={`Mapa com ${markers.length} entrega(s) a caminho`}
-        caption="Cada ponto é uma nota a caminho; toque num ponto para ver a nota."
-        markers={markers}
-        onSelect={onSelect}
-        overview
-        selectedId={selected}
-      />
+    <section aria-label="Mapa das entregas a caminho" className="panel map-panel">
+      <div className="map-panel__head">
+        <h2 className="panel__title">A caminho agora</h2>
+        <span className="map-panel__count">
+          {markers.length} de {inTransit.length} com posição ao vivo
+        </span>
+      </div>
+      {markers.length === 0 ? (
+        <p className="map-panel__empty">
+          As notas a caminho ainda não enviaram posição. O ponto aparece aqui quando o motorista
+          compartilha a localização durante a viagem.
+        </p>
+      ) : (
+        <DeliveriesMap
+          ariaLabel={`Mapa com ${markers.length} entrega(s) a caminho`}
+          caption="Cada ponto é uma nota a caminho; toque num ponto para ver a nota."
+          markers={markers}
+          onSelect={onSelect}
+          overview
+          selectedId={selected}
+        />
+      )}
+      {withoutPosition > 0 && (
+        <ul className="map-panel__list">
+          {inTransit
+            .filter((delivery) => !markers.some((marker) => marker.id === delivery.accessKey))
+            .slice(0, 8)
+            .map((delivery) => (
+              <li key={delivery.accessKey}>
+                <button onClick={() => onSelect(delivery.accessKey)} type="button">
+                  <span>
+                    Nota {delivery.number}/{delivery.series}
+                  </span>
+                  <span className="map-panel__place">
+                    {[delivery.destinationCity, delivery.destinationState]
+                      .filter((part) => part !== null && part !== '')
+                      .join('/') || 'Destino não informado'}
+                  </span>
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
     </section>
   )
 }

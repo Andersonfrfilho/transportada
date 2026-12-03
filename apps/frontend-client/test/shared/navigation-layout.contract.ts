@@ -15,24 +15,30 @@ function readRule(stylesheet: string, selector: string): string {
   return stylesheet.slice(ruleStart, stylesheet.indexOf('}', ruleStart))
 }
 
+const HEADER_PATH = new URL('../../src/components/PortalHeader.component.tsx', import.meta.url)
+  .pathname
+
 describe('navegação do portal no celular', () => {
-  test('a barra quebra linha em vez de empurrar o "Sair" para fora da tela', async () => {
+  test('as abas rolam dentro da própria faixa em vez de empurrar a página para o lado', async () => {
     const stylesheet = await Bun.file(STYLESHEET_PATH).text()
-    const rule = readRule(stylesheet, '.nav')
+    const rule = readRule(stylesheet, '.portal-header__tabs')
 
     expect(rule).toContain('display: flex')
-    expect(rule).toContain('flex-wrap: wrap')
+    expect(rule).toContain('overflow-x: auto')
   })
 
-  test('o "Sair" se afasta das abas pela margem, sem esconder item nenhum', async () => {
-    const [stylesheet, main] = await Promise.all([
+  test('o "Sair" fica no grupo da conta, separado das abas, sem esconder item nenhum', async () => {
+    const [stylesheet, main, header] = await Promise.all([
       Bun.file(STYLESHEET_PATH).text(),
       Bun.file(MAIN_PATH).text(),
+      Bun.file(HEADER_PATH).text(),
     ])
 
-    expect(readRule(stylesheet, '.nav__logout')).toContain('margin-inline-start: auto')
-    expect(main).toContain('className="nav__logout"')
-    expect(stylesheet).not.toMatch(/\.nav[\w-]*\s*\{[^}]*display:\s*none/u)
+    expect(readRule(stylesheet, '.portal-header__bar')).toContain('justify-content: space-between')
+    expect(readRule(stylesheet, '.portal-header__name')).toContain('text-overflow: ellipsis')
+    expect(main).toContain('<PortalHeader')
+    expect(header).toContain('className="portal-header__account"')
+    expect(stylesheet).not.toMatch(/\.portal-header[\w-]*\s*\{[^}]*display:\s*none/u)
   })
 
   test('responsividade só acrescenta por min-width, nunca remove por max-width', async () => {

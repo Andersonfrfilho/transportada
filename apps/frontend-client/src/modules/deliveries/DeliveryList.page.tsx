@@ -12,14 +12,15 @@ import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
 import { DeliveryTable } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
-import { useDeliveryPages } from './queries/portal.query'
+import { useDeliveryPages, useDeliverySummary } from './queries/portal.query'
 import {
-  PAGE_SIZE,
+  completedShare,
   countDeliveries,
   matchesSearch,
   matchesStatus,
   overallProgress,
   sortDeliveries,
+  toDeliveryCounters,
 } from './shared/deliveryList.service'
 import type { DeliveryStatusFilter } from './shared/deliveryList.service'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
@@ -31,6 +32,8 @@ import { PortalRequestError } from '@/modules/shared/portalClient.service'
 import { deliveriesToCsv } from '@/modules/reports/deliveryReport.service'
 
 const NOT_BOUND_CODE = 'CONTRACTOR_NOT_BOUND'
+/** Linhas por página da tabela; o cursor do servidor traz mais quando a última página carregada acaba. */
+const ROWS_PER_PAGE = 20
 
 const STATUS_LABELS: Record<DeliveryStatusFilter, string> = {
   all: 'Todas',
@@ -67,12 +70,13 @@ type DeliveryListPageProps = Readonly<{
 export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryListPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
   const deliveries = useDeliveryPages(client, periodQuery)
+  const serverSummary = useDeliverySummary(client, periodQuery)
   const [status, setStatus] = useState<DeliveryStatusFilter>('all')
   const [search, setSearch] = useState('')
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [hidden, setHidden] = useState<ReadonlySet<DeliveryColumn>>(new Set())
-  const [visible, setVisible] = useState(PAGE_SIZE)
+  const [page, setPage] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
 
@@ -80,7 +84,14 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
     () => dedupeByAccessKey(deliveries.data?.pages.flatMap((page) => page.deliveries) ?? []),
     [deliveries.data],
   )
-  const counters = useMemo(() => countDeliveries(inPeriod, now), [inPeriod, now])
+  const serverCounts = serverSummary.data
+  const counters = useMemo(
+    () =>
+      serverCounts === undefined
+        ? countDeliveries(inPeriod, now)
+        : toDeliveryCounters(serverCounts),
+    [serverCounts, inPeriod, now],
+  )
   const rows = useMemo(
     () =>
       sortDeliveries(
@@ -96,9 +107,16 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
     return (
       <section className="page">
         <h1 className="page__title">Minhas entregas</h1>
-        <div className="skeleton" />
-        <div className="skeleton" />
-        <div className="skeleton" />
+        <div aria-busy="true" aria-label="Carregando as entregas" className="panel table-skeleton">
+          {Array.from({ length: 8 }, (_, index) => (
+            <div className="table-skeleton__row" key={index}>
+              <span className="skeleton-line skeleton-line--short" />
+              <span className="skeleton-line" />
+              <span className="skeleton-line skeleton-line--short" />
+              <span className="skeleton-line skeleton-line--short" />
+            </div>
+          ))}
+        </div>
       </section>
     )
   }
@@ -142,7 +160,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             label: 'Situação',
             onRemove: () => {
               setStatus('all')
-              setVisible(PAGE_SIZE)
+              setPage(0)
             },
             removeLabel: 'Remover filtro de situação',
             value: STATUS_LABELS[status],
@@ -156,19 +174,20 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             label: 'Busca',
             onRemove: () => {
               setSearch('')
-              setVisible(PAGE_SIZE)
+              setPage(0)
             },
             removeLabel: 'Remover busca',
             value: search,
           },
         ]),
   ]
+  const pageCount = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE))
   const activeFilters = Number(status !== 'all') + Number(search !== '')
 
   function clearFilters() {
     setStatus('all')
     setSearch('')
-    setVisible(PAGE_SIZE)
+    setPage(0)
   }
 
   function toggleColumn(column: DeliveryColumn) {
@@ -193,24 +212,42 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
 
   return (
     <section className="page">
-      <h1 className="page__title">Minhas entregas</h1>
-      <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
-      <p className="page__subtitle">
-        {all.length === 0
-          ? 'Nenhuma nota sua neste período.'
-          : 'Acompanhe as notas que estamos entregando para você. A posição se atualiza sozinha.'}
-      </p>
+      <div className="page-head">
+        <div>
+          <h1 className="page__title">Minhas entregas</h1>
+          <p className="page__subtitle">
+            {all.length === 0
+              ? 'Nenhuma nota sua neste período.'
+              : 'Acompanhe as notas que estamos entregando para você. A posição se atualiza sozinha.'}
+          </p>
+        </div>
+        <div className="page-head__actions">
+          <PeriodSelector
+            isValid={periodQuery !== null}
+            onChange={onPeriodChange}
+            period={period}
+          />
+        </div>
+      </div>
       {all.length > 0 && (
         <>
           <DeliverySummary
             counters={counters}
             onSelect={(next) => {
               setStatus(next)
-              setVisible(PAGE_SIZE)
+              setPage(0)
             }}
-            overall={overallProgress(inPeriod)}
+            overall={
+              serverCounts === undefined ? overallProgress(inPeriod) : completedShare(serverCounts)
+            }
             selected={status}
-            total={inPeriod.length}
+            total={serverCounts?.total ?? inPeriod.length}
+          />
+          <DeliveriesMapSection
+            client={client}
+            deliveries={inPeriod}
+            onSelect={setOpenKey}
+            selectedKey={openKey}
           />
           <div className="panel">
             <div className="panel__row toolbar">
@@ -272,7 +309,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                     id="delivery-search"
                     onChange={(event) => {
                       setSearch(event.target.value)
-                      setVisible(PAGE_SIZE)
+                      setPage(0)
                     }}
                     placeholder="48213, Franca…"
                     type="search"
@@ -285,7 +322,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                     ariaLabel="Situação"
                     onChange={(value) => {
                       setStatus(value as DeliveryStatusFilter)
-                      setVisible(PAGE_SIZE)
+                      setPage(0)
                     }}
                     options={(Object.keys(STATUS_LABELS) as DeliveryStatusFilter[]).map((key) => ({
                       label: STATUS_LABELS[key],
@@ -306,7 +343,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             ) : (
               <DeliveryTable
                 client={client}
-                deliveries={rows.slice(0, visible)}
+                deliveries={rows.slice(page * ROWS_PER_PAGE, (page + 1) * ROWS_PER_PAGE)}
                 hidden={hidden}
                 now={now}
                 onToggle={(accessKey) =>
@@ -315,32 +352,47 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                 openKey={openKey}
               />
             )}
-            {deliveries.hasNextPage && rows.length <= visible && (
-              <Button
-                disabled={deliveries.isFetchingNextPage}
-                onClick={() => void deliveries.fetchNextPage()}
-                type="button"
-                variant="secondary"
-              >
-                {deliveries.isFetchingNextPage ? 'Carregando…' : 'Carregar mais'}
-              </Button>
-            )}
-            {rows.length > visible && (
-              <Button
-                onClick={() => setVisible((current) => current + PAGE_SIZE)}
-                type="button"
-                variant="secondary"
-              >
-                Mostrar mais ({rows.length - visible})
-              </Button>
+            {rows.length > 0 && (
+              <nav aria-label="Paginação das notas" className="pager">
+                <span className="pager__info">
+                  {page * ROWS_PER_PAGE + 1}–{Math.min((page + 1) * ROWS_PER_PAGE, rows.length)} de{' '}
+                  {rows.length}
+                  {deliveries.hasNextPage ? '+' : ''}
+                </span>
+                <Button
+                  disabled={page === 0}
+                  onClick={() => setPage((current) => current - 1)}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  Anterior
+                </Button>
+                <span className="pager__page">
+                  Página {page + 1} de {pageCount}
+                  {deliveries.hasNextPage ? '+' : ''}
+                </span>
+                <Button
+                  disabled={
+                    deliveries.isFetchingNextPage ||
+                    (page + 1 >= pageCount && !deliveries.hasNextPage)
+                  }
+                  onClick={() => {
+                    if (page + 1 < pageCount) {
+                      setPage((current) => current + 1)
+                      return
+                    }
+                    void deliveries.fetchNextPage().then(() => setPage((current) => current + 1))
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  {deliveries.isFetchingNextPage ? 'Carregando…' : 'Próxima'}
+                </Button>
+              </nav>
             )}
           </div>
-          <DeliveriesMapSection
-            client={client}
-            deliveries={rows}
-            onSelect={setOpenKey}
-            selectedKey={openKey}
-          />
         </>
       )}
     </section>

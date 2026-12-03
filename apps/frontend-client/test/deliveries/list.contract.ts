@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  completedShare,
   countDeliveries,
   deliveryProgress,
   destinationLabel,
@@ -9,6 +10,7 @@ import {
   matchesSearch,
   overallProgress,
   sortDeliveries,
+  toDeliveryCounters,
 } from '../../src/modules/deliveries/shared/deliveryList.service'
 import type { Delivery } from '../../src/modules/shared/portal.types'
 
@@ -112,5 +114,32 @@ describe('filtros e contadores (spec 348 D13)', () => {
       NOW,
     )
     expect(counters).toEqual({ delivered: 1, late: 1, returned: 1, separating: 1, transit: 1 })
+  })
+})
+
+describe('contadores da lista vêm do servidor', () => {
+  const counts = {
+    delivered: 1344,
+    inTransit: 6,
+    late: 2,
+    openOccurrences: 0,
+    returned: 10,
+    total: 1676,
+    waiting: 94,
+  }
+
+  test('a contagem do período inteiro vence a das páginas carregadas', () => {
+    expect(toDeliveryCounters(counts)).toEqual({
+      delivered: 1344,
+      late: 2,
+      returned: 10,
+      separating: 94,
+      transit: 6,
+    })
+  })
+
+  test('concluídas = entregues + devolvidas sobre o total, e zero sem nota', () => {
+    expect(completedShare(counts)).toBe(81)
+    expect(completedShare({ ...counts, delivered: 0, returned: 0, total: 0 })).toBe(0)
   })
 })
