@@ -1,0 +1,261 @@
+# Plano técnico — 354
+
+## Contexto e premissas
+
+- Base: `origin/staging` em 03/12/2026 (último commit do portal: 1d8f348e9). Tudo o que está em "Já publicado" da spec é
+  chão, não trabalho.
+- Quatro entregas independentes, publicadas nesta ordem: **Fase 1 Correções → Fase 2 Relatório → Fase 3 Recomendações →
+  Fase 4 Assistente**. Cada fase sobe sozinha para staging (API primeiro, worker, painel, portal — ADR-0081 §9).
+- Fase 0 grava as decisões caras em ADR antes de qualquer código: **ADR-0118** (motor do assistente por regras),
+  **ADR-0119** (exportação assíncrona de comprovantes) e emenda da **ADR-0050** (agregado de cobertura no portal).
+- Nenhuma biblioteca nova. PDF segue com `pdfkit` (já no repositório). Planilha do painel com o
+  `writeBrandedSpreadsheet.service.ts` existente.
+
+## Arquitetura e arquivos afetados
+
+### Fase 1 — Correções
+
+**D1 — PDF assíncrono (ADR-0119).**
+
+- Banco (`apps/api-transportada/src/database/`): `contractor-proof-export.schema.ts` com
+  `contractor_proof_exports` e `contractor_proof_export_outbox` (mesmo desenho dos ~25 outbox existentes:
+  `claim_owner`, `claim_expires_at`, `attempt`, `next_attempt_at`, `published_at`).
+  - `contractor_proof_exports`: `id uuid` (v7), `company_id`, `requested_by_user_id`, `membership_id`,
+    `scope_kind varchar` (`bound` | `all`), `scope_tax_ids text[]` (snapshot do recorte no pedido), `scope_signature`
+    (sha-256 dos documentos ordenados), `filter jsonb` (`from`, `to`, `status`, `q` já validados),
+    `idempotency_key` (sha-256 de empresa + usuário + assinatura + filtro normalizado), `status varchar`
+    (`pending` | `generating` | `ready` | `failed` | `expired`), `proof_count`, `attempt`, `max_attempts` (5),
+    `next_attempt_at`, `failure_code varchar`, `object_key`, `size_bytes`, `ready_at`, `expires_at`, `created_at`,
+    `updated_at`. Índice único parcial `(company_id, idempotency_key) where status in ('pending','generating','ready')`.
+    Sem ENUM nativo (VARCHAR + CHECK).
+- API (`contractor-portal`):
+  - `application/request-contractor-proof-export.use-case.ts` — valida filtro (mesmo zod da lista), conta comprovantes
+    (`>500` → `CONTRACTOR_PROOF_EXPORT_TOO_LARGE`; `0` → `CONTRACTOR_DELIVERY_PROOFS_EMPTY`), insere pedido + outbox na
+    mesma transação, ou devolve o existente pelo índice único (`ON CONFLICT DO NOTHING` + leitura).
+  - `application/list-contractor-proof-exports.use-case.ts` (últimos 20 do usuário) e
+    `application/read-contractor-proof-export-link.use-case.ts` (link assinado 300 s, só do próprio pedido, só `ready`,
+    só se `scope_signature` ainda bate com o recorte atual — senão 404).
+  - `application/retry-contractor-proof-export.use-case.ts` (de `failed`/`expired` cria pedido novo; auditado).
+  - `presentation/contractor-proof-export.routes.ts`:
+    `POST /client/me/delivery-proof-exports` (201 novo / 200 existente),
+    `GET /client/me/delivery-proof-exports`, `GET /client/me/delivery-proof-exports/:id/link`,
+    `POST /client/me/delivery-proof-exports/:id/retry`. `deliveries.track`, `rateLimit` postgres
+    `contractor-proof-export` 10/300 s (o mesmo de hoje). O `:id` é uuid do próprio pedido, consultado sempre com
+    `requested_by_user_id` + `company_id` (não é id de entidade de negócio de terceiro).
+  - Painel: `GET /contractor-portal/proof-exports` (lista paginada para a equipe, `settings.manage`) e
+    `POST /contractor-portal/proof-exports/retries` (em massa, resumo por item, auditado).
+  - Erros em `shared/errors/codes.ts` e `domain/contractor-portal.error.ts`.
+- Worker (`apps/worker-transportada/src/contractor-proof-export/`): relay do outbox (padrão `outbox/`), consumidor
+  RabbitMQ (topologia nova em `messaging/contractor-proof-export-rabbitmq-topology.ts`), caso de uso que:
+  marca `generating`; lê as notas e comprovantes pelo `scope_tax_ids` + filtro (consulta própria do worker, mesma
+  condição de período/situação — nenhuma app importa outra); escreve o PDF em fluxo (pdfkit → upload multipart do
+  provider de storage; imagem lida uma a uma, concorrência 4); grava `contractor-proof-exports/<companyId>/<exportId>/<attempt>.pdf`
+  com `create-only`; marca `ready` com `expires_at = ready_at + 7 dias`.
+  - Classificação de erro: bucket/rede = temporário (backoff exponencial 30 s · 2^n, até 5); filtro inválido / recorte
+    vazio = permanente (`failed` com motivo).
+  - Recuperação: rotina de minuto retoma `generating` com lease vencido e `pending` sem outbox publicado; trava consultiva
+    (`pg_try_advisory_lock`) para uma instância só.
+  - Alerta: falha esgotada gera aviso no sino (canal INBOX do módulo de notificação) para quem tem `settings.manage`.
+  - Expiração: rotina diária marca `expired` e apaga o objeto do bucket.
+  - Renderer: cópia do layout da 253 em `contractor-proof-export/infrastructure/contractor-proof-pdf.renderer.ts` e da
+    política de linhas; **contrato de paridade** pelo mesmo arquivo de referência
+    (`proof-pdf-lines.golden.json`, versionado nas duas apps) que os testes da API e do worker conferem.
+- Portal (`apps/frontend-client`): `modules/shared/ProofsPdfButton.component.tsx` passa a criar pedido;
+  `modules/shared/ProofExports.component.tsx` ("Meus PDFs": estado, data, quantidade, Baixar, Gerar de novo; consulta com
+  `refetchInterval` enquanto houver `pending`/`generating`); `proofExports.query.ts`. Download por navegação ao link
+  assinado (não `fetch`), então a CSP de `connect-src` não muda.
+- Painel: aba "PDFs do portal" em `modules/contractor-portal-ops/` (lista zebrada, paginação no servidor, total, filtros
+  situação/período, reprocessar em massa).
+- Remoção (T1.8, depois do portal novo publicado): rota `GET /client/me/delivery-proofs-pdf`,
+  `export-contractor-proof-pdf.use-case.ts`, `CONTRACTOR_PROOF_PDF_MAX_PROOFS`, o `inFlight` em memória e o erro
+  `CONTRACTOR_PROOF_PDF_BUSY`.
+
+**D2 — Navegação com alvo.** `src/main.tsx` (`PortalApp`): estado `activeTab` vira `{ tab, accessKey? }`;
+`Summary.page.tsx` passa `onSelect={(accessKey) => onOpen({ tab: 'deliveries', accessKey })}` ao
+`DeliveriesMapSection`; `DeliveryList.page.tsx` recebe `initialAccessKey` e reaproveita `openFromMap` (que já acha a página
+certa). O alvo é consumido uma vez (limpo depois de abrir).
+
+**D3 — Sem vínculo.** `Summary.page.tsx` lê `getApiErrorCode()` e, para `CONTRACTOR_NOT_BOUND`, mostra o mesmo componente
+que `DeliveryList.page.tsx` usa (extrair para `modules/shared/ContractorNotBound.component.tsx`).
+
+**D4 — Domínio próprio do Keycloak.**
+
+- `.railway/railway.ts`: `VITE_KEYCLOAK_URL=https://auth.<zona>` nos serviços `transportada-frontend`, `client` e `driver`;
+  `KC_HOSTNAME` do serviço `keycloak` para o domínio próprio; issuer/JWKS da API (`KEYCLOAK_*` do schema de env) apontando
+  para o mesmo hostname.
+- `deploy/keycloak/realm.json`: `redirectUris`/`webOrigins`/`post.logout.redirect.uris` cobrindo painel, portal e motorista
+  (variáveis `KEYCLOAK_FRONTEND_ORIGIN`, `KEYCLOAK_CLIENT_ORIGIN`, `KEYCLOAK_DRIVER_ORIGIN`); contrato
+  `test/deploy/keycloak-realm.contract.ts` ampliado. Realm vivo: `scripts/keycloak-client-origins.py <env> add-origin`
+  (aditivo; `--import-realm` não atualiza realm existente).
+- `scripts/railway-domain-variables.py`: cobre `client` e `driver`.
+- Só depois do login conferido: tirar `*.up.railway.app` de `FRONTEND_ORIGIN` da API.
+- Runbook `docs/runbooks/producao.md`: passo a passo, verificação e volta (reverter `VITE_KEYCLOAK_URL` e hostname).
+
+**D5 — Legenda.** `DeliveriesMap.component.tsx` / `DeliveriesMapSection.component.tsx`: texto novo no locale quando o
+recorte automático "só a caminho" estiver ativo.
+
+### Fase 2 — Relatório (C)
+
+- API: `infrastructure/contractor-delivery-breakdown.query.ts` sobre a mesma base `withContractorScope` e
+  `buildPeriodCondition` de `contractor-delivery-summary.query.ts` (extrair a base para
+  `contractor-delivery-scope.support.ts` se ainda for local ao arquivo; nenhuma condição copiada). Funções:
+  `summarizeOnTimeByCity`, `summarizeOnTimeByRecipient`, `summarizeReturnsByReason`, `summarizeReturnsByRecipient`,
+  `summarizeDeliveredValueByWeek`/`ByMonth` (período e anterior), `listTopRecipients`, `listStoppedRecipients` (usada
+  também por B1), `summarizeDeliveryHoursByCity`. Cada uma com `LIMIT 50` + linha "Outros" calculada pelo total.
+  - Motivo de devolução normalizado em SQL: `lower(unaccent(btrim(regexp_replace(return_reason, '\s+', ' ', 'g'))))`
+    se a extensão `unaccent` existir; senão normalização em TypeScript sobre o `GROUP BY` do texto cru (decisão na T2.1
+    pelo que o banco tiver — sem migration de extensão).
+  - Valores como texto numérico (`numeric`), nunca `float`.
+- `application/read-contractor-delivery-breakdowns.use-case.ts`, rota em
+  `presentation/contractor-delivery-summary.routes.ts` (`GET /client/me/delivery-breakdowns`, `no-store`).
+- Portal: `modules/reports/Breakdowns.section.tsx` + tabelas (`BreakdownTable.component.tsx`), `useDeliveryBreakdowns`,
+  `breakdownCsv.service.ts` (usa `escapeCsvCell`); seções no `ReportSections.component.tsx`.
+
+### Fase 3 — Recomendações (B)
+
+- Banco: `company-contractor-portal-settings.schema.ts` → `company_contractor_portal_settings` (`company_id` PK,
+  `assistant_enabled bool default false`, `recommendations_enabled bool default false`,
+  `coverage_cities_enabled bool default false`, `inactive_recipient_days int default 30 check 1..365`,
+  `updated_by_user_id`, `updated_at`). Sem linha = padrão.
+- API configuração: `companies/presentation/contractor-portal-settings.routes.ts` (`GET/PUT
+/company-settings/contractor-portal`, `settings.manage`, auditado com antes/depois); portal:
+  `GET /client/me/portal-features` (`deliveries.track`) devolve só os quatro valores.
+- API recomendações (`contractor-portal`): `infrastructure/contractor-recommendation.query.ts`
+  (`listServedRecipients` paginado com total, busca e ordenação — reusa `listStoppedRecipients`;
+  `listCoverageCities`), `application/read-contractor-recommendations.use-case.ts`,
+  `presentation/contractor-recommendation.routes.ts`:
+  `GET /client/me/recommendations/recipients`, `GET /client/me/recommendations/coverage-cities`. Guarda de recurso
+  desligado → `404 NOT_FOUND`.
+  - Cobertura: viagens distintas dos últimos 90 dias com nota entregue, por `nfe_addresses.city_code` do destinatário,
+    **empresa inteira**, `HAVING count(distinct trip_id) >= 3`, menos os `city_code` do recorte; faixa calculada no SQL;
+    nenhuma coluna de participante sai da subconsulta. Schema de saída `.strict()`.
+  - Pino do cliente: última `trip_stops.address_key` entregue do destinatário → `geocoded_addresses`.
+- Painel: `modules/company-settings/components/ContractorPortalSettingsPanel.component.tsx` +
+  `hooks/useContractorPortalSettingsPanel.hook.ts`, aba registrada em `companySettingsTabs.service.ts`.
+- Portal: `PortalHeader.component.tsx` ganha a aba `recommendations` (escondida se desligada);
+  `modules/recommendations/Recommendations.page.tsx`, `ServedRecipientsTable.component.tsx` (zebrada, paginação no
+  servidor, total, busca), `ServedRecipientsMap` (reusa `StreetMap`/`DeliveriesMap`), `CoverageCities.component.tsx`,
+  `usePortalFeatures.query.ts`.
+
+### Fase 4 — Assistente (A, ADR-0118)
+
+- Motor puro em `contractor-portal/domain/assistant/`:
+  - `assistant-text-normalizer.policy.ts` (normalização, sinônimos, vocabulário fechado, distância de edição ≤ 1);
+  - `assistant-entity-extractor.policy.ts` (número/série, chave, período, cidade contra a lista recebida);
+  - `assistant-intent.policy.ts` (`resolveAssistantIntent(normalized, entities) → intent | null`, tabela de regras
+    declarativa: palavras exigidas, palavras opcionais, entidades exigidas, prioridade);
+  - `assistant-question-signature.policy.ts` (assinatura de agrupamento);
+  - `assistant.constant.ts` (intents, sugestões, limites).
+  - O parser da 348 (`parseContractorWhatsAppQuery`) passa a usar o normalizador e o extrator comuns, mantendo os 4 kinds
+    e os contratos atuais (T4.7).
+- Respostas: `application/assistant/answer-*.service.ts` (um por intent), cada um chamando a consulta existente via o
+  repositório do portal (injeção por interface). Nova consulta `findContractorDeliveriesByNumber` em
+  `contractor-delivery.query.ts` (número + série opcional ou chave, recorte inteiro, até 5).
+- Caso de uso `application/ask-contractor-assistant.use-case.ts`: resolve recorte → normaliza → extrai (com as cidades do
+  recorte, cache de 5 min por usuário) → intent → resposta; sem intent, grava pergunta.
+- Banco: `contractor-assistant-question.schema.ts` → `contractor_assistant_questions` (`id uuid`, `company_id`,
+  `contractor_id` nulo, `asked_by_user_id`, `membership_id`, `text varchar(300)`, `normalized_text`, `tokens text[]`,
+  `signature`, `status varchar` `pending|answered|automated|dismissed` + CHECK, `answer_text varchar(2000)`,
+  `answered_by_user_id`, `answered_at`, `answer_read_at`, `automation_note`, `created_at`, `handled_at`). Índices:
+  `(company_id, status, created_at desc)`, `(company_id, signature)`, único parcial
+  `(company_id, asked_by_user_id, normalized_text) where status='pending'` para a deduplicação de 24 h (com checagem de
+  `created_at` no caso de uso).
+- Rotas do portal (`presentation/contractor-assistant.routes.ts`, `deliveries.track`, guarda `assistantEnabled`):
+  `POST /client/me/assistant/questions` (rate limit `contractor-assistant` 30/300 s),
+  `GET /client/me/assistant/questions` (minhas perguntas e respostas),
+  `POST /client/me/assistant/questions/:id/read`.
+- Rotas do painel (`contractor-portal/presentation/assistant-question-admin.routes.ts`, `portal-questions.answer`):
+  `GET /contractor-portal/assistant-questions` (paginação, total, busca, filtros, `view=grouped`),
+  `POST /contractor-portal/assistant-questions/:id/answer`,
+  `POST /contractor-portal/assistant-questions/automations` e `.../dismissals` (em massa, resumo por item).
+  Exportar CSV/Excel no painel a partir de `GET` com `export=all` (teto 5.000 linhas, como a 253).
+- Permissão nova `portal-questions.answer` em `identity/domain/authorization.policy.ts` (só `company-admin`, concedível
+  por grupo) e no catálogo de permissões do painel.
+- E-mail de aviso: `contractor-portal/contractor-portal-mail-templates/assistant-answered.html` (assunto em
+  `<!-- subject: … -->`, área `<!-- mensagem -->`), publicado por script idempotente por chave
+  (`scripts/contractor-portal-mail-templates-publish.ts`, mesmo molde do `occurrence-mail-templates-publish.ts`); variáveis
+  `{{nomeEmpresa}}`, `{{linkPortal}}`, `{{logoTransportadora}}` (HTML do sistema), registradas no catálogo do editor.
+  Envio pela porta de notificação já usada pelo `contractor-portal-notifier.gateway.ts` (o caminho persistente do módulo;
+  a T4.5 confere que é fila persistente — se não for, para e registra antes de seguir).
+- Retenção: rotina do worker `contractor-assistant-question-purge` (diária) apaga tratadas há mais de 180 dias.
+- Portal: `modules/assistant/AssistantPanel.component.tsx` (botão no cabeçalho, painel lateral; folha de tela cheia no
+  celular), `AssistantCards.component.tsx`, `MyQuestions.component.tsx`, `assistant.locale.json`,
+  `useAskAssistant.mutation.ts`. Cartão com nota usa a navegação com alvo de D2.
+- Painel: `modules/contractor-portal-ops/pages/PortalQuestions.page.tsx` (lista, agrupadas, responder em diálogo, ações em
+  massa, exportar), menu "Portal do contratante".
+
+## Contratos/API/eventos
+
+| Rota                                                                                                     | Permissão                           | Fase |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---- |
+| `POST/GET /client/me/delivery-proof-exports`, `GET .../:id/link`, `POST .../:id/retry`                   | `deliveries.track`                  | 1    |
+| `GET /contractor-portal/proof-exports`, `POST .../retries`                                               | `settings.manage`                   | 1    |
+| `GET /client/me/delivery-breakdowns`                                                                     | `deliveries.track`                  | 2    |
+| `GET/PUT /company-settings/contractor-portal`                                                            | `settings.manage`                   | 3    |
+| `GET /client/me/portal-features`                                                                         | `deliveries.track`                  | 3    |
+| `GET /client/me/recommendations/recipients`, `.../coverage-cities`                                       | `deliveries.track` + recurso ligado | 3    |
+| `POST/GET /client/me/assistant/questions`, `POST .../:id/read`                                           | `deliveries.track` + recurso ligado | 4    |
+| `GET /contractor-portal/assistant-questions`, `POST .../:id/answer`, `.../automations`, `.../dismissals` | `portal-questions.answer`           | 4    |
+
+Envelope e erros no padrão das rotas do portal; constantes de caminho em `shared/api.constant.ts`. Mensagem de fila:
+`contractor-proof-export.requested` com `{ exportId, companyId }` só.
+
+## Dados, migration e rollback
+
+- Três migrations **aditivas** pelo journal do Drizzle (`db:generate` → arquivos versionados), uma por fase (1, 3, 4).
+  Rollback: `DROP TABLE` das tabelas novas guardado no plano da task (sem dado de negócio fora delas). `make
+migration-test` em cada uma.
+- Nenhuma coluna existente muda. Nenhum ENUM nativo. PKs uuid v7.
+
+## Segurança e tenant
+
+- Todo recorte vem de `resolveContractorScope` (portal) ou de `companyId` do contexto (painel). Contrato por texto de
+  fonte nas rotas novas: nenhuma lê `taxId`, `contractorId` ou `companyId` do payload.
+- Testes negativos: empresa A não vê pedido/pergunta/recorte da B; contratante X não vê nota, pedido de PDF, pergunta ou
+  cliente de Y; B2 com contrato negativo de confidencialidade (CA06).
+- Link assinado de 300 s; objeto no bucket privado do ambiente; chave sem dado pessoal.
+- Texto de pergunta/resposta fora de log/Sentry: `beforeSend` do Sentry da API já remove corpo; o caso de uso não loga o
+  texto; teste CA09.
+- Limites de taxa (A9, D1). Recurso desligado responde 404.
+
+## Idempotência e concorrência
+
+- PDF: índice único parcial pela chave de idempotência; consumidor confere `status` antes de gerar (mensagem repetida não
+  gera dois arquivos); upload `create-only` por tentativa.
+- Resposta a pergunta: `UPDATE ... WHERE status='pending'` — duas pessoas respondendo, só a primeira vence; a segunda
+  recebe `409 PORTAL_QUESTION_ALREADY_HANDLED`. E-mail com chave de idempotência `assistant-answered:<questionId>`.
+- Deduplicação de pergunta por usuário em 24 h.
+
+## Observabilidade
+
+- Logs estruturados com `exportId`/`questionId`, intent, resultado, duração; nunca texto, documento ou nome.
+- Métricas por log: tempo de geração do PDF e tamanho; taxa de perguntas sem resposta por dia (contagem, sem texto).
+- Sentry na API e no worker para erro desconhecido; alerta de falha esgotada no sino.
+
+## Estratégia de testes
+
+Comandos (de `CLAUDE.md`):
+
+- API contrato: `cd apps/api-transportada && bun --env-file=../../.env.test test --timeout 120000`. Contratos do portal
+  entram como `import` em `test/contractor-portal.contract.test.ts`; arquivo novo de topo entra na lista do `"test"` do
+  `package.json` (o `test/test-registry/declaration.contract.ts` falha se faltar).
+- API integração: `cd apps/api-transportada && bun --env-file=../../.env.test run test:integration` (arquivo
+  `./test/integration/<x>.integration.ts` registrado na lista de integração).
+- Worker: `bun run --cwd apps/worker-transportada test` (+ `make worker-integration` para o job do PDF).
+- Portal: `bun run --cwd apps/frontend-client test` (novos agregadores entram no script `test`).
+- Painel: `bun run --cwd apps/frontend-transportada test` (nunca `bun test` cru).
+- Typecheck `bun run typecheck` (raiz); lint por app (`cd apps/<app> && bun run lint`); `make migration-test` nas fases
+  com migration.
+- Motor do assistente: teste de tabela (CA07) puro, sem banco. Toda asserção nova provada por mutação (registrar no
+  `evidence.md` a mutação e o vermelho).
+
+## Riscos
+
+| Risco                                                          | Mitigação                                                                                                                           |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Worker sem memória com 500 imagens                             | Escrita em fluxo, uma imagem por vez em memória (concorrência 4); medir pico em staging na T1.6 e baixar o teto se passar de 300 MB |
+| Renderer do worker divergir do da 253                          | Contrato de paridade pelo arquivo de referência nas duas apps                                                                       |
+| Troca de hostname do Keycloak derrubar sessões                 | Staging primeiro, janela combinada, runbook com volta, produção só com aprovação                                                    |
+| Cobertura vazar cliente alheio por inferência (cidade pequena) | Faixa de frequência, piso de 3 viagens, liga/desliga separado e desligado por padrão                                                |
+| Motor casar errado e responder com confiança                   | Empate por prioridade, intent exige entidade mínima, frases negativas no CA07, fila de não respondidas como termômetro              |
+| Recortes lentos com volume real                                | Medir p95 em staging; índice aditivo só com medida                                                                                  |
