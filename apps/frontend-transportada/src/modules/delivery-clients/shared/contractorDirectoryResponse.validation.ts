@@ -53,7 +53,8 @@ function isContractor(value: unknown): value is Contractor {
     typeof value.reportEmail === 'string' &&
     typeof value.taxId === 'string' &&
     (value.portalConversationEnabled === undefined ||
-      typeof value.portalConversationEnabled === 'boolean')
+      typeof value.portalConversationEnabled === 'boolean') &&
+    (value.showPickupsInPortal === undefined || typeof value.showPickupsInPortal === 'boolean')
   )
 }
 

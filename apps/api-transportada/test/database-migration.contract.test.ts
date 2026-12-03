@@ -22,6 +22,7 @@ import './database-migration/company-expense-out-of-pattern-threshold.static.con
 import './database-migration/driver-score-gains.static.contract.js'
 import './database-migration/contractor-proof-exports.static.contract.js'
 import './database-migration/contractor-portal-settings.static.contract.js'
+import './database-migration/contractor-portal-pickups.static.contract.js'
 import './database-migration/contractor-assistant-questions.static.contract.js'
 import './database-migration/company-expense-reminders.static.contract.js'
 import './database-migration/company-expense-reminder-preferences.static.contract.js'

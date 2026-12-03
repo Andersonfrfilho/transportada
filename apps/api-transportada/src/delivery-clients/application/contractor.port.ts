@@ -14,6 +14,8 @@ export type Contractor = {
   /** Spec 348 D21: o cliente pode conversar e tratar ocorrências pelo portal (junto com o vínculo). */
   readonly portalConversationEnabled: boolean
   readonly reportEmail: string
+  /** Spec 354 RF-B6: a aba Coletas do portal aparece para este cliente. */
+  readonly showPickupsInPortal: boolean
   readonly status: DeliveryClientStatus
   readonly taxId: string
 }
@@ -62,6 +64,14 @@ export type ContractorRepositoryPort = {
     readonly companyId: string
     readonly filters: ContractorListFilters
   }): Promise<ContractorPage>
+  /** Spec 354 RF-B6: grava a chave e audita antes/depois na mesma transação; `null` = cliente inexistente. */
+  setShowPickupsInPortal(input: {
+    readonly actorUserId: string
+    readonly companyId: string
+    readonly correlationId: string
+    readonly enabled: boolean
+    readonly id: string
+  }): Promise<Contractor | null>
   update(input: {
     readonly companyId: string
     readonly id: string

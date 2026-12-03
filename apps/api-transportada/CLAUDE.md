@@ -1520,3 +1520,14 @@ mais recentes **do próprio usuário** (situação `pending|answered|closed`; au
 (`assistant_enabled`) é 404 nas três rotas antes de qualquer consulta. **O texto nunca vai a log** (A8): o log
 `contractor_assistant_question` leva só `questionId`, intent/`hint`, `reason`, `outcome`, `deduplicated` e duração —
 contrato CA09 captura os logs e procura o texto. Detalhe: `specs/354-*/`.
+
+## A aba Coletas é uma chave por contratante (spec 354, RF-B6)
+
+`contractors.show_pickups_in_portal` (padrão `true`; a migration desligou quem nunca teve `pickup_requests`). Muda por
+`PUT /contractors/:id/portal-pickups` (`users.manage`, corpo `{ enabled }` estrito; não entra no PATCH do cadastro) e grava
+`audit_logs` `contractor.portal-pickups.changed` com antes/depois na mesma transação (mesmo valor não audita). As três rotas
+de coletas do portal (`GET`/`POST /client/me/pickup-requests`, `POST .../:id/cancel`) resolvem o recorte por
+`resolvePickupScope`: só os clientes da conta com a chave ligada; nenhum ligado → **403 `CONTRACTOR_PICKUPS_NOT_ENABLED`**
+antes de ler ou gravar (conta sem vínculo segue `CONTRACTOR_NOT_BOUND`; pedido de cliente desligado responde como
+inexistente). `GET /client/me/portal-features` ganha `pickupsEnabled` (algum cliente do recorte ligado; admin sem vínculo
+considera todos). A rota do escritório (`/pickup-requests`) e o pedido por chave de integração não dependem da chave.

@@ -321,22 +321,25 @@ describe('contractor portal settings: authorization by role', () => {
 })
 
 describe('contractor portal features (spec 354 B4, GET /client/me/portal-features)', () => {
-  function featuresRoute(port: ContractorPortalSettingsPort) {
+  function featuresRoute(port: ContractorPortalSettingsPort, pickupsEnabled = false) {
     const [route] = createContractorPortalFeaturesRoutes({
-      readPortalFeatures: createReadContractorPortalFeaturesUseCase({ settings: port }),
+      readPortalFeatures: createReadContractorPortalFeaturesUseCase({
+        readPickupsEnabled: async () => pickupsEnabled,
+        settings: port,
+      }),
     })
     if (route === undefined) throw new Error('missing route')
     return route
   }
 
-  test('answers only the four values, for the context company, under deliveries.track', async () => {
+  test('answers only the five values, for the context company, under deliveries.track', async () => {
     const { finds, port } = fakePort({
       ...VALID_BODY,
       companyId: OTHER_COMPANY_ID,
       updatedAt: UPDATED_AT,
       updatedByUserId: USER_ID,
     } as unknown as ContractorPortalStoredSettings)
-    const route = featuresRoute(port)
+    const route = featuresRoute(port, true)
     const response = await route.execute({
       context: { identity: undefined, scope: MANAGER_CONTEXT } as never,
       correlationId: 'features',
@@ -347,7 +350,7 @@ describe('contractor portal features (spec 354 B4, GET /client/me/portal-feature
     expect(route.pathname).toBe('/client/me/portal-features')
     expect(route.policy).toEqual({ permission: 'deliveries.track', scope: 'company' })
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(await readData(response)).toEqual(VALID_BODY)
+    expect(await readData(response)).toEqual({ ...VALID_BODY, pickupsEnabled: true })
     expect(finds).toEqual([{ companyId: COMPANY_ID }])
   })
 
@@ -363,6 +366,7 @@ describe('contractor portal features (spec 354 B4, GET /client/me/portal-feature
       assistantEnabled: false,
       coverageCitiesEnabled: false,
       inactiveRecipientDays: 30,
+      pickupsEnabled: false,
       recommendationsEnabled: false,
     })
   })

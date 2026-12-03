@@ -109,6 +109,23 @@ describe('contractor contacts response validation (spec 150 T301, spec 143 T017)
     ).toThrow()
   })
 
+  /** Spec 354 RF-B6: a chave das coletas também é permitida e não obrigatória, e só aceita booleano. */
+  test('aceita showPickupsInPortal booleano nas três leituras e recusa outro tipo', () => {
+    expect(toContractor({ data: { ...VALID_CONTRACTOR, showPickupsInPortal: false } })).toEqual({
+      ...VALID_CONTRACTOR,
+      showPickupsInPortal: false,
+    })
+    expect(
+      contractorsFromApi({ data: [{ ...VALID_CONTRACTOR, showPickupsInPortal: true }] }),
+    ).toHaveLength(1)
+    expect(
+      contractorSummariesFromApi({ data: [{ ...VALID_CONTRACTOR, showPickupsInPortal: false }] }),
+    ).toHaveLength(1)
+    expect(() =>
+      toContractor({ data: { ...VALID_CONTRACTOR, showPickupsInPortal: 'nao' } }),
+    ).toThrow()
+  })
+
   test('aceita o contato com tipos, telefone e aceite do WhatsApp (spec 183 T302)', () => {
     expect(contactFromApi({ data: OPTED_IN_CONTACT })).toEqual(OPTED_IN_CONTACT)
   })

@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 354 B4: `GET /client/me/portal-features`. Só os quatro valores da configuração; a empresa vem do contexto.
+ * Spec 354 B4: `GET /client/me/portal-features`. Só os cinco valores (quatro da configuração e `pickupsEnabled`); a empresa vem do contexto.
  */
 import { defineRoute } from '../../http/router.service.js'
 import { JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
@@ -24,6 +24,7 @@ export function createContractorPortalFeaturesRoutes(dependencies: {
               assistantEnabled: features.assistantEnabled,
               coverageCitiesEnabled: features.coverageCitiesEnabled,
               inactiveRecipientDays: features.inactiveRecipientDays,
+              pickupsEnabled: features.pickupsEnabled,
               recommendationsEnabled: features.recommendationsEnabled,
             },
           }),

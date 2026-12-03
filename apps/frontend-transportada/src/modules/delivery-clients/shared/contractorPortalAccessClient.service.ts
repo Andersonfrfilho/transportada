@@ -38,6 +38,10 @@ export type ContractorPortalAccessClient = Readonly<{
   setContractorConversation: (
     input: Readonly<{ contractorId: string; enabled: boolean }>,
   ) => Promise<boolean>
+  /** Spec 354 RF-B6: "Mostrar Coletas no portal" do cliente; a resposta tem a mesma forma da conversa. */
+  setContractorPickups: (
+    input: Readonly<{ contractorId: string; enabled: boolean }>,
+  ) => Promise<boolean>
 }>
 
 function readErrorCode(payload: unknown): string {
@@ -139,6 +143,16 @@ export function createContractorPortalAccessClient(
           dependencies,
           method: 'PUT',
           path: `${base(contractorId)}/portal-conversation`,
+        }),
+      )
+    },
+    async setContractorPickups({ contractorId, enabled }) {
+      return portalConversationFromApi(
+        await request({
+          body: { enabled },
+          dependencies,
+          method: 'PUT',
+          path: `${base(contractorId)}/portal-pickups`,
         }),
       )
     },

@@ -5,6 +5,8 @@ export type PortalFeatures = Readonly<{
   assistantEnabled: boolean
   coverageCitiesEnabled: boolean
   inactiveRecipientDays: number
+  /** Spec 354 RF-B6: algum cliente da conta tem "Mostrar Coletas no portal" ligado. */
+  pickupsEnabled: boolean
   recommendationsEnabled: boolean
 }>
 

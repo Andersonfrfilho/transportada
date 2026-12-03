@@ -8,6 +8,7 @@
 import type { SQL } from 'bun'
 import { join } from 'node:path'
 
+import { rollbackContractorPortalPickupsIfApplied } from './contractor-portal-pickups.assertion.js'
 import { migrationsDirectory, readMigrationNames } from './support.js'
 
 const MIGRATION_SUFFIX = '_contractor_assistant_question_purge_job'
@@ -16,6 +17,7 @@ export async function rollbackContractorAssistantQuestionPurgeJobIfApplied(
   database: SQL,
   directories: readonly string[],
 ): Promise<void> {
+  await rollbackContractorPortalPickupsIfApplied(database, directories)
   const directory = directories.find((name) => name.endsWith(MIGRATION_SUFFIX))
   if (directory === undefined) return
   if (!(await readMigrationNames(database)).includes(directory)) return

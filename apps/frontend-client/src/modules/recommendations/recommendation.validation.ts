@@ -56,6 +56,7 @@ export function toPortalFeatures(payload: unknown): PortalFeatures {
     assistantEnabled: data.assistantEnabled === true,
     coverageCitiesEnabled: data.coverageCitiesEnabled === true,
     inactiveRecipientDays: count(data, 'inactiveRecipientDays'),
+    pickupsEnabled: data.pickupsEnabled === true,
     recommendationsEnabled: data.recommendationsEnabled === true,
   }
 }

@@ -37,6 +37,21 @@ export class ContractorConversationNotAuthorizedError extends ApiError {
 }
 
 /**
+ * Spec 354 RF-B6: nenhum cliente da conta tem "Mostrar Coletas no portal" ligado. É 403 e não 404: a rota existe e a
+ * conta está amarrada — o que falta é a transportadora ligar a chave. A tela já esconde a aba; esta é a recusa de
+ * quem chamou a API direto.
+ */
+export class ContractorPickupsNotEnabledError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_PICKUPS_NOT_ENABLED',
+      message: 'Pickups are not enabled on the portal for this account',
+      status: 403,
+    })
+  }
+}
+
+/**
  * ADR-0050 §2: o vínculo é do papel `contractor`. Amarrar a conta de um operador a um contratante
  * não daria acesso nenhum — `deliveries.track` não está no papel dele —, e é justamente isso que faz
  * o erro valer a pena: quem tentou acreditaria ter concedido acesso, e ninguém descobriria até o

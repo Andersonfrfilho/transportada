@@ -30,7 +30,7 @@ import { useChargeBatches } from '@/modules/deliveries/queries/portal.query'
 import { AssistantLauncher } from '@/modules/assistant/AssistantLauncher.component'
 import { RecommendationsPage } from '@/modules/recommendations/Recommendations.page'
 import { usePortalFeatures } from '@/modules/recommendations/queries/recommendation.query'
-import { usePickupRequests } from '@/modules/pickup-requests/queries/pickupRequest.query'
+import { computeHiddenPortalTabs } from '@/modules/shared/hiddenPortalTabs.policy'
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
 
@@ -62,17 +62,15 @@ function PageFrame({ children }: PageFrameProps): ReactNode {
   )
 }
 
-/** Repasses e coletas só aparecem para quem tem algum: a aba vazia é ruído para o cliente. */
+/** Repasses só aparecem para quem tem algum; Recomendações e Coletas, só com a chave ligada pela transportadora. */
 function useHiddenTabs(client: PortalClient): ReadonlySet<Tab> {
   const charges = useChargeBatches(client)
-  const pickups = usePickupRequests(client)
   const features = usePortalFeatures(client)
-  const hidden = new Set<Tab>()
-  if (features.data?.recommendationsEnabled !== true) hidden.add('recommendations')
-  if (charges.data?.length === 0) hidden.add('charges')
-  if (pickups.data?.length === 0) hidden.add('pickups')
 
-  return hidden
+  return computeHiddenPortalTabs({
+    chargeBatchCount: charges.data?.length,
+    features: features.data,
+  })
 }
 
 function PortalApp({ client }: Readonly<{ client: PortalClient }>) {

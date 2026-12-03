@@ -37,6 +37,8 @@ const MANAGE_POLICY = { permission: 'settings.manage', scope: 'company' } as con
 const PORTAL_ACCESS_POLICY = { permission: 'users.manage', scope: 'company' } as const
 const CONTRACTOR_PORTAL_CONVERSATION_PATH = `${CONTRACTOR_PATH}/portal-conversation`
 
+const CONTRACTOR_PORTAL_PICKUPS_PATH = `${CONTRACTOR_PATH}/portal-pickups`
+
 const portalConversationSchema = z.object({ enabled: z.boolean() }).strict()
 
 const DEFAULT_LIMIT = 25
@@ -83,6 +85,15 @@ export type ContractorRoutesDependencies = {
   readonly setPortalConversation: {
     execute(input: {
       readonly context: CompanyContext
+      readonly enabled: boolean
+      readonly id: string
+    }): Promise<Contractor>
+  }
+  /** Spec 354 RF-B6: "Mostrar Coletas no portal" do cliente. */
+  readonly setShowPickupsInPortal: {
+    execute(input: {
+      readonly context: CompanyContext
+      readonly correlationId: string
       readonly enabled: boolean
       readonly id: string
     }): Promise<Contractor>
@@ -209,6 +220,35 @@ export function createContractorRoutes(
       pathname: CONTRACTOR_PORTAL_CONVERSATION_PATH,
       policy: PORTAL_ACCESS_POLICY,
     }),
+    defineRoute<{ readonly correlationId: string; readonly enabled: boolean; readonly id: string }>(
+      {
+        async handle({ context, input }): Promise<Response> {
+          const contractor = await dependencies.setShowPickupsInPortal.execute({
+            context: context.scope,
+            correlationId: input.correlationId,
+            enabled: input.enabled,
+            id: input.id,
+          })
+
+          return jsonResponse({
+            body: {
+              data: { contractorId: contractor.id, enabled: contractor.showPickupsInPortal },
+            },
+            status: 200,
+          })
+        },
+        method: 'PUT',
+        async parse({ correlationId, pathParameters, request }) {
+          return {
+            correlationId,
+            enabled: (await parseBody(portalConversationSchema, request)).enabled,
+            id: parseUuidPathIdentifier(pathParameters.id ?? ''),
+          }
+        },
+        pathname: CONTRACTOR_PORTAL_PICKUPS_PATH,
+        policy: PORTAL_ACCESS_POLICY,
+      },
+    ),
   ]
 }
 

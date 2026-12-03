@@ -65,6 +65,7 @@ describe('Recomendações do portal (spec 354 T3.4)', () => {
       assistantEnabled: false,
       coverageCitiesEnabled: false,
       inactiveRecipientDays: 0,
+      pickupsEnabled: false,
       recommendationsEnabled: false,
     })
     expect(
@@ -171,11 +172,11 @@ describe('Recomendações do portal (spec 354 T3.4)', () => {
   })
 
   test('a aba some quando a chave está desligada e a página trata CONTRACTOR_NOT_BOUND', () => {
-    const main = readSource('main.tsx')
+    const policy = readSource('modules/shared/hiddenPortalTabs.policy.ts')
     const page = readSource('modules/recommendations/Recommendations.page.tsx')
 
-    expect(main).toContain(
-      "features.data?.recommendationsEnabled !== true) hidden.add('recommendations')",
+    expect(policy).toContain(
+      "features?.recommendationsEnabled !== true) hidden.add('recommendations')",
     )
     expect(page).toContain('CONTRACTOR_NOT_BOUND')
     expect(page).toContain('<ContractorNotBound')

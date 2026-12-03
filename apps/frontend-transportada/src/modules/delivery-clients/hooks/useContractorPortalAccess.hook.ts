@@ -5,7 +5,7 @@ import { getContractorPortalAccessClient } from '../shared/contractorPortalAcces
 import type { PortalAccessInvite } from '../shared/contractorPortalAccess.types'
 
 const PORTAL_ACCESS_QUERY_KEY = 'contractor-portal-access'
-/** A lista da aba Contratantes carrega `portalConversationEnabled`: a chave muda lá também. */
+/** A lista da aba Contratantes carrega `portalConversationEnabled` e `showPickupsInPortal`: as chaves mudam lá também. */
 const CONTRACTOR_DIRECTORY_QUERY_KEY = 'contractor-directory'
 
 /** Spec 348 T9 (D25): a lista de contas do portal da contratante e as quatro ações sobre ela. */
@@ -51,10 +51,18 @@ export function useContractorPortalAccess(contractorId: string) {
     },
   })
 
+  const contractorPickupsMutation = useMutation({
+    mutationFn: (enabled: boolean) => client.setContractorPickups({ contractorId, enabled }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [CONTRACTOR_DIRECTORY_QUERY_KEY] })
+    },
+  })
+
   return {
     accountConversationMutation,
     accountsQuery,
     contractorConversationMutation,
+    contractorPickupsMutation,
     inviteMutation,
     removeMutation,
     resendMutation,

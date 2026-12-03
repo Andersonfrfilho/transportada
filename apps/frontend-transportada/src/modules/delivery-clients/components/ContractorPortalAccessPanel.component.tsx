@@ -25,6 +25,8 @@ type ContractorPortalAccessPanelProps = Readonly<{
   contractorId: string
   /** D21 (T4b): a chave da contratante. Sem ela, nenhuma conta conversa, marcada ou não. */
   conversationEnabled: boolean
+  /** Spec 354 RF-B6: a aba Coletas aparece no portal desta contratante. */
+  pickupsEnabled: boolean
 }>
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
@@ -294,24 +296,28 @@ function InviteForm({
 export function ContractorPortalAccessPanel({
   contractorId,
   conversationEnabled,
+  pickupsEnabled,
 }: ContractorPortalAccessPanelProps): JSX.Element {
   const { t } = useTranslation('contractorDirectory')
   const access = useContractorPortalAccess(contractorId)
   const [invitedEmail, setInvitedEmail] = useState<string | undefined>(undefined)
   const [resentUserId, setResentUserId] = useState<string | undefined>(undefined)
   const contractorConversation = access.contractorConversationMutation.data ?? conversationEnabled
+  const contractorPickups = access.contractorPickupsMutation.data ?? pickupsEnabled
   const isBusy =
     access.inviteMutation.isPending ||
     access.removeMutation.isPending ||
     access.resendMutation.isPending ||
     access.accountConversationMutation.isPending ||
-    access.contractorConversationMutation.isPending
+    access.contractorConversationMutation.isPending ||
+    access.contractorPickupsMutation.isPending
   const accounts = access.accountsQuery.data ?? []
   const listError =
     access.removeMutation.error ??
     access.resendMutation.error ??
     access.accountConversationMutation.error ??
-    access.contractorConversationMutation.error
+    access.contractorConversationMutation.error ??
+    access.contractorPickupsMutation.error
 
   return (
     <section aria-labelledby="portal-access-title" className={styles.form}>
@@ -328,6 +334,18 @@ export function ContractorPortalAccessPanel({
         {contractorConversation
           ? t('portalAccess.contractorConversationOn')
           : t('portalAccess.contractorConversationOff')}
+      </p>
+
+      <Checkbox
+        checked={contractorPickups}
+        disabled={isBusy}
+        label={t('portalAccess.contractorPickupsLabel')}
+        onChange={(checked) => access.contractorPickupsMutation.mutate(checked)}
+      />
+      <p className={styles.hint}>
+        {contractorPickups
+          ? t('portalAccess.contractorPickupsOn')
+          : t('portalAccess.contractorPickupsOff')}
       </p>
 
       {access.accountsQuery.isPending ? (

@@ -8,6 +8,7 @@ import { assertBusinessCalendar } from './business-calendar.assertion.js'
 import { assertCanhotoOcrQueue, assertCanhotoReadQueue } from './canhoto-read-queue.assertion.js'
 import { assertCteProfileOutputConstraints } from './cte-profile-output-constraints.assertion.js'
 import { assertDeliveryProofCargoSumsAndGuardsRollback } from './delivery-proof-cargo.assertion.js'
+import { assertContractorPortalPickupsBackfill } from './contractor-portal-pickups.assertion.js'
 import { assertDeliveryProofContractorOverridesBackfill } from './delivery-proof-contractor-overrides.assertion.js'
 import { assertDeliveryProofProcessing } from './delivery-proof-processing.assertion.js'
 import { assertDeliveryProofReceivedBy } from './delivery-proof-received-by.assertion.js'
@@ -362,6 +363,13 @@ describe('Drizzle migration integration', () => {
           driverId: fleetFixture.driverId,
           tripId: rollbackProbeTripId,
           userId: identityFixture.userId,
+        })
+
+        await assertContractorPortalPickupsBackfill({
+          companyId: identityFixture.companyId,
+          connectionString,
+          database,
+          directories: migrationDirectories,
         })
 
         await assertDeliveryProofContractorOverridesBackfill({

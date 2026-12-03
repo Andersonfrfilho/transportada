@@ -4042,8 +4042,9 @@ function createApplicationRoutes({
   const integrationKeyAdminRepository = new DrizzleIntegrationKeyRepository(database)
   const pickupRequestDependencies = {
     repository: pickupRequestRepository,
-    resolveScope: (input: Parameters<typeof contractorPortalRepository.resolveScope>[0]) =>
-      contractorPortalRepository.resolveScope(input),
+    // Spec 354 RF-B6: coletas só no recorte dos clientes com "Mostrar Coletas no portal" ligado.
+    resolveScope: (input: Parameters<typeof contractorPortalRepository.resolvePickupScope>[0]) =>
+      contractorPortalRepository.resolvePickupScope(input),
   }
   const readContractorProfile = createReadContractorProfileUseCase({
     repository: contractorPortalRepository,
@@ -4144,6 +4145,7 @@ function createApplicationRoutes({
     settings: contractorPortalSettings,
   })
   const readContractorPortalFeatures = createReadContractorPortalFeaturesUseCase({
+    readPickupsEnabled: (input) => contractorPortalRepository.readPickupsEnabled(input),
     settings: contractorPortalSettings,
   })
   // Spec 354 T4.3: o assistente do portal — motor por regras, respondedores sobre o recorte e a fila sem resposta.
@@ -6479,6 +6481,9 @@ function createApplicationRoutes({
       listContractors: { execute: (input) => contractorRegistry.list(input) },
       setPortalConversation: {
         execute: (input) => contractorRegistry.setPortalConversation(input),
+      },
+      setShowPickupsInPortal: {
+        execute: (input) => contractorRegistry.setShowPickupsInPortal(input),
       },
       updateContractor: { execute: (input) => contractorRegistry.update(input) },
     }),

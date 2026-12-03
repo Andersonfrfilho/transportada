@@ -23,8 +23,11 @@ import type {
 } from '../application/contractor-portal.types.js'
 import {
   canContractorConverse,
+  canContractorUsePickups,
   resolveContractorConversationScope,
+  resolveContractorPickupScope,
   resolveContractorScope,
+  type ContractorBindingPickups,
   type ContractorScope,
 } from '../domain/contractor-scope.policy.js'
 import {
@@ -284,9 +287,13 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
 
   private async listAllContractorBindings(
     companyId: string,
-  ): Promise<readonly { readonly contractorId: string; readonly taxId: string }[]> {
+  ): Promise<readonly ContractorBindingPickups[]> {
     const rows = await this.database
-      .select({ contractorId: contractors.id, taxId: contractors.taxId })
+      .select({
+        contractorId: contractors.id,
+        pickupsEnabled: contractors.showPickupsInPortal,
+        taxId: contractors.taxId,
+      })
       .from(contractors)
       .where(eq(contractors.companyId, companyId))
     return rows
@@ -314,5 +321,32 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
     })
 
     return { occurrenceConversation: canContractorConverse(bindings) }
+  }
+
+  /** Spec 354 RF-B6: o recorte das coletas — 403 `CONTRACTOR_PICKUPS_NOT_ENABLED` sem cliente com a chave ligada. */
+  public async resolvePickupScope(input: {
+    readonly context: CompanyContext
+  }): Promise<ContractorScope> {
+    return resolveContractorPickupScope(await this.listPickupBindings(input.context))
+  }
+
+  /** Spec 354 RF-B6: a aba Coletas aparece? Para `portal-features`; nunca lança por falta de vínculo. */
+  public async readPickupsEnabled(input: { readonly context: CompanyContext }): Promise<boolean> {
+    return canContractorUsePickups(await this.listPickupBindings(input.context))
+  }
+
+  private async listPickupBindings(
+    context: CompanyContext,
+  ): Promise<readonly ContractorBindingPickups[]> {
+    const bindings = await listContractorBindings(this.database, {
+      companyId: context.companyId,
+      membershipId: context.membershipId,
+    })
+
+    // Mesma regra do recorte de consulta: o admin da transportadora sem vínculo enxerga todos os clientes.
+    if (bindings.length === 0 && context.roles.includes('company-admin')) {
+      return this.listAllContractorBindings(context.companyId)
+    }
+    return bindings
   }
 }

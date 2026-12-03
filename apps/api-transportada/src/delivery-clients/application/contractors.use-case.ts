@@ -35,6 +35,13 @@ export type ContractorsUseCase = {
     readonly enabled: boolean
     readonly id: string
   }): Promise<Contractor>
+  /** Spec 354 RF-B6: "Mostrar Coletas no portal" do cliente (`users.manage`), auditada. */
+  setShowPickupsInPortal(input: {
+    readonly context: CompanyContext
+    readonly correlationId: string
+    readonly enabled: boolean
+    readonly id: string
+  }): Promise<Contractor>
   update(input: {
     readonly context: CompanyContext
     readonly id: string
@@ -72,6 +79,17 @@ export function createContractorsUseCase(dependencies: {
         companyId: context.companyId,
         id,
         values: { portalConversationEnabled: enabled },
+      })
+      if (updated === null) throw new ContractorNotFoundError()
+      return updated
+    },
+    async setShowPickupsInPortal({ context, correlationId, enabled, id }) {
+      const updated = await repository.setShowPickupsInPortal({
+        actorUserId: context.userId,
+        companyId: context.companyId,
+        correlationId,
+        enabled,
+        id,
       })
       if (updated === null) throw new ContractorNotFoundError()
       return updated

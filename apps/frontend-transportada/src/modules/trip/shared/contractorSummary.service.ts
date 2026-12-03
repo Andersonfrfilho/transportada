@@ -24,6 +24,7 @@ const CONTRACTOR_SUMMARY_KEYS = [
 const CONTRACTOR_SUMMARY_ALLOWED_KEYS = [
   ...CONTRACTOR_SUMMARY_KEYS,
   'portalConversationEnabled',
+  'showPickupsInPortal',
 ] as const
 
 function isContractorSummary(value: unknown): value is ContractorSummary {
