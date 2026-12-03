@@ -137,7 +137,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
       (lista com paginação/total/busca/filtros/agrupadas/exportar, responder, automáticas e descartes em massa com resumo),
       `409 PORTAL_QUESTION_ALREADY_HANDLED`, auditoria sem texto. Aceite: contratos (permissão, concorrência, auditoria)
       verdes.
-- [ ] **T4.5** (sonnet) Aviso por e-mail: `assistant-answered.html` versionado, script de publicação idempotente por chave,
+- [x] **T4.5** (sonnet) Aviso por e-mail: `assistant-answered.html` versionado, script de publicação idempotente por chave,
       variáveis no catálogo do editor, envio pela porta já usada pelo `contractor-portal-notifier.gateway.ts` com chave
       `assistant-answered:<questionId>`. **Conferir primeiro que o caminho de envio é fila persistente** (§18); se não for,
       parar e registrar no `evidence.md` antes de seguir. Gravar o modelo em staging pede aprovação. Aceite: contrato do

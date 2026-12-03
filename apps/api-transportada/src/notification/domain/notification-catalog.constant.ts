@@ -76,6 +76,11 @@ export const NOTIFICATION_TEMPLATE_KEY = {
    */
   TRIP_CONTRACTOR_PORTAL_MESSAGE: 'trip.contractor-portal-message',
   /**
+   * Spec 354 T4.5: a equipe respondeu a uma pergunta que o assistente do portal não soube responder. Só e-mail e
+   * **sem o corpo da resposta**: quem lê é quem entra no portal, em Minhas perguntas (A6).
+   */
+  TRIP_CONTRACTOR_ASSISTANT_ANSWERED: 'trip.contractor-assistant-answered',
+  /**
    * Spec 082 D8: a ocorrência de **parada** que o motorista relata do celular, uma chave por
    * motivo do catálogo (`TRIP_STOP_OCCURRENCE_KINDS`). O motorista nunca escreve o aviso — o
    * texto é o template da transportadora, e a tela dele só mostra a prévia.
@@ -178,6 +183,22 @@ export const NOTIFICATION_CATALOG: readonly NotificationCatalogEntry[] = [
       email: {
         body: 'A transportadora mandou uma mensagem sobre a ocorrência {{occurrenceLabel}}. Entre no portal de acompanhamento, em Ocorrências, para ler e responder.',
         subject: 'Nova mensagem sobre a ocorrência {{occurrenceLabel}}',
+      },
+    },
+  },
+  /**
+   * Spec 354 T4.5: o texto de partida do aviso de pergunta respondida. Sem variável: nem a pergunta nem a resposta
+   * saem no e-mail (conteúdo do cliente), só a indicação de onde ler. Editável em Notificações.
+   */
+  {
+    category: NOTIFICATION_CATEGORY.TRIP,
+    channels: [NOTIFICATION_CHANNEL.EMAIL],
+    placeholders: [],
+    templateKey: NOTIFICATION_TEMPLATE_KEY.TRIP_CONTRACTOR_ASSISTANT_ANSWERED,
+    templates: {
+      email: {
+        body: 'A transportadora respondeu à sua pergunta no assistente. Entre no portal de acompanhamento, em Minhas perguntas, para ler a resposta.',
+        subject: 'Sua pergunta no portal foi respondida',
       },
     },
   },

@@ -947,6 +947,7 @@ import { createMarkMySubjectReadUseCase } from './occurrence-conversation/applic
 import { createOpenMySubjectConversationUseCase } from './occurrence-conversation/application/open-my-subject-conversation.use-case.js'
 import { createDrizzleDriverSubjectUnitOfWork } from './occurrence-conversation/infrastructure/drizzle-driver-conversation-subject.repository.js'
 import { createSendContractorPortalMessageUseCase } from './occurrence-conversation/application/contractor-portal-message.use-case.js'
+import { createContractorAssistantAnsweredNotifier } from './contractor-portal/infrastructure/contractor-assistant-answered-notifier.gateway.js'
 import { createContractorPortalNotifier } from './occurrence-conversation/infrastructure/contractor-portal-notifier.gateway.js'
 import {
   createDrizzleContractorPortalChatAudienceReader,
@@ -6565,6 +6566,14 @@ function createApplicationRoutes({
     ...createContractorAssistantQuestionAdminRoutes({
       answer: createAnswerContractorAssistantQuestionUseCase({
         clock: () => new Date(),
+        notifyAnswered: createContractorAssistantAnsweredNotifier({
+          logger,
+          send: (params) =>
+            notifications.useCases.sendNotification.execute({
+              ...params,
+              locale: NOTIFICATION_DEFAULT_LOCALE,
+            } as never),
+        }),
         questions: contractorAssistantQuestionAdmin,
       }),
       close: createCloseContractorAssistantQuestionsUseCase({

@@ -333,7 +333,13 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   não responde e não entra em massa; auditoria sem texto.
   Gates: `tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16717 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido) · integração nova 5 pass.
   **Mutação vista vermelha:** tirar o filtro de empresa de `pendingQuestion` derruba 2 testes da integração (responder e em massa).
-- T4.5: (caminho de envio é fila persistente? onde)
+- T4.5 (03/12/2026): **caminho de envio conferido: é fila persistente** (§18). O aviso usa `notifications.useCases.sendNotification` (trilho `notification.v1`: a API grava no outbox, o worker entrega com nova tentativa),
+  o mesmo do `contractor-portal-notifier.gateway.ts`, com `dedupeKey` `assistant-answered:<questionId>` (responder de novo nunca avisa de novo) e payload só com o id da pergunta. Falha do envio é só log com o nome do erro.
+  **Desvio da tarefa (decisão):** em vez de `assistant-answered.html` + script de publicação, o texto de partida entrou no **catálogo de notificações** (`trip.contractor-assistant-answered`, só e-mail, sem variável): o seed grava o modelo
+  no módulo de notificação na subida (só cria o que não existe) e ele é editável em Notificações, dentro do modelo padrão de envio (spec 274). O visual continua morando no módulo, nada de layout em código, e **não há gravação
+  manual de dados em staging/produção a aprovar**. Como o aviso não tem variável, não há entrada nova no catálogo de variáveis do editor. Se o dono quiser HTML próprio, é o `.html` + família nova no publicador (spec 272): fica como decisão dele.
+  Contratos (3): payload e chave, falha engolida com log só do nome do erro, texto de partida sem variável/corpo. Gates: `tsc` ok · eslint ok · prettier ok · contratos da API 16721 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido).
+  **Mutação vista vermelha:** `dedupeKey` por usuário em vez de por pergunta derruba o contrato do envio.
 - T4.6:
 - T4.7:
 - T4.8:
