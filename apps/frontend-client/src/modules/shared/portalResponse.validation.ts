@@ -172,6 +172,14 @@ export function toDeliverySummary(payload: unknown): DeliverySummaryCounts {
     inTransit: readCount(data, 'inTransit'),
     late: readCount(data, 'late'),
     openOccurrences: readCount(data, 'openOccurrences'),
+    occurrencesByType: (Array.isArray(data.occurrencesByType) ? data.occurrencesByType : [])
+      .filter(isRecord)
+      .map((row) => ({
+        resolved: readCount(row, 'resolved'),
+        total: readCount(row, 'total'),
+        typeName: readString(row, 'typeName'),
+      }))
+      .filter((row) => row.typeName !== ''),
     returned: readCount(data, 'returned'),
     times: toDeliveryTimes(data.times),
     total: readCount(data, 'total'),

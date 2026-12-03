@@ -42,6 +42,7 @@ const SUMMARY = {
   delivered: 3,
   inTransit: 2,
   late: 1,
+  occurrencesByType: [{ resolved: 1, total: 3, typeName: 'Avaria' }],
   openOccurrences: 4,
   period: { from: '2026-11-02T12:00:00.000Z', until: '2026-12-02T12:00:00.000Z' },
   returned: 0,
@@ -216,7 +217,26 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       'after',
       'context',
       'period',
+      'search',
+      'status',
     ])
+    const call = fixture.calls[0] as { search: unknown; status: unknown }
+    expect(call.search).toBeUndefined()
+    expect(call.status).toBeUndefined()
+  })
+
+  test('situação e busca vão ao servidor; situação desconhecida é 400', async () => {
+    const fixture = createFixture()
+
+    await fixture.handle(
+      jsonRequest({ method: 'GET', path: '/client/me/deliveries?status=returned&q=%20Loja%20' }),
+    )
+    const bad = await fixture.handle(
+      jsonRequest({ method: 'GET', path: '/client/me/deliveries?status=anything' }),
+    )
+
+    expect(fixture.calls[0]).toMatchObject({ search: 'Loja', status: 'returned' })
+    expect(bad.status).toBe(400)
   })
 
   /** Quem trabalha na transportadora não tem `deliveries.track`, e a rota é dela que se defende. */
@@ -470,6 +490,7 @@ describe('período, cursor e resumo do portal (spec 353)', () => {
       'delivered',
       'inTransit',
       'late',
+      'occurrencesByType',
       'openOccurrences',
       'period',
       'returned',

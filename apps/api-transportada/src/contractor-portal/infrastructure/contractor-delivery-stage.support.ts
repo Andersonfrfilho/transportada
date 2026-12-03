@@ -8,7 +8,7 @@
 import { and, gte, lt, or, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 
-import { tripDocuments, trips } from '../../database/trip.schema.js'
+import { tripDocuments, tripStops, trips } from '../../database/trip.schema.js'
 import { nfeDocuments } from '../../database/nfe.schema.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 
@@ -43,4 +43,33 @@ export function buildPeriodCondition(period: ContractorDeliveryPeriod): SQL {
   if (condition === undefined) throw new Error('period condition is always defined')
 
   return condition
+}
+
+/** Situações que a lista do portal filtra no servidor (a mesma ordem de decisão do resumo). */
+export const CONTRACTOR_DELIVERY_STATUS_FILTERS = [
+  'delivered',
+  'late',
+  'returned',
+  'separating',
+  'transit',
+] as const
+export type ContractorDeliveryStatusFilter = (typeof CONTRACTOR_DELIVERY_STATUS_FILTERS)[number]
+
+export function isContractorDeliveryStatusFilter(
+  value: string,
+): value is ContractorDeliveryStatusFilter {
+  return (CONTRACTOR_DELIVERY_STATUS_FILTERS as readonly string[]).includes(value)
+}
+
+/** Atrasada: a caminho com a previsão vencida, ou entregue depois da previsão — igual ao resumo. */
+export function buildLateCondition(now: Date): SQL {
+  return sql`((${IS_IN_TRANSIT} and ${tripStops.estimatedArrivalAt} < ${now.toISOString()}::timestamptz) or (${IS_DELIVERED} and ${tripDocuments.deliveredAt} is not null and ${tripStops.estimatedArrivalAt} is not null and ${tripDocuments.deliveredAt} > ${tripStops.estimatedArrivalAt}))`
+}
+
+export function buildStatusCondition(status: ContractorDeliveryStatusFilter, now: Date): SQL {
+  if (status === 'delivered') return IS_DELIVERED
+  if (status === 'returned') return IS_RETURNED
+  if (status === 'transit') return IS_IN_TRANSIT
+  if (status === 'separating') return IS_WAITING
+  return buildLateCondition(now)
 }

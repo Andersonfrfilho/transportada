@@ -4,63 +4,9 @@ import type {
   DeliveryTimes,
   StageDuration,
 } from '@/modules/shared/portal.types'
-import {
-  formatDuration,
-  formatMoney,
-  formatShortDateTime,
-} from '@/modules/shared/reportFormat.service'
+import { formatDuration, formatShortDateTime } from '@/modules/shared/reportFormat.service'
 
 const NUMBER = new Intl.NumberFormat('pt-BR')
-
-function percent(part: number, total: number): number {
-  return total === 0 ? 0 : Math.round((part / total) * 100)
-}
-
-/** Cartões do topo: quantidade e valor do que está no período, entregue e na estrada. */
-export function ReportKpis({
-  counts,
-  times,
-}: Readonly<{ counts: DeliverySummaryCounts; times: DeliveryTimes | null }>) {
-  const value = times?.value
-  const onTime =
-    times === null || times.withEstimate === 0 ? null : percent(times.onTime, times.withEstimate)
-
-  return (
-    <div className="kpi-grid">
-      <div className="kpi">
-        <span className="kpi__label">Notas no período</span>
-        <span className="kpi__value">{NUMBER.format(counts.total)}</span>
-        <span className="kpi__hint">
-          {value === undefined ? '—' : `${formatMoney(value.total)} em mercadoria`}
-        </span>
-      </div>
-      <div className="kpi kpi--ready">
-        <span className="kpi__label">Entregues</span>
-        <span className="kpi__value">{NUMBER.format(counts.delivered)}</span>
-        <span className="kpi__hint">
-          {percent(counts.delivered, counts.total)}% das notas
-          {value === undefined ? '' : ` · ${formatMoney(value.delivered)}`}
-        </span>
-      </div>
-      <div className="kpi kpi--copper">
-        <span className="kpi__label">Na estrada agora</span>
-        <span className="kpi__value">{NUMBER.format(counts.inTransit)}</span>
-        <span className="kpi__hint">
-          {value === undefined ? '—' : `${formatMoney(value.inTransit)} em trânsito`}
-        </span>
-      </div>
-      <div className={`kpi ${counts.late > 0 ? 'kpi--alert' : ''}`}>
-        <span className="kpi__label">Entregue no prazo</span>
-        <span className="kpi__value">{onTime === null ? '—' : `${onTime}%`}</span>
-        <span className="kpi__hint">
-          {onTime === null
-            ? 'As entregas do período ainda não tinham previsão na rota'
-            : `${NUMBER.format(times?.onTime ?? 0)} de ${NUMBER.format(times?.withEstimate ?? 0)} com previsão`}
-        </span>
-      </div>
-    </div>
-  )
-}
 
 const STAGES: readonly (readonly [keyof DeliveryTimes['stages'], string, string])[] = [
   ['issuedToSeparated', 'Emissão → separação', 'Da nota emitida até a carga separada'],
@@ -183,42 +129,42 @@ export function ReportDailyChart({ times }: Readonly<{ times: DeliveryTimes }>) 
   )
 }
 
-/** Situação de todas as notas do período, com a parte de cada uma. */
-export function ReportStatusTable({ counts }: Readonly<{ counts: DeliverySummaryCounts }>) {
-  const rows: readonly (readonly [string, number])[] = [
-    ['Entregues', counts.delivered],
-    ['A caminho', counts.inTransit],
-    ['Em separação', counts.waiting],
-    ['Devolvidas', counts.returned],
-    ['Atrasadas', counts.late],
-    ['Ocorrências em aberto', counts.openOccurrences],
-  ]
+type OccurrenceTypeCount = DeliverySummaryCounts['occurrencesByType'][number]
+
+/** Ocorrências do período por tipo: quantas houve e quantas já foram resolvidas. */
+export function ReportOccurrenceTypes({
+  types,
+}: Readonly<{ types: readonly OccurrenceTypeCount[] }>) {
+  const total = types.reduce((sum, type) => sum + type.total, 0)
+  const max = Math.max(1, ...types.map((type) => type.total))
 
   return (
-    <section aria-label="Situação das notas" className="panel">
-      <h2 className="panel__title">Situação das notas</h2>
-      <table className="ui-table data-table report-status">
-        <thead>
-          <tr>
-            <th scope="col">Situação</th>
-            <th className="cell-number" scope="col">
-              Notas
-            </th>
-            <th className="cell-number" scope="col">
-              % do período
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, value]) => (
-            <tr className="data-table__row" key={label}>
-              <td>{label}</td>
-              <td className="cell-number">{NUMBER.format(value)}</td>
-              <td className="cell-number">{percent(value, counts.total)}%</td>
-            </tr>
+    <section aria-label="Ocorrências por tipo" className="panel">
+      <div className="map-panel__head">
+        <h2 className="panel__title">Ocorrências por tipo</h2>
+        <span className="map-panel__count">{NUMBER.format(total)} no período</span>
+      </div>
+      {types.length === 0 ? (
+        <p className="map-panel__empty">Nenhuma ocorrência nas suas notas neste período.</p>
+      ) : (
+        <ul className="occurrence-types">
+          {types.map((type) => (
+            <li className="occurrence-type" key={type.typeName}>
+              <span>{type.typeName}</span>
+              <span className="occurrence-type__track" aria-hidden="true">
+                <span
+                  className="occurrence-type__bar"
+                  style={{ display: 'block', width: `${(type.total / max) * 100}%` }}
+                />
+              </span>
+              <span className="occurrence-type__count">
+                <strong>{NUMBER.format(type.total)}</strong> · {NUMBER.format(type.resolved)}{' '}
+                {type.resolved === 1 ? 'resolvida' : 'resolvidas'}
+              </span>
+            </li>
           ))}
-        </tbody>
-      </table>
+        </ul>
+      )}
     </section>
   )
 }

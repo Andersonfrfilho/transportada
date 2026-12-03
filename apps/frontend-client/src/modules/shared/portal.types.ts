@@ -44,6 +44,8 @@ export type DeliverySummaryCounts = Readonly<{
   late: number
   openOccurrences: number
   returned: number
+  /** Ocorrências do período por tipo; vazio com servidor antigo. */
+  occurrencesByType: readonly Readonly<{ resolved: number; total: number; typeName: string }>[]
   /** `null` com servidor antigo, que ainda não manda os tempos. */
   times: DeliveryTimes | null
   total: number

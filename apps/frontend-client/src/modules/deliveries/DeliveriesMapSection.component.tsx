@@ -21,6 +21,8 @@ const EVENT_LABEL: Readonly<Record<string, string>> = {
 
 type DeliveriesMapSectionProps = Readonly<{
   deliveries: readonly Delivery[]
+  /** Nome do filtro da lista quando há um ativo ("A caminho", "Entregues"…): o mapa mostra só essas notas. */
+  filterLabel?: string | null
   /** Chave de acesso da nota selecionada na lista (ou `null`). Clicar no marcador chama `onSelect`. */
   selectedKey: string | null
   onSelect: (accessKey: string) => void
@@ -70,11 +72,13 @@ function toMarker(delivery: Delivery, selectedKey: string | null): MapMarker | n
  */
 export function DeliveriesMapSection({
   deliveries,
+  filterLabel = null,
   onSelect,
   selectedKey,
 }: DeliveriesMapSectionProps) {
   const inTransit = useMemo(() => deliveries.filter(isTrackable), [deliveries])
-  const showingTransit = inTransit.length > 0
+  const isFiltered = filterLabel !== null
+  const showingTransit = !isFiltered && inTransit.length > 0
   const markers = useMemo<MapMarker[]>(() => {
     const source = showingTransit ? inTransit : deliveries.slice(0, MAX_DESTINATIONS)
     return source.flatMap((delivery) => {
@@ -84,13 +88,20 @@ export function DeliveriesMapSection({
   }, [deliveries, inTransit, selectedKey, showingTransit])
 
   const withPosition = markers.filter((marker) => marker.kind === 'position').length
-  const title = showingTransit ? 'A caminho agora' : 'Destinos do período'
-  const count = showingTransit
-    ? `${inTransit.length} a caminho · ${withPosition} com posição registrada`
-    : `${markers.length} destinos no mapa`
-  const caption = showingTransit
-    ? 'Laranja: onde a viagem registrou o último evento. Verde: endereço de entrega da nota sem posição ainda. Clique para ver a nota.'
-    : 'Nenhuma nota na estrada agora; cada ponto é o endereço de entrega de uma nota do período.'
+  const title = isFiltered
+    ? `${filterLabel} no mapa`
+    : showingTransit
+      ? 'A caminho agora'
+      : 'Destinos do período'
+  const count = isFiltered
+    ? `${markers.length} de ${deliveries.length} notas no mapa`
+    : showingTransit
+      ? `${inTransit.length} a caminho · ${withPosition} com posição registrada`
+      : `${markers.length} destinos no mapa`
+  const caption =
+    showingTransit || isFiltered
+      ? 'Laranja: onde a viagem registrou o último evento. Verde: endereço de entrega da nota sem posição ainda. Clique para ver a nota.'
+      : 'Nenhuma nota na estrada agora; cada ponto é o endereço de entrega de uma nota do período.'
 
   return (
     <section aria-label="Mapa das entregas" className="panel map-panel">

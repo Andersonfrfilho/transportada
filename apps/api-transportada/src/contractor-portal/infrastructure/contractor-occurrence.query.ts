@@ -13,7 +13,7 @@
  * daqui — ver o rodapé do `plan.md` da spec 164.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, count, desc, eq, exists, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, exists, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AnyColumn, SQLWrapper } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
@@ -298,6 +298,69 @@ export async function countContractorOpenOccurrences(
     )
 
   return row?.total ?? 0
+}
+
+/**
+ * Ocorrências das notas do contratante abertas no período, por tipo: quantas houve e quantas estão
+ * resolvidas (último evento do andamento, spec 266, é `resolved`). Conta toda ocorrência da nota dele
+ * — com ou sem tratativa —, decisão do dono em 03/12/2026 para o relatório do portal.
+ */
+export async function summarizeContractorOccurrencesByType(
+  database: Database,
+  input: {
+    readonly companyId: string
+    readonly from: Date
+    readonly scope: ContractorScope
+    readonly until: Date
+  },
+): Promise<readonly ContractorOccurrenceTypeCount[]> {
+  const resolved = sql<boolean>`coalesce((select r.kind from trip_occurrence_resolution_events r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} order by r.seq desc limit 1) = 'resolved', false)`
+  const rows = await database
+    .select({
+      resolved: sql<number>`count(*) filter (where ${resolved})`.mapWith(Number),
+      total: count(),
+      typeName: companyOccurrenceTypes.name,
+    })
+    .from(tripDocumentOccurrences)
+    .innerJoin(
+      companyOccurrenceTypes,
+      and(
+        eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
+        eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+      ),
+    )
+    .leftJoin(
+      tripDocuments,
+      and(
+        eq(tripDocuments.companyId, tripDocumentOccurrences.companyId),
+        eq(tripDocuments.id, tripDocumentOccurrences.tripDocumentId),
+      ),
+    )
+    .leftJoin(
+      cargoArrivalDocuments,
+      and(
+        eq(cargoArrivalDocuments.companyId, tripDocumentOccurrences.companyId),
+        eq(cargoArrivalDocuments.id, tripDocumentOccurrences.cargoArrivalDocumentId),
+      ),
+    )
+    .where(
+      and(
+        eq(tripDocumentOccurrences.companyId, input.companyId),
+        gte(tripDocumentOccurrences.createdAt, input.from),
+        lt(tripDocumentOccurrences.createdAt, input.until),
+        buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),
+      ),
+    )
+    .groupBy(companyOccurrenceTypes.name)
+    .orderBy(desc(count()), companyOccurrenceTypes.name)
+
+  return rows.map((row) => ({ resolved: row.resolved, total: row.total, typeName: row.typeName }))
+}
+
+export type ContractorOccurrenceTypeCount = {
+  readonly resolved: number
+  readonly total: number
+  readonly typeName: string
 }
 
 export async function listContractorOccurrences(

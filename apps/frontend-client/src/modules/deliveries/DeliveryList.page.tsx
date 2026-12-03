@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { CountBadge } from '@/components/ui/count-badge'
@@ -16,10 +16,7 @@ import { useDeliveryPages, useDeliverySummary } from './queries/portal.query'
 import {
   completedShare,
   countDeliveries,
-  matchesSearch,
-  matchesStatus,
   overallProgress,
-  sortDeliveries,
   toDeliveryCounters,
 } from './shared/deliveryList.service'
 import type { DeliveryStatusFilter } from './shared/deliveryList.service'
@@ -35,6 +32,8 @@ import { deliveriesToCsv } from '@/modules/reports/deliveryReport.service'
 const NOT_BOUND_CODE = 'CONTRACTOR_NOT_BOUND'
 /** Linhas por página da tabela; o cursor do servidor traz mais quando a última página carregada acaba. */
 const ROWS_PER_PAGE = 20
+/** Espera depois da última tecla antes de buscar no servidor. */
+const SEARCH_DELAY_MS = 350
 
 const STATUS_LABELS: Record<DeliveryStatusFilter, string> = {
   all: 'Todas',
@@ -70,10 +69,16 @@ type DeliveryListPageProps = Readonly<{
 
 export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryListPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
-  const deliveries = useDeliveryPages(client, periodQuery)
-  const serverSummary = useDeliverySummary(client, periodQuery)
   const [status, setStatus] = useState<DeliveryStatusFilter>('all')
   const [search, setSearch] = useState('')
+  const [appliedSearch, setAppliedSearch] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [search])
+  // Situação e busca filtram no servidor: o contador e a lista contam as mesmas notas.
+  const deliveries = useDeliveryPages(client, periodQuery, { search: appliedSearch, status })
+  const serverSummary = useDeliverySummary(client, periodQuery)
   const [filtersOpen, setFiltersOpen] = useState(true)
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [hidden, setHidden] = useState<ReadonlySet<DeliveryColumn>>(new Set())
@@ -93,18 +98,33 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
         : toDeliveryCounters(serverCounts),
     [serverCounts, inPeriod, now],
   )
-  const rows = useMemo(
-    () =>
-      sortDeliveries(
-        inPeriod.filter(
-          (delivery) => matchesStatus(delivery, status, now) && matchesSearch(delivery, search),
-        ),
-        now,
-      ),
-    [inPeriod, status, search, now],
+  const rows = inPeriod
+  /** Total do filtro, do servidor; com busca o total só se sabe ao chegar à última página. */
+  const knownTotal =
+    appliedSearch !== '' || serverCounts === undefined
+      ? null
+      : status === 'all'
+        ? serverCounts.total
+        : counters[status]
+  const pageCount = Math.max(
+    1,
+    Math.ceil((deliveries.hasNextPage ? (knownTotal ?? rows.length) : rows.length) / ROWS_PER_PAGE),
   )
+  const isPageCountExact = !deliveries.hasNextPage || knownTotal !== null
 
-  if (deliveries.isLoading) {
+  /** Vai à página pedida, buscando no servidor as páginas que faltam até ela (ou até a última). */
+  async function goToPage(target: number) {
+    let loaded = rows.length
+    let hasMore = deliveries.hasNextPage
+    while (hasMore && loaded < (target + 1) * ROWS_PER_PAGE) {
+      const result = await deliveries.fetchNextPage()
+      loaded = dedupeByAccessKey(result.data?.pages.flatMap((item) => item.deliveries) ?? []).length
+      hasMore = result.hasNextPage
+    }
+    setPage(Math.max(0, Math.min(target, Math.ceil(loaded / ROWS_PER_PAGE) - 1)))
+  }
+
+  if (deliveries.isLoading && deliveries.data === undefined) {
     return (
       <section className="page">
         <h1 className="page__title">Minhas entregas</h1>
@@ -182,7 +202,6 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
           },
         ]),
   ]
-  const pageCount = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE))
   const activeFilters = Number(status !== 'all') + Number(search !== '')
 
   function clearFilters() {
@@ -245,7 +264,18 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             selected={status}
             total={serverCounts?.total ?? inPeriod.length}
           />
-          <DeliveriesMapSection deliveries={inPeriod} onSelect={setOpenKey} selectedKey={openKey} />
+          <DeliveriesMapSection
+            deliveries={status === 'all' && search === '' ? inPeriod : rows}
+            filterLabel={
+              status === 'all' && search === ''
+                ? null
+                : status === 'all'
+                  ? 'Notas da busca'
+                  : STATUS_LABELS[status]
+            }
+            onSelect={setOpenKey}
+            selectedKey={openKey}
+          />
           <div className="panel">
             <div className="panel__row toolbar">
               <h2 className="panel__title">Notas</h2>
@@ -332,7 +362,9 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             )}
             <FilterPills clearAllLabel="Limpar filtros" onClearAll={clearFilters} pills={pills} />
             <p aria-live="polite" className="panel__label">
-              {rows.length} {rows.length === 1 ? 'nota' : 'notas'}
+              {knownTotal ?? rows.length}
+              {knownTotal === null && deliveries.hasNextPage ? '+' : ''}{' '}
+              {(knownTotal ?? rows.length) === 1 ? 'nota' : 'notas'}
               {status === 'all' ? '' : ` — ${STATUS_LABELS[status].toLowerCase()}`}
             </p>
             {rows.length === 0 ? (
@@ -354,9 +386,18 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
               <nav aria-label="Paginação das notas" className="pager">
                 <span className="pager__info">
                   {page * ROWS_PER_PAGE + 1}–{Math.min((page + 1) * ROWS_PER_PAGE, rows.length)} de{' '}
-                  {rows.length}
-                  {deliveries.hasNextPage ? '+' : ''}
+                  {knownTotal ?? rows.length}
+                  {knownTotal === null && deliveries.hasNextPage ? '+' : ''}
                 </span>
+                <Button
+                  disabled={page === 0}
+                  onClick={() => setPage(0)}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  Primeira
+                </Button>
                 <Button
                   disabled={page === 0}
                   onClick={() => setPage((current) => current - 1)}
@@ -368,25 +409,25 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
                 </Button>
                 <span className="pager__page">
                   Página {page + 1} de {pageCount}
-                  {deliveries.hasNextPage ? '+' : ''}
+                  {isPageCountExact ? '' : '+'}
                 </span>
                 <Button
-                  disabled={
-                    deliveries.isFetchingNextPage ||
-                    (page + 1 >= pageCount && !deliveries.hasNextPage)
-                  }
-                  onClick={() => {
-                    if (page + 1 < pageCount) {
-                      setPage((current) => current + 1)
-                      return
-                    }
-                    void deliveries.fetchNextPage().then(() => setPage((current) => current + 1))
-                  }}
+                  disabled={deliveries.isFetchingNextPage || page + 1 >= pageCount}
+                  onClick={() => void goToPage(page + 1)}
                   size="sm"
                   type="button"
                   variant="secondary"
                 >
                   {deliveries.isFetchingNextPage ? 'Carregando…' : 'Próxima'}
+                </Button>
+                <Button
+                  disabled={deliveries.isFetchingNextPage || page + 1 >= pageCount}
+                  onClick={() => void goToPage(Number.MAX_SAFE_INTEGER)}
+                  size="sm"
+                  type="button"
+                  variant="secondary"
+                >
+                  Última
                 </Button>
               </nav>
             )}

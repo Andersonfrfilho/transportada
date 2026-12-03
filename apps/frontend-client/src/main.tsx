@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { EnvironmentBanner } from '@/components/EnvironmentBanner.component'
 import { ChargeBatchListPage } from '@/modules/charges/ChargeBatchList.page'
 import { DeliveryListPage } from '@/modules/deliveries/DeliveryList.page'
-import { ReportsPage } from '@/modules/reports/Reports.page'
 import { DEFAULT_PERIOD } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { SummaryPage } from '@/modules/reports/Summary.page'
@@ -26,6 +25,9 @@ import {
 } from '@/modules/shared/KeycloakAuthProvider.provider'
 import { LoginIdentifierPage } from '@/modules/shared/LoginIdentifier.page'
 import { createPortalClient } from '@/modules/shared/portalClient.service'
+import type { PortalClient } from '@/modules/shared/portalClient.service'
+import { useChargeBatches } from '@/modules/deliveries/queries/portal.query'
+import { usePickupRequests } from '@/modules/pickup-requests/queries/pickupRequest.query'
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
 import '@/styles/index.css'
 
@@ -57,10 +59,56 @@ function PageFrame({ children }: PageFrameProps): ReactNode {
   )
 }
 
-function App() {
-  const [tab, setTab] = useState<Tab>('summary')
+/** Repasses e coletas só aparecem para quem tem algum: a aba vazia é ruído para o cliente. */
+function useHiddenTabs(client: PortalClient): ReadonlySet<Tab> {
+  const charges = useChargeBatches(client)
+  const pickups = usePickupRequests(client)
+  const hidden = new Set<Tab>()
+  if (charges.data?.length === 0) hidden.add('charges')
+  if (pickups.data?.length === 0) hidden.add('pickups')
+
+  return hidden
+}
+
+function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
+  const [selectedTab, setTab] = useState<Tab>('summary')
   const [period, setPeriod] = useState<DeliveryPeriod>(DEFAULT_PERIOD)
   const colorTheme = useColorTheme()
+  const hiddenTabs = useHiddenTabs(client)
+  const tab = hiddenTabs.has(selectedTab) ? 'summary' : selectedTab
+
+  return (
+    <PageFrame>
+      <main>
+        <PortalHeader
+          hiddenTabs={hiddenTabs}
+          isDark={colorTheme.theme === 'dark'}
+          onLogout={() => void getKeycloakAuthProvider().logout()}
+          onSelect={setTab}
+          onToggleTheme={colorTheme.toggleTheme}
+          tab={tab}
+        />
+        {tab === 'summary' && (
+          <SummaryPage client={client} onOpen={setTab} onPeriodChange={setPeriod} period={period} />
+        )}
+        {tab === 'profile' && <ProfilePage client={client} />}
+        {tab === 'deliveries' && (
+          <DeliveryListPage client={client} onPeriodChange={setPeriod} period={period} />
+        )}
+        {tab === 'charges' && <ChargeBatchListPage client={client} />}
+        {tab === 'occurrences' && <OccurrenceListPage client={client} />}
+        {tab === 'pickups' && (
+          <PickupRequestListPage
+            client={client}
+            today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })}
+          />
+        )}
+      </main>
+    </PageFrame>
+  )
+}
+
+function App() {
   const client = createPortalClient({
     apiUrl: getClientEnvironment().apiBaseUrl,
     fetch: (input, init) => fetch(input, init),
@@ -69,40 +117,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PageFrame>
-        <main>
-          <PortalHeader
-            isDark={colorTheme.theme === 'dark'}
-            onLogout={() => void getKeycloakAuthProvider().logout()}
-            onSelect={setTab}
-            onToggleTheme={colorTheme.toggleTheme}
-            tab={tab}
-          />
-          {tab === 'summary' && (
-            <SummaryPage
-              client={client}
-              onOpen={setTab}
-              onPeriodChange={setPeriod}
-              period={period}
-            />
-          )}
-          {tab === 'profile' && <ProfilePage client={client} />}
-          {tab === 'reports' && (
-            <ReportsPage client={client} onPeriodChange={setPeriod} period={period} />
-          )}
-          {tab === 'deliveries' && (
-            <DeliveryListPage client={client} onPeriodChange={setPeriod} period={period} />
-          )}
-          {tab === 'charges' && <ChargeBatchListPage client={client} />}
-          {tab === 'occurrences' && <OccurrenceListPage client={client} />}
-          {tab === 'pickups' && (
-            <PickupRequestListPage
-              client={client}
-              today={new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })}
-            />
-          )}
-        </main>
-      </PageFrame>
+      <PortalApp client={client} />
     </QueryClientProvider>
   )
 }

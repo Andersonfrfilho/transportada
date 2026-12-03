@@ -94,6 +94,9 @@ export type PortalClient = Readonly<{
   listDeliveryPage: (input: {
     readonly cursor: string | null
     readonly period: DeliveryPeriodQuery
+    /** Filtro de situação e busca feitos no servidor, antes da paginação. */
+    readonly search?: string
+    readonly status?: string
   }) => Promise<DeliveryPage>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
   listOccurrences: () => Promise<readonly Occurrence[]>
@@ -258,9 +261,16 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
     async listDeliveries() {
       return toDeliveries(await request({ method: 'GET', path: DELIVERIES_PATH }))
     },
-    async listDeliveryPage({ cursor, period }) {
+    async listDeliveryPage({ cursor, period, search, status }) {
       const query = periodQueryString(period)
-      const params = [query, cursor === null ? '' : `cursor=${encodeURIComponent(cursor)}`]
+      const params = [
+        query,
+        status === undefined || status === 'all' ? '' : `status=${encodeURIComponent(status)}`,
+        search === undefined || search.trim() === ''
+          ? ''
+          : `q=${encodeURIComponent(search.trim())}`,
+        cursor === null ? '' : `cursor=${encodeURIComponent(cursor)}`,
+      ]
         .filter((part) => part !== '')
         .join('&')
 

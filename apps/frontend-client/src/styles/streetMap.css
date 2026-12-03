@@ -18,25 +18,42 @@
   }
 }
 
+/* Alfinete de mapa: gota com a ponta no local (o marcador ancora pela base). Laranja = onde a viagem
+   foi vista; verde = endereço de entrega. */
 .street-map__pin {
+  align-items: center;
   background: var(--color-copper);
-  border: 2px solid var(--color-asphalt);
-  border-radius: 50%;
-  cursor: pointer;
+  border: 2px solid var(--color-graphite);
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 35%);
   box-sizing: border-box;
-  height: 1.125rem;
-  /* O `button` global tem altura mínima de controle: sem zerar, o ponto vira elipse. */
+  cursor: pointer;
+  display: flex;
+  height: 1.75rem;
+  justify-content: center;
+  margin-bottom: 0.3rem;
+  /* O `button` global tem altura mínima de controle: sem zerar, o alfinete deforma. */
   min-height: 0;
   min-width: 0;
   padding: 0;
   position: relative;
-  width: 1.125rem;
+  transform: rotate(-45deg);
+  transition:
+    height 120ms ease,
+    width 120ms ease;
+  width: 1.75rem;
 }
 
-/* Área de toque de ~2,4 rem sem engordar o ponto desenhado. */
+.street-map__pin-dot {
+  background: var(--color-graphite);
+  border-radius: 50%;
+  height: 0.55rem;
+  width: 0.55rem;
+}
+
 .street-map__pin::before {
   content: '';
-  inset: -0.625rem;
+  inset: -0.5rem;
   position: absolute;
 }
 
@@ -51,18 +68,26 @@
   position: absolute;
 }
 
+.street-map__pin:hover {
+  height: 2rem;
+  width: 2rem;
+  z-index: 3;
+}
+
 .street-map__pin:focus-visible {
   outline: 2px solid var(--color-fog);
   outline-offset: 2px;
 }
 
 .street-map__pin.is-selected {
+  border-color: var(--color-fog);
+  height: 2.4rem;
+  width: 2.4rem;
+  z-index: 4;
+}
+
+.street-map__pin.is-selected .street-map__pin-dot {
   background: var(--color-fog);
-  border-color: var(--color-copper);
-  box-shadow: 0 0 0 3px var(--color-copper);
-  height: 1.375rem;
-  width: 1.375rem;
-  z-index: 2;
 }
 
 .street-map__destination {
@@ -119,7 +144,6 @@
 /* Nota sem posição: aparece no endereço de entrega, em verde e sem pulso. */
 .street-map__pin--destination {
   background: var(--color-ready);
-  border-radius: 0.25rem;
 }
 
 .street-map__pin--destination::after {
