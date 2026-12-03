@@ -128,6 +128,7 @@ describe('contadores da lista vêm do servidor', () => {
     late: 2,
     openOccurrences: 0,
     returned: 10,
+    occurrencesByType: [],
     times: null,
     total: 1676,
     waiting: 94,

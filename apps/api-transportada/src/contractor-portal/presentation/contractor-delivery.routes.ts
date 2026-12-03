@@ -5,6 +5,10 @@
  * nem de viagem, nem de contratante —, e por isso não existe BOLA a testar aqui: não há objeto que o
  * cliente possa nomear.
  */
+import {
+  isContractorDeliveryStatusFilter,
+  type ContractorDeliveryStatusFilter,
+} from '../infrastructure/contractor-delivery-stage.support.js'
 import { z } from 'zod'
 
 import { defineRoute } from '../../http/router.service.js'
@@ -31,6 +35,8 @@ import {
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 
+/** Busca por número, destinatário ou cidade: texto curto, nunca uma consulta inteira. */
+const MAX_SEARCH_LENGTH = 80
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_SCHEDULE_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/schedule`
 const DELIVERY_EVENTS_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/events`
@@ -82,6 +88,8 @@ export type ContractorDeliveryRoutesDependencies = {
     execute(input: {
       readonly after: ContractorDeliveryPosition | undefined
       readonly context: CompanyContext
+      readonly search?: string | undefined
+      readonly status?: ContractorDeliveryStatusFilter | undefined
       readonly period: ContractorDeliveryPeriod
     }): Promise<ContractorDeliveryPage>
   }
@@ -100,12 +108,16 @@ export function createContractorDeliveryRoutes(
     defineRoute<{
       readonly after: ContractorDeliveryPosition | undefined
       readonly period: ContractorDeliveryPeriod
+      readonly search: string | undefined
+      readonly status: ContractorDeliveryStatusFilter | undefined
     }>({
       async handle({ context, input }): Promise<Response> {
         const page = await dependencies.listDeliveries.execute({
           after: input.after,
           context: context.scope,
           period: input.period,
+          search: input.search,
+          status: input.status,
         })
 
         return new Response(
@@ -117,14 +129,25 @@ export function createContractorDeliveryRoutes(
         )
       },
       method: 'GET',
-      /** Período e cursor são tudo o que a query aceita; documento e filtro de dono nunca. */
+      /** Período, cursor, situação e busca são tudo o que a query aceita; documento e filtro de dono nunca. */
       parse: ({ request }) => {
         const query = new URL(request.url).searchParams
         const cursor = query.get('cursor')
         const after = cursor === null ? undefined : decodeContractorDeliveryCursor(cursor)
         if (cursor !== null && after === null) throw new ApiError(HTTP_ERROR.invalidRequest)
+        const status = query.get('status')
+        if (status !== null && !isContractorDeliveryStatusFilter(status)) {
+          throw new ApiError(HTTP_ERROR.invalidRequest)
+        }
+        const search = query.get('q')?.trim() ?? ''
+        if (search.length > MAX_SEARCH_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
 
-        return { after: after ?? undefined, period: parsePeriod(query) }
+        return {
+          after: after ?? undefined,
+          period: parseContractorPeriod(query),
+          search: search === '' ? undefined : search,
+          status: status ?? undefined,
+        }
       },
       pathname: API_CLIENT_DELIVERIES_PATH,
       policy: TRACK_POLICY,
@@ -142,7 +165,9 @@ export function createContractorDeliveryRoutes(
         })
       },
       method: 'GET',
-      parse: ({ request }) => ({ period: parsePeriod(new URL(request.url).searchParams) }),
+      parse: ({ request }) => ({
+        period: parseContractorPeriod(new URL(request.url).searchParams),
+      }),
       pathname: DELIVERY_SUMMARY_PATH,
       policy: TRACK_POLICY,
     }),
@@ -172,7 +197,7 @@ export function createContractorDeliveryRoutes(
         const body = await parseBody(scheduleSchema, request)
 
         return {
-          accessKey: parseAccessKey(pathParameters.accessKey ?? ''),
+          accessKey: parseContractorAccessKey(pathParameters.accessKey ?? ''),
           values: {
             notes: body.notes ?? '',
             protocol: body.protocol ?? '',
@@ -212,7 +237,7 @@ export function createContractorDeliveryRoutes(
       },
       method: 'GET',
       parse: ({ pathParameters }) => ({
-        accessKey: parseAccessKey(pathParameters.accessKey ?? ''),
+        accessKey: parseContractorAccessKey(pathParameters.accessKey ?? ''),
       }),
       pathParameterFormat: 'opaque',
       pathname: DELIVERY_EVENTS_PATH,
@@ -237,7 +262,7 @@ export function createContractorDeliveryRoutes(
       },
       method: 'GET',
       parse: ({ pathParameters }) => ({
-        accessKey: parseAccessKey(pathParameters.accessKey ?? ''),
+        accessKey: parseContractorAccessKey(pathParameters.accessKey ?? ''),
       }),
       pathParameterFormat: 'opaque',
       pathname: DELIVERY_LOCATION_PATH,
@@ -260,7 +285,7 @@ function serializeSchedule(schedule: TripStopSchedule): Record<string, unknown> 
   }
 }
 
-function parsePeriod(query: URLSearchParams): ContractorDeliveryPeriod {
+export function parseContractorPeriod(query: URLSearchParams): ContractorDeliveryPeriod {
   const period = resolveContractorDeliveryPeriod(
     { from: query.get('from') ?? undefined, to: query.get('to') ?? undefined },
     new Date(),
@@ -271,7 +296,7 @@ function parsePeriod(query: URLSearchParams): ContractorDeliveryPeriod {
 }
 
 /** Canonicaliza antes de conferir, como a listagem de notas: a etiqueta chega na caixa que imprimiu. */
-function parseAccessKey(value: string): string {
+export function parseContractorAccessKey(value: string): string {
   const accessKey = value.trim().toUpperCase()
   if (!CHAVE_PATTERN.test(accessKey)) throw new ApiError(HTTP_ERROR.invalidRequest)
 

@@ -16,6 +16,17 @@ export type TripProofBlock = {
   readonly row: TripReportRow
 }
 
+/**
+ * Bloco que quem chama já descreveu: o portal do contratante monta as próprias linhas, sem a viagem
+ * nem o valor de frete que a faixa do painel (`buildTripProofInfoLines`) carrega.
+ */
+export type DescribedProofBlock = {
+  readonly image: TripProofImage | undefined
+  readonly infoLines: readonly string[]
+}
+
+export type TripProofPdfBlock = TripProofBlock | DescribedProofBlock
+
 export type TripProofLetterhead = {
   readonly legalName: string
   readonly logoBytes: Uint8Array | undefined

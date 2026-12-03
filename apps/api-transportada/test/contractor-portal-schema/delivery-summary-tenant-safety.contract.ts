@@ -26,6 +26,16 @@ const USE_CASES = [
   read('../../src/contractor-portal/application/read-contractor-delivery-page.use-case.ts'),
 ]
 const ROUTES = read('../../src/contractor-portal/presentation/contractor-delivery.routes.ts')
+const PROOFS = read(
+  '../../src/contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.ts',
+)
+const PROOF_USE_CASES = [
+  read('../../src/contractor-portal/application/read-contractor-delivery-proofs.use-case.ts'),
+  read('../../src/contractor-portal/application/export-contractor-proof-pdf.use-case.ts'),
+]
+const PROOF_ROUTES = read(
+  '../../src/contractor-portal/presentation/contractor-delivery-proof.routes.ts',
+)
 
 function joinsOf(source: string): readonly string[] {
   return [...source.split('.innerJoin(').slice(1), ...source.split('.leftJoin(').slice(1)].map(
@@ -66,5 +76,23 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
     expect(REPOSITORY).not.toMatch(/summarizeDeliveries\(input: \{[^}]*taxId/u)
     expect(ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
     expect(ROUTES).toInclude("query.get('cursor')")
+  })
+
+  /** Comprovantes no portal: o mesmo recorte, por texto de fonte, e o canhoto recusado nunca sai. */
+  test('os comprovantes leem pela empresa e pelo recorte, nunca por documento do cliente', () => {
+    for (const join of joinsOf(PROOFS)) expect(join).toInclude('ompanyId')
+    expect(PROOFS).toInclude('eq(nfeDocuments.companyId, input.companyId)')
+    expect(PROOFS).toInclude('eq(tripDeliveryProofs.companyId, input.companyId)')
+    expect(PROOFS).toInclude('scope.taxIds')
+    expect(PROOFS).toInclude('CONTRACTOR_ROLES')
+    expect(PROOFS).toInclude('buildPeriodCondition(input.period)')
+    expect(PROOFS).toInclude('TRIP_DELIVERY_PROOF_CANHOTO_REJECTED_REVIEW')
+    for (const useCase of PROOF_USE_CASES) {
+      expect(useCase).toInclude('repository.resolveScope({ context })')
+      expect(useCase).not.toMatch(/taxId|contractorId/u)
+    }
+    expect(PROOF_ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
+    // Nenhuma rota do portal recebe id interno: a imagem é a chave da nota mais a posição.
+    expect(PROOF_ROUTES).not.toMatch(/:id\b|:proofId|canonicalUuid/u)
   })
 })

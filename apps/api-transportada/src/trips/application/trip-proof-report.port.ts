@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
-import type { TripProofBlock, TripProofLetterhead } from '../domain/trip-proof-report.types.js'
+import type { TripProofLetterhead, TripProofPdfBlock } from '../domain/trip-proof-report.types.js'
 
 /** O objeto da foto do canhoto; `bucket` e `objectKey` nunca saem do servidor. */
 export type TripProofRecord = {
@@ -23,7 +23,9 @@ export type TripProofReportPort = {
 
 export type TripProofPdfRenderer = {
   readonly render: (input: {
-    readonly blocks: readonly TripProofBlock[]
+    readonly blocks: readonly TripProofPdfBlock[]
+    /** Linha final, depois do último bloco (ex.: o aviso de que o PDF parou no teto). */
+    readonly closingNote?: string | undefined
     readonly exportedBy: string
     readonly generatedAt: Date
     readonly letterhead: TripProofLetterhead

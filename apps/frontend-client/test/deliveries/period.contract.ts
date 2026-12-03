@@ -54,6 +54,7 @@ describe('a página e o resumo do servidor (spec 353)', () => {
       late: 0,
       openOccurrences: 0,
       returned: 0,
+      occurrencesByType: [],
       times: null,
       total: 5420,
       waiting: 0,

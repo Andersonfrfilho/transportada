@@ -1,8 +1,18 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type { InfiniteData } from '@tanstack/react-query'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
-import type { DeliveryPage, DeliveryPeriodQuery } from '@/modules/shared/portal.types'
+import type {
+  DeliveryPage,
+  DeliveryPeriodQuery,
+  DeliveryProofImageSize,
+} from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
   AddressChangeInput,
@@ -21,7 +31,13 @@ export function useDeliveries(client: PortalClient) {
 }
 
 /** Spec 353: a lista vem por páginas, no período do servidor; "Carregar mais" pede a próxima. */
-export function useDeliveryPages(client: PortalClient, period: DeliveryPeriodQuery | null) {
+export type DeliveryPageFilter = Readonly<{ search?: string; status?: string }>
+
+export function useDeliveryPages(
+  client: PortalClient,
+  period: DeliveryPeriodQuery | null,
+  filter: DeliveryPageFilter = {},
+) {
   return useInfiniteQuery<
     DeliveryPage,
     Error,
@@ -32,9 +48,23 @@ export function useDeliveryPages(client: PortalClient, period: DeliveryPeriodQue
     enabled: period !== null,
     getNextPageParam: (page) => page.nextCursor,
     initialPageParam: null as string | null,
+    // Trocar o filtro mantém a tabela anterior na tela até a nova página chegar (sem piscar o esqueleto).
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam }) =>
-      client.listDeliveryPage({ cursor: pageParam, period: period ?? {} }),
-    queryKey: [...DELIVERIES_KEY, 'pages', period?.from ?? '', period?.to ?? ''],
+      client.listDeliveryPage({
+        cursor: pageParam,
+        period: period ?? {},
+        ...(filter.search === undefined ? {} : { search: filter.search }),
+        ...(filter.status === undefined ? {} : { status: filter.status }),
+      }),
+    queryKey: [
+      ...DELIVERIES_KEY,
+      'pages',
+      period?.from ?? '',
+      period?.to ?? '',
+      filter.status ?? 'all',
+      filter.search ?? '',
+    ],
   })
 }
 
@@ -82,6 +112,29 @@ export function useDeliveryEvents(
     enabled: input.enabled,
     queryFn: () => client.readEvents(input.accessKey),
     queryKey: ['client', 'delivery-events', input.accessKey],
+  })
+}
+
+export function useDeliveryProofs(client: PortalClient, accessKey: string) {
+  return useQuery({
+    queryFn: () => client.listDeliveryProofs(accessKey),
+    queryKey: ['client', 'delivery-proofs', accessKey],
+  })
+}
+
+/** O comprovante não muda depois de gravado: a imagem lida fica até a tela sair. */
+export function useDeliveryProofImage(
+  client: PortalClient,
+  input: {
+    readonly accessKey: string
+    readonly position: number
+    readonly size: DeliveryProofImageSize
+  },
+) {
+  return useQuery({
+    queryFn: () => client.readDeliveryProofImage(input),
+    queryKey: ['client', 'delivery-proof-image', input.accessKey, input.position, input.size],
+    staleTime: Number.POSITIVE_INFINITY,
   })
 }
 

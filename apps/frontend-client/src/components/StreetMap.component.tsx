@@ -162,8 +162,11 @@ export default function StreetMap({
         const pin = document.createElement('button')
         pin.type = 'button'
         pin.className = 'street-map__pin'
+        pin.append(
+          Object.assign(document.createElement('span'), { className: 'street-map__pin-dot' }),
+        )
         pin.addEventListener('click', () => selectRef.current?.(item.id))
-        const marker = new Marker({ element: pin }).setLngLat(target).addTo(map)
+        const marker = new Marker({ anchor: 'bottom', element: pin }).setLngLat(target).addTo(map)
         entries.set(item.id, { destination: null, marker, pin })
       } else {
         glide(existing.marker, target)

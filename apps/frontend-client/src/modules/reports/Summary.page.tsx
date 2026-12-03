@@ -7,6 +7,15 @@ import { useDeliveryPages, useDeliverySummary } from '@/modules/deliveries/queri
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
+import { formatMoney } from '@/modules/shared/reportFormat.service'
+import { CsvExportButton } from './CsvExportButton.component'
+import {
+  ReportDailyChart,
+  ReportForecast,
+  ReportOccurrenceTypes,
+  ReportStageTimes,
+} from './ReportSections.component'
 import type { DeliverySummaryCounts } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 
@@ -36,7 +45,10 @@ function percent(part: number, total: number): number {
 function buildKpis(counts: DeliverySummaryCounts): readonly Kpi[] {
   return [
     {
-      hint: 'na estrada agora',
+      hint:
+        counts.times === null
+          ? 'na estrada agora'
+          : `na estrada agora · ${formatMoney(counts.times.value.inTransit)}`,
       label: 'A caminho',
       target: 'deliveries',
       tone: 'copper',
@@ -57,7 +69,10 @@ function buildKpis(counts: DeliverySummaryCounts): readonly Kpi[] {
       value: counts.openOccurrences,
     },
     {
-      hint: `${percent(counts.delivered, counts.total)}% do período`,
+      hint:
+        counts.times === null
+          ? `${percent(counts.delivered, counts.total)}% do período`
+          : `${percent(counts.delivered, counts.total)}% do período · ${formatMoney(counts.times.value.delivered)}`,
       label: 'Entregues',
       target: 'deliveries',
       tone: 'ready',
@@ -75,16 +90,16 @@ function buildStages(counts: DeliverySummaryCounts) {
   ] as const
 }
 
-type SummaryHeaderProps = Readonly<{ selector: React.ReactNode; subtitle: string }>
+type SummaryHeaderProps = Readonly<{ actions: React.ReactNode; subtitle: string }>
 
-function SummaryHeader({ selector, subtitle }: SummaryHeaderProps) {
+function SummaryHeader({ actions, subtitle }: SummaryHeaderProps) {
   return (
     <div className="page-head">
       <div>
         <h1 className="page__title">Resumo</h1>
         <p className="page__subtitle">{subtitle}</p>
       </div>
-      <div className="page-head__actions">{selector}</div>
+      <div className="page-head__actions">{actions}</div>
     </div>
   )
 }
@@ -113,20 +128,24 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
     [pages.data],
   )
   const selector = (
-    <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
+    <>
+      <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
+      <CsvExportButton client={client} period={periodQuery} />
+      <ProofsPdfButton client={client} period={periodQuery} />
+    </>
   )
 
   if (periodQuery === null) {
     return (
       <section className="page">
-        <SummaryHeader selector={selector} subtitle="Escolha um período válido de até um ano." />
+        <SummaryHeader actions={selector} subtitle="Escolha um período válido de até um ano." />
       </section>
     )
   }
   if (summary.error !== null) {
     return (
       <section className="page">
-        <SummaryHeader selector={selector} subtitle="Não foi possível carregar o resumo agora." />
+        <SummaryHeader actions={selector} subtitle="Não foi possível carregar o resumo agora." />
         <Button onClick={() => void summary.refetch()} type="button">
           Tentar de novo
         </Button>
@@ -137,7 +156,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
   if (summary.isLoading || counts === undefined) {
     return (
       <section className="page">
-        <SummaryHeader selector={selector} subtitle="Carregando as notas do período…" />
+        <SummaryHeader actions={selector} subtitle="Carregando as notas do período…" />
         <SummarySkeleton />
       </section>
     )
@@ -147,8 +166,8 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
   return (
     <section className="page">
       <SummaryHeader
-        selector={selector}
-        subtitle={`${NUMBER.format(counts.total)} notas no período. As que ainda estão na estrada entram sempre.`}
+        actions={selector}
+        subtitle={`${NUMBER.format(counts.total)} notas no período${counts.times === null ? '' : `, ${formatMoney(counts.times.value.total)} em mercadoria`}. As que ainda estão na estrada entram sempre.`}
       />
       <div className="kpi-grid">
         {buildKpis(counts).map((kpi) => (
@@ -192,6 +211,16 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
           ))}
         </ul>
       </section>
+      {counts.times !== null && (
+        <>
+          <ReportStageTimes times={counts.times} />
+          <div className="report-grid">
+            <ReportForecast times={counts.times} />
+            <ReportDailyChart times={counts.times} />
+          </div>
+        </>
+      )}
+      <ReportOccurrenceTypes types={counts.occurrencesByType} />
       <DeliveriesMapSection
         deliveries={loaded}
         onSelect={() => onOpen('deliveries')}

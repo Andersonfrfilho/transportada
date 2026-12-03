@@ -7,14 +7,7 @@ import { resolveThemedLogoUrl } from '@/modules/shared/colorTheme.service'
 import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
 import { useInstallationBrand } from '@/modules/shared/useInstallationBrand.hook'
 
-export type PortalTab =
-  | 'charges'
-  | 'deliveries'
-  | 'occurrences'
-  | 'pickups'
-  | 'profile'
-  | 'reports'
-  | 'summary'
+export type PortalTab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'profile' | 'summary'
 
 const TABS: readonly { id: PortalTab; label: string }[] = [
   { id: 'summary', label: 'Resumo' },
@@ -22,10 +15,11 @@ const TABS: readonly { id: PortalTab; label: string }[] = [
   { id: 'occurrences', label: 'Ocorrências' },
   { id: 'charges', label: 'Repasses' },
   { id: 'pickups', label: 'Coletas' },
-  { id: 'reports', label: 'Relatórios' },
 ]
 
 type PortalHeaderProps = Readonly<{
+  /** Abas sem conteúdo para este cliente (sem repasse, sem coleta): não aparecem. */
+  hiddenTabs: ReadonlySet<PortalTab>
   isDark: boolean
   onLogout: () => void
   onSelect: (tab: PortalTab) => void
@@ -35,6 +29,7 @@ type PortalHeaderProps = Readonly<{
 
 /** Topo do portal: marca da transportadora, abas em linha e as ações da conta à direita. */
 export function PortalHeader({
+  hiddenTabs,
   isDark,
   onLogout,
   onSelect,
@@ -87,7 +82,7 @@ export function PortalHeader({
         </div>
       </div>
       <nav aria-label="Seções do portal" className="portal-header__tabs">
-        {TABS.map((item) => (
+        {TABS.filter((item) => !hiddenTabs.has(item.id)).map((item) => (
           <button
             aria-current={tab === item.id ? 'page' : undefined}
             className="portal-tab"

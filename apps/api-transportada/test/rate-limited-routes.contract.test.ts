@@ -22,6 +22,7 @@ import { createOccurrenceContractorReplyRoutes } from '../src/occurrence-convers
 import { createOccurrenceConversationRoutes } from '../src/occurrence-conversation/presentation/occurrence-conversation.routes'
 import { createOfficeSubjectConversationWriteRoutes } from '../src/occurrence-conversation/presentation/office-subject-conversation-write.routes'
 import { createContractorOccurrenceRoutes } from '../src/contractor-portal/presentation/contractor-occurrence.routes'
+import { createContractorDeliveryProofRoutes } from '../src/contractor-portal/presentation/contractor-delivery-proof.routes'
 import { createLocationRetentionSettingsRoutes } from '../src/companies/presentation/location-retention-settings.routes'
 import { createLoginHintRoutes } from '../src/identity/presentation/login-hint.routes'
 import { createPasswordResetRoutes } from '../src/identity/presentation/password-reset.routes'
@@ -175,6 +176,26 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'DELETE /holiday-imports/provider-settings/token': bucket,
       'GET /holiday-imports/provider-settings': undefined,
       'PUT /holiday-imports/provider-settings': bucket,
+    })
+  })
+
+  /** O PDF de comprovantes do portal lê até 200 imagens: balde próprio, curto; a lista e a imagem não. */
+  test('o PDF de comprovantes do portal tem balde proprio no Postgres', () => {
+    const routes = createContractorDeliveryProofRoutes(unusedDependencies() as never)
+
+    const limited = Object.fromEntries(
+      routes.map((route) => [`${route.method} ${route.pathname}`, route.rateLimit]),
+    )
+
+    expect(limited).toEqual({
+      'GET /client/me/deliveries/:accessKey/proofs': undefined,
+      'GET /client/me/deliveries/:accessKey/proofs/:position': undefined,
+      'GET /client/me/delivery-proofs-pdf': {
+        maxRequests: 10,
+        scope: 'contractor-proof-pdf',
+        store: 'postgres',
+        windowSeconds: 300,
+      },
     })
   })
 
@@ -858,6 +879,7 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'cargo-receiving/presentation/contractor-preview-email.routes.ts',
       'companies/presentation/location-retention-settings.routes.ts',
       'contractor-mail/presentation/contractor-mail-settings.routes.ts',
+      'contractor-portal/presentation/contractor-delivery-proof.routes.ts',
       'contractor-portal/presentation/contractor-occurrence.routes.ts',
       'identity/presentation/login-hint.routes.ts',
       'identity/presentation/password-reset.routes.ts',

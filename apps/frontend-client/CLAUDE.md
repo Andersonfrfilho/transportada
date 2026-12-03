@@ -161,6 +161,16 @@ transmissão (o XML nasce no worker, com certificado e rede).
 em `index.css` mapeia os `--cv-p-*` para os tokens do portal. O contrato `test/occurrences/portal-participant.contract.ts` falha se
 entrar regra global nesse CSS. `OccurrenceConversation.component.tsx` (o balão antigo) ficou sem uso na tela; sai quando o dono aprovar.
 
+**Comprovantes de entrega no portal (03/12/2026).** O detalhe da nota mostra canhoto, assinatura e foto da carga
+(`DeliveryProofs`), e Entregas e Relatórios têm "Baixar comprovantes (PDF)" do período escolhido. Rotas (`deliveries.track`):
+`GET /client/me/deliveries/:accessKey/proofs` (lista fechada: `position`, `kind`, `createdAt`, `hasThumbnail` — nada de quem
+recebeu, documento, motorista ou posição), `GET .../proofs/:position?size=thumbnail|full` (bytes pela API, `nosniff`) e
+`GET /client/me/delivery-proofs-pdf?from&to` (desenho do PDF de canhotos do painel, spec 253; teto de 200 comprovantes, avisado
+na última página; balde `contractor-proof-pdf` 10/300 s; período sem comprovante é 404 `CONTRACTOR_DELIVERY_PROOFS_EMPTY`).
+O comprovante é nomeado pela **posição** na lista da nota, nunca por id; canhoto recusado na conferência não sai (a recusa
+`wrong_document` pode ser foto de nota de outro cliente). A imagem é desenhada em **canvas** (`ProofImage`), como a foto do
+perfil: a CSP não ganha `blob:`.
+
 **O período e as contagens vêm do servidor** (spec 353): o seletor "Período" (estado do `main.tsx`, comum ao Resumo e às
 Entregas) manda `from`/`to` à API; o Resumo lê `/client/me/delivery-summary` e a lista pagina por cursor ("Carregar mais").
 Nunca recalcular contagem no cliente sobre a página carregada; Relatórios ainda o faz (limite conhecido, spec 353 D8).

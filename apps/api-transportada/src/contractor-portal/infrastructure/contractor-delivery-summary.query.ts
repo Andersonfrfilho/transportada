@@ -22,6 +22,7 @@ import {
   IS_IN_TRANSIT,
   IS_RETURNED,
   IS_WAITING,
+  buildLateCondition,
   buildPeriodCondition,
 } from './contractor-delivery-stage.support.js'
 import { CONTRACTOR_ROLES } from './contractor-delivery.query.js'
@@ -135,9 +136,7 @@ export async function summarizeContractorDeliveries(
       .select({
         delivered: countWhere(IS_DELIVERED),
         inTransit: countWhere(IS_IN_TRANSIT),
-        late: countWhere(
-          sql`(${IS_IN_TRANSIT} and ${tripStops.estimatedArrivalAt} < ${input.now.toISOString()}::timestamptz) or (${IS_DELIVERED} and ${tripDocuments.deliveredAt} is not null and ${tripStops.estimatedArrivalAt} is not null and ${tripDocuments.deliveredAt} > ${tripStops.estimatedArrivalAt})`,
-        ),
+        late: countWhere(buildLateCondition(input.now)),
         returned: countWhere(IS_RETURNED),
         total: sql<number>`count(distinct ${nfeDocuments.id})`.mapWith(Number),
         waiting: countWhere(IS_WAITING),

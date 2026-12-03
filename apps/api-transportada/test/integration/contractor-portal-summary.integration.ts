@@ -160,6 +160,7 @@ describe('o resumo e a lista do portal contra Postgres (spec 353)', () => {
             after: after ?? undefined,
             context: world.context,
             limit: 2,
+            now: NOW,
             period,
             scope,
           })
@@ -180,6 +181,31 @@ describe('o resumo e a lista do portal contra Postgres (spec 353)', () => {
       })
     },
   )
+
+  testWithPostgres('a situação e a busca filtram no servidor, antes da paginação', async () => {
+    await withSharedDatabase(async (database) => {
+      const world = await seed(database)
+      const period = resolveContractorDeliveryPeriod({}, NOW)
+      if (period === null) throw new Error('period')
+      const repository = new DrizzleContractorPortalRepository(database.db)
+      const scope = await repository.resolveScope({ context: world.context })
+      const list = (filter: { status?: 'delivered' | 'returned' | 'transit'; search?: string }) =>
+        repository.listDeliveryPage({
+          after: undefined,
+          context: world.context,
+          limit: 50,
+          now: NOW,
+          period,
+          scope,
+          ...filter,
+        })
+
+      expect((await list({ status: 'delivered' })).deliveries).toHaveLength(2)
+      expect((await list({ status: 'returned' })).deliveries).toHaveLength(1)
+      expect((await list({ status: 'transit' })).deliveries).toHaveLength(1)
+      expect((await list({ search: '%' })).deliveries).toHaveLength(0)
+    })
+  })
 
   testWithPostgres('o período maior alcança a nota antiga, e o vizinho nunca aparece', async () => {
     await withSharedDatabase(async (database) => {

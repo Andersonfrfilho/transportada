@@ -16,7 +16,12 @@ import type {
 } from '../application/contractor-portal.types.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
-import { PRIORITY_RANK, buildPeriodCondition } from './contractor-delivery-stage.support.js'
+import {
+  PRIORITY_RANK,
+  buildPeriodCondition,
+  buildStatusCondition,
+} from './contractor-delivery-stage.support.js'
+import type { ContractorDeliveryStatusFilter } from './contractor-delivery-stage.support.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -66,8 +71,11 @@ export async function listContractorDeliveryPage(
     readonly after: ContractorDeliveryPosition | undefined
     readonly companyId: string
     readonly limit: number
+    readonly now: Date
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
+    readonly search?: string | undefined
+    readonly status?: ContractorDeliveryStatusFilter | undefined
   },
 ): Promise<{
   readonly deliveries: readonly ContractorDelivery[]
@@ -78,8 +86,10 @@ export async function listContractorDeliveryPage(
     limit: input.limit + 1,
     order: [asc(PRIORITY_RANK), desc(nfeDocuments.issuedAt), desc(nfeDocuments.accessKey)],
     scope: input.scope,
+    search: input.search,
     where: [
       buildPeriodCondition(input.period),
+      ...(input.status === undefined ? [] : [buildStatusCondition(input.status, input.now)]),
       ...(input.after === undefined ? [] : [buildAfterCondition(input.after)]),
     ],
   })
@@ -114,11 +124,21 @@ async function readDeliveryRows(
     readonly limit: number
     readonly order: readonly SQL[]
     readonly scope: ContractorScope
+    readonly search?: string | undefined
     readonly where?: readonly SQL[]
   },
 ) {
   /** Spec 348 D17: o destinatário da nota (nome e cidade/UF), sem endereço completo. */
   const recipient = alias(nfeParticipants, 'delivery_recipient')
+  const term = input.search?.trim() ?? ''
+  /** Busca por número da nota (prefixo), destinatário ou cidade; `%`/`_` do usuário são literais. */
+  const like = `%${term.replace(/[\\%_]/gu, (character) => `\\${character}`)}%`
+  const searchCondition: readonly SQL[] =
+    term === ''
+      ? []
+      : [
+          sql`(${nfeDocuments.number} like ${`${term.replace(/[\\%_]/gu, (character) => `\\${character}`)}%`} or ${recipient.legalName} ilike ${like} or ${recipient.tradeName} ilike ${like} or ${nfeAddresses.city} ilike ${like})`,
+        ]
 
   const rows = await database
     .selectDistinct({
@@ -197,7 +217,9 @@ async function readDeliveryRows(
         ),
       ),
     )
-    .where(and(eq(nfeDocuments.companyId, input.companyId), ...(input.where ?? [])))
+    .where(
+      and(eq(nfeDocuments.companyId, input.companyId), ...(input.where ?? []), ...searchCondition),
+    )
     .orderBy(...input.order)
     .limit(input.limit)
 

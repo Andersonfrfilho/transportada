@@ -10,6 +10,8 @@ import type {
   DeliveryLocation,
   DeliveryPage,
   DeliveryPeriodQuery,
+  DeliveryProof,
+  DeliveryProofImageSize,
   DeliverySchedule,
   DeliverySummaryCounts,
   Occurrence,
@@ -38,6 +40,7 @@ import {
   toDeliveryPage,
   toDeliverySummary,
   toDeliveryEvents,
+  toDeliveryProofs,
   toDeliveryLocation,
   toDeliverySchedule,
   toOccurrenceDecisionResult,
@@ -50,6 +53,7 @@ import {
 
 const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
+const DELIVERY_PROOFS_PDF_PATH = '/client/me/delivery-proofs-pdf'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
@@ -90,6 +94,9 @@ export type PortalClient = Readonly<{
   listDeliveryPage: (input: {
     readonly cursor: string | null
     readonly period: DeliveryPeriodQuery
+    /** Filtro de situação e busca feitos no servidor, antes da paginação. */
+    readonly search?: string
+    readonly status?: string
   }) => Promise<DeliveryPage>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
   listOccurrences: () => Promise<readonly Occurrence[]>
@@ -100,6 +107,16 @@ export type PortalClient = Readonly<{
   /** Spec 348 T4c: a janela da alteração de endereço e o último pedido da nota. */
   readAddressChange: (accessKey: string) => Promise<AddressChangeState>
   readEvents: (accessKey: string) => Promise<DeliveryEvents>
+  /** Comprovantes da nota, na ordem em que chegaram; a imagem é pedida pela posição. */
+  listDeliveryProofs: (accessKey: string) => Promise<readonly DeliveryProof[]>
+  /** Bytes da imagem pela rota autenticada: a CSP não abre o bucket para `<img>` de comprovante. */
+  readDeliveryProofImage: (input: {
+    readonly accessKey: string
+    readonly position: number
+    readonly size: DeliveryProofImageSize
+  }) => Promise<Blob>
+  /** Todos os comprovantes do período num PDF; período sem comprovante é erro com código. */
+  downloadDeliveryProofsPdf: (period: DeliveryPeriodQuery) => Promise<Blob>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
   /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
   readSupport: () => Promise<PortalSupport>
@@ -244,9 +261,16 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
     async listDeliveries() {
       return toDeliveries(await request({ method: 'GET', path: DELIVERIES_PATH }))
     },
-    async listDeliveryPage({ cursor, period }) {
+    async listDeliveryPage({ cursor, period, search, status }) {
       const query = periodQueryString(period)
-      const params = [query, cursor === null ? '' : `cursor=${encodeURIComponent(cursor)}`]
+      const params = [
+        query,
+        status === undefined || status === 'all' ? '' : `status=${encodeURIComponent(status)}`,
+        search === undefined || search.trim() === ''
+          ? ''
+          : `q=${encodeURIComponent(search.trim())}`,
+        cursor === null ? '' : `cursor=${encodeURIComponent(cursor)}`,
+      ]
         .filter((part) => part !== '')
         .join('&')
 
@@ -288,6 +312,31 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/events`,
         }),
       )
+    },
+    async listDeliveryProofs(accessKey) {
+      return toDeliveryProofs(
+        await request({
+          method: 'GET',
+          path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/proofs`,
+        }),
+      )
+    },
+    async readDeliveryProofImage({ accessKey, position, size }) {
+      const response = await rawRequest({
+        method: 'GET',
+        path: `${DELIVERIES_PATH}/${encodeURIComponent(accessKey)}/proofs/${position}?size=${size}`,
+      })
+      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
+      return response.blob()
+    },
+    async downloadDeliveryProofsPdf(period) {
+      const query = periodQueryString(period)
+      const response = await rawRequest({
+        method: 'GET',
+        path: query === '' ? DELIVERY_PROOFS_PDF_PATH : `${DELIVERY_PROOFS_PDF_PATH}?${query}`,
+      })
+      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
+      return response.blob()
     },
     async readAddressChange(accessKey) {
       return toAddressChangeState(

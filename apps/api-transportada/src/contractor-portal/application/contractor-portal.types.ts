@@ -1,6 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
+import type { ContractorDeliveryStatusFilter } from '../infrastructure/contractor-delivery-stage.support.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
@@ -130,6 +131,12 @@ export type ContractorDeliveryTimes = {
 }
 
 export type ContractorDeliverySummary = ContractorDeliverySummaryCounts & {
+  /** Ocorrências das notas dele abertas no período, por tipo (total e resolvidas). */
+  readonly occurrencesByType: readonly {
+    readonly resolved: number
+    readonly total: number
+    readonly typeName: string
+  }[]
   readonly openOccurrences: number
   readonly times: ContractorDeliveryTimes
   readonly period: { readonly from: string; readonly until: string }
@@ -152,8 +159,11 @@ export type ContractorPortalRepositoryPort = {
     readonly after: ContractorDeliveryPosition | undefined
     readonly context: CompanyContext
     readonly limit: number
+    readonly now: Date
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
+    readonly search?: string | undefined
+    readonly status?: ContractorDeliveryStatusFilter | undefined
   }): Promise<{
     readonly deliveries: readonly ContractorDelivery[]
     readonly last: ContractorDeliveryPosition | undefined
