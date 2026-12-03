@@ -1299,6 +1299,7 @@ button.kpi:hover {
 
 .map-panel__count,
 .map-panel__empty,
+.map-panel__legend,
 .map-panel__place {
   color: var(--color-slate);
   font-size: 0.9rem;

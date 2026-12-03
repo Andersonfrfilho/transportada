@@ -51,3 +51,16 @@ export function mapMarkerLabel(delivery: Delivery, status: MapStatus): string {
     ...(client === '' ? [] : [client]),
   ].join(' · ')
 }
+
+export const AUTOMATIC_SCOPE_LEGEND =
+  'Mostrando só as notas a caminho. Escolha uma situação para ver as outras.'
+
+type AutomaticScopeParams = Readonly<{ isFiltered: boolean; showingTransit: boolean }>
+
+/** O recorte "só a caminho" é automático: sem a legenda a pessoa acha que as outras notas sumiram. */
+export function automaticScopeLegend({
+  isFiltered,
+  showingTransit,
+}: AutomaticScopeParams): string | null {
+  return showingTransit && !isFiltered ? AUTOMATIC_SCOPE_LEGEND : null
+}

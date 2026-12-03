@@ -18,7 +18,11 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   lista terminou de carregar; alvo limpo após abrir. `PortalHeader` só ganhou o tipo exportado. Contrato novo
   `test/deliveries/map-navigation.contract.ts`. typecheck ok · lint ok · `bun run test` → 216 pass / 0 fail · prettier ok.
   Mutação: trocar `onTargetConsumed()` por comentário na lista → contrato "a lista abre o alvo..." vermelho.
-- T1.3:
+- T1.3 (03/12/2026): `automaticScopeLegend` (`mapStatus.service.ts`) + `<p className="map-panel__legend">` em
+  `DeliveriesMapSection`; texto "Mostrando só as notas a caminho. Escolha uma situação para ver as outras." só no recorte
+  automático (com nota a caminho e sem filtro). Contrato `test/deliveries/map-scope-legend.contract.ts` (com e sem nota a caminho).
+  typecheck ok · lint ok · `bun run test` → 219 pass / 0 fail · prettier ok.
+  Mutação: remover `&& !isFiltered` → contrato "sem nota a caminho, ou com filtro..." vermelho.
 - T1.4: (rollback escrito)
 - T1.5:
 - T1.6: (pico de memória com 500 comprovantes em staging)

@@ -6,6 +6,7 @@ import type { MapMarker } from './shared/mapBounds.service'
 import { MapStatusPin } from '@/components/MapStatusPin.component'
 import { isTrackable } from './shared/deliveryStatus.service'
 import {
+  automaticScopeLegend,
   MAP_STATUS_LABEL,
   MAP_STATUS_ORDER,
   mapMarkerLabel,
@@ -97,6 +98,7 @@ export function DeliveriesMapSection({
     showingTransit || isFiltered
       ? 'Cada pino é onde a viagem registrou o último evento, ou o endereço de entrega quando ainda não há posição. Clique para abrir a nota.'
       : 'Nenhuma nota na estrada agora; cada ponto é o endereço de entrega de uma nota do período. Clique para abrir a nota.'
+  const scopeLegend = automaticScopeLegend({ isFiltered, showingTransit })
   const countByStatus = MAP_STATUS_ORDER.map((status) => ({
     count: markers.filter((marker) => marker.status === status).length,
     status,
@@ -108,6 +110,7 @@ export function DeliveriesMapSection({
         <h2 className="panel__title">{title}</h2>
         <span className="map-panel__count">{count}</span>
       </div>
+      {scopeLegend !== null && <p className="map-panel__legend">{scopeLegend}</p>}
       {markers.length === 0 ? (
         <p className="map-panel__empty">
           As notas do período ainda não têm endereço localizado no mapa.
