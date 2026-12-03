@@ -102,13 +102,29 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   - frontend-client: `bun run typecheck` (limpo), `bun run lint` (limpo), `bun run test` -> 222 pass / 0 fail, `bun run build` ok, `prettier --check` ok.
   - frontend-transportada: `bun run typecheck` (limpo), `bun run lint` -> 0 erros (17 avisos que já existiam), `bun run test` -> 1502 pass / 0 fail,
     `bun run build` ok, `prettier --check` ok.
-  **Mutações (cada asserção nova vista vermelha):** portal: tirar `generating` do "em andamento" (1 fail), tirar `expired` de "gerar de novo" (1 fail),
-  trocar o POST do pedido por GET (1 fail). Painel: reprocesso só de `failed` (1 fail), tirar o `if (!canManage) return null` (1 fail), trocar
-  `/retries` por `/retry` (1 fail), tirar `expired` dos estados (2 fail). Estado sempre restaurado e o verde conferido.
-  **Desvios:** (d) a lista do painel não tem exportação CSV/Excel nem busca por texto: a rota do servidor só filtra situação e datas e o texto da
-  T1.7 não pede; `feature-review.md` §3 pede exportar em toda lista, fica como pendência para o revisor/dono. A aba mora em
-  `company-settings` (registro real dos painéis), não em `modules/contractor-portal-ops/` como o plan.md supunha. Medida de tela (1366/375) é da T1.11.
-- T1.8:
+    **Mutações (cada asserção nova vista vermelha):** portal: tirar `generating` do "em andamento" (1 fail), tirar `expired` de "gerar de novo" (1 fail),
+    trocar o POST do pedido por GET (1 fail). Painel: reprocesso só de `failed` (1 fail), tirar o `if (!canManage) return null` (1 fail), trocar
+    `/retries` por `/retry` (1 fail), tirar `expired` dos estados (2 fail). Estado sempre restaurado e o verde conferido.
+    **Desvios:** (d) a lista do painel não tem exportação CSV/Excel nem busca por texto: a rota do servidor só filtra situação e datas e o texto da
+    T1.7 não pede; `feature-review.md` §3 pede exportar em toda lista, fica como pendência para o revisor/dono. A aba mora em
+    `company-settings` (registro real dos painéis), não em `modules/contractor-portal-ops/` como o plan.md supunha. Medida de tela (1366/375) é da T1.11.
+- T1.8: **adiada, não removida.** A pré-condição da própria task ("só depois do portal novo publicado em staging e conferido") não pode ser
+  cumprida dentro desta sessão: o portal novo só chega a staging com o push das tasks T1.1–T1.7, e a conferência no navegador logado é da
+  T1.11/dono. Remover a rota síncrona antes disso deixaria o bundle antigo do portal (cache/PWA) sem PDF. Nada foi removido.
+  **O que a remoção tira** (levantado por grep, para a sessão que fechar a T1.8): rota `GET /client/me/delivery-proofs-pdf` em
+  `contractor-delivery-proof.routes.ts`; `export-contractor-proof-pdf.use-case.ts` e o `inFlight`/`CONTRACTOR_PROOF_PDF_BUSY` em
+  `contractor-portal.error.ts`; `CONTRACTOR_PROOF_PDF_MAX_PROOFS` e `truncated` em `contractor-delivery-proof.constant.ts`; fiação em `main.ts`
+  (`exportContractorProofPdf`, `exportProofPdf`); entrada `GET /client/me/delivery-proofs-pdf` em `rate-limited-routes.contract.test.ts`;
+  contratos `delivery-proof-routes.contract.ts` (l.196-224), `delivery-proof-use-case.contract.ts` (export), `delivery-summary-tenant-safety.contract.ts` (l.34)
+  e o trecho de export em `integration/contractor-portal-delivery-proofs.integration.ts`; a linha 168 de `apps/frontend-client/CLAUDE.md`.
+  Critério de aceite: `grep -rn "delivery-proofs-pdf\|CONTRACTOR_PROOF_PDF_BUSY" apps` vazio.
+- Gates finais da fase (HEAD 3e580f75d, antes do push):
+  - API: `bun run typecheck` limpo; `bun run lint` limpo; contratos 16416 pass / 26 skip / 1 fail. O fail é
+    `cargo-preview-workbook-dos.contract.ts` ("5 000 linhas de 90 células", teto de tempo sob carga 7); isolado, o arquivo dá 10 pass / 0 fail
+    (instável sob carga, sem relação com a 354). Integração `contractor-proof-export.integration.ts`: 6 pass / 0 fail (não pulou).
+  - Worker: `bun run typecheck` limpo; `bun run lint` limpo; `bun run test` 3333 pass / 5 fail — os 5 de `canhoto-read` (thread exit 13, Bun local
+    1.4.5 x 1.3.14), já vermelhos em `staging` limpo. Integração `contractor-proof-export.integration.ts`: 13 pass / 0 fail.
+  - frontend-client: typecheck, lint, `bun run test` 222 pass, build. frontend-transportada: typecheck, lint (0 erros), `bun run test` 1502 pass, build.
 - T1.9: (login, renovação e logout nos três fronts em staging)
 - T1.10: (aprovação do dono: data e forma)
 - T1.11: (tabela de medidas do revisor de telas)
