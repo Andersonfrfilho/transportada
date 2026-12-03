@@ -323,7 +323,9 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   lista sem corte de previsão (1), cidades pela grafia menos frequente (2), horas sem filtrar a cidade (1), ocorrências sem o filtro de nota (1); no motor: "tudo bem" fora da ajuda (2), "problema" vira ocorrência (2).
   Duas sobreviveram na primeira rodada e viraram teste: "sem zeros à esquerda" (a massa não tinha número gravado com zeros — nota `000777` acrescentada) e "ocorrência/comprovante de outra nota" (o contrato só tinha
   uma nota — caso de duas séries acrescentado). Mutante equivalente: o extrator ignorar `tokens` (mesmo resultado, só custo).
-- T4.3:
+- T4.3 (03/12/2026): tabela `contractor_assistant_questions` (migration aditiva `20261203202840`, entra no `prune-source.sql` como `empty`), caso de uso `ask-contractor-assistant` (guarda de recurso 404, deduplicação de 24 h, gravação do rascunho, log só com `reason`/`hint`/intent), rotas do portal
+  (`POST/GET /client/me/assistant/questions`, `POST .../:id/read`, limite 30/300 s no Postgres). Contratos: corpo fechado, 429 com `Retry-After`, 404 desligado, tenant/dono, sugestão sem fila, CA09 (texto ausente do log em respondida, fila, repetida, recusada e falha). Integração contra Postgres (8 pass).
+  Gates: `tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16690 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido) · `db:test` (migration + rollback) 312 pass com `DRIZZLE_TEST_DATABASE_URL` do `.env.test` (o `make migration-test` recusa pelo Bun local 1.4.5 ≠ 1.3.14).
 - T4.4:
 - T4.5: (caminho de envio é fila persistente? onde)
 - T4.6:

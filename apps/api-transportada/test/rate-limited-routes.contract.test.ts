@@ -879,6 +879,7 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'cargo-receiving/presentation/contractor-preview-email.routes.ts',
       'companies/presentation/location-retention-settings.routes.ts',
       'contractor-mail/presentation/contractor-mail-settings.routes.ts',
+      'contractor-portal/presentation/contractor-assistant.routes.ts',
       'contractor-portal/presentation/contractor-delivery-proof.routes.ts',
       'contractor-portal/presentation/contractor-occurrence.routes.ts',
       'contractor-portal/presentation/contractor-proof-export.routes.ts',

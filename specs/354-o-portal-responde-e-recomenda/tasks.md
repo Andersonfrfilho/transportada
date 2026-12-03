@@ -129,7 +129,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 - [x] **T4.2** (sonnet) `findContractorDeliveriesByNumber` (recorte inteiro, até 5, sem teto de 100) e os 10 respondedores
       reusando as consultas existentes e as da Fase 2. Aceite: integração verde (nota antiga achada; nota de outro
       contratante = não encontrada).
-- [ ] **T4.3** (sonnet) Banco `contractor_assistant_questions` (migration aditiva, `make migration-test`); caso de uso
+- [x] **T4.3** (sonnet) Banco `contractor_assistant_questions` (migration aditiva, `make migration-test`); caso de uso
       `ask-contractor-assistant`, rotas do portal (perguntar, minhas perguntas, marcar lida), rate limit 30/300 s, guarda de
       recurso, deduplicação de 24 h, log sem texto. Contratos: payload fechado, 429, 404 desligado, tenant-safety, CA09
       (texto ausente dos logs capturados). Aceite: contrato e integração verdes.

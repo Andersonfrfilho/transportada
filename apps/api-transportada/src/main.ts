@@ -1247,6 +1247,17 @@ import {
 import { createContractorPortalFeaturesRoutes } from './contractor-portal/presentation/contractor-portal-features.routes.js'
 import { createReadContractorPortalFeaturesUseCase } from './contractor-portal/application/read-contractor-portal-features.use-case.js'
 import {
+  createAskContractorAssistantUseCase,
+  createListMyContractorAssistantQuestionsUseCase,
+  createMarkContractorAssistantAnswerReadUseCase,
+} from './contractor-portal/application/ask-contractor-assistant.use-case.js'
+import { createAskContractorAssistant } from './contractor-portal/application/assistant/contractor-assistant.service.js'
+import { createContractorAssistantCityCache } from './contractor-portal/application/assistant/contractor-assistant-city-cache.service.js'
+import { createContractorAssistantResponder } from './contractor-portal/application/assistant/contractor-assistant-responder.service.js'
+import { DrizzleContractorAssistantQuestionRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant-question.repository.js'
+import { DrizzleContractorAssistantRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant.repository.js'
+import { createContractorAssistantRoutes } from './contractor-portal/presentation/contractor-assistant.routes.js'
+import {
   createGetContractorPortalSettingsUseCase,
   createSaveContractorPortalSettingsUseCase,
 } from './companies/application/contractor-portal-settings.use-case.js'
@@ -4118,6 +4129,27 @@ function createApplicationRoutes({
   const readContractorPortalFeatures = createReadContractorPortalFeaturesUseCase({
     settings: contractorPortalSettings,
   })
+  // Spec 354 T4.3: o assistente do portal — motor por regras, respondedores sobre o recorte e a fila sem resposta.
+  const contractorAssistantData = new DrizzleContractorAssistantRepository(database)
+  const contractorAssistantQuestions = new DrizzleContractorAssistantQuestionRepository(database)
+  const contractorAssistantResponder = createContractorAssistantResponder({
+    data: contractorAssistantData,
+  })
+  const askContractorAssistant = createAskContractorAssistantUseCase({
+    ask: createAskContractorAssistant({
+      cities: createContractorAssistantCityCache({
+        source: contractorAssistantData.listScopeCities,
+      }),
+      responder: contractorAssistantResponder,
+    }),
+    clock: () => new Date(),
+    logger,
+    newId: () => Bun.randomUUIDv7(),
+    portal: contractorPortalRepository,
+    questions: contractorAssistantQuestions,
+    responder: contractorAssistantResponder,
+    settings: contractorPortalSettings,
+  })
   const readContractorDeliveryEvents = createReadContractorDeliveryEventsUseCase({
     repository: contractorPortalRepository,
   })
@@ -6508,6 +6540,18 @@ function createApplicationRoutes({
       readServedRecipients: { execute: (input) => readContractorServedRecipients(input) },
     }),
     ...createContractorPortalFeaturesRoutes({ readPortalFeatures: readContractorPortalFeatures }),
+    ...createContractorAssistantRoutes({
+      ask: askContractorAssistant,
+      listMine: createListMyContractorAssistantQuestionsUseCase({
+        questions: contractorAssistantQuestions,
+        settings: contractorPortalSettings,
+      }),
+      markRead: createMarkContractorAssistantAnswerReadUseCase({
+        clock: () => new Date(),
+        questions: contractorAssistantQuestions,
+        settings: contractorPortalSettings,
+      }),
+    }),
     ...createContractorPortalSettingsRoutes({
       get: createGetContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
       resolveClientIp,

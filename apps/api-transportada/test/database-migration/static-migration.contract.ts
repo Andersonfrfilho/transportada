@@ -486,6 +486,7 @@ describe('Drizzle migrations', () => {
       '20261202210357_driver_score_gains',
       '20261203161321_contractor_proof_exports',
       '20261203174323_contractor_portal_settings',
+      '20261203202840_contractor_assistant_questions',
     ])
 
     const baselineSql = await readMigrationFile(directories[0] ?? '', 'migration.sql')

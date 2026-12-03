@@ -1504,3 +1504,19 @@ dias, teto 366, senão 400) e a lista, `cursor` opaco. Nota em andamento entra *
 entrega/devolução no período. Lista e resumo usam a mesma `buildPeriodCondition`; a situação em SQL
 (`contractor-delivery-stage.support.ts`) espelha `toDeliveryView` do portal. O recorte continua só de
 `resolveContractorScope`. Publicar a API antes do portal. Detalhe: `specs/353-*/`.
+
+## O assistente do portal responde por regras e guarda o que não sabe (spec 354, ADR-0118)
+
+`POST /client/me/assistant/questions` (`deliveries.track`) recebe `{ text }` (1–300) **ou** `{ suggestionId }`, corpo
+`.strict()` (recorte, documento ou empresa no corpo → 400), limite `contractor-assistant` de 30 por 300 s por empresa e
+usuário no Postgres (429 com `Retry-After`). Responde `{ outcome: 'answered', intent, cards, suggestions }` ou
+`{ outcome: 'unanswered', questionId, suggestions }`. O motor é puro (`contractor-portal/domain/assistant/`), o recorte
+sai só de `resolveScope` e a sugestão vira o intent dela sem passar pela fila. Sem resposta, a pergunta vai para
+`contractor_assistant_questions` (contratante só quando o recorte é de um; admin sem vínculo grava nulo); texto só de
+pontuação (`empty`) não grava. A mesma pergunta normalizada do mesmo usuário não duplica: pendente nunca, tratada dentro
+de 24 h (índice único parcial das pendentes + checagem no repositório). `GET /client/me/assistant/questions` lista as 50
+mais recentes **do próprio usuário** (situação `pending|answered|closed`; automática e descartada são `closed`) e
+`POST .../:id/read` marca a resposta lida (idempotente; pergunta de outro usuário ou empresa é 404). Recurso desligado
+(`assistant_enabled`) é 404 nas três rotas antes de qualquer consulta. **O texto nunca vai a log** (A8): o log
+`contractor_assistant_question` leva só `questionId`, intent/`hint`, `reason`, `outcome`, `deduplicated` e duração —
+contrato CA09 captura os logs e procura o texto. Detalhe: `specs/354-*/`.
