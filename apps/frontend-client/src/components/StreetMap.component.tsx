@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Map as MapLibreMap,
   Marker,
@@ -19,6 +19,11 @@ import {
   framedPoints,
   type MapMarker,
 } from '@/modules/deliveries/shared/mapBounds.service'
+import {
+  clusterMarkersByScreenDistance,
+  clusterRadiusPixels,
+  isPixelCluster,
+} from '@/modules/deliveries/shared/mapPixelClusters.service'
 import { mapStatusGlyph } from '@/modules/deliveries/shared/mapStatus.service'
 import type { Point } from '@/modules/deliveries/shared/mapProjection.service'
 import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
@@ -41,12 +46,19 @@ const FIT_PADDING = 56
 const FIT_MAX_ZOOM = 14
 const MOVE_MS = 900
 const LOAD_TIMEOUT_MS = 15_000
+/** Acima disso o zoom já não separa pontos próximos: o grupo abre a lista das notas. */
+const CLUSTER_ZOOM_LIMIT = 17
+/** Dois pontos a menos de ~1 m são o mesmo ponto: zoom nenhum os separa. */
+const SAME_POINT_DEGREES = 0.00001
+const COMPACT_PIN_QUERY = '(max-width: 40rem), (pointer: coarse)'
 
 type StreetMapProps = Readonly<{
   ariaLabel: string
   className?: string | undefined
   /** O mapa não subiu (sem WebGL, arquivo ausente): o chamador volta à grade (D3). */
   onFailure: () => void
+  /** Grupo que o zoom não separa (mesmo ponto) ou parada de rota com várias notas: abre a lista. */
+  onGroupOpen?: ((group: MapMarker) => void) | undefined
   onSelect?: ((id: string) => void) | undefined
   markers: readonly MapMarker[]
   /** Linhas retas entre as paradas do próprio contratante (rota numerada, spec 354 RF-B4). */
@@ -62,6 +74,8 @@ type MarkerEntry = {
   destination: Marker | null
   marker: Marker
   pin: HTMLButtonElement
+  /** O marcador de dados que o pino mostra agora (o agrupamento muda com o zoom). */
+  current: MapMarker
   /** Chave do desenho já aplicado (status, veículo, contador): só refaz o ícone quando muda. */
   appearance: string | null
 }
@@ -183,16 +197,19 @@ export default function StreetMap({
   className,
   markers,
   onFailure,
+  onGroupOpen,
   onSelect,
   routeLines,
   selectedId,
 }: StreetMapProps) {
+  const [zoomTick, setZoomTick] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const entriesRef = useRef(new globalThis.Map<string, MarkerEntry>())
   const framedKeyRef = useRef('')
   const failureRef = useRef(onFailure)
   const selectRef = useRef(onSelect)
+  const groupOpenRef = useRef(onGroupOpen)
   const theme = useEffectiveColorTheme()
   const themeRef = useRef(theme)
   const routeLinesRef = useRef(routeLines)
@@ -202,6 +219,7 @@ export default function StreetMap({
   routeLinesRef.current = routeLines
   failureRef.current = onFailure
   selectRef.current = onSelect
+  groupOpenRef.current = onGroupOpen
 
   /** Nasce uma vez; troca de tema refaz só o estilo. */
   useEffect(() => {
@@ -236,6 +254,10 @@ export default function StreetMap({
     map.on('load', () => {
       hasLoaded = true
     })
+    /** O agrupamento é por distância na tela: refaz-se quando o zoom ou o tamanho do mapa mudam. */
+    const reclusterOnView = (): void => setZoomTick((tick) => tick + 1)
+    map.on('zoomend', reclusterOnView)
+    map.on('resize', reclusterOnView)
     /** O estilo recarregado (troca de tema) apaga a camada da rota; refaz-se a cada `styledata`. */
     const routeState = routeStateRef.current
     map.on('styledata', () => {
@@ -296,7 +318,15 @@ export default function StreetMap({
     const map = mapRef.current
     if (map === null) return
     const entries = entriesRef.current
-    const ids = new Set(markers.map((marker) => marker.id))
+    const displayed = clusterMarkersByScreenDistance({
+      items: markers.map((marker) => {
+        const projected = map.project([marker.point.longitude, marker.point.latitude])
+        return { marker, x: projected.x, y: projected.y }
+      }),
+      radius: clusterRadiusPixels(window.matchMedia(COMPACT_PIN_QUERY).matches),
+      selectedId,
+    })
+    const ids = new Set(displayed.map((marker) => marker.id))
 
     for (const [id, entry] of entries) {
       if (ids.has(id)) continue
@@ -305,17 +335,27 @@ export default function StreetMap({
       entries.delete(id)
     }
 
-    for (const item of markers) {
+    for (const item of displayed) {
       const target: [number, number] = [item.point.longitude, item.point.latitude]
       const existing = entries.get(item.id)
       if (existing === undefined) {
         const pin = document.createElement('button')
         pin.type = 'button'
         pin.className = 'street-map__pin'
-        pin.addEventListener('click', () => selectRef.current?.(item.id))
+        pin.addEventListener('click', () => {
+          const current = entries.get(item.id)?.current
+          if (current === undefined) return
+          activatePin({
+            item: current,
+            map,
+            onGroupOpen: groupOpenRef.current,
+            onSelect: selectRef.current,
+          })
+        })
         const marker = new Marker({ anchor: 'center', element: pin }).setLngLat(target).addTo(map)
-        entries.set(item.id, { appearance: null, destination: null, marker, pin })
+        entries.set(item.id, { appearance: null, current: item, destination: null, marker, pin })
       } else {
+        existing.current = item
         glide(existing.marker, target)
       }
       const entry = entries.get(item.id)
@@ -325,6 +365,7 @@ export default function StreetMap({
         entry.pin.replaceChildren(...buildPinContent(item))
         entry.pin.dataset.status = item.status
         entry.pin.classList.toggle('street-map__pin--group', item.members !== undefined)
+        entry.pin.dataset.cluster = String(isPixelCluster(item))
         entry.pin.classList.toggle('street-map__pin--route', item.routeOrder !== undefined)
         entry.pin.classList.toggle('is-next-stop', item.isNextStop === true)
         entry.appearance = appearance
@@ -351,7 +392,10 @@ export default function StreetMap({
     }
 
     /** Reenquadra só quando o conjunto de notas ou o selecionado muda — não a cada minuto de ping. */
-    const framedKey = `${[...ids].sort().join(',')}|${selectedId ?? ''}`
+    const framedKey = `${markers
+      .map((marker) => marker.id)
+      .sort()
+      .join(',')}|${selectedId ?? ''}`
     if (framedKey === framedKeyRef.current) return
     framedKeyRef.current = framedKey
     const bounds = computeBounds(framedPoints(markers, selectedId))
@@ -364,7 +408,7 @@ export default function StreetMap({
       ],
       { duration, maxZoom: FIT_MAX_ZOOM, padding: FIT_PADDING },
     )
-  }, [markers, selectedId])
+  }, [markers, selectedId, zoomTick])
 
   return (
     <div
@@ -373,6 +417,43 @@ export default function StreetMap({
       ref={containerRef}
       role="group"
     />
+  )
+}
+
+type ActivatePinParams = Readonly<{
+  item: MapMarker
+  map: MapLibreMap
+  onGroupOpen: ((group: MapMarker) => void) | undefined
+  onSelect: ((id: string) => void) | undefined
+}>
+
+/** Pino solto abre a nota; grupo aproxima o mapa até separar as notas e, se não separa, lista-as. */
+function activatePin({ item, map, onGroupOpen, onSelect }: ActivatePinParams): void {
+  if (item.members === undefined) {
+    onSelect?.(item.id)
+    return
+  }
+  const bounds = computeBounds(item.members.map((member) => member.point))
+  const isInseparable =
+    item.routeOrder !== undefined ||
+    bounds === null ||
+    map.getZoom() >= CLUSTER_ZOOM_LIMIT ||
+    (bounds.east - bounds.west < SAME_POINT_DEGREES &&
+      bounds.north - bounds.south < SAME_POINT_DEGREES)
+  if (isInseparable) {
+    onGroupOpen?.(item)
+    return
+  }
+  map.fitBounds(
+    [
+      [bounds.west, bounds.south],
+      [bounds.east, bounds.north],
+    ],
+    {
+      duration: prefersReducedMotion() ? 0 : MOVE_MS,
+      maxZoom: CLUSTER_ZOOM_LIMIT + 1,
+      padding: FIT_PADDING,
+    },
   )
 }
 

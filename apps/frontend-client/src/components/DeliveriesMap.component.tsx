@@ -54,25 +54,31 @@ export function DeliveriesMap({
   selectedId,
 }: DeliveriesMapProps) {
   const [failed, setFailed] = useState(false)
-  const [openGroupId, setOpenGroupId] = useState<string | null>(null)
+  const [openGroup, setOpenGroup] = useState<MapMarker | null>(null)
+  /** Só a grade agrupa por coordenada; o mapa de ruas agrupa por distância na tela, a cada zoom. */
   const groupedMarkers = useMemo(() => groupMarkers({ markers, selectedId }), [markers, selectedId])
-  const openGroup = groupedMarkers.find((marker) => marker.id === openGroupId)
   if (markers.length === 0) return null
 
   function handleSelect(id: string): void {
     if (isMarkerGroupId(id)) {
-      setOpenGroupId((current) => (current === id ? null : id))
+      const group = groupedMarkers.find((marker) => marker.id === id)
+      setOpenGroup((current) => (current?.id === id || group === undefined ? null : group))
       return
     }
-    setOpenGroupId(null)
+    setOpenGroup(null)
     onSelect?.(id)
+  }
+
+  function handleGroupOpen(group: MapMarker): void {
+    setOpenGroup((current) => (current?.id === group.id ? null : group))
   }
 
   const groupList =
     openGroup?.members === undefined ? null : (
       <MarkerGroupList
         members={openGroup.members}
-        onClose={() => setOpenGroupId(null)}
+        onClose={() => setOpenGroup(null)}
+        title={openGroup.label}
         onSelect={handleSelect}
       />
     )
@@ -103,9 +109,10 @@ export function DeliveriesMap({
         <StreetMap
           ariaLabel={ariaLabel}
           className={overview ? 'street-map--overview' : undefined}
-          markers={groupedMarkers}
+          markers={markers}
           routeLines={routeLines}
           onFailure={() => setFailed(true)}
+          onGroupOpen={handleGroupOpen}
           onSelect={handleSelect}
           selectedId={selectedId}
         />
@@ -120,14 +127,15 @@ type MarkerGroupListProps = Readonly<{
   members: readonly MapMarker[]
   onClose: () => void
   onSelect: (id: string) => void
+  title: string
 }>
 
 /** Lista das notas de um ponto com vários pinos: cada linha abre a nota, como o pino solto abriria. */
-function MarkerGroupList({ members, onClose, onSelect }: MarkerGroupListProps) {
+function MarkerGroupList({ members, onClose, onSelect, title }: MarkerGroupListProps) {
   return (
     <section aria-label="Notas neste ponto" className="map-group-list">
       <div className="map-group-list__head">
-        <strong>{members.length} notas neste ponto</strong>
+        <strong>{title}</strong>
         <Button onClick={onClose} size="sm" type="button" variant="ghost">
           Fechar
         </Button>
