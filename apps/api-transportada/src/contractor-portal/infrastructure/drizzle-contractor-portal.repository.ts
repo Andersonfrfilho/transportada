@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm'
 import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
+import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
 import type {
   ContractorDelivery,
   ContractorDeliveryEvents,
@@ -33,6 +34,18 @@ import {
   listContractorDeliveries,
   listContractorDeliveryPage,
 } from './contractor-delivery.query.js'
+import {
+  listStoppedRecipients,
+  listTopRecipients,
+  previousPeriodOf,
+  summarizeDeliveredValueByMonth,
+  summarizeDeliveredValueByWeek,
+  summarizeDeliveryHoursByCity,
+  summarizeOnTimeByCity,
+  summarizeOnTimeByRecipient,
+  summarizeReturnsByReason,
+  summarizeReturnsByRecipient,
+} from './contractor-delivery-breakdown.query.js'
 import {
   summarizeContractorDeliveries,
   summarizeContractorDeliveryTimes,
@@ -129,6 +142,53 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       search: input.search,
       status: input.status,
     })
+  }
+
+  public async summarizeBreakdowns(
+    input: Parameters<ContractorPortalRepositoryPort['summarizeBreakdowns']>[0],
+  ): Promise<ContractorDeliveryBreakdowns> {
+    const scoped = { companyId: input.context.companyId, period: input.period, scope: input.scope }
+    const [
+      onTimeByCity,
+      onTimeByRecipient,
+      returnsByReason,
+      returnsByRecipient,
+      valueByWeek,
+      valueByMonth,
+      topRecipients,
+      deliveryHoursByCity,
+      stoppedRecipients,
+    ] = await Promise.all([
+      summarizeOnTimeByCity(this.database, scoped),
+      summarizeOnTimeByRecipient(this.database, scoped),
+      summarizeReturnsByReason(this.database, scoped),
+      summarizeReturnsByRecipient(this.database, scoped),
+      summarizeDeliveredValueByWeek(this.database, scoped),
+      summarizeDeliveredValueByMonth(this.database, scoped),
+      listTopRecipients(this.database, scoped),
+      summarizeDeliveryHoursByCity(this.database, scoped),
+      listStoppedRecipients(this.database, {
+        ...scoped,
+        inactiveDays: input.inactiveDays,
+        now: input.now,
+        period: undefined,
+      }),
+    ])
+    const previous = previousPeriodOf(input.period)
+
+    return {
+      deliveryHoursByCity,
+      onTimeByCity,
+      onTimeByRecipient,
+      period: { from: input.period.from.toISOString(), until: input.period.until.toISOString() },
+      previousPeriod: { from: previous.from.toISOString(), until: previous.until.toISOString() },
+      returnsByReason,
+      returnsByRecipient,
+      stoppedRecipients,
+      topRecipients,
+      valueByMonth,
+      valueByWeek,
+    }
   }
 
   public async summarizeDeliveries(input: {

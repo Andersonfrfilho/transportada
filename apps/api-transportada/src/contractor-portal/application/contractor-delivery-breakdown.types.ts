@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Spec 354 C1: o que a rota de recortes devolve. Valores são texto decimal (`numeric`), nunca número; `label: null`
- * é "sem informação" (o portal escreve o texto); a linha "Outros" vem à parte, somando o que passou do limite.
+ * é "sem informação" (o portal escreve o texto); documento de cliente (CNPJ) nunca sai, só o nome; a linha "Outros" vem à parte, somando o que passou do limite.
  */
 
 export type ContractorBreakdownList<TRow> = {
@@ -12,7 +12,6 @@ export type ContractorBreakdownList<TRow> = {
 
 export type ContractorOnTimeRow = {
   readonly delivered: number
-  readonly key: string
   readonly label: string | null
   readonly onTime: number
   readonly onTimePercent: number | null
@@ -27,7 +26,6 @@ export type ContractorReturnReasonRow = {
 
 export type ContractorReturnRecipientRow = {
   readonly count: number
-  readonly key: string
   readonly label: string | null
   readonly value: string
 }
@@ -48,14 +46,12 @@ export type ContractorValueSeries = {
 
 export type ContractorTopRecipientRow = {
   readonly delivered: number
-  readonly key: string
   readonly label: string | null
   readonly value: string
 }
 
 export type ContractorStoppedRecipientRow = {
   readonly daysSinceLastOrder: number
-  readonly key: string
   readonly label: string | null
   readonly lastOrderAt: string
   readonly orders: number
@@ -71,7 +67,6 @@ export type ContractorDeliveryHoursRow = {
   readonly delivered: number
   readonly issuedToDeliveredHours: number | null
   readonly issuedToDeliveredSamples: number
-  readonly key: string
   readonly label: string | null
   readonly loadedToDeliveredHours: number | null
   readonly loadedToDeliveredSamples: number

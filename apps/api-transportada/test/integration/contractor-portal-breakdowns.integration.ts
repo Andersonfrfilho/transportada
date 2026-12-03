@@ -213,6 +213,8 @@ describe('os recortes do relatório contra Postgres (spec 354 T2.1)', () => {
         })
         expect(byCity.rows.reduce((sum, row) => sum + row.delivered, 0)).toBe(counts.delivered)
         expect(JSON.stringify([byCity, byRecipient])).not.toContain('Vizinha')
+        // Documento de cliente nunca sai: só o nome.
+        expect(JSON.stringify([byCity, byRecipient])).not.toContain('11111111000191')
       })
     },
   )
@@ -353,7 +355,6 @@ describe('os recortes do relatório contra Postgres (spec 354 T2.1)', () => {
         expect(thirty.rows).toEqual([
           {
             daysSinceLastOrder: 92,
-            key: '44444444000194',
             label: 'Casa Velha',
             lastOrderAt: '2026-09-01T06:00:00.000Z',
             orders: 1,

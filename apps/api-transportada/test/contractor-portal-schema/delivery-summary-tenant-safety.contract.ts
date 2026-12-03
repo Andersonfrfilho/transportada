@@ -29,9 +29,13 @@ const REPOSITORY = read(
 )
 const USE_CASES = [
   read('../../src/contractor-portal/application/read-contractor-delivery-summary.use-case.ts'),
+  read('../../src/contractor-portal/application/read-contractor-delivery-breakdowns.use-case.ts'),
   read('../../src/contractor-portal/application/read-contractor-delivery-page.use-case.ts'),
 ]
 const ROUTES = read('../../src/contractor-portal/presentation/contractor-delivery.routes.ts')
+const BREAKDOWN_ROUTES = read(
+  '../../src/contractor-portal/presentation/contractor-delivery-breakdown.routes.ts',
+)
 const PROOFS = read(
   '../../src/contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.ts',
 )
@@ -91,6 +95,9 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
     }
     expect(REPOSITORY).not.toMatch(/summarizeDeliveries\(input: \{[^}]*taxId/u)
     expect(ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
+    expect(BREAKDOWN_ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
+    expect(BREAKDOWN_ROUTES).toInclude('parseContractorPeriod(')
+    expect(REPOSITORY).not.toMatch(/summarizeBreakdowns\([\s\S]{0,200}taxId/u)
     expect(ROUTES).toInclude("query.get('cursor')")
   })
 

@@ -166,7 +166,18 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   parados 30 dias = 1 e 100 dias = 0, valores sempre `^\d+\.\d{2}$` e o vizinho (cidade e cliente próprios, R$ 9999) ausente de todo resultado. Mutações vistas vermelhas:
   janela anterior sem deslocamento, N dos parados fixo em 30, sem resto para "Outros", motivo sem remover acento. Contrato novo `delivery-breakdown-policy.contract.ts`
   (4 testes). API: typecheck e lint limpos, contratos do portal 209 pass, integrações do portal 16 pass.
-- T2.2:
+- T2.2: `GET /client/me/delivery-breakdowns?from&to` (`deliveries.track`, `no-store`) em `contractor-delivery-breakdown.routes.ts`; caso de uso
+  `read-contractor-delivery-breakdowns.use-case.ts` (recorte só de `resolveScope`, N dos parados = padrão 30 até a T3.1 trazer a configuração), método novo
+  `summarizeBreakdowns` na porta e no repositório Drizzle (nove consultas em `Promise.all`: todas são necessárias ao relatório, falha de uma é falha da resposta).
+  Resposta passa por `contractorDeliveryBreakdownsSchema` (`strictObject`, valor `^-?\d+\.\d{2}$`, listas com teto de 50 e top de 10) antes de sair: campo excedente ou
+  valor como número vira 500 genérico, sem o conteúdo. **Decisão de privacidade:** as linhas **não levam chave** — o agrupamento usa o CNPJ do destinatário por dentro, mas só
+  o nome sai (a lista do portal também mostra só o nome, ADR-0050 §4); a T2.1 foi ajustada nisso e o teste de integração confere que o CNPJ não aparece no resultado. Sem rate limit
+  próprio (o resumo da 353 também não tem); se a T5.1 medir custo alto, limitar como o PDF. Contratos novos `delivery-breakdowns-routes.contract.ts` (5 testes): payload com as 11
+  chaves por extenso, nenhum campo de documento em profundidade (`taxId`, `cnpj`, `document`, `key`, `contractorId`, `companyId`, `accessKey`), `taxId` na query ignorado, período
+  (fim inclusivo, data inexistente, invertido e acima de 366 dias = 400), 403 sem `deliveries.track`, schema fechado (extra e número = 500) e o caso de uso recebendo o escopo do
+  vínculo. Tenant-safety por texto de fonte estendido (`delivery-summary-tenant-safety.contract.ts`): a base de recorte agora é `contractor-delivery-scope.support.ts`
+  (eu havia quebrado esse contrato na T2.1 e o corrigi no mesmo commit); resumo e recortes não têm `.where(` nem `exists(` próprios, rota e caso de uso não leem documento.
+  **Mutações vistas vermelhas:** sem o schema (1 fail), permissão trocada (4), `z.object` no lugar de `strictObject` (1), escopo vazio no caso de uso (1).
 - T2.3:
 - T2.4:
 

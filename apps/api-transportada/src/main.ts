@@ -1239,6 +1239,7 @@ import { createContractorProfileRoutes } from './contractor-portal/presentation/
 import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
 import { createReadContractorSupportUseCase } from './contractor-portal/application/read-contractor-support.use-case.js'
 import { createContractorSupportRoutes } from './contractor-portal/presentation/contractor-support.routes.js'
+import { createContractorDeliveryBreakdownRoutes } from './contractor-portal/presentation/contractor-delivery-breakdown.routes.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
 import {
   createContractorAddressChangeOfficeRoutes,
@@ -1280,6 +1281,7 @@ import { createScheduleContractorDeliveryUseCase } from './contractor-portal/app
 import { createContractorExtraChargesUseCase } from './contractor-portal/application/contractor-extra-charges.use-case.js'
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveryPageUseCase } from './contractor-portal/application/read-contractor-delivery-page.use-case.js'
+import { createReadContractorDeliveryBreakdownsUseCase } from './contractor-portal/application/read-contractor-delivery-breakdowns.use-case.js'
 import { createReadContractorDeliverySummaryUseCase } from './contractor-portal/application/read-contractor-delivery-summary.use-case.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
@@ -4084,6 +4086,10 @@ function createApplicationRoutes({
     clock: () => new Date(),
     repository: contractorPortalRepository,
   })
+  const readContractorDeliveryBreakdowns = createReadContractorDeliveryBreakdownsUseCase({
+    clock: () => new Date(),
+    repository: contractorPortalRepository,
+  })
   const readContractorDeliveryEvents = createReadContractorDeliveryEventsUseCase({
     repository: contractorPortalRepository,
   })
@@ -6468,6 +6474,9 @@ function createApplicationRoutes({
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
+    }),
+    ...createContractorDeliveryBreakdownRoutes({
+      readDeliveryBreakdowns: { execute: (input) => readContractorDeliveryBreakdowns(input) },
     }),
     ...createContractorDeliveryProofRoutes({
       exportProofPdf: exportContractorProofPdf,

@@ -169,7 +169,6 @@ function toOnTimeRow(
 
   return {
     delivered: toNumber(row['delivered']),
-    key: row.key,
     label: row.label,
     onTime,
     onTimePercent: toPercent(onTime, withEstimate),
@@ -200,7 +199,6 @@ async function summarizeOnTime(
   )
   const others: ContractorOnTimeRow = {
     delivered: total.delivered - sumOf(rows, 'delivered'),
-    key: '',
     label: null,
     onTime: total.onTime - sumOf(rows, 'onTime'),
     onTimePercent: null,
@@ -250,7 +248,6 @@ export async function summarizeReturnsByRecipient(
   const rows = (groups as readonly GroupRow[]).map(
     (row): ContractorReturnRecipientRow => ({
       count: toNumber(row['count']),
-      key: row.key,
       label: row.label,
       value: toDecimal(row['value']),
     }),
@@ -268,7 +265,6 @@ export async function summarizeReturnsByRecipient(
   return {
     others: {
       count: totalCount - sumOf(rows, 'count'),
-      key: '',
       label: null,
       value: subtractDecimals(
         toDecimal(totals['value']),
@@ -347,7 +343,6 @@ export async function listTopRecipients(
 
   return (groups as readonly GroupRow[]).map((row) => ({
     delivered: toNumber(row['delivered']),
-    key: row.key,
     label: row.label,
     value: toDecimal(row['value']),
   }))
@@ -460,7 +455,6 @@ function toHoursRow(
     delivered: toNumber(row['delivered']),
     issuedToDeliveredHours: averageOf(row['issuedHours'], issuedSamples),
     issuedToDeliveredSamples: issuedSamples,
-    key: row.key,
     label: row.label,
     loadedToDeliveredHours: averageOf(row['loadedHours'], loadedSamples),
     loadedToDeliveredSamples: loadedSamples,
@@ -510,7 +504,6 @@ export async function summarizeDeliveryHoursByCity(
       delivered: totalDelivered - sumOf(rows, 'delivered'),
       issuedToDeliveredHours: issued.average,
       issuedToDeliveredSamples: issued.samples,
-      key: '',
       label: null,
       loadedToDeliveredHours: loaded.average,
       loadedToDeliveredSamples: loaded.samples,
@@ -567,7 +560,6 @@ export async function listStoppedRecipients(
           daysSinceLastOrder: Math.floor(
             (input.now.getTime() - Date.parse(lastOrderAt)) / MS_PER_DAY,
           ),
-          key: row.key,
           label: row.label,
           lastOrderAt,
           orders: toNumber(row['orders']),

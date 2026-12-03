@@ -7,6 +7,8 @@
 
 export const CONTRACTOR_BREAKDOWN_ROW_LIMIT = 50
 export const CONTRACTOR_TOP_RECIPIENT_LIMIT = 10
+/** Dias sem nota para o cliente contar como parado, até a empresa configurar o dela (T3.1). */
+export const CONTRACTOR_INACTIVE_RECIPIENT_DAYS_DEFAULT = 30
 /** Textos livres distintos lidos do banco antes de normalizar; o que passa disso cai em "Outros" pelo total. */
 export const CONTRACTOR_RETURN_REASON_RAW_LIMIT = 1000
 
