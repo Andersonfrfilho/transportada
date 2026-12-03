@@ -77,3 +77,46 @@ describe('public route environment banner contract', () => {
     expect(pageRule).toContain('min-block-size: 0')
   })
 })
+
+describe('environment banner contract', () => {
+  test('is a full-width bar stuck to the top, outside the width container', async () => {
+    const stylesheet = await readModule('src/styles/index.css')
+    const ruleStart = stylesheet.indexOf('.application-environment-banner {')
+    const rule = stylesheet.slice(ruleStart, stylesheet.indexOf('\n}\n', ruleStart))
+
+    expect(ruleStart).toBeGreaterThan(-1)
+    expect(rule).toContain('position: sticky')
+    expect(rule).toContain('top: 0')
+    expect(rule).toContain('width: 100%')
+    expect(rule).toContain('margin: 0')
+    expect(rule).toContain('border-radius: 0')
+    expect(rule).not.toContain('width: var(--layout-width)')
+    expect(rule).toContain('calc((100% - var(--layout-width)) / 2)')
+    expect(rule).toContain('var(--color-copper) 18%, var(--color-asphalt)')
+    expect(rule).toContain('overflow-wrap: anywhere')
+  })
+
+  test('is the first element of the shell, above the sidebar and the header', async () => {
+    const main = await readModule('src/main.tsx')
+    const shellStart = main.indexOf('function ApplicationShell')
+    const shell = main.slice(shellStart, main.indexOf('\nfunction ', shellStart + 10))
+    const bannerIndex = shell.indexOf('<EnvironmentBanner')
+
+    expect(bannerIndex).toBeGreaterThan(-1)
+    expect(bannerIndex).toBeLessThan(shell.indexOf('className={`application-shell'))
+    expect(bannerIndex).toBeLessThan(shell.indexOf('<aside'))
+    expect(shell.match(/<EnvironmentBanner /g)?.length).toBe(1)
+  })
+
+  test('publishes its real height so the fixed sidebar sits below it', async () => {
+    const [component, stylesheet] = await Promise.all([
+      readModule('src/modules/foundation/components/EnvironmentBanner.component.tsx'),
+      readModule('src/styles/index.css'),
+    ])
+
+    expect(component).toContain("'--environment-banner-height'")
+    expect(component).toContain('new ResizeObserver')
+    expect(component).toContain('observer.disconnect()')
+    expect(stylesheet.match(/top: var\(--environment-banner-height, 0px\)/g)?.length).toBe(2)
+  })
+})

@@ -354,6 +354,22 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   **Mutação vista vermelha:** o expurgo por `created_at` em vez de `handled_at` (apagaria a pendente velha) derruba a integração.
 - T4.9:
 
+## Fase 6 — Pedidos do dono de 03/12/2026
+
+- T6.1 (03/12/2026): faixa de homologação de largura total, `position: sticky; top: 0`, fora do contêiner (o texto segue alinhado ao contêiner por `padding-inline`), fundo opaco (cobre misturado ao `--color-asphalt`, para não
+  transparecer o conteúdo que rola) e `overflow-wrap: anywhere` para quebrar no celular — nas três apps (portal, painel, motorista). No painel a faixa passou a ser o **primeiro elemento do `ApplicationShell`**, acima da barra lateral, e o
+  componente publica a altura real (ResizeObserver) em `--environment-banner-height`, que empurra a barra lateral (fixa/sticky). Contratos: CSS da faixa nas três apps, primeiro elemento da raiz, altura publicada.
+  Gates: `tsc` ok nas três · eslint ok (portal, motorista; painel ver abaixo) · testes portal 238 / motorista 2411 / painel 9107+1502, 0 falha. **Mutação vista vermelha:** `position: static` na faixa do portal derruba o contrato.
+  Não medido por JS em 1366/768/375: a revisão de telas é a T6.9, por agente separado.
+- T6.2:
+- T6.3:
+- T6.4:
+- T6.5:
+- T6.6:
+- T6.7:
+- T6.8:
+- T6.9:
+
 ## Fase 5 — Publicação
 
 - T5.1: (p95 das rotas novas; prints finais)
