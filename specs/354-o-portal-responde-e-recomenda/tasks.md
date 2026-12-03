@@ -133,7 +133,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
       `ask-contractor-assistant`, rotas do portal (perguntar, minhas perguntas, marcar lida), rate limit 30/300 s, guarda de
       recurso, deduplicação de 24 h, log sem texto. Contratos: payload fechado, 429, 404 desligado, tenant-safety, CA09
       (texto ausente dos logs capturados). Aceite: contrato e integração verdes.
-- [ ] **T4.4** (sonnet) Permissão `portal-questions.answer` (só `company-admin`, concedível por grupo); rotas do painel
+- [x] **T4.4** (sonnet) Permissão `portal-questions.answer` (só `company-admin`, concedível por grupo); rotas do painel
       (lista com paginação/total/busca/filtros/agrupadas/exportar, responder, automáticas e descartes em massa com resumo),
       `409 PORTAL_QUESTION_ALREADY_HANDLED`, auditoria sem texto. Aceite: contratos (permissão, concorrência, auditoria)
       verdes.

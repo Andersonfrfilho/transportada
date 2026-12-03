@@ -170,6 +170,12 @@ export const TRANSPORTADA_PERMISSIONS = Object.freeze([
    * (`fleet.manage` no motorista, `settings.manage` na contratante). Concedível por grupo.
    */
   'whatsapp.connect',
+  /**
+   * Spec 354 A5: responder, marcar como automática e descartar as perguntas que o assistente do portal não soube
+   * responder. A pergunta é conteúdo do cliente: não sai de carona com `settings.manage`. Só o `company-admin`
+   * recebe; concedível por grupo.
+   */
+  'portal-questions.answer',
 ] as const)
 
 export type TransportadaPermission = (typeof TRANSPORTADA_PERMISSIONS)[number]
@@ -221,6 +227,7 @@ export const COMPANY_ROLE_PERMISSIONS = Object.freeze({
     'expenses.manage',
     'financial-results.read',
     'whatsapp.connect',
+    'portal-questions.answer',
   ]),
   finance: Object.freeze([
     'cte.read',

@@ -104,6 +104,8 @@ describe('authorization contract', () => {
       'financial-results.read',
       // Reconectar o WhatsApp sem `settings.manage`: estado da sessão e QR, concedível por grupo
       'whatsapp.connect',
+      // Spec 354 A5: a fila de perguntas do portal é só do company-admin, concedível por grupo
+      'portal-questions.answer',
     ])
     expect(COMPANY_ROLE_PERMISSIONS).toEqual({
       'company-admin': [
@@ -146,6 +148,7 @@ describe('authorization contract', () => {
         'expenses.manage',
         'financial-results.read',
         'whatsapp.connect',
+        'portal-questions.answer',
       ],
       finance: [
         'cte.read',
@@ -343,6 +346,28 @@ describe('authorization contract', () => {
   /** O acumulado de resultados da empresa: só o company-admin por papel, concedível por grupo — nem finance nem operator, que têm trip.financials. */
   test('grants financial-results.read only to the company-admin, and keeps it grantable by group', () => {
     const permission = 'financial-results.read'
+    expect(resolveCompanyPermissions(['company-admin']).has(permission)).toBe(true)
+    for (const role of [
+      'finance',
+      'fiscal',
+      'operator',
+      'viewer',
+      'driver',
+      'aggregate',
+      'separator',
+      'helper',
+      'contractor',
+      'automation',
+    ] as const) {
+      expect(resolveCompanyPermissions([role]).has(permission)).toBe(false)
+    }
+    expect(isCompanyPermission(permission)).toBe(true)
+    expect(isGrantablePermission(permission)).toBe(true)
+    expect(SERVICE_ONLY_PERMISSIONS).not.toContain(permission)
+  })
+
+  test('grants portal-questions.answer only to the company-admin, and keeps it grantable by group', () => {
+    const permission = 'portal-questions.answer'
     expect(resolveCompanyPermissions(['company-admin']).has(permission)).toBe(true)
     for (const role of [
       'finance',

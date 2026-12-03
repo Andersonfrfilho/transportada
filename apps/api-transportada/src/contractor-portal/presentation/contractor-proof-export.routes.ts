@@ -50,11 +50,11 @@ const EXPORT_RETRY_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/:id/retry`
 const ADMIN_RETRIES_PATH = `${API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH}/retries`
 
 const MAX_RETRY_IDS = 100
-const MAX_PER_PAGE = 100
-const DEFAULT_PER_PAGE = 20
+export const MAX_PER_PAGE = 100
+export const DEFAULT_PER_PAGE = 20
 const MAX_SEARCH_LENGTH = 100
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u
-const DAY_MS = 24 * 60 * 60 * 1000
+export const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Cada pedido enfileira trabalho e lê o storage: o mesmo balde curto da rota síncrona que ele substitui. */
 const PROOF_EXPORT_RATE_LIMIT = {
@@ -233,7 +233,7 @@ function parseAdminQuery(query: URLSearchParams): {
   }
 }
 
-function parseSearch(value: string | null): string | undefined {
+export function parseSearch(value: string | null): string | undefined {
   const trimmed = value?.trim() ?? ''
   if (trimmed === '') return undefined
   if (trimmed.length > MAX_SEARCH_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
@@ -245,7 +245,7 @@ function isStatus(value: string): value is ContractorProofExportStatus {
 }
 
 /** O dia da equipe é o de Brasília, como o do portal. */
-function parseDay(value: string | null): Date | undefined {
+export function parseDay(value: string | null): Date | undefined {
   if (value === null) return undefined
   const parsed = new Date(`${value}T00:00:00.000-03:00`)
   if (!DATE_PATTERN.test(value) || Number.isNaN(parsed.getTime())) {
@@ -254,7 +254,7 @@ function parseDay(value: string | null): Date | undefined {
   return parsed
 }
 
-function parseBoundedInteger(value: string | null, fallback: number, max: number): number {
+export function parseBoundedInteger(value: string | null, fallback: number, max: number): number {
   if (value === null) return fallback
   if (!/^[1-9][0-9]{0,9}$/u.test(value)) throw new ApiError(HTTP_ERROR.invalidRequest)
   const parsed = Number(value)

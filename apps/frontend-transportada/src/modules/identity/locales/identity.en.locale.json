@@ -501,6 +501,10 @@
         "label": "Connect WhatsApp",
         "where": "See the session status, generate the QR code and reconnect the company's WhatsApp, without managing settings."
       },
+      "portal-questions.answer": {
+        "label": "Answer portal questions",
+        "where": "Portal questions screen: answer, mark as automatic reply and dismiss the questions the portal assistant could not answer."
+      },
       "addresses.read": {
         "label": "Consultar CEP",
         "where": "O preenchimento de endereço nos formulários de motorista, empresa e manifesto."
@@ -577,7 +581,8 @@
         "other": "Other",
         "occurrences": "Occurrences",
         "expenses": "Bills",
-        "financialResults": "Results"
+        "financialResults": "Results",
+        "portalQuestions": "Portal questions"
       }
     },
     "fleet": {

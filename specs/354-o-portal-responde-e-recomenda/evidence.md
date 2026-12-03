@@ -326,7 +326,13 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 - T4.3 (03/12/2026): tabela `contractor_assistant_questions` (migration aditiva `20261203202840`, entra no `prune-source.sql` como `empty`), caso de uso `ask-contractor-assistant` (guarda de recurso 404, deduplicação de 24 h, gravação do rascunho, log só com `reason`/`hint`/intent), rotas do portal
   (`POST/GET /client/me/assistant/questions`, `POST .../:id/read`, limite 30/300 s no Postgres). Contratos: corpo fechado, 429 com `Retry-After`, 404 desligado, tenant/dono, sugestão sem fila, CA09 (texto ausente do log em respondida, fila, repetida, recusada e falha). Integração contra Postgres (8 pass).
   Gates: `tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16690 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido) · `db:test` (migration + rollback) 312 pass com `DRIZZLE_TEST_DATABASE_URL` do `.env.test` (o `make migration-test` recusa pelo Bun local 1.4.5 ≠ 1.3.14).
-- T4.4:
+- T4.4 (03/12/2026): permissão `portal-questions.answer` (só `company-admin`, concedível por grupo; catálogo, matriz de papéis e grupos do painel), rotas da equipe em
+  `/contractor-portal/assistant-questions` (lista paginada com total/busca/status/período, `grouped=true`, `export` até 5000 com aviso de corte, `:id/answer`, `automations` e `dismissals` em massa com resumo por item),
+  `409 PORTAL_QUESTION_ALREADY_HANDLED`, auditoria com ator e alvo sem texto. Responder é `UPDATE ... WHERE status='pending'` (a segunda pessoa recebe 409); empresa só do contexto. O gancho `notifyAnswered` fica
+  pronto para a T4.5. Contratos: 403 sem a permissão nas 5 rotas, query/corpo fechados (empresa na query = 400), 409/404, resumo por item, teto do export, log sem texto. Integração (5 pass): empresa alheia não lista,
+  não responde e não entra em massa; auditoria sem texto.
+  Gates: `tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16717 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido) · integração nova 5 pass.
+  **Mutação vista vermelha:** tirar o filtro de empresa de `pendingQuestion` derruba 2 testes da integração (responder e em massa).
 - T4.5: (caminho de envio é fila persistente? onde)
 - T4.6:
 - T4.7:

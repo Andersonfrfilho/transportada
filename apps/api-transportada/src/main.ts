@@ -1258,6 +1258,13 @@ import { DrizzleContractorAssistantQuestionRepository } from './contractor-porta
 import { DrizzleContractorAssistantRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant.repository.js'
 import { createContractorAssistantRoutes } from './contractor-portal/presentation/contractor-assistant.routes.js'
 import {
+  createAnswerContractorAssistantQuestionUseCase,
+  createCloseContractorAssistantQuestionsUseCase,
+  createListContractorAssistantQuestionsForCompanyUseCase,
+} from './contractor-portal/application/assistant/contractor-assistant-question-admin.use-case.js'
+import { DrizzleContractorAssistantQuestionAdminRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant-question-admin.repository.js'
+import { createContractorAssistantQuestionAdminRoutes } from './contractor-portal/presentation/contractor-assistant-question-admin.routes.js'
+import {
   createGetContractorPortalSettingsUseCase,
   createSaveContractorPortalSettingsUseCase,
 } from './companies/application/contractor-portal-settings.use-case.js'
@@ -4132,6 +4139,9 @@ function createApplicationRoutes({
   // Spec 354 T4.3: o assistente do portal — motor por regras, respondedores sobre o recorte e a fila sem resposta.
   const contractorAssistantData = new DrizzleContractorAssistantRepository(database)
   const contractorAssistantQuestions = new DrizzleContractorAssistantQuestionRepository(database)
+  const contractorAssistantQuestionAdmin = new DrizzleContractorAssistantQuestionAdminRepository(
+    database,
+  )
   const contractorAssistantResponder = createContractorAssistantResponder({
     data: contractorAssistantData,
   })
@@ -6550,6 +6560,19 @@ function createApplicationRoutes({
         clock: () => new Date(),
         questions: contractorAssistantQuestions,
         settings: contractorPortalSettings,
+      }),
+    }),
+    ...createContractorAssistantQuestionAdminRoutes({
+      answer: createAnswerContractorAssistantQuestionUseCase({
+        clock: () => new Date(),
+        questions: contractorAssistantQuestionAdmin,
+      }),
+      close: createCloseContractorAssistantQuestionsUseCase({
+        clock: () => new Date(),
+        questions: contractorAssistantQuestionAdmin,
+      }),
+      list: createListContractorAssistantQuestionsForCompanyUseCase({
+        questions: contractorAssistantQuestionAdmin,
       }),
     }),
     ...createContractorPortalSettingsRoutes({

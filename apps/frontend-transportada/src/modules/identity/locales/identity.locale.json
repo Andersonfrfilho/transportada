@@ -501,6 +501,10 @@
         "label": "Conectar o WhatsApp",
         "where": "Ver o estado da sessão, gerar o QR e reconectar o WhatsApp da empresa, sem administrar as configurações."
       },
+      "portal-questions.answer": {
+        "label": "Responder perguntas do portal",
+        "where": "Tela Perguntas do portal: responder, marcar como resposta automática e descartar as perguntas que o assistente do portal não soube responder."
+      },
       "addresses.read": {
         "label": "Consultar CEP",
         "where": "O preenchimento de endereço nos formulários de motorista, empresa e manifesto."
@@ -577,7 +581,8 @@
         "other": "Outras",
         "occurrences": "Ocorrências",
         "expenses": "Contas",
-        "financialResults": "Resultados"
+        "financialResults": "Resultados",
+        "portalQuestions": "Perguntas do portal"
       }
     },
     "fleet": {

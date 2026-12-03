@@ -99,6 +99,8 @@ export const API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH = '/client/me/delivery-proof
 export const API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH = '/contractor-portal/proof-exports'
 /** Spec 354 A1/A4: o assistente do portal pergunta e lê as próprias perguntas por aqui. */
 export const API_CLIENT_ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
+/** Spec 354 A5: a fila de perguntas do portal, do lado da equipe (`portal-questions.answer`). */
+export const API_CONTRACTOR_PORTAL_ASSISTANT_QUESTIONS_PATH = '/contractor-portal/assistant-questions'
 export const API_CLIENT_PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
 /** Spec 060: o cliente que tem hora e tem preço, e o embarcador que paga o repasse. */
 export const API_DELIVERY_CLIENTS_PATH = '/delivery-clients'
