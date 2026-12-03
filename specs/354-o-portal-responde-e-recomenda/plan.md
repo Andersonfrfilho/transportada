@@ -184,6 +184,90 @@ recorte automático "só a caminho" estiver ativo.
 - Painel: `modules/contractor-portal-ops/pages/PortalQuestions.page.tsx` (lista, agrupadas, responder em diálogo, ações em
   massa, exportar), menu "Portal do contratante".
 
+#### T4.1 — Desenho do motor (decisão que as T4.2–T4.9 herdam)
+
+Cabe na ADR-0118 sem mudar a decisão; o que segue são os detalhes que ela deixou em aberto.
+
+**Fluxo (puro, `domain/assistant/`):** `interpretAssistantQuestion({ text, now, scopeCities })` →
+`normalizeAssistantText` → `extractAssistantEntities` → `resolveAssistantIntent` → `AssistantInterpretation`
+(`outcome: 'answer'` com `query`, ou `outcome: 'unanswered'` com `reason` e `hint`; os dois levam `normalizedText`,
+`tokens` e `signature`). Sem rede, banco, relógio nem modelo: o `now` e as cidades vêm de fora.
+
+1. **Normalização** (`assistant-text-normalizer.policy.ts`): corta em 300, tira acento (NFD), minúsculas, `º°ª` viram
+   espaço. Duas formas: `raw` (pontuação preservada, de onde saem número/série e chave) e `text` (só letras, dígitos e
+   espaço, com as **expressões** de `ASSISTANT_PHRASES` reescritas, a mais longa primeiro: "nota fiscal" → "nota", "em
+   atraso" → "atraso", "hj" → "hoje", "mes passado" → "mespassado", "bom dia" → "bomdia").
+2. **Conceitos** (`ASSISTANT_CONCEPTS`): cada palavra vira zero ou mais conceitos (`note`, `status`, `late`, `arrive`,
+   `transit`, `delivery`, `delivered`, `forecast`, `occurrence`, `open`, `proof`, `summary`, `returns`, `duration`,
+   `help`, `greeting`, `blocker`) por palavra exata ou prefixo ("atrasad\*", "devol\*", "cheg\*"). **Tolerância de
+   digitação:** distância ≤ 1 com transposição (Damerau restrita) em palavras de 5+ letras contra as palavras exatas, e
+   contra prefixos de 7+ letras ("ocorrenc", "atrasad", "comprovant"). Prefixo curto não tolera ("previs" errado é
+   "precis", de "preciso"). `ASSISTANT_TYPO_EXCLUDED` lista palavras reais a uma letra do vocabulário ("quanto" ≠
+   "quando", "caminhão" ≠ "caminho", "número" ≠ "números", "recebo" ≠ "recibo", "perdido" ≠ "pedido"). `blocker` só
+   casa palavra exata ("preto" não é "preço"). "Problema" ficou **fora** de `occurrence` (problema de login não é
+   ocorrência).
+3. **Entidades** (`assistant-entity-extractor.policy.ts`):
+   - **CNPJ (com barra) e CPF formatados são apagados antes** de procurar número: documento digitado nunca vira nota
+     nem recorte.
+   - **Chave**: 44 dígitos, aceitando espaço/ponto/hífen entre eles (a do DANFE vem em grupos de 4).
+   - **Número**: o formato do DANFE "000.048.213" é juntado antes; depois de "nota/nf/nfe/nf-e/danfe/numero/n." (série
+     por `/`, `-` ou "série 001" à parte, até 9 dígitos, zeros à esquerda removidos; ponto ou vírgula de fim de frase
+     não atrapalha). Número solto de 3–9 dígitos **só** quando a pergunta tem `status`, `proof`, `occurrence`,
+     `forecast`, `arrive` ou `note` ("cadê a 48213"); "48213" sozinho não é pergunta; número depois de "pedido"/"oc" e
+     ano `20xx` solto não são nota.
+   - **Período** (Brasília, `from` inclusivo, `until` exclusivo, **não cortado em `now`**): nome do mês vence ("mês de
+     novembro" é novembro), com ano opcional (sem ano = o último que já começou); depois o primeiro citado entre hoje,
+     ontem, semana (de segunda a domingo; "semana passada/anterior", "última semana"), mês, mês passado. Abreviação de
+     mês ("set", "out", "mar") fica de fora: são palavras comuns. Período que o motor não monta ("últimos 3 meses",
+     "amanhã", "mês que vem", "ano") manda a pergunta para a fila (`unsupported_period`), nunca para o padrão de 30 dias.
+   - **Cidade**: só contra `scopeCities` (as cidades dos destinatários **do recorte**), normalizadas pela mesma
+     função; a mais longa primeiro; mesmo nome em duas UFs desempata **só pela UF logo depois do nome** ("se", "to" e
+     "pa" soltos são palavras), senão fica ambígua. As palavras da cidade não contam como conceito. Cidade fora do
+     recorte não existe para o motor.
+4. **Intents** (`ASSISTANT_INTENT_RULES`, **a ordem da tabela é a prioridade**). Antes de qualquer regra: `blocker`
+   (boleto, XML, carta de correção, cancelar, frete, valor, preço, fatura, CT-e, NFS-e) → fila `blocked_topic`, mesmo
+   com número de nota ("boleto da nota 1234" não é a situação da nota). Depois: `note_proof` (nota + canhoto) →
+   `open_occurrences` com nota → `note_status` (nota) → `late` (cidade opcional) → `in_transit_today` (chegar/a
+   caminho/entrega/previsão + "hoje"; cidade opcional; **não** se houver `delivered`: "chegou", "entregue", "fizemos") →
+   `city_forecast` (previsão/chegar + uma cidade; mesmo veto) → `open_occurrences` (período opcional) →
+   `period_summary` → `returns` (período opcional nos dois) → `city_delivery_time` (demora/tempo/prazo + uma cidade) →
+   `help` ("ajuda", "menu", e saudação/agradecimento **sozinhos**: "oi", "obrigado" são ajuda; "oi, quero um
+   atendente" vai para a fila). Número/chave vence (A2); entre as regras da nota, a específica antes da geral.
+5. **Sem resposta** (A4): `reason` ∈ `empty` · `no_intent` · `blocked_topic` · `unsupported_period` · `missing_note`
+   ("status da nota" sem número, "cadê o pedido 123456") · `missing_city` ("previsão" sem cidade ou com cidade fora do
+   recorte) · `ambiguous_city` (duas cidades, ou nome em duas UFs sem a UF); `hint` é o intent que quase casou. "O que
+   foi entregue/chegou hoje" fica **sem** resposta de propósito: a fila mede se vale um intent.
+6. **Assinatura** (`assistant-question-signature.policy.ts`): palavras sem as vazias, sem repetição, em ordem; todo
+   número vira `#` ("cadê a nota 1234" e "cadê a nota 98" no mesmo grupo).
+
+**Revisão `architect` (opus), 03/12:** 5 altos, 7 médios — todos corrigidos acima, com frase no contrato. Limites
+aceitos: pergunta com duas notas responde só a primeira; negação não é entendida (só o `blocker` a cobre); chave
+seguida de espaço e dígito não é chave. Para a T4.2/T4.3: busca por número filtra o recorte **no SQL** (nunca depois);
+cache de cidades por usuário **e** recorte, com as cidades já normalizadas (com 5.000 cidades a normalização por
+pergunta custa 12–35 ms de CPU); com nota/chave na pergunta, a T4.3 pode pular `listScopeCities`.
+
+**Interfaces para as próximas tasks** (`application/assistant/contractor-assistant.types.ts`):
+
+- `createAskContractorAssistant({ cities, responder, clock? })` → `AskContractorAssistant({ context, scope, text })`
+  → `ContractorAssistantResult` = `{ outcome: 'answered', answer }` | `{ outcome: 'unanswered', draft, suggestions }`.
+  O `scope` vem só de `repository.resolveScope({ context })` (a T4.3 o resolve) e vai inteiro às portas; o texto não
+  carrega recorte (`AssistantQuery` não tem campo de contratante, empresa ou documento).
+- `ContractorAssistantResponderPort.answer({ context, scope, now, query })` → `ContractorAssistantAnswer`
+  (`intent`, `cards[]`, `suggestions[]`) — **T4.2** implementa, um respondedor por intent. Nota de outro contratante e
+  nota inexistente devolvem o mesmo cartão `note_not_found` (sem oráculo). A T4.2 acrescenta as variantes de cartão
+  dos demais intents na união `ContractorAssistantCard`.
+- `ContractorAssistantCityPort.listScopeCities({ context, scope })` → `AssistantCity[]` — **T4.3** implementa (cidade/UF
+  distintas dos destinatários do recorte, cache de 5 min por usuário).
+- `ContractorAssistantQuestionDraft` (`normalizedText`, `tokens`, `signature`, `reason`, `hint`) — **T4.3** grava em
+  `contractor_assistant_questions`; deduplica por `normalizedText`. Log só com `reason`/`hint`/intent (A8).
+- `ASSISTANT_SUGGESTION_IDS` e `AssistantIntent` — **T4.6** usa como chaves do `assistant.locale.json`.
+- **T4.7**: o bot da 348 pode trocar `normalizeContractorWhatsAppText` por `normalizeAssistantText().raw` e a extração
+  de número/chave pela do extrator, mantendo os 4 kinds (o extrator do assistente é mais largo — "numero", CNPJ apagado
+  —, então a troca tem de rodar os contratos do bot sem editar expectativa).
+
+**Contrato:** `test/contractor-portal/assistant-engine.contract.ts` (tabela de frases que casam e que não casam,
+entidades, assinatura, recorte).
+
 ## Contratos/API/eventos
 
 | Rota                                                                                                     | Permissão                           | Fase |

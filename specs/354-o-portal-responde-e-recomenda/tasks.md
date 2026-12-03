@@ -122,7 +122,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 
 > 🤖 Modelo: `sonnet` (T4.1 → contrato escrito por `sonnet`, revisado por `architect` opus 🧠; T4.7 → `haiku`)
 
-- [ ] **T4.1** 🧠 Motor puro (`contractor-portal/domain/assistant/*`): normalizador, extrator, tabela de intents,
+- [x] **T4.1** 🧠 Motor puro (`contractor-portal/domain/assistant/*`): normalizador, extrator, tabela de intents,
       assinatura. **Contrato primeiro**: tabela com ≥ 60 frases que casam (acento, erro de digitação, abreviação, número
       com série, chave, cidade do recorte, período) e ≥ 15 que não casam (CA07). Revisão do vocabulário e das prioridades
       por `architect` (opus). Aceite: contrato da API verde, mutações (tirar sinônimo, tirar tolerância) registradas.

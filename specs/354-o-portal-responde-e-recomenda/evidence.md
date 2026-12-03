@@ -251,7 +251,23 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 
 ## Fase 4 — Assistente
 
-- T4.1: (tabela de frases: N casam, N não casam; mutações)
+- T4.1 (03/12/2026): motor do assistente por regras, puro (`contractor-portal/domain/assistant/`: normalizador, extrator, período, tabela de intents, assinatura, interpretador) e as portas para a T4.2/T4.3
+  (`application/assistant/contractor-assistant.{types,service}.ts`: `createAskContractorAssistant`, `ContractorAssistantResponderPort`, `ContractorAssistantCityPort`, `ContractorAssistantQuestionDraft`). Desenho em `plan.md` § "T4.1 — Desenho do motor";
+  cabe na ADR-0118 sem mudar a decisão. Sem rede, banco, relógio nem modelo.
+  Contrato `test/contractor-portal/assistant-engine.contract.ts` (no agregador `contractor-portal.contract.test.ts`, já no script `test`): **88 frases que casam** (acento, erro de digitação, transposição, abreviação, número com série, formato do DANFE,
+  chave em grupos de 4, cidade do recorte, período) e **41 que não casam** (CA07: `empty`, `no_intent`, `blocked_topic`, `unsupported_period`, `missing_note`, `missing_city`, `ambiguous_city`), mais entidades (série, chave de 43/45 dígitos, data/hora/valor
+  não viram nota, períodos em ISO no fuso de Brasília, mês sem ano, cidade mais longa, UF logo depois do nome), assinatura e recorte: a consulta montada não leva documento/empresa/contratante digitados; nota de outro contratante
+  responde **igual** a nota inexistente (`note_not_found`) e o recorte que chega à porta é o da conta (mesma referência); cidade fora do recorte vai para a fila; sem resposta, o respondedor não é chamado.
+  **Revisão `architect` (opus):** 5 altos (qualquer número respondia `note_status` — "boleto da nota 1234"; ponto/vírgula depois do número perdia a nota; formato "000.048.213" e "série 001"; "caminhão" ≈ "caminho"; "chegou hoje" virava a caminho),
+  7 médios ("número" ≈ "números", "recebo" ≈ "recibo", "problema" largo demais, período errado com confiança — "mês de novembro", "últimos 3 meses" —, documentação × código no CNPJ, vocabulário "prazo"/"avariada"/"obrigado") e 4 baixos.
+  Todos os altos e médios corrigidos com frase no contrato; a correção revelou mais um ("preto" de Ribeirão Preto ≈ "preco": bloqueio passou a casar só palavra exata). Limites aceitos e escritos no plano: duas notas respondem a primeira, negação não é entendida,
+  chave seguida de espaço e dígito não é chave. Para a T4.2/T4.3: busca por número filtra o recorte no SQL; cache de cidades por usuário **e** recorte, já normalizadas.
+  Gates: `bunx tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16626 pass / 1 fail (o `cargo-preview-workbook-dos`, conhecido) · `-t assistente` 144 pass.
+  **Mutações vistas vermelhas (37):** sem sinônimo "hj" (1), sem "nota fiscal" (1), sem "semana anterior" (1), sem tolerância de palavra (4) e de prefixo (4), sem transposição (4), tolerância a partir de 3 letras (1), sem a lista de exclusão (4),
+  bloqueio com tolerância (1), sem tirar acento (12), sem o conceito de bloqueio (12), sem período não suportado (3), sem o veto de `delivered` (2), número solto sempre aceito (2), ano solto vira nota (2), lookahead antigo nas duas regex (3), "pedido" vira nota (1),
+  sem o formato do DANFE (2), sem "série" à parte (1), sem apagar CNPJ (1), sem série no grupo (2), chave sem separador (2), UF em qualquer lugar da frase (1), UF não desempata (2), cidade curta antes da longa (1), palavra de cidade vira conceito (1),
+  nota genérica antes do canhoto (7), ajuda sem `only` (1), cidade ambígua escolhe a primeira (3), falta de dado não vira motivo (15), "mês" vence nome do mês (3), semana começa no domingo (1), mês sem ano = ano corrente (1), fuso UTC (3), assinatura sem `#` (1)
+  e com palavras vazias (2), serviço que chama o respondedor sem resposta (1). Duas sobreviveram na primeira rodada e viraram teste: `toMatchObject` com `Date` não compara o instante (períodos passaram a ser conferidos em ISO) e "em atraso" era redundante com "atraso" (sinônimo retirado).
 - T4.2:
 - T4.3:
 - T4.4:
