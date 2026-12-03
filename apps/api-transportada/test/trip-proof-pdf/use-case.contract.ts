@@ -104,7 +104,11 @@ function setup(input: {
   }
   const renderer: TripProofPdfRenderer = {
     render: async (params) => {
-      captured.push({ blocks: params.blocks, exportedBy: params.exportedBy })
+      // O caso de uso do painel só monta blocos com a linha do relatório.
+      captured.push({
+        blocks: params.blocks as readonly TripProofBlock[],
+        exportedBy: params.exportedBy,
+      })
       return new Response('%PDF').body as ReadableStream<Uint8Array>
     },
   }

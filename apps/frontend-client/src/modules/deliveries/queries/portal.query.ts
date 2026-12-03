@@ -2,7 +2,11 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import type { DeliveryPage, DeliveryPeriodQuery } from '@/modules/shared/portal.types'
+import type {
+  DeliveryPage,
+  DeliveryPeriodQuery,
+  DeliveryProofImageSize,
+} from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
   AddressChangeInput,
@@ -82,6 +86,29 @@ export function useDeliveryEvents(
     enabled: input.enabled,
     queryFn: () => client.readEvents(input.accessKey),
     queryKey: ['client', 'delivery-events', input.accessKey],
+  })
+}
+
+export function useDeliveryProofs(client: PortalClient, accessKey: string) {
+  return useQuery({
+    queryFn: () => client.listDeliveryProofs(accessKey),
+    queryKey: ['client', 'delivery-proofs', accessKey],
+  })
+}
+
+/** O comprovante não muda depois de gravado: a imagem lida fica até a tela sair. */
+export function useDeliveryProofImage(
+  client: PortalClient,
+  input: {
+    readonly accessKey: string
+    readonly position: number
+    readonly size: DeliveryProofImageSize
+  },
+) {
+  return useQuery({
+    queryFn: () => client.readDeliveryProofImage(input),
+    queryKey: ['client', 'delivery-proof-image', input.accessKey, input.position, input.size],
+    staleTime: Number.POSITIVE_INFINITY,
   })
 }
 

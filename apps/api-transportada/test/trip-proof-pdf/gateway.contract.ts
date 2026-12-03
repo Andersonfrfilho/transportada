@@ -8,9 +8,9 @@ import { extractText, getDocumentProxy } from 'unpdf'
 
 import { createTripProofPdfGateway } from '../../src/trips/infrastructure/trip-proof-pdf.gateway.js'
 import type {
-  TripProofBlock,
   TripProofImage,
   TripProofLetterhead,
+  TripProofPdfBlock,
 } from '../../src/trips/domain/trip-proof-report.types.js'
 import type { TripReportRow } from '../../src/trips/domain/trip-report.types.js'
 import { buildSolidPngBytes } from '../fixtures/proof-image.fixture.js'
@@ -49,17 +49,19 @@ function buildImage(input: {
   }
 }
 
-function buildBlock(documentNumber: string, image: TripProofImage | undefined): TripProofBlock {
+function buildBlock(documentNumber: string, image: TripProofImage | undefined): TripProofPdfBlock {
   return { image, proofIndex: 1, proofTotal: 1, row: buildRow(documentNumber) }
 }
 
 async function renderPdf(input: {
-  readonly blocks: readonly TripProofBlock[]
+  readonly blocks: readonly TripProofPdfBlock[]
+  readonly closingNote?: string
   readonly letterhead?: TripProofLetterhead
   readonly logger?: { warn(message: string, metadata?: Record<string, unknown>): void }
 }): Promise<{ readonly bytes: Uint8Array; readonly pages: number; readonly text: string }> {
   const stream = await createTripProofPdfGateway({ logger: input.logger ?? SILENT_LOGGER }).render({
     blocks: input.blocks,
+    closingNote: input.closingNote,
     exportedBy: 'Ana Operadora',
     generatedAt: new Date('2026-10-07T15:00:00.000Z'),
     letterhead: input.letterhead ?? LETTERHEAD,
@@ -200,5 +202,33 @@ describe('trip-proof-pdf gateway (spec 253 T2.4)', () => {
     const { pages, text } = await renderPdf({ blocks: [] })
     expect(pages).toBe(1)
     expect(text).toContain('Página 1 de 1')
+  })
+
+  /** O portal do contratante descreve o próprio bloco: sem a linha de viagem do painel. */
+  it('draws a described block with its own lines and no trip line', async () => {
+    const { text } = await renderPdf({
+      blocks: [
+        {
+          image: buildImage({ heightPx: 300, widthPx: 600 }),
+          infoLines: ['NF-e 77 · Série 1 · Canhoto', 'Loja Gama', 'Anexado em 01/12/2026 09:00'],
+        },
+      ],
+    })
+    expect(text).toContain('NF-e 77')
+    expect(text).toContain('Loja Gama')
+    expect(text).not.toContain('Viagem')
+  })
+
+  it('writes the closing note after the last block, only when asked', async () => {
+    const wide = buildImage({ heightPx: 300, widthPx: 600 })
+    const withNote = await renderPdf({
+      blocks: [buildBlock('40', wide)],
+      closingNote: 'Este PDF parou no teto.',
+    })
+    const withoutNote = await renderPdf({ blocks: [buildBlock('41', wide)] })
+
+    expect(withNote.pages).toBe(1)
+    expect(withNote.text).toContain('Este PDF parou no teto.')
+    expect(withoutNote.text).not.toContain('Este PDF parou no teto.')
   })
 })

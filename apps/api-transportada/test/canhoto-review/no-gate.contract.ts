@@ -30,9 +30,14 @@ const CANHOTO_REVIEW_MENTION = /canhotoReview|canhoto_review/u
  * E o alerta de canhoto de outra nota (spec 344 T3), que lê se a "NF X" citada já tem canhoto aprovado
  * para **mostrar** a duplicidade (Q4) no comprovante — informação na tela, nada é barrado.
  *
+ * E os comprovantes do portal do contratante, que deixam de fora o canhoto **recusado** na conferência:
+ * a recusa `wrong_document` pode ser a foto do canhoto de outra nota, de outro cliente. Esconder a foto
+ * do cliente não barra entrega, viagem, CT-e nem fatura.
+ *
  * Arquivo novo nesta lista é decisão de projeto, não descuido — por isso ela é exata.
  */
 const CONFERENCE_MODULE = [
+  'contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.ts',
   'database/trip.schema.ts',
   'main.ts',
   'pending-items/infrastructure/drizzle-canhoto-other-document-pending-item.source.ts',

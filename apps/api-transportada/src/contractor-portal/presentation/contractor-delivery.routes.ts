@@ -124,7 +124,7 @@ export function createContractorDeliveryRoutes(
         const after = cursor === null ? undefined : decodeContractorDeliveryCursor(cursor)
         if (cursor !== null && after === null) throw new ApiError(HTTP_ERROR.invalidRequest)
 
-        return { after: after ?? undefined, period: parsePeriod(query) }
+        return { after: after ?? undefined, period: parseContractorPeriod(query) }
       },
       pathname: API_CLIENT_DELIVERIES_PATH,
       policy: TRACK_POLICY,
@@ -142,7 +142,9 @@ export function createContractorDeliveryRoutes(
         })
       },
       method: 'GET',
-      parse: ({ request }) => ({ period: parsePeriod(new URL(request.url).searchParams) }),
+      parse: ({ request }) => ({
+        period: parseContractorPeriod(new URL(request.url).searchParams),
+      }),
       pathname: DELIVERY_SUMMARY_PATH,
       policy: TRACK_POLICY,
     }),
@@ -172,7 +174,7 @@ export function createContractorDeliveryRoutes(
         const body = await parseBody(scheduleSchema, request)
 
         return {
-          accessKey: parseAccessKey(pathParameters.accessKey ?? ''),
+          accessKey: parseContractorAccessKey(pathParameters.accessKey ?? ''),
           values: {
             notes: body.notes ?? '',
             protocol: body.protocol ?? '',
@@ -212,7 +214,7 @@ export function createContractorDeliveryRoutes(
       },
       method: 'GET',
       parse: ({ pathParameters }) => ({
-        accessKey: parseAccessKey(pathParameters.accessKey ?? ''),
+        accessKey: parseContractorAccessKey(pathParameters.accessKey ?? ''),
       }),
       pathParameterFormat: 'opaque',
       pathname: DELIVERY_EVENTS_PATH,
@@ -237,7 +239,7 @@ export function createContractorDeliveryRoutes(
       },
       method: 'GET',
       parse: ({ pathParameters }) => ({
-        accessKey: parseAccessKey(pathParameters.accessKey ?? ''),
+        accessKey: parseContractorAccessKey(pathParameters.accessKey ?? ''),
       }),
       pathParameterFormat: 'opaque',
       pathname: DELIVERY_LOCATION_PATH,
@@ -260,7 +262,7 @@ function serializeSchedule(schedule: TripStopSchedule): Record<string, unknown> 
   }
 }
 
-function parsePeriod(query: URLSearchParams): ContractorDeliveryPeriod {
+export function parseContractorPeriod(query: URLSearchParams): ContractorDeliveryPeriod {
   const period = resolveContractorDeliveryPeriod(
     { from: query.get('from') ?? undefined, to: query.get('to') ?? undefined },
     new Date(),
@@ -271,7 +273,7 @@ function parsePeriod(query: URLSearchParams): ContractorDeliveryPeriod {
 }
 
 /** Canonicaliza antes de conferir, como a listagem de notas: a etiqueta chega na caixa que imprimiu. */
-function parseAccessKey(value: string): string {
+export function parseContractorAccessKey(value: string): string {
   const accessKey = value.trim().toUpperCase()
   if (!CHAVE_PATTERN.test(accessKey)) throw new ApiError(HTTP_ERROR.invalidRequest)
 

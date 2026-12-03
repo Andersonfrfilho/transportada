@@ -13,6 +13,8 @@ import type {
   GeoPoint,
   StageDuration,
   DeliveryEvents,
+  DeliveryProof,
+  DeliveryProofKind,
   DeliveryLocation,
   DeliveryPage,
   DeliverySchedule,
@@ -207,6 +209,22 @@ const EVENT_KINDS: readonly DeliveryEventKind[] = [
   'delivered',
   'returned',
 ]
+
+const PROOF_KINDS: readonly DeliveryProofKind[] = ['cargo', 'photo', 'signature']
+
+/** Item que não se lê sai da lista: tipo desconhecido não vira miniatura sem rótulo. */
+export function toDeliveryProofs(payload: unknown): readonly DeliveryProof[] {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) return []
+  return payload.data.flatMap((item: unknown) => {
+    if (!isRecord(item)) return []
+    const kind = PROOF_KINDS.find((candidate) => candidate === item.kind)
+    const createdAt = readString(item, 'createdAt')
+    const { position } = item
+    if (kind === undefined || createdAt === '') return []
+    if (typeof position !== 'number' || !Number.isInteger(position) || position < 1) return []
+    return [{ createdAt, hasThumbnail: item.hasThumbnail === true, kind, position }]
+  })
+}
 
 export function toDeliveryEvents(payload: unknown): DeliveryEvents {
   const empty: DeliveryEvents = { destination: null, events: [] }

@@ -913,6 +913,112 @@ button:has([data-count-badge]) {
   justify-self: start;
 }
 
+/* Comprovantes da nota: miniaturas desenhadas em canvas (a CSP não abre `blob:` no `img-src`). */
+.delivery-proofs {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.delivery-proofs__title {
+  font-size: var(--field-font-size);
+  margin: 0;
+}
+
+.delivery-proofs__error {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.delivery-proofs__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.delivery-proofs__thumbnail.ui-button {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  width: 8rem;
+}
+
+.delivery-proofs__thumbnail[aria-pressed='true'] {
+  border-color: var(--color-copper);
+}
+
+.delivery-proofs__label {
+  font-weight: 600;
+}
+
+.delivery-proofs__caption {
+  color: var(--color-fog);
+  font-size: var(--field-font-size-compact);
+  text-align: left;
+}
+
+.delivery-proofs__unavailable {
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  font-size: var(--field-font-size-compact);
+  gap: var(--space-1);
+  height: 6rem;
+  justify-content: center;
+  width: 6rem;
+}
+
+.proof-image {
+  display: block;
+  height: auto;
+  max-height: 70vh;
+  max-width: 100%;
+}
+
+.proof-image--thumbnail {
+  height: 6rem;
+  object-fit: cover;
+  width: 6rem;
+}
+
+.delivery-proofs__viewer {
+  border: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.delivery-proofs__viewer-caption {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  width: 100%;
+}
+
+/* O aviso do PDF fica sob o botão, sem empurrar o seletor de período. */
+.proofs-pdf {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.proofs-pdf__error {
+  color: var(--color-copper-ink);
+  font-size: var(--field-font-size-compact);
+  margin: 0;
+  max-width: 18rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .data-table__row {
     animation: none;

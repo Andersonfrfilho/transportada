@@ -20,6 +20,7 @@ import {
   PROOF_USABLE_WIDTH_CM,
   placeProofBlock,
   type ProofBlockPlacement,
+  type ProofCursor,
   type ProofImageSize,
   resolveProofBlockHeightCm,
   resolveProofImageHeightCm,
@@ -30,7 +31,7 @@ import {
   TRIP_PROOF_REPORT_FIELD_SEPARATOR,
   TRIP_PROOF_REPORT_TEXT,
 } from '../domain/trip-proof-report.constant.js'
-import type { TripProofBlock, TripProofLetterhead } from '../domain/trip-proof-report.types.js'
+import type { TripProofLetterhead, TripProofPdfBlock } from '../domain/trip-proof-report.types.js'
 import type { ApiLogger } from '../../shared/api.types.js'
 
 const POINTS_PER_CM = 72 / 2.54
@@ -88,6 +89,9 @@ export function createTripProofPdfGateway(dependencies: {
         })
       }
 
+      if (input.closingNote !== undefined) {
+        drawClosingNote({ cursor, document, letterhead: input.letterhead, text: input.closingNote })
+      }
       stampFooters({ document, exportedBy: input.exportedBy, generatedAt: input.generatedAt })
       document.end()
       return toStream(await bytesPromise)
@@ -103,7 +107,7 @@ type PreparedBlock = {
 
 /** A imagem é lida uma de cada vez e só aqui: um lote de canhotos não cabe todo na memória. */
 async function prepareBlock(input: {
-  readonly block: TripProofBlock
+  readonly block: TripProofPdfBlock
   readonly document: Document
 }): Promise<PreparedBlock> {
   const { block, document } = input
@@ -175,7 +179,7 @@ function startPage(input: {
 }
 
 function drawBlock(input: {
-  readonly block: TripProofBlock
+  readonly block: TripProofPdfBlock
   readonly document: Document
   readonly drawn: PreparedBlock
   readonly logger: Pick<ApiLogger, 'warn'>
@@ -185,7 +189,8 @@ function drawBlock(input: {
   const top = BODY_TOP_POINTS + placement.topCm * POINTS_PER_CM
 
   document.font(FONT_REGULAR).fontSize(8).fillColor(TEXT_COLOR)
-  buildTripProofInfoLines(block).forEach((line, index) => {
+  const lines = 'infoLines' in block ? block.infoLines : buildTripProofInfoLines(block)
+  lines.forEach((line, index) => {
     document.font(index === 0 ? FONT_BOLD : FONT_REGULAR)
     document.text(line, MARGIN_POINTS, top + index * LINE_HEIGHT_POINTS, {
       ellipsis: true,
@@ -205,10 +210,10 @@ function drawBlock(input: {
   try {
     drawImage({ document, height: imageHeight, image: drawn.image, top: imageTop })
   } catch {
-    logger.warn('trip_proof_pdf.image_embed_failed', {
-      proofIndex: block.proofIndex,
-      tripId: block.row.tripId,
-    })
+    logger.warn(
+      'trip_proof_pdf.image_embed_failed',
+      'row' in block ? { proofIndex: block.proofIndex, tripId: block.row.tripId } : {},
+    )
     drawPlaceholder({
       document,
       height: imageHeight,
@@ -216,6 +221,29 @@ function drawBlock(input: {
       top: imageTop,
     })
   }
+}
+
+/** Ocupa a altura de uma faixa de informações: cabe no fim da página ou abre a seguinte. */
+function drawClosingNote(input: {
+  readonly cursor: ProofCursor
+  readonly document: Document
+  readonly letterhead: TripProofLetterhead
+  readonly text: string
+}): void {
+  const { document } = input
+  const placed = placeProofBlock({ blockHeightCm: PROOF_INFO_HEIGHT_CM, cursor: input.cursor })
+  if (placed.placement.pageNumber > document.bufferedPageRange().count) {
+    startPage({ document, letterhead: input.letterhead })
+  }
+  document.font(FONT_BOLD).fontSize(9).fillColor(TEXT_COLOR)
+  document.text(
+    input.text,
+    MARGIN_POINTS,
+    BODY_TOP_POINTS + placed.placement.topCm * POINTS_PER_CM,
+    {
+      width: CONTENT_WIDTH_POINTS,
+    },
+  )
 }
 
 function drawImage(input: {

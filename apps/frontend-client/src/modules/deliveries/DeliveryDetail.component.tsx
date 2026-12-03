@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DeliveryMap } from '@/components/DeliveryMap.component'
+import { DeliveryProofs } from './DeliveryProofs.component'
 import { DeliveryTimeline } from './DeliveryTimeline.component'
 import { useDeliveryEvents, useDeliveryLocation, useSupport } from './queries/portal.query'
 import { buildSupportWhatsappLink } from './shared/supportWhatsapp.service'
@@ -45,6 +46,7 @@ export function DeliveryDetail({ client, delivery }: DeliveryDetailProps) {
       {trackable && location.data == null && !location.isLoading && (
         <p className="panel__label">Sem posição no momento.</p>
       )}
+      <DeliveryProofs accessKey={delivery.accessKey} client={client} />
       {whatsappLink !== null && (
         <Button asChild variant="secondary">
           <a href={whatsappLink} rel="noopener noreferrer" target="_blank">

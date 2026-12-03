@@ -4,6 +4,7 @@ import { useDeliveries, useDeliverySummary } from '@/modules/deliveries/queries/
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { deliveriesToCsv, filterByPeriod } from './deliveryReport.service'
 import {
@@ -90,6 +91,7 @@ export function ReportsPage({ client, onPeriodChange, period }: ReportsPageProps
           >
             Exportar CSV
           </Button>
+          <ProofsPdfButton client={client} period={periodQuery} />
         </div>
       </div>
       {summary.error !== null ? (

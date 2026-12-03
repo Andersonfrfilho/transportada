@@ -26,6 +26,7 @@ import type { DeliveryStatusFilter } from './shared/deliveryList.service'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import type { Delivery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
@@ -227,6 +228,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             onChange={onPeriodChange}
             period={period}
           />
+          <ProofsPdfButton client={client} period={periodQuery} />
         </div>
       </div>
       {all.length > 0 && (

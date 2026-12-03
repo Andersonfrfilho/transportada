@@ -1248,6 +1248,13 @@ import { createContractorAddressChangeUseCase } from './contractor-portal/applic
 import { DrizzleContractorAddressChangeRepository } from './contractor-portal/infrastructure/drizzle-contractor-address-change.repository.js'
 import { createContractorAddressChangePendingItemSource } from './pending-items/infrastructure/drizzle-contractor-address-change-pending-item.source.js'
 import { createReadContractorDeliveryEventsUseCase } from './contractor-portal/application/read-contractor-delivery-events.use-case.js'
+import {
+  createReadContractorDeliveryProofImageUseCase,
+  createReadContractorDeliveryProofsUseCase,
+} from './contractor-portal/application/read-contractor-delivery-proofs.use-case.js'
+import { createExportContractorProofPdfUseCase } from './contractor-portal/application/export-contractor-proof-pdf.use-case.js'
+import { DrizzleContractorDeliveryProofRepository } from './contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.js'
+import { createContractorDeliveryProofRoutes } from './contractor-portal/presentation/contractor-delivery-proof.routes.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createMeClientDiagnosticsRoutes } from './trips/presentation/me-client-diagnostics.routes.js'
 import { createMeLocationRoutes } from './trips/presentation/me-location.routes.js'
@@ -4075,6 +4082,30 @@ function createApplicationRoutes({
     repository: contractorPortalRepository,
     schedules: { save: (input) => tripStopSchedules.save(input) },
   })
+  /** Comprovantes no portal: os bytes passam pela API, no bucket que o próprio objeto guarda. */
+  const contractorProofs = new DrizzleContractorDeliveryProofRepository(database)
+  const contractorProofStorage = createNfeStorageGatewayFromEnvironment({
+    environment: process.env,
+    finalBucket: occurrenceStatementBucket,
+    stagingBucket: occurrenceStatementBucket,
+  })
+  const listContractorDeliveryProofs = createReadContractorDeliveryProofsUseCase({
+    proofs: contractorProofs,
+    repository: contractorPortalRepository,
+  })
+  const readContractorDeliveryProofImage = createReadContractorDeliveryProofImageUseCase({
+    proofs: contractorProofs,
+    repository: contractorPortalRepository,
+    storage: contractorProofStorage,
+  })
+  const exportContractorProofPdf = createExportContractorProofPdfUseCase({
+    clock: () => new Date(),
+    proofs: contractorProofs,
+    renderer: createTripProofPdfGateway({ logger }),
+    report: new DrizzleTripProofReportRepository(database),
+    repository: contractorPortalRepository,
+    storage: contractorProofStorage,
+  })
   /** O ciclo do lançamento é o da 060 — o portal acrescenta o recorte, não uma segunda máquina. */
   const contractorExtraCharges = createContractorExtraChargesUseCase({
     batches: {
@@ -6417,6 +6448,11 @@ function createApplicationRoutes({
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
+    }),
+    ...createContractorDeliveryProofRoutes({
+      exportProofPdf: exportContractorProofPdf,
+      listProofs: listContractorDeliveryProofs,
+      readProofImage: readContractorDeliveryProofImage,
     }),
     ...createContractorProfileRoutes({
       readProfile: { execute: (input) => readContractorProfile(input) },

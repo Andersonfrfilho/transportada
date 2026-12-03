@@ -168,3 +168,17 @@ export class ContractorAddressChangeNotInTripError extends ApiError {
     })
   }
 }
+
+/**
+ * O período escolhido não tem comprovante visível: a tela avisa em vez de baixar um PDF vazio. Não
+ * revela nada que a lista do mesmo período já não mostre.
+ */
+export class ContractorDeliveryProofsEmptyError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_DELIVERY_PROOFS_EMPTY',
+      message: 'No delivery proof in the requested period',
+      status: 404,
+    })
+  }
+}

@@ -97,6 +97,18 @@ export type DeliveryEventKind =
   | 'returned'
   | 'separated'
 
+/** Comprovante de entrega da nota: tipo, hora e a posição na lista — nunca id interno nem quem recebeu. */
+export type DeliveryProofKind = 'cargo' | 'photo' | 'signature'
+
+export type DeliveryProof = Readonly<{
+  createdAt: string
+  hasThumbnail: boolean
+  kind: DeliveryProofKind
+  position: number
+}>
+
+export type DeliveryProofImageSize = 'full' | 'thumbnail'
+
 /** Spec 340 D4: marco da entrega (tipo e hora) e a coordenada da parada de destino — nunca de quem dirige. */
 export type DeliveryEvents = Readonly<{
   destination: Readonly<{ latitude: string; longitude: string }> | null
