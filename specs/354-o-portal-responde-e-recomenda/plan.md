@@ -348,6 +348,15 @@ Comandos (de `CLAUDE.md`):
 
 Prioridade de execução: RF-X1 e RF-X2 (defeitos medidos, só front) → RF-B3 (ícones, pinos, agrupamento) → RF-B4 → RF-B5 → RF-B6 → RF-B1 → RF-B2.
 
+### X3 — Aba aberta recarrega sozinha (RF-X3)
+
+Causa medida: o portal usa `registerType: 'autoUpdate'`, mas nunca chama `registerSW` — só o `registerSW.js` injetado, que registra e não pergunta de novo. A aba
+esquecida nunca busca o `sw.js` novo e, mesmo com `skipWaiting`, ninguém recarrega. Desenho, reaproveitando o padrão do painel (`appUpdate.service.ts`,
+`scheduleUpdateChecks`, copiado por valor com contrato de paridade; o intervalo é 60 s, o do contador de atualização): `injectRegister: false` e `registerSW({ immediate: true })`
+em `main.tsx` (com `autoUpdate` o módulo virtual já recarrega **uma vez** no `activated` de uma versão nova, o equivalente ao `controllerchange`),
+`scheduleUpdateChecks` no `onRegisteredSW` (intervalo e volta da aba). Estado preservado em `sessionStorage` (`portalSession.service.ts`): aba e período do
+`PortalApp`. Fora: filtro de situação e busca dentro da lista (estado da página, já voltam ao padrão).
+
 ### B1 — Tempo por etapa da ocorrência (só dados que existem)
 
 Fonte e escolha do carimbo de cada etapa, por ocorrência de **nota** do recorte (mesmo filtro de recorte e período do bloco atual):

@@ -349,3 +349,8 @@ Registrados no meio da execução da Fase 4; ordem de execução e desenho em `p
 - **RF-X2 Listas sempre zebradas.** Toda tabela/lista de dados do portal e do painel (inclusive `ui-table` do relatório, tipos de ocorrência, etapas, "Minhas
   perguntas", fila do painel, "PDFs do portal") é zebrada por token da paleta (linha par com fundo sutil, contraste AA nos dois temas), corrigida no
   componente base e não por tabela; cartões no celular alternam o tom. Gráfico de barras fica de fora.
+- **RF-X3 Aba aberta recarrega sozinha em versão nova.** O portal deve trocar para o bundle novo depois de um deploy, sem pedir ao usuário que desregistre o service
+  worker (defeito medido em staging: o `index.html` ao vivo apontava o bundle novo e a aba seguia no antigo). O service worker assume a aba sem esperar
+  (`registerType: 'autoUpdate'`, o `skipWaiting` e o `clientsClaim` do Workbox), a aba pergunta por versão nova a cada 60 s e ao voltar a ficar visível, e a
+  recarga acontece **uma vez** quando a versão nova assume. A aba, o período e a tela abertos sobrevivem à recarga (`sessionStorage`). Diferente do painel (que só
+  avisa, para não perder formulário), o portal recarrega: não tem formulário longo.

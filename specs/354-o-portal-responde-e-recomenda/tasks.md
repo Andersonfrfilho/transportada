@@ -179,6 +179,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 - [x] **T6.7** (sonnet) RF-B1: tempo por etapa da ocorrência (API + Resumo + CSV). Aceite: contrato e integração; etapa sem dado some.
 - [x] **T6.8** (sonnet) RF-B2: tempo no cliente (API + Resumo + CSV). Aceite: contrato e integração; negativo de outro contratante; `recordedTogether` fora da conta.
 - [ ] **T6.9** (sonnet) Revisor de telas separado em tudo o que a Fase 6 mexeu (4 larguras, medidas por JS). Aceite: tabela de medidas no `evidence.md`.
+- [x] **T6.10** (sonnet) RF-X3: aba aberta do portal recarrega sozinha em versão nova (`autoUpdate` + `registerSW` + checagem de 60 s e na volta da aba + estado em `sessionStorage`). Aceite: contrato de configuração do SW e de paridade com o painel, testes do agendamento e da sessão.
 
 ## Prompt de execução
 

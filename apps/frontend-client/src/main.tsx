@@ -1,8 +1,9 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type { ReactNode } from 'react'
-import { StrictMode, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { registerSW } from 'virtual:pwa-register'
 
 import { EnvironmentBanner } from '@/components/EnvironmentBanner.component'
 import { ChargeBatchListPage } from '@/modules/charges/ChargeBatchList.page'
@@ -31,7 +32,9 @@ import { AssistantLauncher } from '@/modules/assistant/AssistantLauncher.compone
 import { RecommendationsPage } from '@/modules/recommendations/Recommendations.page'
 import { usePortalFeatures } from '@/modules/recommendations/queries/recommendation.query'
 import { computeHiddenPortalTabs } from '@/modules/shared/hiddenPortalTabs.policy'
+import { scheduleUpdateChecks } from '@/modules/shared/appUpdate.service'
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
+import { readPortalSession, writePortalSession } from '@/modules/shared/portalSession.service'
 import '@/styles/index.css'
 
 void initErrorTracking()
@@ -47,6 +50,20 @@ const queryClient = new QueryClient({
 const deploymentEnvironment = getDeploymentEnvironment()
 
 applyEnvironmentBadge({ document, environment: deploymentEnvironment })
+
+/** `autoUpdate`: a versão nova assume sozinha e o módulo do plugin recarrega a aba uma vez; aqui a aba só pergunta. */
+registerSW({
+  immediate: true,
+  onRegisteredSW: (_url, registration) => {
+    if (registration === undefined) return
+    scheduleUpdateChecks(registration, {
+      addVisibilityListener: (listener) => document.addEventListener('visibilitychange', listener),
+      isOnline: () => navigator.onLine,
+      isVisible: () => document.visibilityState === 'visible',
+      setInterval: (handler, milliseconds) => window.setInterval(handler, milliseconds),
+    })
+  },
+})
 
 type Tab = PortalTab
 
@@ -74,12 +91,17 @@ function useHiddenTabs(client: PortalClient): ReadonlySet<Tab> {
 }
 
 function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
-  const [target, setTarget] = useState<PortalTarget>({ tab: 'summary' })
-  const [period, setPeriod] = useState<DeliveryPeriod>(DEFAULT_PERIOD)
+  const [storedSession] = useState(() => readPortalSession(window.sessionStorage))
+  const [target, setTarget] = useState<PortalTarget>({ tab: storedSession?.tab ?? 'summary' })
+  const [period, setPeriod] = useState<DeliveryPeriod>(storedSession?.period ?? DEFAULT_PERIOD)
   const colorTheme = useColorTheme()
   const hiddenTabs = useHiddenTabs(client)
   const features = usePortalFeatures(client)
   const tab = hiddenTabs.has(target.tab) ? 'summary' : target.tab
+
+  useEffect(() => {
+    writePortalSession(window.sessionStorage, { period, tab: target.tab })
+  }, [period, target.tab])
 
   return (
     <PageFrame>
