@@ -16,10 +16,14 @@ Idempotente: so escreve o que difere. Sem `--apply` nao muda nada.
 Mudar variavel no Railway dispara **build**, nao restart — e por isso que o frontend pega os
 `VITE_*` novos, que sao `ARG` de build e ficam inlinados no bundle.
 
-Antes de rodar isto, acrescente a origem nova ao client do Keycloak com
-`./scripts/keycloak-client-origins.py <ambiente> add-origin <origem>`: `FRONTEND_ORIGIN` aceita
-**uma** origem so (o regex de `environment.schema.ts` rejeita lista), entao a virada do CORS e
-seca, e o client precisa aceitar a origem nova antes de o frontend passar a usa-la.
+Antes de rodar isto, acrescente as origens novas ao client do Keycloak com
+`./scripts/keycloak-client-origins.py <ambiente> add-origin <origem>` (ou deixe o
+`keycloak-reconcile.sh` do deploy fazer, a partir de `realm/spa-redirect-uris.json`): o client
+precisa aceitar a origem nova antes de o frontend passar a usa-la.
+
+Cobre os tres fronts com login (painel, portal do contratante e motorista; spec 354 D4).
+`FRONTEND_ORIGIN` e uma lista separada por virgula e aqui so **ganha** origem: as que ja estao la
+ficam. Tirar o `*.up.railway.app` e passo a parte, depois do login conferido (runbook § 5.74).
 """
 
 import json
@@ -41,6 +45,8 @@ SERVICE_IDS = {
     "api": "6b1a144c-b02c-4ef6-b70e-728c0932cd61",
     "frontend": "2455acc6-045d-452a-9fc4-f6cddc2cf652",
     "keycloak": "ad34c958-05ef-4cca-a0a5-9937d36028f6",
+    "client": "ece776fa-4794-4a1f-b03f-78cd981e4b98",
+    "driver": "20f064b8-510f-4fb4-8122-3c91a4768727",
 }
 PREFIX = {"staging": "staging.", "production": ""}
 REALM = "transportada"
@@ -67,27 +73,52 @@ def call(query, variables=None):
     return payload["data"]
 
 
-def desired(environment):
+def origins(environment):
     prefix = PREFIX[environment]
-    api = f"https://api.{prefix}{ZONE}"
-    app = f"https://app.{prefix}{ZONE}"
-    auth = f"https://auth.{prefix}{ZONE}"
+    return {
+        label: f"https://{label}.{prefix}{ZONE}"
+        for label in ("api", "app", "cliente", "motorista", "auth")
+    }
+
+
+def desired(environment):
+    origin = origins(environment)
+    auth = origin["auth"]
     return {
         "keycloak": {
             "KC_HOSTNAME": auth,
-            "KEYCLOAK_FRONTEND_ORIGIN": app,
+            "KEYCLOAK_FRONTEND_ORIGIN": origin["app"],
+            "KEYCLOAK_CLIENT_ORIGIN": origin["cliente"],
+            "KEYCLOAK_DRIVER_ORIGIN": origin["motorista"],
         },
         "api": {
-            "FRONTEND_ORIGIN": app,
             "KEYCLOAK_ISSUER": f"{auth}/realms/{REALM}",
             "KEYCLOAK_JWKS_URI": f"{auth}/realms/{REALM}/protocol/openid-connect/certs",
         },
         "frontend": {
-            "VITE_API_URL": api,
-            "VITE_APP_URL": app,
+            "VITE_API_URL": origin["api"],
+            "VITE_APP_URL": origin["app"],
+            "VITE_KEYCLOAK_URL": auth,
+        },
+        "client": {
+            "VITE_API_URL": origin["api"],
+            "VITE_CLIENT_APP_URL": origin["cliente"],
+            "VITE_KEYCLOAK_URL": auth,
+        },
+        "driver": {
+            "VITE_API_URL": origin["api"],
+            "VITE_DRIVER_APP_URL": origin["motorista"],
             "VITE_KEYCLOAK_URL": auth,
         },
     }
+
+
+def merged_origins(current, environment):
+    """O CORS da API: acrescenta os tres fronts e o login (o tema le a marca da API), nunca remove."""
+    origin = origins(environment)
+    present = [item.strip() for item in (current or "").split(",") if item.strip()]
+    wanted = [origin[label] for label in ("app", "cliente", "motorista", "auth")]
+    return ",".join(present + [item for item in wanted if item not in present])
 
 
 def main():
@@ -108,6 +139,11 @@ def main():
             },
         )["variables"]
 
+        if service == "api":
+            wanted = {
+                **wanted,
+                "FRONTEND_ORIGIN": merged_origins(current.get("FRONTEND_ORIGIN"), environment),
+            }
         changes = {key: value for key, value in wanted.items() if current.get(key) != value}
         print(f"== {environment} / {service}")
         if not changes:

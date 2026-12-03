@@ -142,7 +142,34 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   - Worker: `bun run typecheck` limpo; `bun run lint` limpo; `bun run test` 3333 pass / 5 fail — os 5 de `canhoto-read` (thread exit 13, Bun local
     1.4.5 x 1.3.14), já vermelhos em `staging` limpo. Integração `contractor-proof-export.integration.ts`: 13 pass / 0 fail.
   - frontend-client: typecheck, lint, `bun run test` 222 pass, build. frontend-transportada: typecheck, lint (0 erros), `bun run test` 1502 pass, build.
-- T1.9: (login, renovação e logout nos três fronts em staging)
+- T1.9 (03/12/2026, **parcial: falta o login manual do Anderson**): repositório e staging.
+  - Repositório: `.railway/railway.ts` com um `keycloakUrl` por ambiente usado em `VITE_KEYCLOAK_URL` dos três fronts,
+    `KC_HOSTNAME`, `KEYCLOAK_ISSUER` e `KEYCLOAK_JWKS_URI` (portal de produção mantém a referência
+    `${{transportada-frontend.VITE_KEYCLOAK_URL}}` que estava no ar); `KEYCLOAK_CLIENT_ORIGIN`/`KEYCLOAK_DRIVER_ORIGIN`
+    como `preserve()` no `keycloak`. `deploy/keycloak/realm.json`: callback, origem e pós-logout de painel, portal e
+    motorista. `scripts/railway-domain-variables.py`: cobre `client` e `driver`, e o `FRONTEND_ORIGIN` passou a só
+    acrescentar (antes regravava com uma origem só e derrubaria o CORS dos outros fronts). Runbook § 5.74.
+  - Contrato primeiro (`keycloak-realm.contract.ts` § "spec 354 D4", 5 testes): vermelho antes (4 fail), verde depois.
+    Mutações, todas vermelhas (1 fail cada): realm sem callback do motorista; pós-logout sem o portal; portal com
+    `preserve()`; emissor da API no domínio gerado; staging no domínio gerado; `KEYCLOAK_CLIENT_ORIGIN` não declarada;
+    script sem `VITE_KEYCLOAK_URL` do motorista; script regravando `FRONTEND_ORIGIN` só com o desejado; script sem
+    `KEYCLOAK_DRIVER_ORIGIN`; portal de produção referenciando outro serviço.
+  - `railway config plan` (só leitura, nada aplicado): staging `0 add / 0 change / 11 destroy` e produção
+    `0 / 7 / 7`, **idênticos** ao plano do arquivo anterior — esta mudança não altera nenhum dos dois. As exclusões são
+    drift anterior (staging: `VAPID_*`, `DRIVER_REMINDERS_ENABLED`, `NFE_XML_MAILBOX_DOMAINS`,
+    `KEYCLOAK_WORKER_CLIENT_SECRET`, `KEYCLOAK_CNH_PICTURE_CLIENT_SECRET`; produção: mais os três
+    `evolution-*-production`) e por isso **não** se aplicou.
+  - Staging já estava no domínio próprio: `auth.staging.<zona>` com CNAME propagado e certificado válido (Railway
+    `domain-status`), `KC_HOSTNAME`, emissor, JWKS, token do worker e os três `VITE_KEYCLOAK_URL` nele; bundles
+    publicados de `app.`, `cliente.` e `motorista.` apontam para ele. Aplicado agora: `KEYCLOAK_CLIENT_ORIGIN` e
+    `KEYCLOAK_DRIVER_ORIGIN` no `keycloak` de staging, sem redeploy (só a instalação nova lê). Conferência
+    automática (`tmp/ops/staging-354-t19-confere-keycloak.sh`): emissor certo; `authorize` responde 200 para a volta
+    dos três fronts e 400 para origem estranha.
+  - Falta: login, renovação e logout nos três fronts pelo Anderson (roteiro no runbook § 5.74); depois, tirar
+    `client-staging-af03.up.railway.app` de `realm/spa-redirect-uris.json` (staging) e do `FRONTEND_ORIGIN`
+    (`tmp/ops/staging-354-t19-retira-origem-railway.sh`).
+  - Gates: `deploy.contract.test.ts` 231 pass / 0 fail; `test/keycloak-realm.contract.test.ts` 20 pass; typecheck e
+    prettier abaixo.
 - T1.10: (aprovação do dono: data e forma)
 - T1.11: (tabela de medidas do revisor de telas)
 

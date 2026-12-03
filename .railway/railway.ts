@@ -37,6 +37,15 @@ const VOLUME = {
 
 export default defineRailway((ctx) => {
   const isProduction = ctx.environment === 'production'
+  /**
+   * Spec 354 D4: o endereço do Keycloak, **um só por ambiente**. Os três fronts, o `KC_HOSTNAME` e o
+   * emissor da API leem daqui: um front no endereço antigo recebe token com outro `iss`, e a API
+   * responde 401 a tudo (runbook § 5.25). Produção segue no domínio gerado até a T1.10, que só roda
+   * com aprovação escrita do dono — troca o emissor e força todo mundo a entrar de novo.
+   */
+  const keycloakUrl = isProduction
+    ? 'https://transportada-afr-fernandes-auth.up.railway.app'
+    : 'https://auth.staging.fernandes-transportadora.com.br'
   const transportada = github('Andersonfrfilho/transportada', {
     branch: isProduction ? 'main' : 'staging',
     checkSuites: false,
@@ -118,8 +127,8 @@ export default defineRailway((ctx) => {
       KEYCLOAK_ADMIN_CLIENT_ID: preserve(),
       KEYCLOAK_ADMIN_CLIENT_SECRET: preserve(),
       KEYCLOAK_AUDIENCE: preserve(),
-      KEYCLOAK_ISSUER: preserve(),
-      KEYCLOAK_JWKS_URI: preserve(),
+      KEYCLOAK_ISSUER: `${keycloakUrl}/realms/transportada`,
+      KEYCLOAK_JWKS_URI: `${keycloakUrl}/realms/transportada/protocol/openid-connect/certs`,
       LOG_LEVEL: preserve(),
       LOG_SINK_URL: preserve(),
       NFSE_CALLBACK_BASE_URL: preserve(),
@@ -293,7 +302,7 @@ export default defineRailway((ctx) => {
       VITE_IDENTIFIER_FIRST_LOGIN: 'true',
       VITE_KEYCLOAK_CLIENT_ID: preserve(),
       VITE_KEYCLOAK_REALM: preserve(),
-      VITE_KEYCLOAK_URL: preserve(),
+      VITE_KEYCLOAK_URL: keycloakUrl,
       VITE_LANDING_APP_URL: preserve(),
       /**
        * ⚠️ **Obrigatória nos dois ambientes, e ela não estava declarada.** Sem valor,
@@ -367,7 +376,7 @@ export default defineRailway((ctx) => {
       KC_DB_URL: preserve(),
       KC_DB_USERNAME: preserve(),
       KC_HEALTH_ENABLED: preserve(),
-      KC_HOSTNAME: preserve(),
+      KC_HOSTNAME: keycloakUrl,
       KC_HOSTNAME_STRICT: preserve(),
       KC_HTTP_ENABLED: preserve(),
       KC_HTTP_PORT: preserve(),
@@ -377,6 +386,14 @@ export default defineRailway((ctx) => {
       /** Origem da API de onde o tema lê nome e logo da transportadora (`/public/landing-*`). */
       KEYCLOAK_BRAND_API_ORIGIN: preserve(),
       KEYCLOAK_FRONTEND_ORIGIN: preserve(),
+      /**
+       * Spec 354 D4: origens do portal e do motorista no `realm.json` de instalação nova. `preserve()`
+       * porque produção ainda não as tem, e um literal aqui as criaria lá; staging recebe o valor do
+       * `scripts/railway-domain-variables.py`. Realm que já existe não lê nada disto: lá quem manda
+       * é o `realm/spa-redirect-uris.json`, pelo `keycloak-reconcile.sh`.
+       */
+      KEYCLOAK_CLIENT_ORIGIN: preserve(),
+      KEYCLOAK_DRIVER_ORIGIN: preserve(),
       KEYCLOAK_REALM_DISPLAY_NAME: preserve(),
       RAILWAY_DOCKERFILE_PATH: preserve(),
       /**
@@ -782,7 +799,10 @@ export default defineRailway((ctx) => {
       VITE_IDENTIFIER_FIRST_LOGIN: 'true',
       VITE_KEYCLOAK_CLIENT_ID: preserve(),
       VITE_KEYCLOAK_REALM: preserve(),
-      VITE_KEYCLOAK_URL: preserve(),
+      /** Em produção é referência ao painel, como já estava no ar: o mesmo endereço, sem segunda cópia. */
+      VITE_KEYCLOAK_URL: isProduction
+        ? '${{transportada-frontend.VITE_KEYCLOAK_URL}}'
+        : keycloakUrl,
       /**
        * A origem do bucket (spec 164 T9, spec 183 T702b): a CSP do portal nasce no build com ela —
        * foto em `img-src`, upload do anexo em `connect-src`, áudio em `media-src`. Inlinada no build:
@@ -839,9 +859,7 @@ export default defineRailway((ctx) => {
       VITE_IDENTIFIER_FIRST_LOGIN: 'true',
       VITE_KEYCLOAK_CLIENT_ID: 'transportada-spa',
       VITE_KEYCLOAK_REALM: 'transportada',
-      VITE_KEYCLOAK_URL: isProduction
-        ? 'https://transportada-afr-fernandes-auth.up.railway.app'
-        : 'https://auth.staging.fernandes-transportadora.com.br',
+      VITE_KEYCLOAK_URL: keycloakUrl,
       /**
        * Origem do bucket na CSP (spec 179 T303): sem ela o navegador recusa a foto da ocorrência.
        * Os dois valores são o bucket no estilo virtual-host, derivados do `OBJECT_STORAGE_BUCKET` e

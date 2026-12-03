@@ -2022,3 +2022,56 @@ carregadas); o mapa fica no topo e, sem posição ao vivo, explica e lista as no
 - `company-admin` recebe `deliveries.track` e, sem vínculo, vê no portal todos os contratantes (revisão da ADR-0050,
   decisão do dono). Conversa e decisão de ocorrência seguem exigindo vínculo.
 - Sem migration. Rollback: reverter o merge na `main`.
+
+## 5.74 Keycloak em domínio próprio nos três fronts (spec 354 D4)
+
+Painel, portal do contratante e motorista entram por `auth.<zona>`; o `KC_HOSTNAME` e o emissor da API apontam para o
+mesmo endereço. Um front no endereço antigo recebe token com outro `iss` e a API responde 401 a tudo (§ 5.25).
+
+**Onde mora:** `.railway/railway.ts` declara um `keycloakUrl` por ambiente e o usa em `VITE_KEYCLOAK_URL` dos três fronts,
+`KC_HOSTNAME`, `KEYCLOAK_ISSUER` e `KEYCLOAK_JWKS_URI` (no portal de produção, a referência ao painel que já estava no
+ar). `deploy/keycloak/realm.json` (instalação nova) cobre as três origens por `KEYCLOAK_FRONTEND_ORIGIN`,
+`KEYCLOAK_CLIENT_ORIGIN` e `KEYCLOAK_DRIVER_ORIGIN`; realm que já existe segue pelo `realm/spa-redirect-uris.json`
+via `keycloak-reconcile.sh`, que só acrescenta. `scripts/railway-domain-variables.py <ambiente>` mostra o que difere
+(`--apply` grava) nos cinco serviços e só acrescenta origem ao `FRONTEND_ORIGIN`. Contrato:
+`apps/api-transportada/test/deploy/keycloak-realm.contract.ts` § "spec 354 D4".
+
+**Staging (03/12/2026):** já estava no domínio próprio — `auth.staging.<zona>` com CNAME propagado e certificado
+válido, `KC_HOSTNAME`, emissor da API e os três `VITE_KEYCLOAK_URL` nele, e os bundles publicados apontando para ele.
+Gravados agora, sem redeploy: `KEYCLOAK_CLIENT_ORIGIN` e `KEYCLOAK_DRIVER_ORIGIN` no `keycloak` de staging. O
+`railway config plan` não mudou com isto (staging 0/0/11, produção 0/7/7, os mesmos números do arquivo anterior).
+
+⚠️ **Não rodar `railway config apply` às cegas.** O plano de staging apaga 11 variáveis que existem no painel e não
+estão no arquivo (`VAPID_*` da API e do worker, `DRIVER_REMINDERS_ENABLED`, `NFE_XML_MAILBOX_DOMAINS` e os segredos
+`KEYCLOAK_WORKER_CLIENT_SECRET`/`KEYCLOAK_CNH_PICTURE_CLIENT_SECRET` do `keycloak`); o de produção também apaga os três
+serviços `evolution-*-production`. É drift anterior, não desta mudança: declarar o que deve ficar antes de aplicar.
+
+**Conferir (staging):**
+
+1. `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/staging-354-t19-confere-keycloak.sh` (só leitura):
+   emissor, volta aceita para os três fronts (200) e recusada para origem estranha (400), endereço no bundle e
+   variáveis.
+2. Navegador anônimo, um front por vez (`app.`, `cliente.`, `motorista.` de staging): a tela de login abre em
+   `auth.staging.<zona>` com nome e logo da transportadora; entrar; ficar mais que a vida do token de acesso e
+   navegar (a renovação não pode cair em "Indisponível" nem em 401); sair e cair de volta no front. Anotar no
+   `evidence.md` da 354.
+3. Só depois do passo 2: tirar `https://client-staging-af03.up.railway.app` do bloco `staging` de
+   `realm/spa-redirect-uris.json` (commit em `staging`) e então
+   `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/staging-354-t19-retira-origem-railway.sh`, que
+   recusa enquanto o arquivo ainda listar a origem (senão o `frontend-origins-check.sh` do próximo deploy reprova) e
+   grava a saída com o valor anterior. O callback antigo continua no client do Keycloak (o reconcile não remove); é
+   inofensivo e sai, se quiserem, pela tela do Keycloak.
+
+**Volta:**
+
+- Origem retirada cedo demais: `RESTORE=<saída do script> bash .../staging-354-t19-retira-origem-railway.sh` regrava o
+  `FRONTEND_ORIGIN` anterior, e a linha volta ao `spa-redirect-uris.json`.
+- Domínio próprio com problema: trocar o `keycloakUrl` do ambiente em `.railway/railway.ts` pelo domínio gerado do
+  `keycloak` (`docs/spec/railway.md`), gravar os mesmos valores com `railway variables --set` nos cinco serviços
+  (`KC_HOSTNAME`, `KEYCLOAK_ISSUER`, `KEYCLOAK_JWKS_URI` e os três `VITE_KEYCLOAK_URL`; os `VITE_*` exigem rebuild do
+  front) e redeployar `keycloak`, `api` e os três fronts. Todo mundo entra de novo, porque o emissor muda.
+
+**Produção (T1.10):** só com aprovação escrita do dono. Mesmos passos: `keycloakUrl` de produção para
+`https://auth.<zona>`, tirar `production` de `PENDING_OWN_AUTH_DOMAIN` no contrato, `railway-domain-variables.py
+production` para conferir, gravar, redeployar e conferir; o `*.up.railway.app` só sai do `FRONTEND_ORIGIN` depois do
+login. O worker (`KEYCLOAK_TOKEN_URL`) e o `staging-refresh` não estão no arquivo como literal: conferir à mão.

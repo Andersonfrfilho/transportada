@@ -53,11 +53,19 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["${KEYCLOAK_FRONTEND_ORIGIN}/auth/callback"],
-      "webOrigins": ["${KEYCLOAK_FRONTEND_ORIGIN}"],
+      "redirectUris": [
+        "${KEYCLOAK_FRONTEND_ORIGIN}/auth/callback",
+        "${KEYCLOAK_CLIENT_ORIGIN}/auth/callback",
+        "${KEYCLOAK_DRIVER_ORIGIN}/auth/callback"
+      ],
+      "webOrigins": [
+        "${KEYCLOAK_FRONTEND_ORIGIN}",
+        "${KEYCLOAK_CLIENT_ORIGIN}",
+        "${KEYCLOAK_DRIVER_ORIGIN}"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${KEYCLOAK_FRONTEND_ORIGIN}/*##${KEYCLOAK_FRONTEND_ORIGIN}"
+        "post.logout.redirect.uris": "${KEYCLOAK_FRONTEND_ORIGIN}/*##${KEYCLOAK_FRONTEND_ORIGIN}##${KEYCLOAK_CLIENT_ORIGIN}/*##${KEYCLOAK_CLIENT_ORIGIN}##${KEYCLOAK_DRIVER_ORIGIN}/*##${KEYCLOAK_DRIVER_ORIGIN}"
       },
       "protocolMappers": [
         {

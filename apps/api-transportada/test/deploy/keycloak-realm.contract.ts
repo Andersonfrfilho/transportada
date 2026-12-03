@@ -881,3 +881,166 @@ describe('contrato de reconciliação — assinatura EdDSA', () => {
     expect(result.signingWrites).toEqual([])
   })
 })
+
+/**
+ * Spec 354 D4: os três fronts entram pelo domínio próprio do Keycloak, e o emissor do token muda com
+ * ele. Painel, portal e motorista, o `KC_HOSTNAME` e o emissor da API têm de apontar para o **mesmo**
+ * endereço: um front no endereço antigo recebe token que a API recusa (401 em tudo, runbook § 5.25).
+ * Por isso os cinco valores são literais no `railway.ts`, por ambiente, e não `preserve()` soltos no
+ * painel — onde cada um pode ficar para trás sem que nada reprove.
+ */
+const RAILWAY_CODE_PATH = new URL('../../../../.railway/railway.ts', import.meta.url).pathname
+const DOMAIN_VARIABLES_SCRIPT = new URL(
+  '../../../../scripts/railway-domain-variables.py',
+  import.meta.url,
+).pathname
+const SPA_CLIENT_ID = 'transportada-spa'
+const LOGIN_FRONTS = ['transportada-frontend', 'client', 'driver'] as const
+const PANEL_KEYCLOAK_URL_REFERENCE = '${{transportada-frontend.VITE_KEYCLOAK_URL}}'
+const FRONT_ORIGIN_PLACEHOLDERS = [
+  '${KEYCLOAK_FRONTEND_ORIGIN}',
+  '${KEYCLOAK_CLIENT_ORIGIN}',
+  '${KEYCLOAK_DRIVER_ORIGIN}',
+] as const
+/** Ambientes que ainda entram pelo `*.up.railway.app`. Produção sai daqui só na T1.10, com aprovação. */
+const PENDING_OWN_AUTH_DOMAIN: ReadonlySet<string> = new Set(['production'])
+
+type RailwayVariable = { readonly type: string; readonly value?: string }
+type RailwayResource = {
+  readonly address: string
+  readonly networking?: { readonly customDomains?: Readonly<Record<string, unknown>> }
+  readonly variables?: Readonly<Record<string, RailwayVariable>>
+}
+
+async function evaluateRailway(environment: string): Promise<readonly RailwayResource[]> {
+  const module = (await import(RAILWAY_CODE_PATH)) as {
+    readonly default: (context: { readonly environment: string }) => {
+      readonly resources: readonly RailwayResource[]
+    }
+  }
+  return module.default({ environment }).resources
+}
+
+function literalOf(resources: readonly RailwayResource[], service: string, name: string): string {
+  const variable = resources.find((resource) => resource.address === `service.${service}`)
+    ?.variables?.[name]
+  expect(`${service}.${name}=${variable?.type}`).toBe(`${service}.${name}=literal`)
+  return variable?.value ?? ''
+}
+
+describe('o login entra pelo mesmo endereço do Keycloak nos três fronts (spec 354 D4)', () => {
+  test('o realm de instalação nova aceita a volta e o logout de painel, portal e motorista', async () => {
+    const realm = (await Bun.file(REALM_PATH).json()) as {
+      readonly clients: readonly {
+        readonly attributes?: Readonly<Record<string, string>>
+        readonly clientId: string
+        readonly redirectUris?: readonly string[]
+        readonly webOrigins?: readonly string[]
+      }[]
+    }
+    const spa = realm.clients.find((client) => client.clientId === SPA_CLIENT_ID)
+    const postLogout = (spa?.attributes?.['post.logout.redirect.uris'] ?? '').split('##')
+
+    for (const origin of FRONT_ORIGIN_PLACEHOLDERS) {
+      expect(spa?.redirectUris).toContain(`${origin}/auth/callback`)
+      expect(spa?.webOrigins).toContain(origin)
+      expect(postLogout).toContain(`${origin}/*`)
+      expect(postLogout).toContain(origin)
+    }
+  })
+
+  /** Placeholder sem variável no serviço chega ao realm como texto literal e o login recusa a origem. */
+  test('toda origem do realm é variável declarada no serviço keycloak', async () => {
+    const realm = await Bun.file(REALM_PATH).text()
+    const placeholders = [...new Set(realm.match(/\$\{KEYCLOAK_[A-Z_]*ORIGIN\}/gu) ?? [])]
+
+    for (const environment of ['staging', 'production']) {
+      const keycloak = (await evaluateRailway(environment)).find(
+        (resource) => resource.address === 'service.keycloak',
+      )
+      for (const placeholder of placeholders) {
+        const name = placeholder.slice(2, -1)
+        expect(`${environment}:${name}=${name in (keycloak?.variables ?? {})}`).toBe(
+          `${environment}:${name}=true`,
+        )
+      }
+    }
+  })
+
+  test('fronts, hostname do Keycloak e emissor da API concordam em cada ambiente', async () => {
+    for (const environment of ['staging', 'production']) {
+      const resources = await evaluateRailway(environment)
+      const hostname = literalOf(resources, 'keycloak', 'KC_HOSTNAME')
+
+      for (const front of LOGIN_FRONTS) {
+        // Referência ao painel conta como o mesmo endereço: o painel é conferido na mesma volta.
+        const value = literalOf(resources, front, 'VITE_KEYCLOAK_URL').replace(
+          PANEL_KEYCLOAK_URL_REFERENCE,
+          literalOf(resources, 'transportada-frontend', 'VITE_KEYCLOAK_URL'),
+        )
+        expect(`${environment}:${front}=${value}`).toBe(`${environment}:${front}=${hostname}`)
+      }
+      expect(literalOf(resources, 'api', 'KEYCLOAK_ISSUER')).toBe(`${hostname}/realms/${REALM}`)
+      expect(literalOf(resources, 'api', 'KEYCLOAK_JWKS_URI')).toBe(
+        `${hostname}/realms/${REALM}/protocol/openid-connect/certs`,
+      )
+    }
+  })
+
+  test('staging entra pelo domínio próprio declarado no serviço keycloak', async () => {
+    for (const environment of ['staging', 'production']) {
+      if (PENDING_OWN_AUTH_DOMAIN.has(environment)) continue
+      const resources = await evaluateRailway(environment)
+      const domains = Object.keys(
+        resources.find((resource) => resource.address === 'service.keycloak')?.networking
+          ?.customDomains ?? {},
+      )
+
+      expect(domains).toHaveLength(1)
+      expect(literalOf(resources, 'keycloak', 'KC_HOSTNAME')).toBe(`https://${domains[0]}`)
+    }
+  })
+
+  /**
+   * O script das variáveis de domínio cuidava só do painel: rodado na virada, deixaria portal e
+   * motorista no endereço antigo e, pior, gravaria `FRONTEND_ORIGIN` com uma origem só, derrubando o
+   * CORS de todas as outras.
+   */
+  test('o script das variáveis de domínio cobre portal e motorista, e só acrescenta origem', () => {
+    const run = Bun.spawnSync([
+      'python3',
+      '-I',
+      '-B',
+      '-c',
+      [
+        'import importlib.util, json, sys',
+        `spec = importlib.util.spec_from_file_location('domain_variables', ${JSON.stringify(DOMAIN_VARIABLES_SCRIPT)})`,
+        'module = importlib.util.module_from_spec(spec)',
+        'spec.loader.exec_module(module)',
+        "current = 'https://antiga.example,https://app.staging.' + module.ZONE",
+        "print(json.dumps({'wanted': module.desired('staging'), 'origins': module.merged_origins(current, 'staging')}))",
+      ].join('\n'),
+    ])
+    expect(run.stderr.toString()).toBe('')
+    const output = JSON.parse(run.stdout.toString()) as {
+      readonly origins: string
+      readonly wanted: Readonly<Record<string, Readonly<Record<string, string>>>>
+    }
+    const auth = output.wanted.keycloak?.KC_HOSTNAME ?? ''
+    const origins = output.origins.split(',')
+
+    for (const front of ['frontend', 'client', 'driver']) {
+      expect(`${front}=${output.wanted[front]?.VITE_KEYCLOAK_URL}`).toBe(`${front}=${auth}`)
+    }
+    for (const name of [
+      'KEYCLOAK_FRONTEND_ORIGIN',
+      'KEYCLOAK_CLIENT_ORIGIN',
+      'KEYCLOAK_DRIVER_ORIGIN',
+    ]) {
+      expect(origins).toContain(output.wanted.keycloak?.[name] ?? `${name} ausente`)
+    }
+    expect(origins).toContain(auth)
+    expect(origins).toContain('https://antiga.example')
+    expect(output.wanted.api?.FRONTEND_ORIGIN).toBeUndefined()
+  })
+})
