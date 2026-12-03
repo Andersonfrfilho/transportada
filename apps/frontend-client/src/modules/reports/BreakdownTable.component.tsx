@@ -31,7 +31,7 @@ export function BreakdownTable({ table }: Readonly<{ table: BreakdownTableData }
         <p className="map-panel__empty">Nada a mostrar no período.</p>
       ) : (
         <div className="ui-table-scroll">
-          <table className="ui-table">
+          <table className="ui-table ui-table--cards">
             <thead>
               <tr>
                 {table.columns.map((column) => (
@@ -45,7 +45,9 @@ export function BreakdownTable({ table }: Readonly<{ table: BreakdownTableData }
               {table.rows.map((row) => (
                 <tr key={row.join('|')}>
                   {row.map((cell, index) => (
-                    <td key={table.columns[index]}>{cell}</td>
+                    <td data-label={table.columns[index]} key={table.columns[index]}>
+                      {cell}
+                    </td>
                   ))}
                 </tr>
               ))}

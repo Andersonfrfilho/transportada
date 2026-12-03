@@ -1114,14 +1114,14 @@ button:has([data-count-badge]) {
 .portal-header__account {
   align-items: center;
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .portal-header__tabs {
   margin-inline: auto;
   width: var(--layout-width);
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
   overflow-x: auto;
 }
 
@@ -1503,7 +1503,7 @@ button.kpi:hover {
 .report-grid {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 }
 
 .forecast-grid {
@@ -1623,7 +1623,17 @@ button.kpi:hover {
   align-items: center;
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: minmax(10rem, 16rem) 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 40rem) {
+  .occurrence-type {
+    grid-template-columns: minmax(10rem, 16rem) 1fr auto;
+  }
+
+  .occurrence-type__count {
+    white-space: nowrap;
+  }
 }
 
 .occurrence-type__track {
@@ -1641,7 +1651,6 @@ button.kpi:hover {
 
 .occurrence-type__count {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* "Meus PDFs": uma linha por pedido, com o estado e a ação à direita. */
@@ -1711,5 +1720,140 @@ button.kpi:hover {
 @media (prefers-reduced-motion: no-preference) {
   .auto-refresh__button {
     transition: background-color 150ms ease;
+  }
+}
+
+/*
+ * Celular primeiro (spec 354 T6.9): alvo de toque de 44 px em todo controle e listas em cartões;
+ * a altura compacta e a tabela voltam por `min-width`.
+ */
+:root {
+  --control-height-compact: var(--touch-target);
+}
+
+.ui-button-size-sm {
+  min-width: var(--touch-target);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --control-height-compact: var(--field-height-compact);
+  }
+
+  .ui-button-size-sm {
+    min-width: 0;
+  }
+}
+
+/* Lista vira cartões: um item por cartão, com os mesmos dados e o rótulo em cada linha. */
+.ui-table--cards,
+.ui-table--cards tbody,
+.ui-table--cards tr {
+  display: block;
+  width: 100%;
+}
+
+.ui-table--cards thead tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ui-table--cards thead th {
+  padding: 0;
+  width: auto;
+}
+
+.ui-table--cards thead th:not(:has(.table-sort)) {
+  display: none;
+}
+
+.ui-table--cards tbody tr {
+  border: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+  margin-bottom: var(--space-3);
+}
+
+.ui-table--cards td {
+  border-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-3);
+}
+
+.ui-table--cards td[data-label]::before {
+  color: var(--color-slate);
+  content: attr(data-label);
+  font-size: var(--field-font-size-compact);
+}
+
+.ui-table--cards .col-wide {
+  display: flex;
+}
+
+.ui-table--cards .cell-mobile {
+  display: none;
+}
+
+.ui-table--cards .col-wide-inline {
+  display: inline;
+}
+
+.ui-table--cards .cell-client {
+  max-width: 100%;
+}
+
+.ui-table--cards .data-table__actions > button {
+  flex: 1 1 auto;
+}
+
+.ui-table--cards .data-table__detail {
+  border-top: 0;
+  margin-top: calc(var(--space-3) * -1);
+}
+
+@media (min-width: 48rem) {
+  .ui-table--cards {
+    display: table;
+  }
+
+  .ui-table--cards tbody {
+    display: table-row-group;
+  }
+
+  .ui-table--cards tr,
+  .ui-table--cards thead tr {
+    display: table-row;
+    width: auto;
+  }
+
+  .ui-table--cards thead th,
+  .ui-table--cards thead th:not(:has(.table-sort)) {
+    display: table-cell;
+    padding: var(--space-3);
+  }
+
+  .ui-table--cards tbody tr {
+    border: 0;
+    margin-bottom: 0;
+  }
+
+  .ui-table--cards td {
+    border-top: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+    display: table-cell;
+    padding: var(--space-3);
+  }
+
+  .ui-table--cards td[data-label]::before {
+    content: none;
+  }
+
+  .ui-table--cards .col-wide {
+    display: table-cell;
+  }
+
+  .ui-table--cards .data-table__detail {
+    margin-top: 0;
   }
 }

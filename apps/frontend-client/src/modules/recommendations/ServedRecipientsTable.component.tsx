@@ -35,7 +35,7 @@ export function ServedRecipientsTable({
 }: ServedRecipientsTableProps) {
   return (
     <div className="ui-table-scroll">
-      <table className="ui-table data-table">
+      <table className="ui-table ui-table--cards data-table">
         <thead>
           <tr>
             {RECIPIENT_COLUMNS.map((column) => (
@@ -61,13 +61,13 @@ export function ServedRecipientsTable({
               key={`${recipient.label ?? ''}|${recipient.lastOrderAt}|${index}`}
               onClick={() => onSelect(index)}
             >
-              <td>{recipientName(recipient)}</td>
-              <td>{recipient.city ?? '—'}</td>
-              <td>{recipient.delivered}</td>
-              <td>{formatMoney(recipient.deliveredValue)}</td>
-              <td>{formatDay(recipient.lastOrderAt)}</td>
-              <td>{formatDay(recipient.lastDeliveredAt)}</td>
-              <td>
+              <td data-label="Cliente">{recipientName(recipient)}</td>
+              <td data-label="Cidade">{recipient.city ?? '—'}</td>
+              <td data-label="Entregas">{recipient.delivered}</td>
+              <td data-label="Valor entregue">{formatMoney(recipient.deliveredValue)}</td>
+              <td data-label="Último pedido">{formatDay(recipient.lastOrderAt)}</td>
+              <td data-label="Última entrega">{formatDay(recipient.lastDeliveredAt)}</td>
+              <td data-label="Situação">
                 <Badge variant={recipient.isInactive ? 'warning' : 'secondary'}>
                   {inactivityLabel(recipient)}
                 </Badge>
