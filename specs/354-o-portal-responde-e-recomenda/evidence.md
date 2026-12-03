@@ -178,7 +178,12 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   vínculo. Tenant-safety por texto de fonte estendido (`delivery-summary-tenant-safety.contract.ts`): a base de recorte agora é `contractor-delivery-scope.support.ts`
   (eu havia quebrado esse contrato na T2.1 e o corrigi no mesmo commit); resumo e recortes não têm `.where(` nem `exists(` próprios, rota e caso de uso não leem documento.
   **Mutações vistas vermelhas:** sem o schema (1 fail), permissão trocada (4), `z.object` no lugar de `strictObject` (1), escopo vazio no caso de uso (1).
-- T2.3:
+- T2.3: o Resumo do portal ganhou nove tabelas do relatório (pontualidade por cidade e por cliente, devoluções por motivo e por cliente, valor por semana e por mês
+  contra o período anterior, dez maiores clientes, clientes parados, tempo por cidade), cada uma com a própria planilha. Cliente: `readDeliveryBreakdowns` +
+  `useDeliveryBreakdowns`, parser tolerante (`deliveryBreakdowns.validation.ts`), montagem das tabelas pura (`breakdownTables.service.ts`: nulo vira "Sem informação"/"Sem motivo
+  informado", "Outros" no fim) e CSV com BOM e `;` reaproveitando `escapeCsvCell` (`breakdownCsv.service.ts`; célula com `;` ganha aspas). Teste novo em
+  `test/reports/delivery-breakdowns.contract.ts`, ligado ao `deliveries.contract.test.ts`: `=1+1` sai como `'=1+1`. **Gates:** typecheck, lint, prettier limpos; `bun run test` 228 pass / 0 fail;
+  `bun run build` ok. **Mutação vista vermelha:** CSV sem o escape (1 fail). Sem gráfico nesta fase: tabela cobre o aceite; o desenho fica para a T2.4.
 - T2.4:
 
 ## Fase 3 — Recomendações

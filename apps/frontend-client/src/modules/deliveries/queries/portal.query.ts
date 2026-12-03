@@ -79,6 +79,14 @@ export function useDeliverySummary(client: PortalClient, period: DeliveryPeriodQ
   })
 }
 
+export function useDeliveryBreakdowns(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readDeliveryBreakdowns(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'breakdowns', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
 /** O número muda raramente: uma leitura por sessão basta, e a falha só esconde o botão. */
 export function useSupport(client: PortalClient) {
   return useQuery({

@@ -12,6 +12,7 @@ import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.componen
 import { ProofExports } from '@/modules/shared/ProofExports.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import { formatMoney } from '@/modules/shared/reportFormat.service'
+import { BreakdownsSection } from './Breakdowns.section'
 import { CsvExportButton } from './CsvExportButton.component'
 import {
   ReportDailyChart,
@@ -229,6 +230,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
         </>
       )}
       <ReportOccurrenceTypes types={counts.occurrencesByType} />
+      <BreakdownsSection client={client} period={periodQuery} />
       <DeliveriesMapSection
         deliveries={loaded}
         onSelect={(accessKey) => onOpen({ accessKey, tab: 'deliveries' })}
