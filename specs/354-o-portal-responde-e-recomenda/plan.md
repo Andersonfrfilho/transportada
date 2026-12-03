@@ -352,11 +352,11 @@ Prioridade de execução: RF-X1 e RF-X2 (defeitos medidos, só front) → RF-B3 
 
 Fonte e escolha do carimbo de cada etapa, por ocorrência de **nota** do recorte (mesmo filtro de recorte e período do bloco atual):
 
-| Etapa (de → para) | Carimbo de início | Carimbo de fim | Quando some |
-| --- | --- | --- | --- |
-| aberta → primeira resposta do escritório | `trip_document_occurrences` (momento do registro) | primeira `occurrence_conversation_messages` com `direction = 'outbound'`, não automática, da conversa da ocorrência | sem mensagem do escritório |
-| aberta → tratativa decidida | idem | `trip_occurrence_cases.decided_at` | tipo sem tratativa ou ainda sem decisão |
-| aberta → resolvida | idem | primeiro evento `resolved` em `trip_occurrence_resolution_events` (ordenado por `seq`, nunca por `created_at`) | ainda aberta |
+| Etapa (de → para)                        | Carimbo de início                                 | Carimbo de fim                                                                                                      | Quando some                             |
+| ---------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| aberta → primeira resposta do escritório | `trip_document_occurrences` (momento do registro) | primeira `occurrence_conversation_messages` com `direction = 'outbound'`, não automática, da conversa da ocorrência | sem mensagem do escritório              |
+| aberta → tratativa decidida              | idem                                              | `trip_occurrence_cases.decided_at`                                                                                  | tipo sem tratativa ou ainda sem decisão |
+| aberta → resolvida                       | idem                                              | primeiro evento `resolved` em `trip_occurrence_resolution_events` (ordenado por `seq`, nunca por `created_at`)      | ainda aberta                            |
 
 Média por tipo sobre as ocorrências que **têm** os dois carimbos da etapa; etapa com 0 amostras não aparece. Reabertura: vale o primeiro `resolved`
 (o tempo até a primeira resolução), documentado na tela. Rota nova `GET /client/me/delivery-breakdowns/occurrence-stages` (mesmo molde de recorte,
