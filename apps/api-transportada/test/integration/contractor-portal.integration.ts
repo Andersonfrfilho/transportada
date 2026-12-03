@@ -96,25 +96,19 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
   )
 
   testWithPostgres(
-    'fora de produção o admin sem vínculo vê todos os contratantes; em produção segue recusado',
+    'o admin sem vínculo vê todos os contratantes; outro papel sem vínculo segue recusado',
     async () => {
       await withSharedDatabase(async (database) => {
         const world = await seedPortal(database)
         const admin: CompanyContext = { ...world.unboundContext, roles: ['company-admin'] }
-        const preview = new DrizzleContractorPortalRepository(database.db, { staffPreview: true })
-        const production = new DrizzleContractorPortalRepository(database.db, {
-          staffPreview: false,
-        })
+        const repository = new DrizzleContractorPortalRepository(database.db)
 
-        const scope = await preview.resolveScope({ context: admin })
+        const scope = await repository.resolveScope({ context: admin })
         expect([...scope.taxIds].sort()).toEqual([OTHER_TAX_ID, OWN_TAX_ID].sort())
-        await expect(production.resolveScope({ context: admin })).rejects.toBeInstanceOf(
-          ContractorNotBoundError,
-        )
         await expect(
-          preview.resolveScope({ context: { ...world.unboundContext, roles: ['operator'] } }),
+          repository.resolveScope({ context: { ...world.unboundContext, roles: ['operator'] } }),
         ).rejects.toBeInstanceOf(ContractorNotBoundError)
-        await expect(preview.resolveConversationScope({ context: admin })).rejects.toBeDefined()
+        await expect(repository.resolveConversationScope({ context: admin })).rejects.toBeDefined()
       })
     },
   )
@@ -402,7 +396,12 @@ async function seedPortal(database: TestDatabase): Promise<World> {
 
   return {
     companyId,
-    context: { companyId, membershipId, userId } as unknown as CompanyContext,
+    context: {
+      companyId,
+      membershipId,
+      roles: ['contractor'],
+      userId,
+    } as unknown as CompanyContext,
     contractorId,
     otherContractorId,
     trackedAccessKey: `9${'1'.repeat(43)}`,
@@ -410,6 +409,7 @@ async function seedPortal(database: TestDatabase): Promise<World> {
     unboundContext: {
       companyId,
       membershipId: unboundMembershipId,
+      roles: ['contractor'],
       userId: unboundUserId,
     } as unknown as CompanyContext,
     userId,

@@ -180,6 +180,9 @@ export const COMPANY_ROLE_PERMISSIONS = Object.freeze({
   // faturar e emitir a nota de serviço do que faturou — só o finance tinha billing.create, e o
   // finance nem enxerga a lista de CT-e
   'company-admin': Object.freeze([
+    // Decisão do dono (03/12/2026), revendo a ADR-0050 só para o admin: ele abre o portal do
+    // contratante e, sem vínculo, vê as notas de todos (o que já lê em `invoices.read`).
+    'deliveries.track',
     'users.manage',
     'users.reveal',
     'groups.manage',

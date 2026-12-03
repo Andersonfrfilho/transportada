@@ -47,11 +47,7 @@ import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-per
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
 export class DrizzleContractorPortalRepository implements ContractorPortalRepositoryPort {
-  public constructor(
-    private readonly database: Database,
-    /** Só fora de produção: o admin sem vínculo vê o portal com todos os contratantes, para testar. */
-    private readonly options: { readonly staffPreview: boolean } = { staffPreview: false },
-  ) {}
+  public constructor(private readonly database: Database) {}
 
   public async findScheduleTarget(input: {
     readonly accessKey: string
@@ -179,14 +175,11 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       membershipId: input.context.membershipId,
     })
 
-    if (bindings.length === 0 && this.canPreviewAsStaff(input.context)) {
+    // Decisão do dono (03/12/2026): o admin da transportadora sem vínculo vê todos os contratantes.
+    if (bindings.length === 0 && input.context.roles.includes('company-admin')) {
       return resolveContractorScope(await this.listAllContractorBindings(input.context.companyId))
     }
     return resolveContractorScope(bindings)
-  }
-
-  private canPreviewAsStaff(context: CompanyContext): boolean {
-    return this.options.staffPreview && context.roles.includes('company-admin')
   }
 
   private async listAllContractorBindings(
