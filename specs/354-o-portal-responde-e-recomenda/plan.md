@@ -343,3 +343,61 @@ Comandos (de `CLAUDE.md`):
 | Cobertura vazar cliente alheio por inferência (cidade pequena) | Faixa de frequência, piso de 3 viagens, liga/desliga separado e desligado por padrão                                                |
 | Motor casar errado e responder com confiança                   | Empate por prioridade, intent exige entidade mínima, frases negativas no CA07, fila de não respondidas como termômetro              |
 | Recortes lentos com volume real                                | Medir p95 em staging; índice aditivo só com medida                                                                                  |
+
+## Fase 6 — Pedidos do dono de 03/12/2026 (desenho)
+
+Prioridade de execução: RF-X1 e RF-X2 (defeitos medidos, só front) → RF-B3 (ícones, pinos, agrupamento) → RF-B4 → RF-B5 → RF-B6 → RF-B1 → RF-B2.
+
+### B1 — Tempo por etapa da ocorrência (só dados que existem)
+
+Fonte e escolha do carimbo de cada etapa, por ocorrência de **nota** do recorte (mesmo filtro de recorte e período do bloco atual):
+
+| Etapa (de → para) | Carimbo de início | Carimbo de fim | Quando some |
+| --- | --- | --- | --- |
+| aberta → primeira resposta do escritório | `trip_document_occurrences` (momento do registro) | primeira `occurrence_conversation_messages` com `direction = 'outbound'`, não automática, da conversa da ocorrência | sem mensagem do escritório |
+| aberta → tratativa decidida | idem | `trip_occurrence_cases.decided_at` | tipo sem tratativa ou ainda sem decisão |
+| aberta → resolvida | idem | primeiro evento `resolved` em `trip_occurrence_resolution_events` (ordenado por `seq`, nunca por `created_at`) | ainda aberta |
+
+Média por tipo sobre as ocorrências que **têm** os dois carimbos da etapa; etapa com 0 amostras não aparece. Reabertura: vale o primeiro `resolved`
+(o tempo até a primeira resolução), documentado na tela. Rota nova `GET /client/me/delivery-breakdowns/occurrence-stages` (mesmo molde de recorte,
+período e `.strict()` das quebras da Fase 2), CSV com escape de fórmula.
+
+### B2 — Tempo no cliente
+
+Por destinatário (documento + nome) das notas do contratante: `dwell = baixa − chegada`, com `tripStopEvents` (`arrived` na parada, `delivered` na nota,
+momento = `occurred_at` com a mesma resolução de `deliveredMomentSql`). Exclui par sem chegada, sem baixa ou com `dwell < 0`. **Paradas com
+`recordedTogether` (spec 294: saiu/chegou/baixou gravados juntos) ficam fora da conta** — o intervalo é zero por construção e puxaria a média para baixo;
+o total delas aparece como "N registradas juntas (fora da conta)". Lista ordenada da maior mediana à menor (mais crítico primeiro), com média, mediana
+(`percentile_cont(0.5)`), entregas e quantas passaram de 1 h; reaproveita `contractor-delivery-scope.support.ts` (recorte dentro do SQL, nunca filtrado
+depois). Teste negativo: destinatário de outro contratante nunca aparece.
+
+### B3 — Ícones por status, veículo por tipo, pinos
+
+O conjunto de status é o de `mapStatus.service.ts`/`deliveryStage`; o mapeamento ícone↔status é documentado aqui na hora da implementação, **sem criar
+status sem dado** (se "separada" e "carregando" forem um status só no portal, o ícone é o da caixa e a empilhadeira fica para o status de carregamento que
+existir). Categoria do veículo: a API do portal devolve `vehicleCategory` ∈ {`motorcycle`, `utility`, `van`, `truck`, `semitrailer`, `unknown`} derivada de
+`fleet_vehicles` (categoria/tipo/carroceria; cavalo com carreta atrelada da spec 147 → `semitrailer`), com `unknown` → caminhão genérico.
+
+### B4 — Rota marcada por ordem (confidencialidade)
+
+A API calcula, **dentro do recorte**, `routeOrder` = posição relativa 1..n entre as paradas do próprio contratante na viagem (ordenadas pela posição real,
+que não sai da API), com a coordenada de cada uma. Nunca devolve `position`, id de parada alheia nem a geometria da rota. A linha é uma polilinha reta
+entre os pontos dele. Posição atual do veículo: só se existir dado de localização que o portal já recebe; hoje o portal não recebe posição ao vivo, então o
+veículo fica na próxima parada (confirmar na implementação e documentar).
+
+### B5 — Atualização automática
+
+Componente reutilizável `AutoRefreshBar` no portal (constante `AUTO_REFRESH_INTERVAL_SECONDS = 60`, piso 30), contador com `aria-live="off"`,
+`visibilitychange`, pausa por detalhe/modal/filtro em digitação, `invalidateQueries` só das consultas da tela, backoff por 429. Conferir os tetos de rate
+limit das rotas envolvidas contra N usuários do mesmo contratante e ajustar o intervalo.
+
+### B6 — Aba Coletas por contratante
+
+Migration aditiva: `contractors.show_pickups_in_portal boolean not null default true` + backfill `false` para contratante sem nenhum pedido de coleta
+(`pickup_requests`), `true` para quem tem; teste de migration cobre o backfill. `GET /client/me/portal-features` ganha `pickups` (por contratante do recorte,
+"algum ligado" para admin); a rota de coletas do portal devolve 404/403 com código quando desligado. Chave na ficha do contratante do painel.
+
+### X1/X2 — Faixa e zebra
+
+Um componente/estilo por app para a faixa (primeiro elemento da raiz, fora do contêiner de largura máxima, `position: sticky; top: 0`), e zebra no
+`ui-table` e nos cartões do portal e nas listas do painel por token de paleta; contrato de render/estilo cobrindo os dois.

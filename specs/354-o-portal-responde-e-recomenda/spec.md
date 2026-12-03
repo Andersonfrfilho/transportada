@@ -315,3 +315,37 @@ issued_at desc)`).
 ## Dúvidas
 
 Nenhum `[NEEDS CLARIFICATION]`. B3 está em "Fora do escopo v1 / decisão futura".
+
+## Pedidos do dono de 03/12/2026 (Fase 6)
+
+Registrados no meio da execução da Fase 4; ordem de execução e desenho em `plan.md` § Fase 6, tarefas em `tasks.md`.
+
+- **RF-B1 Tempo por etapa da ocorrência.** No bloco "Ocorrências por tipo" do Resumo, além de "N · X resolvidas · resolvida em média em Y", cada
+  tipo mostra o tempo médio de **cada etapa que existe nos dados**: aberta → primeira resposta do escritório → tratativa decidida (só tipo que tem
+  tratativa) → resolvida. Etapa sem dado some (nunca inventada). Formato "1 d 21 h"/"3 min"; CSV como as quebras da Fase 2.
+- **RF-B2 Tempo no cliente.** Por destinatário das notas do contratante: tempo entre a chegada da parada e a baixa (entrega), em lista da mais crítica
+  (mais lenta) à mais rápida, com média, mediana, número de entregas e quantas passaram de 1 h. Período como as outras seções; só o recorte do contratante.
+  Par sem chegada, sem baixa ou com baixa antes da chegada fica fora; parada registrada junto (`recordedTogether`) fica **fora** da conta (decisão em plan.md).
+- **RF-B3 Ícones por status no mapa.** Cada status real do mapa/legenda do portal ganha ícone próprio (barracão, empilhadeira, caixa, veículo animado por
+  tipo quando despachada/a caminho/em entrega, o ícone de conclusão que já existe para entregue, seta de retorno para devolvida, alerta para ocorrência),
+  mesmo tamanho e alvo de toque, tooltip com o nome; só o veículo anima (CSS, parado com `prefers-reduced-motion`). A API do portal devolve só a
+  **categoria** do veículo da viagem, nunca placa nem dado de outra viagem. Pino contém o ícone inteiro (≥ 32 px no desktop, alvo ≥ 44 px no celular);
+  pinos na mesma coordenada ou muito próximos viram um pino com contador que abre a lista das notas do ponto.
+- **RF-B4 Rota marcada por ordem.** No mapa, entregas do contratante numa viagem em rota são desenhadas com pinos numerados 1..n na sequência da viagem e
+  uma linha ligando-os. **Confidencialidade:** só paradas do próprio contratante; a numeração é a ordem **relativa** entre as paradas dele, nunca a
+  posição real; a linha liga só as paradas dele (reta entre pontos, nunca a geometria da rota otimizada); a API devolve só a ordem relativa, sem `position`
+  real nem id de parada alheia. Entregue mantém número e cor de entregue; a próxima destacada; o veículo no pino da próxima parada (ou na posição atual,
+  só se houver dado de localização permitido ao portal — documentado em plan.md).
+- **RF-B5 Atualização automática.** Resumo e Entregas atualizam sozinhos (padrão 60 s, nunca abaixo de 30 s) com contador "Atualiza em 0:45", botão
+  "Atualizar agora" e "Atualizado às HH:MM"; pausa com a aba oculta, com detalhe/modal aberto ou digitação em filtro; 429 dobra o intervalo até o teto e
+  mostra "Atualização automática pausada por alguns minutos"; sem recarregar a página nem perder filtro, rolagem ou linha expandida. O volume cabe nos
+  tetos das rotas (ajusta-se o intervalo, não o teto).
+- **RF-B6 Aba Coletas por contratante.** A aba "Coletas" some do portal quando o contratante não usa coletas. Configuração **por contratante**
+  ("Mostrar Coletas no portal", ficha do contratante, "Acesso ao portal"), coluna com default `true` para contratante novo e **backfill** `false` para quem
+  nunca teve coleta e `true` para quem já tem. `portal-features` expõe a chave por contratante do recorte (admin com vários: aparece se algum tiver ligado);
+  a rota de coletas do portal recusa com código quando desligado.
+- **RF-X1 Faixa de homologação.** A faixa "🚧 Ambiente de homologação" é de largura total, colada ao topo, **fora** do contêiner de largura máxima e fixa ao
+  rolar, em portal, painel e app do motorista; cabeçalho e abas descem a altura dela; só fora de produção (`APP_ENV`).
+- **RF-X2 Listas sempre zebradas.** Toda tabela/lista de dados do portal e do painel (inclusive `ui-table` do relatório, tipos de ocorrência, etapas, "Minhas
+  perguntas", fila do painel, "PDFs do portal") é zebrada por token da paleta (linha par com fundo sutil, contraste AA nos dois temas), corrigida no
+  componente base e não por tabela; cartões no celular alternam o tom. Gráfico de barras fica de fora.
