@@ -1,9 +1,13 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { useMemo } from 'react'
+
 import { Button } from '@/components/ui/button'
-import { useDeliverySummary } from '@/modules/deliveries/queries/portal.query'
+import { DeliveriesMapSection } from '@/modules/deliveries/DeliveriesMapSection.component'
+import { useDeliveryPages, useDeliverySummary } from '@/modules/deliveries/queries/portal.query'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import type { DeliverySummaryCounts } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 
 type SummaryPageProps = Readonly<{
@@ -13,10 +17,101 @@ type SummaryPageProps = Readonly<{
   period: DeliveryPeriod
 }>
 
-/** Spec 340 D9: a tela inicial — o que está a caminho, atrasado, com ocorrência aberta e entregue. */
+type Tone = 'alert' | 'copper' | 'ready' | 'slate'
+
+type Kpi = Readonly<{
+  hint: string
+  label: string
+  target: 'deliveries' | 'occurrences'
+  tone: Tone
+  value: number
+}>
+
+const NUMBER = new Intl.NumberFormat('pt-BR')
+
+function percent(part: number, total: number): number {
+  return total === 0 ? 0 : Math.round((part / total) * 100)
+}
+
+function buildKpis(counts: DeliverySummaryCounts): readonly Kpi[] {
+  return [
+    {
+      hint: 'na estrada agora',
+      label: 'A caminho',
+      target: 'deliveries',
+      tone: 'copper',
+      value: counts.inTransit,
+    },
+    {
+      hint: 'passaram da previsão',
+      label: 'Atrasadas',
+      target: 'deliveries',
+      tone: 'alert',
+      value: counts.late,
+    },
+    {
+      hint: 'aguardando tratativa',
+      label: 'Ocorrências em aberto',
+      target: 'occurrences',
+      tone: 'alert',
+      value: counts.openOccurrences,
+    },
+    {
+      hint: `${percent(counts.delivered, counts.total)}% do período`,
+      label: 'Entregues',
+      target: 'deliveries',
+      tone: 'ready',
+      value: counts.delivered,
+    },
+  ]
+}
+
+function buildStages(counts: DeliverySummaryCounts) {
+  return [
+    { label: 'Em separação', tone: 'slate', value: counts.waiting },
+    { label: 'A caminho', tone: 'copper', value: counts.inTransit },
+    { label: 'Entregues', tone: 'ready', value: counts.delivered },
+    { label: 'Devolvidas', tone: 'alert', value: counts.returned },
+  ] as const
+}
+
+type SummaryHeaderProps = Readonly<{ selector: React.ReactNode; subtitle: string }>
+
+function SummaryHeader({ selector, subtitle }: SummaryHeaderProps) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1 className="page__title">Resumo</h1>
+        <p className="page__subtitle">{subtitle}</p>
+      </div>
+      <div className="page-head__actions">{selector}</div>
+    </div>
+  )
+}
+
+function SummarySkeleton() {
+  return (
+    <div className="kpi-grid" aria-busy="true" aria-label="Carregando o resumo">
+      {[0, 1, 2, 3].map((index) => (
+        <div className="kpi kpi--loading" key={index}>
+          <span className="skeleton-line skeleton-line--short" />
+          <span className="skeleton-line skeleton-line--big" />
+          <span className="skeleton-line" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Spec 340 D9 / 353: a tela inicial — números do período no servidor, andamento por etapa e o mapa do que está a caminho. */
 export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
   const summary = useDeliverySummary(client, periodQuery)
+  const pages = useDeliveryPages(client, periodQuery)
+  const loaded = useMemo(
+    () => pages.data?.pages.flatMap((page) => page.deliveries) ?? [],
+    [pages.data],
+  )
   const selector = (
     <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
   )
@@ -24,60 +119,85 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
   if (periodQuery === null) {
     return (
       <section className="page">
-        <h1 className="page__title">Resumo</h1>
-        {selector}
+        <SummaryHeader selector={selector} subtitle="Escolha um período válido de até um ano." />
       </section>
     )
   }
   if (summary.error !== null) {
     return (
       <section className="page">
-        <h1 className="page__title">Resumo</h1>
-        {selector}
-        <p className="page__subtitle">Não foi possível carregar o resumo agora.</p>
+        <SummaryHeader selector={selector} subtitle="Não foi possível carregar o resumo agora." />
         <Button onClick={() => void summary.refetch()} type="button">
           Tentar de novo
         </Button>
       </section>
     )
   }
-
-  if (summary.isLoading || summary.data === undefined) {
+  const counts = summary.data
+  if (summary.isLoading || counts === undefined) {
     return (
       <section className="page">
-        <h1 className="page__title">Resumo</h1>
-        {selector}
-        <div className="skeleton" />
+        <SummaryHeader selector={selector} subtitle="Carregando as notas do período…" />
+        <SummarySkeleton />
       </section>
     )
   }
-  const counts = summary.data
-  const cards: readonly { label: string; target: 'deliveries' | 'occurrences'; value: number }[] = [
-    { label: 'A caminho', target: 'deliveries', value: counts.inTransit },
-    { label: 'Atrasadas', target: 'deliveries', value: counts.late },
-    { label: 'Ocorrências em aberto', target: 'occurrences', value: counts.openOccurrences },
-    { label: 'Entregues', target: 'deliveries', value: counts.delivered },
-  ]
 
+  const stages = buildStages(counts)
   return (
     <section className="page">
-      <h1 className="page__title">Resumo</h1>
-      {selector}
-      <p className="page__subtitle">
-        {counts.total} nota(s) sob acompanhamento no período; as que ainda estão na estrada entram
-        sempre.
-      </p>
-      <div className="summary-grid">
-        {cards.map((card) => (
-          <article className="panel" key={card.label}>
-            <p className="panel__label">{card.label}</p>
-            <p className="panel__value">{card.value}</p>
-            <Button variant="secondary" onClick={() => onOpen(card.target)} type="button">
-              Ver
-            </Button>
-          </article>
+      <SummaryHeader
+        selector={selector}
+        subtitle={`${NUMBER.format(counts.total)} notas no período. As que ainda estão na estrada entram sempre.`}
+      />
+      <div className="kpi-grid">
+        {buildKpis(counts).map((kpi) => (
+          <button
+            className={`kpi kpi--${kpi.tone}`}
+            key={kpi.label}
+            onClick={() => onOpen(kpi.target)}
+            type="button"
+          >
+            <span className="kpi__label">{kpi.label}</span>
+            <span className="kpi__value">{NUMBER.format(kpi.value)}</span>
+            <span className="kpi__hint">{kpi.hint}</span>
+          </button>
         ))}
       </div>
+      <section aria-label="Andamento das notas por etapa" className="panel stage-panel">
+        <h2 className="panel__title">Andamento do período</h2>
+        <div
+          className="stage-bar"
+          role="img"
+          aria-label={stages.map((stage) => `${stage.label}: ${stage.value}`).join(', ')}
+        >
+          {stages.map((stage) =>
+            stage.value === 0 ? null : (
+              <span
+                className={`stage-bar__segment stage--${stage.tone}`}
+                key={stage.label}
+                style={{ flexGrow: stage.value }}
+              />
+            ),
+          )}
+        </div>
+        <ul className="stage-legend">
+          {stages.map((stage) => (
+            <li key={stage.label}>
+              <span className={`stage-legend__dot stage--${stage.tone}`} />
+              <span className="stage-legend__label">{stage.label}</span>
+              <strong>{NUMBER.format(stage.value)}</strong>
+              <span className="stage-legend__share">{percent(stage.value, counts.total)}%</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <DeliveriesMapSection
+        client={client}
+        deliveries={loaded}
+        onSelect={() => onOpen('deliveries')}
+        selectedKey={null}
+      />
     </section>
   )
 }

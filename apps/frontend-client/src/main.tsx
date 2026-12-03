@@ -4,8 +4,6 @@ import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
 import { EnvironmentBanner } from '@/components/EnvironmentBanner.component'
 import { ChargeBatchListPage } from '@/modules/charges/ChargeBatchList.page'
 import { DeliveryListPage } from '@/modules/deliveries/DeliveryList.page'
@@ -13,6 +11,8 @@ import { ReportsPage } from '@/modules/reports/Reports.page'
 import { DEFAULT_PERIOD } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { SummaryPage } from '@/modules/reports/Summary.page'
+import { PortalHeader } from '@/components/PortalHeader.component'
+import type { PortalTab } from '@/components/PortalHeader.component'
 import { PickupRequestListPage } from '@/modules/pickup-requests/PickupRequestList.page'
 import { ProfilePage } from '@/modules/profile/Profile.page'
 import { OccurrenceListPage } from '@/modules/occurrences/OccurrenceList.page'
@@ -43,7 +43,7 @@ const deploymentEnvironment = getDeploymentEnvironment()
 
 applyEnvironmentBadge({ document, environment: deploymentEnvironment })
 
-type Tab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'profile' | 'reports' | 'summary'
+type Tab = PortalTab
 
 type PageFrameProps = Readonly<{ children: ReactNode }>
 
@@ -71,95 +71,13 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <PageFrame>
         <main>
-          <div className="page">
-            <nav className="nav">
-              <Button
-                aria-current={tab === 'summary' ? 'page' : undefined}
-                onClick={() => setTab('summary')}
-                size="sm"
-                type="button"
-                variant={tab === 'summary' ? 'default' : 'secondary'}
-              >
-                Resumo
-              </Button>
-              <Button
-                aria-current={tab === 'deliveries' ? 'page' : undefined}
-                onClick={() => setTab('deliveries')}
-                size="sm"
-                type="button"
-                variant={tab === 'deliveries' ? 'default' : 'secondary'}
-              >
-                Entregas
-              </Button>
-              <Button
-                aria-current={tab === 'charges' ? 'page' : undefined}
-                onClick={() => setTab('charges')}
-                size="sm"
-                type="button"
-                variant={tab === 'charges' ? 'default' : 'secondary'}
-              >
-                Repasses
-              </Button>
-              <Button
-                aria-current={tab === 'occurrences' ? 'page' : undefined}
-                onClick={() => setTab('occurrences')}
-                size="sm"
-                type="button"
-                variant={tab === 'occurrences' ? 'default' : 'secondary'}
-              >
-                Ocorrências
-              </Button>
-              <Button
-                aria-current={tab === 'reports' ? 'page' : undefined}
-                onClick={() => setTab('reports')}
-                size="sm"
-                type="button"
-                variant={tab === 'reports' ? 'default' : 'secondary'}
-              >
-                Relatórios
-              </Button>
-              <Button
-                aria-current={tab === 'pickups' ? 'page' : undefined}
-                onClick={() => setTab('pickups')}
-                size="sm"
-                type="button"
-                variant={tab === 'pickups' ? 'default' : 'secondary'}
-              >
-                Coletas
-              </Button>
-              <span className="nav__logout">
-                <Button
-                  aria-label={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-                  onClick={colorTheme.toggleTheme}
-                  size="sm"
-                  title={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-                  type="button"
-                  variant="ghost"
-                >
-                  <Icon name={colorTheme.theme === 'dark' ? 'sun' : 'moon'} />
-                </Button>
-                <Button
-                  aria-current={tab === 'profile' ? 'page' : undefined}
-                  onClick={() => setTab('profile')}
-                  size="sm"
-                  type="button"
-                  variant={tab === 'profile' ? 'default' : 'secondary'}
-                >
-                  <Icon name="organization" />
-                  Meu perfil
-                </Button>
-                <Button
-                  onClick={() => void getKeycloakAuthProvider().logout()}
-                  size="sm"
-                  type="button"
-                  variant="secondary"
-                >
-                  <Icon name="logout" />
-                  Sair
-                </Button>
-              </span>
-            </nav>
-          </div>
+          <PortalHeader
+            isDark={colorTheme.theme === 'dark'}
+            onLogout={() => void getKeycloakAuthProvider().logout()}
+            onSelect={setTab}
+            onToggleTheme={colorTheme.toggleTheme}
+            tab={tab}
+          />
           {tab === 'summary' && (
             <SummaryPage
               client={client}
@@ -169,7 +87,9 @@ function App() {
             />
           )}
           {tab === 'profile' && <ProfilePage client={client} />}
-          {tab === 'reports' && <ReportsPage client={client} />}
+          {tab === 'reports' && (
+            <ReportsPage client={client} onPeriodChange={setPeriod} period={period} />
+          )}
           {tab === 'deliveries' && (
             <DeliveryListPage client={client} onPeriodChange={setPeriod} period={period} />
           )}

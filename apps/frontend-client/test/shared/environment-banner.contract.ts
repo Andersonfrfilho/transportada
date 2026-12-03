@@ -139,7 +139,7 @@ describe('faixa de ambiente do portal', () => {
 
     expect(main).toContain('const deploymentEnvironment = getDeploymentEnvironment()')
     expect(bannerIndex).toBeGreaterThan(-1)
-    expect(bannerIndex).toBeLessThan(main.indexOf('<nav className="nav">'))
+    expect(bannerIndex).toBeLessThan(main.indexOf('<PortalHeader'))
     expect(main.match(/<EnvironmentBanner /g)?.length).toBe(1)
   })
 
