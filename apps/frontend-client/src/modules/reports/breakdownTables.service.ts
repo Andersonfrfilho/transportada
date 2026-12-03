@@ -9,6 +9,8 @@ import { formatDuration, formatMoney } from '@/modules/shared/reportFormat.servi
 export type BreakdownTableData = Readonly<{
   columns: readonly string[]
   fileName: string
+  /** Explicação curta sob a tabela (regra da conta, o que ficou de fora). */
+  note?: string
   rows: readonly (readonly string[])[]
   title: string
 }>

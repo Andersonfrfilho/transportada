@@ -176,7 +176,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 - [x] **T6.4** (sonnet) RF-B4: rota marcada por ordem relativa. Aceite: contrato negativo (nenhum `position` real, nenhuma parada alheia, ordem relativa 1..n) + render.
 - [x] **T6.5** (sonnet) RF-B5: atualização automática. Aceite: contratos de contagem, pausa oculta, pausa com detalhe aberto e backoff em 429.
 - [x] **T6.6** (sonnet) RF-B6: Coletas por contratante (migration com backfill, `portal-features`, recusa na rota, chave no painel). Aceite: contratos (aba some, rota recusa, admin com mistura) + teste de migration do backfill.
-- [ ] **T6.7** (sonnet) RF-B1: tempo por etapa da ocorrência (API + Resumo + CSV). Aceite: contrato e integração; etapa sem dado some.
+- [x] **T6.7** (sonnet) RF-B1: tempo por etapa da ocorrência (API + Resumo + CSV). Aceite: contrato e integração; etapa sem dado some.
 - [ ] **T6.8** (sonnet) RF-B2: tempo no cliente (API + Resumo + CSV). Aceite: contrato e integração; negativo de outro contratante; `recordedTogether` fora da conta.
 - [ ] **T6.9** (sonnet) Revisor de telas separado em tudo o que a Fase 6 mexeu (4 larguras, medidas por JS). Aceite: tabela de medidas no `evidence.md`.
 

@@ -96,6 +96,15 @@ export function useDeliveryBreakdowns(client: PortalClient, period: DeliveryPeri
   })
 }
 
+/** Spec 354 T6.7: sob `DELIVERIES_KEY`, a atualização automática refaz o relatório junto com a lista. */
+export function useOccurrenceStages(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readOccurrenceStages(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'occurrence-stages', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
 /** O número muda raramente: uma leitura por sessão basta, e a falha só esconde o botão. */
 export function useSupport(client: PortalClient) {
   return useQuery({

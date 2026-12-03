@@ -1272,6 +1272,7 @@ import {
 import { DrizzleContractorPortalSettingsRepository } from './companies/infrastructure/drizzle-contractor-portal-settings.repository.js'
 import { createContractorPortalSettingsRoutes } from './companies/presentation/contractor-portal-settings.routes.js'
 import { createContractorDeliveryBreakdownRoutes } from './contractor-portal/presentation/contractor-delivery-breakdown.routes.js'
+import { createContractorDeliveryTimingRoutes } from './contractor-portal/presentation/contractor-delivery-timing.routes.js'
 import { createContractorDeliveryRouteRoutes } from './contractor-portal/presentation/contractor-delivery-route.routes.js'
 import { createReadContractorDeliveryRoutesUseCase } from './contractor-portal/application/read-contractor-delivery-routes.use-case.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
@@ -1316,6 +1317,7 @@ import { createContractorExtraChargesUseCase } from './contractor-portal/applica
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveryPageUseCase } from './contractor-portal/application/read-contractor-delivery-page.use-case.js'
 import { createReadContractorDeliveryBreakdownsUseCase } from './contractor-portal/application/read-contractor-delivery-breakdowns.use-case.js'
+import { createReadContractorOccurrenceStagesUseCase } from './contractor-portal/application/read-contractor-delivery-timing.use-case.js'
 import { createReadContractorDeliverySummaryUseCase } from './contractor-portal/application/read-contractor-delivery-summary.use-case.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
@@ -4131,6 +4133,9 @@ function createApplicationRoutes({
     repository: contractorPortalRepository,
     settings: contractorPortalSettings,
   })
+  const readContractorOccurrenceStages = createReadContractorOccurrenceStagesUseCase({
+    repository: contractorPortalRepository,
+  })
   const readContractorDeliveryRoutes = createReadContractorDeliveryRoutesUseCase({
     repository: contractorPortalRepository,
   })
@@ -6609,6 +6614,9 @@ function createApplicationRoutes({
     }),
     ...createContractorDeliveryBreakdownRoutes({
       readDeliveryBreakdowns: { execute: (input) => readContractorDeliveryBreakdowns(input) },
+    }),
+    ...createContractorDeliveryTimingRoutes({
+      readOccurrenceStages: { execute: (input) => readContractorOccurrenceStages(input) },
     }),
     ...createContractorDeliveryProofRoutes({
       exportProofPdf: exportContractorProofPdf,

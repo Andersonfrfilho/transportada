@@ -48,7 +48,7 @@ const OCCURRENCE_NFE_DOCUMENT_ID = occurrenceNfeDocumentId({
   arrivalDocument: cargoArrivalDocuments,
   tripDocument: tripDocuments,
 })
-const OCCURRENCE_DOCUMENT = {
+export const OCCURRENCE_DOCUMENT = {
   companyId: tripDocumentOccurrences.companyId,
   nfeDocumentId: OCCURRENCE_NFE_DOCUMENT_ID,
 }
@@ -82,7 +82,7 @@ export type ContractorOccurrenceDetail = ContractorOccurrenceListItem & {
  * A mesma condição de escopo que `listContractorDeliveries` usa — a nota é do contratante quando ele
  * emitiu ou recebe. Spec 237: a NF-e chega pela nota da viagem ou pela da chegada, por isso expressão.
  */
-function buildScopeCondition(
+export function buildScopeCondition(
   database: Pick<Database, 'select'>,
   scope: ContractorScope,
   documents: { readonly companyId: SQLWrapper; readonly nfeDocumentId: SQLWrapper },

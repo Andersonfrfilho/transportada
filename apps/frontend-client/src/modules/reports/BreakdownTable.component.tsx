@@ -53,6 +53,7 @@ export function BreakdownTable({ table }: Readonly<{ table: BreakdownTableData }
           </table>
         </div>
       )}
+      {table.note !== undefined && <p className="map-panel__empty">{table.note}</p>}
     </section>
   )
 }

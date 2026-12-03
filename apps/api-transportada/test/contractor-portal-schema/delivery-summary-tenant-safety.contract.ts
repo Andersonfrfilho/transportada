@@ -22,6 +22,12 @@ const SCOPE = read(
 const BREAKDOWN = read(
   '../../src/contractor-portal/infrastructure/contractor-delivery-breakdown.query.ts',
 )
+const OCCURRENCE_STAGE = read(
+  '../../src/contractor-portal/infrastructure/contractor-occurrence-stage.query.ts',
+)
+const TIMING_ROUTES = read(
+  '../../src/contractor-portal/presentation/contractor-delivery-timing.routes.ts',
+)
 const DELIVERY = read('../../src/contractor-portal/infrastructure/contractor-delivery.query.ts')
 const ROUTE_QUERY = read(
   '../../src/contractor-portal/infrastructure/contractor-delivery-route.query.ts',
@@ -34,6 +40,7 @@ const USE_CASES = [
   read('../../src/contractor-portal/application/read-contractor-delivery-summary.use-case.ts'),
   read('../../src/contractor-portal/application/read-contractor-delivery-breakdowns.use-case.ts'),
   read('../../src/contractor-portal/application/read-contractor-delivery-page.use-case.ts'),
+  read('../../src/contractor-portal/application/read-contractor-delivery-timing.use-case.ts'),
 ]
 const ROUTES = read('../../src/contractor-portal/presentation/contractor-delivery.routes.ts')
 const BREAKDOWN_ROUTES = read(
@@ -64,6 +71,7 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
       ...joinsOf(BREAKDOWN),
       ...joinsOf(DELIVERY),
       ...joinsOf(ROUTE_QUERY),
+      ...joinsOf(OCCURRENCE_STAGE),
     ]) {
       // `geocoded_addresses` não tem empresa de propósito (a coordenada de um endereço não é de ninguém).
       if (join.startsWith('geocodedAddresses,')) continue
@@ -78,6 +86,12 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
     expect(BREAKDOWN).not.toInclude('.where(')
     expect(BREAKDOWN).not.toInclude('exists(')
     expect(DELIVERY).toInclude('buildPeriodCondition(input.period)')
+    // Etapa da ocorrência (spec 354 T6.7): filtra empresa, período e escopo.
+    expect(OCCURRENCE_STAGE).toInclude('eq(tripDocumentOccurrences.companyId, input.companyId)')
+    expect(OCCURRENCE_STAGE).toInclude(
+      'buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT)',
+    )
+    expect(OCCURRENCE_STAGE).toInclude('lt(OCCURRENCE_OPENED_AT, input.period.until)')
   })
 
   test('a contagem de ocorrência abertas usa a fronteira de visibilidade da 164', () => {
@@ -101,6 +115,8 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
     expect(ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
     expect(BREAKDOWN_ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
     expect(BREAKDOWN_ROUTES).toInclude('parseContractorPeriod(')
+    expect(TIMING_ROUTES).toInclude('parseContractorPeriod(')
+    expect(TIMING_ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
     expect(REPOSITORY).not.toMatch(/summarizeBreakdowns\([\s\S]{0,200}taxId/u)
     expect(ROUTES).toInclude("query.get('cursor')")
   })

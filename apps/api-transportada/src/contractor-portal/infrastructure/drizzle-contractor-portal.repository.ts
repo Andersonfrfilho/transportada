@@ -8,6 +8,7 @@ import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
+import type { ContractorOccurrenceStages } from '../application/contractor-delivery-timing.types.js'
 import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
 import type {
   ContractorCoverageCity,
@@ -54,6 +55,7 @@ import {
   summarizeReturnsByReason,
   summarizeReturnsByRecipient,
 } from './contractor-delivery-breakdown.query.js'
+import { summarizeContractorOccurrenceStages } from './contractor-occurrence-stage.query.js'
 import { listContractorDeliveryRoutes } from './contractor-delivery-route.query.js'
 import { listCoverageCities } from './contractor-coverage-city.query.js'
 import { listServedRecipients } from './contractor-recommendation.query.js'
@@ -232,6 +234,16 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       valueByMonth,
       valueByWeek,
     }
+  }
+
+  public async summarizeOccurrenceStages(
+    input: Parameters<ContractorPortalRepositoryPort['summarizeOccurrenceStages']>[0],
+  ): Promise<ContractorOccurrenceStages> {
+    return summarizeContractorOccurrenceStages(this.database, {
+      companyId: input.context.companyId,
+      period: input.period,
+      scope: input.scope,
+    })
   }
 
   public async summarizeDeliveries(input: {

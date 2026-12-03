@@ -32,6 +32,7 @@ import type {
 } from './portal.types'
 import { periodQueryString } from './deliveryPeriod.service'
 import type { DeliveryBreakdowns } from './deliveryBreakdowns.types'
+import type { OccurrenceStages } from './deliveryTiming.types'
 import { toAssistantReply, toMyAssistantQuestions } from '@/modules/assistant/assistant.validation'
 import type {
   AssistantQuestionInput,
@@ -39,6 +40,7 @@ import type {
   MyAssistantQuestion,
 } from '@/modules/assistant/assistant.types'
 import { toDeliveryBreakdowns } from '@/modules/reports/deliveryBreakdowns.validation'
+import { toOccurrenceStages } from '@/modules/reports/deliveryTiming.validation'
 import { toDeliveryRoutes } from '@/modules/deliveries/shared/deliveryRoutes.validation'
 import {
   toCoverageCities,
@@ -80,6 +82,7 @@ import {
 const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
+const OCCURRENCE_STAGES_PATH = `${DELIVERY_BREAKDOWNS_PATH}/occurrence-stages`
 const DELIVERY_ROUTES_PATH = '/client/me/delivery-routes'
 const PORTAL_FEATURES_PATH = '/client/me/portal-features'
 const RECOMMENDATIONS_PATH = '/client/me/recommendations'
@@ -130,6 +133,8 @@ export type PortalClient = Readonly<{
     readonly status?: string
   }) => Promise<DeliveryPage>
   readDeliveryBreakdowns: (period: DeliveryPeriodQuery) => Promise<DeliveryBreakdowns>
+  /** Spec 354 T6.7: tempo médio por etapa da ocorrência, por tipo. */
+  readOccurrenceStages: (period: DeliveryPeriodQuery) => Promise<OccurrenceStages>
   /** Spec 354 RF-B4: a rota numerada (ordem relativa) das viagens em rota do contratante. */
   readDeliveryRoutes: () => Promise<readonly DeliveryRoute[]>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
@@ -345,6 +350,16 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
         await request({
           method: 'GET',
           path: query === '' ? DELIVERY_BREAKDOWNS_PATH : `${DELIVERY_BREAKDOWNS_PATH}?${query}`,
+        }),
+      )
+    },
+    async readOccurrenceStages(period) {
+      const query = periodQueryString(period)
+
+      return toOccurrenceStages(
+        await request({
+          method: 'GET',
+          path: query === '' ? OCCURRENCE_STAGES_PATH : `${OCCURRENCE_STAGES_PATH}?${query}`,
         }),
       )
     },

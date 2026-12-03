@@ -362,6 +362,8 @@ Média por tipo sobre as ocorrências que **têm** os dois carimbos da etapa; et
 (o tempo até a primeira resolução), documentado na tela. Rota nova `GET /client/me/delivery-breakdowns/occurrence-stages` (mesmo molde de recorte,
 período e `.strict()` das quebras da Fase 2), CSV com escape de fórmula.
 
+**Implementado (T6.7, 03/12/2026).** Rota, consulta de uma passada (subselect por ocorrência + agrupamento por tipo), seção no Resumo e planilha como descrito acima. Escolhas: a "conversa da ocorrência" é a do participante `contractor` (a do motorista é interna); a resposta mostra tempo em **minutos inteiros** e o portal formata com o formatador único do relatório; uma linha por tipo e etapa (etapa sem amostra nunca aparece). Sem índice novo.
+
 ### B2 — Tempo no cliente
 
 Por destinatário (documento + nome) das notas do contratante: `dwell = baixa − chegada`, com `tripStopEvents` (`arrived` na parada, `delivered` na nota,
