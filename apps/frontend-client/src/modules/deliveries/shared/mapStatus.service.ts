@@ -51,6 +51,10 @@ export const MAP_STATUS_LABEL: Readonly<Record<MapStatus, string>> = {
 export const MAP_VEHICLE_LEGEND_NOTE =
   'O ícone de despachada / a caminho segue o tipo do veículo da viagem.'
 
+/** Nota da legenda da rota numerada: a ordem é a das entregas dele, nunca a do roteiro inteiro. */
+export const MAP_ROUTE_LEGEND_NOTE =
+  'Os números mostram a ordem das suas entregas na viagem e a linha liga só as suas paradas; entregues mantêm o número, a próxima fica destacada com o veículo.'
+
 /** Glifo de cada status; o de `transit` é o do caminhão genérico (a legenda) — o pino usa o do veículo. */
 export const MAP_STATUS_GLYPH: Readonly<Record<MapStatus, readonly string[]>> = {
   delivered: DONE_GLYPH,

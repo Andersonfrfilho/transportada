@@ -5,10 +5,14 @@ import { DeliveriesMap } from '@/components/DeliveriesMap.component'
 import type { MapMarker } from './shared/mapBounds.service'
 import { MapStatusPin } from '@/components/MapStatusPin.component'
 import { isTrackable } from './shared/deliveryStatus.service'
+import { useDeliveryRoutes } from './queries/portal.query'
+import { buildMapRouteLayer } from './shared/mapRoutes.service'
+import type { PortalClient } from '@/modules/shared/portalClient.service'
 import {
   automaticScopeLegend,
   MAP_STATUS_LABEL,
   MAP_STATUS_ORDER,
+  MAP_ROUTE_LEGEND_NOTE,
   MAP_VEHICLE_LEGEND_NOTE,
   mapMarkerLabel,
   toMapStatus,
@@ -20,6 +24,8 @@ import type { Delivery } from '@/modules/shared/portal.types'
 const MAX_DESTINATIONS = 300
 
 type DeliveriesMapSectionProps = Readonly<{
+  /** Para a rota numerada (spec 354 RF-B4); sem ela o mapa mostra só os pinos das notas. */
+  client: PortalClient
   deliveries: readonly Delivery[]
   /** Nome do filtro da lista quando há um ativo ("A caminho", "Entregues"…): o mapa mostra só essas notas. */
   filterLabel?: string | null
@@ -68,6 +74,7 @@ function toMarker(delivery: Delivery, selectedKey: string | null, now: Date): Ma
  * mapa mostra os destinos das notas do período: ele nunca some.
  */
 export function DeliveriesMapSection({
+  client,
   deliveries,
   filterLabel = null,
   now,
@@ -85,6 +92,28 @@ export function DeliveriesMapSection({
       return marker === null ? [] : [marker]
     })
   }, [deliveries, inTransit, now, selectedKey, showingTransit])
+
+  const routes = useDeliveryRoutes(client)
+  const routeLayer = useMemo(() => {
+    if (isFiltered || routes.data === undefined || routes.data.length === 0) return null
+    const markersByKey = new Map(
+      deliveries.flatMap((delivery) => {
+        const marker = toMarker(delivery, null, now ?? new Date())
+        return marker === null ? [] : [[delivery.accessKey, marker] as const]
+      }),
+    )
+    return buildMapRouteLayer({ markersByKey, routes: routes.data })
+  }, [deliveries, isFiltered, now, routes.data])
+  const displayMarkers = useMemo<MapMarker[]>(
+    () =>
+      routeLayer === null
+        ? markers
+        : [
+            ...markers.filter((marker) => !routeLayer.coveredKeys.has(marker.id)),
+            ...routeLayer.markers,
+          ],
+    [markers, routeLayer],
+  )
 
   const withPosition = markers.filter((marker) => marker.kind === 'position').length
   const title = isFiltered
@@ -122,9 +151,10 @@ export function DeliveriesMapSection({
         <DeliveriesMap
           ariaLabel={`Mapa com ${markers.length} nota(s)`}
           caption={caption}
-          markers={markers}
+          markers={displayMarkers}
           onSelect={onSelect}
           overview
+          routeLines={routeLayer?.lines ?? []}
           selectedId={selectedKey}
         />
       )}
@@ -140,6 +170,7 @@ export function DeliveriesMapSection({
             ))}
           </ul>
           <p className="map-legend">{MAP_VEHICLE_LEGEND_NOTE}</p>
+          {routeLayer !== null && <p className="map-legend">{MAP_ROUTE_LEGEND_NOTE}</p>}
         </>
       )}
     </section>

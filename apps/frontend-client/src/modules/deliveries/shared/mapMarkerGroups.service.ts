@@ -29,7 +29,7 @@ function coordinateKey(marker: MapMarker): string {
   return `${latitude}:${longitude}`
 }
 
-function mostUrgentStatus(markers: readonly MapMarker[]): MapStatus {
+export function mostUrgentStatus(markers: readonly MapMarker[]): MapStatus {
   const present = new Set(markers.map((marker) => marker.status))
 
   return STATUS_ATTENTION.find((status) => present.has(status)) ?? 'received'
@@ -48,7 +48,9 @@ type GroupMarkersParams = Readonly<{
 export function groupMarkers({ markers, selectedId }: GroupMarkersParams): MapMarker[] {
   const buckets = new Map<string, MapMarker[]>()
   for (const marker of markers) {
-    const key = marker.id === selectedId ? `selected:${marker.id}` : coordinateKey(marker)
+    /** A parada numerada da rota já é uma por parada: agrupá-la apagaria o número. */
+    const isFixed = marker.id === selectedId || marker.routeOrder !== undefined
+    const key = isFixed ? `fixed:${marker.id}` : coordinateKey(marker)
     buckets.set(key, [...(buckets.get(key) ?? []), marker])
   }
 

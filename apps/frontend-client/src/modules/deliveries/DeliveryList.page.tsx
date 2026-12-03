@@ -312,6 +312,7 @@ export function DeliveryListPage({
             total={serverCounts?.total ?? inPeriod.length}
           />
           <DeliveriesMapSection
+            client={client}
             deliveries={status === 'all' && search === '' ? inPeriod : rows}
             filterLabel={
               status === 'all' && search === ''

@@ -238,6 +238,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
       <ReportOccurrenceTypes types={counts.occurrencesByType} />
       <BreakdownsSection client={client} period={periodQuery} />
       <DeliveriesMapSection
+        client={client}
         deliveries={loaded}
         onSelect={(accessKey) => onOpen({ accessKey, tab: 'deliveries' })}
         selectedKey={null}

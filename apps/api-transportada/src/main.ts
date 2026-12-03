@@ -1272,6 +1272,8 @@ import {
 import { DrizzleContractorPortalSettingsRepository } from './companies/infrastructure/drizzle-contractor-portal-settings.repository.js'
 import { createContractorPortalSettingsRoutes } from './companies/presentation/contractor-portal-settings.routes.js'
 import { createContractorDeliveryBreakdownRoutes } from './contractor-portal/presentation/contractor-delivery-breakdown.routes.js'
+import { createContractorDeliveryRouteRoutes } from './contractor-portal/presentation/contractor-delivery-route.routes.js'
+import { createReadContractorDeliveryRoutesUseCase } from './contractor-portal/application/read-contractor-delivery-routes.use-case.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
 import {
   createContractorAddressChangeOfficeRoutes,
@@ -4128,6 +4130,9 @@ function createApplicationRoutes({
     repository: contractorPortalRepository,
     settings: contractorPortalSettings,
   })
+  const readContractorDeliveryRoutes = createReadContractorDeliveryRoutesUseCase({
+    repository: contractorPortalRepository,
+  })
   const readContractorServedRecipients = createReadContractorServedRecipientsUseCase({
     clock: () => new Date(),
     repository: contractorPortalRepository,
@@ -6593,6 +6598,9 @@ function createApplicationRoutes({
       get: createGetContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
       resolveClientIp,
       save: createSaveContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
+    }),
+    ...createContractorDeliveryRouteRoutes({
+      readDeliveryRoutes: { execute: (input) => readContractorDeliveryRoutes(input) },
     }),
     ...createContractorDeliveryBreakdownRoutes({
       readDeliveryBreakdowns: { execute: (input) => readContractorDeliveryBreakdowns(input) },

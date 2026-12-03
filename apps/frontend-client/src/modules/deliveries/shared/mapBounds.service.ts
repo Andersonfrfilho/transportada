@@ -11,8 +11,12 @@ export type MapMarker = Readonly<{
   /** Título e texto de acessibilidade do marcador ("NF 48213 · A caminho · cliente") — nunca endereço nem motorista. */
   label: string
   point: Point
+  /** A próxima parada da rota: ganha destaque e o veículo por cima. */
+  isNextStop?: boolean
   /** Notas reunidas num pino de grupo (mesmo ponto ou ~100 m): o contador abre a lista delas. */
   members?: readonly MapMarker[]
+  /** Parada numerada da rota (ordem relativa entre as paradas do contratante): o pino mostra o número. */
+  routeOrder?: number
   /** Define a cor e o glifo do alfinete. */
   status: MapStatus
   /** Categoria do veículo da viagem: escolhe o ícone de "a caminho". Nunca placa. */

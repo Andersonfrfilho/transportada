@@ -387,6 +387,8 @@ que não sai da API), com a coordenada de cada uma. Nunca devolve `position`, id
 entre os pontos dele. Posição atual do veículo: só se existir dado de localização que o portal já recebe; hoje o portal não recebe posição ao vivo, então o
 veículo fica na próxima parada (confirmar na implementação e documentar).
 
+**Implementado (T6.4, 03/12/2026).** `GET /client/me/delivery-routes` (`deliveries.track`, sem parâmetro): uma rota por viagem `dispatched`/`in_transit` com paradas do **próprio** contratante (o mesmo recorte da lista, empresa em toda junção); cada parada leva `order` (1..n pela ordem relativa), coordenada, `state` (`open`/`delivered`/`returned`), `isNext` (a primeira aberta) e as chaves das notas dele nela; a rota leva só a `vehicleCategory`. A posição real é `trip_stops.sequence`: serve para ordenar na política e **nunca sai** (schema `strictObject`). Parada sem coordenada fica fora da numeração (não dá para desenhá-la). **Escolha do veículo:** fica sobre a próxima parada, porque a lista do portal não recebe posição ao vivo da viagem (o rastro por nota exige consentimento do motorista e é outra rota); se um dia o portal receber posição liberada, o veículo passa para ela. O mapa troca o pino das notas que viraram parada pelo pino numerado (parada com uma nota abre a nota; com várias abre a lista), desenha a linha reta entre os pontos (camada GeoJSON `LineString` no mapa de ruas, `polyline` na grade), e some quando há filtro de situação ativo. A legenda explica que os números são a ordem das entregas dele na viagem.
+
 ### B5 — Atualização automática
 
 Componente reutilizável `AutoRefreshBar` no portal (constante `AUTO_REFRESH_INTERVAL_SECONDS = 60`, piso 30), contador com `aria-live="off"`,

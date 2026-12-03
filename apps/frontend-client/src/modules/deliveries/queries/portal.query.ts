@@ -79,6 +79,15 @@ export function useDeliverySummary(client: PortalClient, period: DeliveryPeriodQ
   })
 }
 
+/** Spec 354 RF-B4: sob `DELIVERIES_KEY`, a atualização automática refaz a rota junto com a lista. */
+export function useDeliveryRoutes(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readDeliveryRoutes(),
+    queryKey: [...DELIVERIES_KEY, 'routes'],
+    retry: false,
+  })
+}
+
 export function useDeliveryBreakdowns(client: PortalClient, period: DeliveryPeriodQuery | null) {
   return useQuery({
     enabled: period !== null,

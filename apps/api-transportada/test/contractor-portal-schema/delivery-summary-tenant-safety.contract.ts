@@ -23,6 +23,9 @@ const BREAKDOWN = read(
   '../../src/contractor-portal/infrastructure/contractor-delivery-breakdown.query.ts',
 )
 const DELIVERY = read('../../src/contractor-portal/infrastructure/contractor-delivery.query.ts')
+const ROUTE_QUERY = read(
+  '../../src/contractor-portal/infrastructure/contractor-delivery-route.query.ts',
+)
 const OCCURRENCE = read('../../src/contractor-portal/infrastructure/contractor-occurrence.query.ts')
 const REPOSITORY = read(
   '../../src/contractor-portal/infrastructure/drizzle-contractor-portal.repository.ts',
@@ -60,6 +63,7 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
       ...joinsOf(SCOPE),
       ...joinsOf(BREAKDOWN),
       ...joinsOf(DELIVERY),
+      ...joinsOf(ROUTE_QUERY),
     ]) {
       // `geocoded_addresses` não tem empresa de propósito (a coordenada de um endereço não é de ninguém).
       if (join.startsWith('geocodedAddresses,')) continue

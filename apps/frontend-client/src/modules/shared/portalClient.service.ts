@@ -9,6 +9,7 @@ import type {
   DeliveryEvents,
   DeliveryLocation,
   DeliveryPage,
+  DeliveryRoute,
   DeliveryPeriodQuery,
   DeliveryProof,
   DeliveryProofImageSize,
@@ -38,6 +39,7 @@ import type {
   MyAssistantQuestion,
 } from '@/modules/assistant/assistant.types'
 import { toDeliveryBreakdowns } from '@/modules/reports/deliveryBreakdowns.validation'
+import { toDeliveryRoutes } from '@/modules/deliveries/shared/deliveryRoutes.validation'
 import {
   toCoverageCities,
   toPortalFeatures,
@@ -78,6 +80,7 @@ import {
 const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
+const DELIVERY_ROUTES_PATH = '/client/me/delivery-routes'
 const PORTAL_FEATURES_PATH = '/client/me/portal-features'
 const RECOMMENDATIONS_PATH = '/client/me/recommendations'
 const ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
@@ -127,6 +130,8 @@ export type PortalClient = Readonly<{
     readonly status?: string
   }) => Promise<DeliveryPage>
   readDeliveryBreakdowns: (period: DeliveryPeriodQuery) => Promise<DeliveryBreakdowns>
+  /** Spec 354 RF-B4: a rota numerada (ordem relativa) das viagens em rota do contratante. */
+  readDeliveryRoutes: () => Promise<readonly DeliveryRoute[]>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
   /** Spec 354 T4.6: pergunta ao assistente (texto livre ou sugestão); corpo ilegível vira `RESPONSE_INVALID`. */
   askAssistant: (input: AssistantQuestionInput) => Promise<AssistantReply>
@@ -329,6 +334,9 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           path: params === '' ? DELIVERIES_PATH : `${DELIVERIES_PATH}?${params}`,
         }),
       )
+    },
+    async readDeliveryRoutes() {
+      return toDeliveryRoutes(await request({ method: 'GET', path: DELIVERY_ROUTES_PATH }))
     },
     async readDeliveryBreakdowns(period) {
       const query = periodQueryString(period)

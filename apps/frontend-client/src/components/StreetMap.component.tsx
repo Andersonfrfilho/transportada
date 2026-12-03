@@ -1,6 +1,12 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { useEffect, useRef } from 'react'
-import { Map as MapLibreMap, Marker, addProtocol, setWorkerUrl } from 'maplibre-gl'
+import {
+  Map as MapLibreMap,
+  Marker,
+  addProtocol,
+  setWorkerUrl,
+  type GeoJSONSource,
+} from 'maplibre-gl'
 import { Protocol } from 'pmtiles'
 
 /** O CSS do MapLibre posiciona o contêiner do canvas; sem ele todo marcador empilha abaixo do mapa. */
@@ -14,6 +20,7 @@ import {
   type MapMarker,
 } from '@/modules/deliveries/shared/mapBounds.service'
 import { mapStatusGlyph } from '@/modules/deliveries/shared/mapStatus.service'
+import type { Point } from '@/modules/deliveries/shared/mapProjection.service'
 import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
 import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
 import { buildPortalMapStyle } from '@/modules/deliveries/shared/streetMapStyle.service'
@@ -42,6 +49,8 @@ type StreetMapProps = Readonly<{
   onFailure: () => void
   onSelect?: ((id: string) => void) | undefined
   markers: readonly MapMarker[]
+  /** Linhas retas entre as paradas do próprio contratante (rota numerada, spec 354 RF-B4). */
+  routeLines: readonly (readonly Point[])[]
   selectedId: string | null
 }>
 
@@ -59,8 +68,52 @@ type MarkerEntry = {
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
+const ROUTE_SOURCE_ID = 'delivery-routes'
+const ROUTE_LAYER_ID = 'delivery-routes-line'
+/** A cor da linha acompanha o cobre do tema: o paint do MapLibre não lê variável de CSS. */
+const ROUTE_LINE_COLOR = { dark: '#d58a47', light: '#a35a1b' } as const
+
+type RouteLayerState = { appliedLines: readonly (readonly Point[])[] | null }
+
+/** Fonte e camada da linha da rota: refeitas quando o estilo recarrega (troca de tema apaga as camadas). */
+function applyRouteLines(input: {
+  readonly lines: readonly (readonly Point[])[]
+  readonly map: MapLibreMap
+  readonly state: RouteLayerState
+  readonly theme: 'dark' | 'light'
+}): void {
+  const { lines, map, state, theme } = input
+  if (!map.isStyleLoaded()) return
+  const source = map.getSource<GeoJSONSource>(ROUTE_SOURCE_ID)
+  if (source !== undefined && state.appliedLines === lines) return
+  const data = {
+    features: lines.map((line) => ({
+      geometry: {
+        coordinates: line.map((point) => [point.longitude, point.latitude]),
+        type: 'LineString' as const,
+      },
+      properties: {},
+      type: 'Feature' as const,
+    })),
+    type: 'FeatureCollection' as const,
+  }
+  state.appliedLines = lines
+  if (source !== undefined) {
+    void source.setData(data)
+    return
+  }
+  map.addSource(ROUTE_SOURCE_ID, { data, type: 'geojson' })
+  map.addLayer({
+    id: ROUTE_LAYER_ID,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ROUTE_LINE_COLOR[theme], 'line-opacity': 0.85, 'line-width': 3 },
+    source: ROUTE_SOURCE_ID,
+    type: 'line',
+  })
+}
+
 /** Glifo do status (ou do veículo, em "a caminho") dentro do pino; só o veículo anima. */
-function buildPinGlyph(marker: MapMarker): SVGSVGElement {
+function buildPinGlyph(marker: Pick<MapMarker, 'status' | 'vehicleCategory'>): SVGSVGElement {
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg')
   svg.setAttribute('class', 'street-map__pin-glyph')
   svg.setAttribute('viewBox', '0 0 24 24')
@@ -86,8 +139,43 @@ function buildPinCount(count: number): HTMLSpanElement {
   return badge
 }
 
+function buildPinOrder(order: number): HTMLSpanElement {
+  const label = document.createElement('span')
+  label.className = 'street-map__pin-order'
+  label.setAttribute('aria-hidden', 'true')
+  label.textContent = String(order)
+
+  return label
+}
+
+/** O veículo sobre a próxima parada: o ícone do tipo da viagem, animado como o pino de "a caminho". */
+function buildPinVehicle(marker: MapMarker): HTMLSpanElement {
+  const badge = document.createElement('span')
+  badge.className = 'street-map__pin-vehicle'
+  badge.append(buildPinGlyph({ status: 'transit', vehicleCategory: marker.vehicleCategory }))
+
+  return badge
+}
+
+function buildPinContent(marker: MapMarker): readonly Node[] {
+  const count = marker.members?.length
+  const isRouteStop = marker.routeOrder !== undefined
+
+  return [
+    isRouteStop ? buildPinOrder(marker.routeOrder) : buildPinGlyph(marker),
+    ...(isRouteStop && marker.isNextStop === true ? [buildPinVehicle(marker)] : []),
+    ...(count === undefined ? [] : [buildPinCount(count)]),
+  ]
+}
+
 function pinAppearance(marker: MapMarker): string {
-  return [marker.status, marker.vehicleCategory ?? '', marker.members?.length ?? 1].join('|')
+  return [
+    marker.status,
+    marker.vehicleCategory ?? '',
+    marker.members?.length ?? 1,
+    marker.routeOrder ?? '',
+    marker.isNextStop === true,
+  ].join('|')
 }
 
 export default function StreetMap({
@@ -96,6 +184,7 @@ export default function StreetMap({
   markers,
   onFailure,
   onSelect,
+  routeLines,
   selectedId,
 }: StreetMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -106,8 +195,11 @@ export default function StreetMap({
   const selectRef = useRef(onSelect)
   const theme = useEffectiveColorTheme()
   const themeRef = useRef(theme)
+  const routeLinesRef = useRef(routeLines)
+  const routeStateRef = useRef<RouteLayerState>({ appliedLines: null })
   const appliedThemeRef = useRef(theme)
   themeRef.current = theme
+  routeLinesRef.current = routeLines
   failureRef.current = onFailure
   selectRef.current = onSelect
 
@@ -143,6 +235,17 @@ export default function StreetMap({
     mapRef.current = map
     map.on('load', () => {
       hasLoaded = true
+    })
+    /** O estilo recarregado (troca de tema) apaga a camada da rota; refaz-se a cada `styledata`. */
+    const routeState = routeStateRef.current
+    map.on('styledata', () => {
+      if (map.getSource(ROUTE_SOURCE_ID) === undefined) routeState.appliedLines = null
+      applyRouteLines({
+        lines: routeLinesRef.current,
+        map,
+        state: routeState,
+        theme: themeRef.current,
+      })
     })
     /**
      * Arquivo ausente ou ilegível: o erro da fonte do mapa (`basemap`) derruba para a grade. Erro de
@@ -181,6 +284,13 @@ export default function StreetMap({
     mapRef.current.setStyle(buildPortalMapStyle({ theme, tilesUrl }))
   }, [theme])
 
+  /** A linha da rota acompanha os dados novos sem refazer o mapa. */
+  useEffect(() => {
+    const map = mapRef.current
+    if (map === null) return
+    applyRouteLines({ lines: routeLines, map, state: routeStateRef.current, theme })
+  }, [routeLines, theme])
+
   /** Marcadores: criados/removidos pelo id, movidos por interpolação quando a posição muda. */
   useEffect(() => {
     const map = mapRef.current
@@ -212,13 +322,11 @@ export default function StreetMap({
       if (entry === undefined) continue
       const appearance = pinAppearance(item)
       if (entry.appearance !== appearance) {
-        const count = item.members?.length
-        entry.pin.replaceChildren(
-          buildPinGlyph(item),
-          ...(count === undefined ? [] : [buildPinCount(count)]),
-        )
+        entry.pin.replaceChildren(...buildPinContent(item))
         entry.pin.dataset.status = item.status
-        entry.pin.classList.toggle('street-map__pin--group', count !== undefined)
+        entry.pin.classList.toggle('street-map__pin--group', item.members !== undefined)
+        entry.pin.classList.toggle('street-map__pin--route', item.routeOrder !== undefined)
+        entry.pin.classList.toggle('is-next-stop', item.isNextStop === true)
         entry.appearance = appearance
       }
       entry.pin.setAttribute('aria-label', item.label)

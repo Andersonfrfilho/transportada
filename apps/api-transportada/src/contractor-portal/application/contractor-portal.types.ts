@@ -10,6 +10,7 @@ import type {
 import type { ContractorDeliveryStatusFilter } from '../infrastructure/contractor-delivery-stage.support.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
+import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorVehicleCategory } from '../domain/contractor-vehicle-category.policy.js'
 
@@ -174,6 +175,10 @@ export type ContractorPortalRepositoryPort = {
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
   }): Promise<ContractorServedRecipients>
+  listDeliveryRoutes(input: {
+    readonly context: CompanyContext
+    readonly scope: ContractorScope
+  }): Promise<readonly ContractorDeliveryRoute[]>
   summarizeBreakdowns(input: {
     readonly context: CompanyContext
     readonly inactiveDays: number

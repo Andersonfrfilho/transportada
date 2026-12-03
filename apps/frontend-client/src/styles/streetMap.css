@@ -290,3 +290,39 @@
   text-align: left;
   width: 100%;
 }
+
+/* Rota numerada (spec 354 RF-B4): o pino mostra a ordem relativa; a próxima parada é destacada, com o veículo. */
+.street-map__pin-order {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.street-map__pin--route.is-next-stop {
+  border-color: var(--color-fog);
+  box-shadow:
+    0 0 0 3px var(--pin-color),
+    0 3px 8px rgb(0 0 0 / 35%);
+  z-index: 2;
+}
+
+.street-map__pin-vehicle {
+  align-items: center;
+  background: var(--color-graphite);
+  border: 1px solid var(--pin-color);
+  border-radius: 999px;
+  color: var(--pin-color);
+  display: flex;
+  height: 1.375rem;
+  justify-content: center;
+  left: -0.7rem;
+  position: absolute;
+  top: -0.9rem;
+  width: 1.375rem;
+}
+
+.street-map__pin-vehicle .street-map__pin-glyph {
+  height: 80%;
+  width: 80%;
+}

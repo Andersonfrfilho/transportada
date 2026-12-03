@@ -13,7 +13,7 @@ import {
 } from '@/modules/deliveries/shared/mapBounds.service'
 import { groupMarkers, isMarkerGroupId } from '@/modules/deliveries/shared/mapMarkerGroups.service'
 import { mapStatusGlyph } from '@/modules/deliveries/shared/mapStatus.service'
-import { MAP_VIEWBOX_SIZE } from '@/modules/deliveries/shared/mapProjection.service'
+import { MAP_VIEWBOX_SIZE, type Point } from '@/modules/deliveries/shared/mapProjection.service'
 import { MAP_TILES_URL } from '@/modules/deliveries/shared/streetMapConfig.service'
 
 /** MapLibre pesa ~800 KB: sai do bundle da tela e só baixa quando há carga a mostrar (spec 348 T2). */
@@ -33,6 +33,8 @@ type DeliveriesMapProps = Readonly<{
   markers: readonly MapMarker[]
   onSelect?: ((id: string) => void) | undefined
   overview?: boolean
+  /** Linhas retas entre as paradas do próprio contratante (rota numerada, spec 354 RF-B4). */
+  routeLines?: readonly (readonly Point[])[]
   selectedId: string | null
 }>
 
@@ -48,6 +50,7 @@ export function DeliveriesMap({
   markers,
   onSelect,
   overview = false,
+  routeLines = [],
   selectedId,
 }: DeliveriesMapProps) {
   const [failed, setFailed] = useState(false)
@@ -83,6 +86,7 @@ export function DeliveriesMap({
             markers={groupedMarkers}
             overview={overview}
             onSelect={handleSelect}
+            routeLines={routeLines}
             selectedId={selectedId}
           />
           {groupList}
@@ -100,6 +104,7 @@ export function DeliveriesMap({
           ariaLabel={ariaLabel}
           className={overview ? 'street-map--overview' : undefined}
           markers={groupedMarkers}
+          routeLines={routeLines}
           onFailure={() => setFailed(true)}
           onSelect={handleSelect}
           selectedId={selectedId}
@@ -150,11 +155,12 @@ type GridMapProps = Readonly<{
   markers: readonly MapMarker[]
   onSelect: ((id: string) => void) | undefined
   overview: boolean
+  routeLines: readonly (readonly Point[])[]
   selectedId: string | null
 }>
 
 /** A grade de antes, agora para várias cargas: a janela se ajusta aos pontos. Marcadores clicáveis. */
-function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMapProps) {
+function GridMap({ ariaLabel, markers, onSelect, overview, routeLines, selectedId }: GridMapProps) {
   const bounds = computeBounds(framedPoints(markers, selectedId))
   if (bounds === null) return null
   const gridStep = MAP_VIEWBOX_SIZE / GRID_STEPS
@@ -175,6 +181,21 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
             </g>
           ),
         )}
+        {routeLines.map((line) => (
+          <polyline
+            fill="none"
+            key={line.map((point) => `${point.latitude},${point.longitude}`).join('|')}
+            points={line
+              .map((point) => {
+                const projected = projectToBounds({ bounds, point })
+                return `${projected.x},${projected.y}`
+              })
+              .join(' ')}
+            stroke="var(--map-status-transit)"
+            strokeLinejoin="round"
+            strokeWidth={0.9}
+          />
+        ))}
         {markers.map((marker) => {
           const position = projectToBounds({ bounds, point: marker.point })
           const target =
@@ -217,6 +238,18 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
                   stroke={isSelected ? 'var(--color-fog)' : 'var(--color-graphite)'}
                   strokeWidth={isSelected ? 1 : 0.6}
                 />
+                {marker.routeOrder !== undefined && (
+                  <text
+                    fill="var(--color-ink-on-accent)"
+                    fontSize={5}
+                    fontWeight={700}
+                    textAnchor="middle"
+                    x={position.x}
+                    y={position.y + 1.8}
+                  >
+                    {marker.routeOrder}
+                  </text>
+                )}
                 <g
                   fill="none"
                   stroke="var(--color-ink-on-accent)"
@@ -225,9 +258,8 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
                   strokeWidth={2.2}
                   transform={`translate(${position.x - GLYPH_SIZE / 2} ${position.y - GLYPH_SIZE / 2}) scale(${glyphScale})`}
                 >
-                  {mapStatusGlyph(marker).map((path) => (
-                    <path d={path} key={path} />
-                  ))}
+                  {marker.routeOrder === undefined &&
+                    mapStatusGlyph(marker).map((path) => <path d={path} key={path} />)}
                 </g>
                 {marker.members !== undefined && (
                   <text

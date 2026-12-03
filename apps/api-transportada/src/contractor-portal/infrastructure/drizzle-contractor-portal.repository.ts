@@ -8,6 +8,7 @@ import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
+import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
 import type {
   ContractorCoverageCity,
   ContractorServedRecipients,
@@ -50,6 +51,7 @@ import {
   summarizeReturnsByReason,
   summarizeReturnsByRecipient,
 } from './contractor-delivery-breakdown.query.js'
+import { listContractorDeliveryRoutes } from './contractor-delivery-route.query.js'
 import { listCoverageCities } from './contractor-coverage-city.query.js'
 import { listServedRecipients } from './contractor-recommendation.query.js'
 import {
@@ -169,6 +171,15 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       inactiveDays: input.inactiveDays,
       now: input.now,
       period: input.period,
+      scope: input.scope,
+    })
+  }
+
+  public async listDeliveryRoutes(
+    input: Parameters<ContractorPortalRepositoryPort['listDeliveryRoutes']>[0],
+  ): Promise<readonly ContractorDeliveryRoute[]> {
+    return listContractorDeliveryRoutes(this.database, {
+      companyId: input.context.companyId,
       scope: input.scope,
     })
   }

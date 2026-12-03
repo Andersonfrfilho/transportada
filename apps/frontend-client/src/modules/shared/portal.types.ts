@@ -19,6 +19,24 @@ export type DeliveryVehicleCategory =
   | 'utility'
   | 'van'
 
+/**
+ * Spec 354 RF-B4: parada do próprio contratante numa viagem em rota. `order` é a ordem RELATIVA entre as paradas
+ * dele (1..n); a API nunca manda a posição real, id de parada nem a geometria da rota.
+ */
+export type DeliveryRouteStop = Readonly<{
+  accessKeys: readonly string[]
+  isNext: boolean
+  latitude: string
+  longitude: string
+  order: number
+  state: 'delivered' | 'open' | 'returned'
+}>
+
+export type DeliveryRoute = Readonly<{
+  stops: readonly DeliveryRouteStop[]
+  vehicleCategory: DeliveryVehicleCategory
+}>
+
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
