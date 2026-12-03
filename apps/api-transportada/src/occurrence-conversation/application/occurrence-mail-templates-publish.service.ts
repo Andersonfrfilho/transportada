@@ -15,11 +15,18 @@
  * Spec 349 (T3, D3): o e-mail do XML da NF-e ao cliente (`nfe.xml-cliente`, só e-mail), com a régua dele
  * (`nfe-xml-mail-template.policy.ts`).
  *
+ * Spec 354 (decisão do dono, 03/12/2026): o e-mail "pergunta respondida" do assistente do portal
+ * (`trip.contractor-assistant-answered`, só e-mail), com a régua dele (`contractor-assistant-answered-mail-template.policy.ts`).
+ *
  * Spec 348 (T6, D10): as respostas do bot à contratante (`entregas.*`, só WhatsApp) também, com a régua delas
  * (`contractor-whatsapp-template.policy.ts`).
  */
 import { readdirSync, readFileSync } from 'node:fs'
 
+import {
+  assessContractorAssistantAnsweredMailTemplate,
+  CONTRACTOR_ASSISTANT_ANSWERED_TEMPLATE_KEY,
+} from '../../contractor-portal/domain/contractor-assistant-answered-mail-template.policy.js'
 import {
   assessContractorWhatsAppTemplate,
   CONTRACTOR_WHATSAPP_TEMPLATE_KEY_PREFIX,
@@ -64,6 +71,10 @@ const CONTRACTOR_WHATSAPP_TEMPLATES_DIR = new URL(
 )
 const NFE_XML_MAIL_TEMPLATES_DIR = new URL(
   '../../nfe-xml-delivery/nfe-xml-mail-templates/',
+  import.meta.url,
+)
+const CONTRACTOR_ASSISTANT_MAIL_TEMPLATE_FILE = new URL(
+  '../../contractor-portal/contractor-assistant-mail-templates/assistant-answered.html',
   import.meta.url,
 )
 const KEY_PREFIX = 'ocorrencia.'
@@ -201,6 +212,14 @@ export function readNfeXmlTemplateFiles(): readonly OccurrenceMailTemplateFile[]
     }))
 }
 
+/** Spec 354: o e-mail "pergunta respondida" do assistente do portal, só e-mail, chave do aviso. */
+export function readContractorAssistantMailTemplateFile(): OccurrenceMailTemplateFile {
+  return {
+    ...parseTemplateFile(readFileSync(CONTRACTOR_ASSISTANT_MAIL_TEMPLATE_FILE, 'utf8')),
+    key: CONTRACTOR_ASSISTANT_ANSWERED_TEMPLATE_KEY,
+  }
+}
+
 /** Spec 348 (T6): as respostas do bot à contratante, só WhatsApp, chave `entregas.<arquivo>`. */
 export function readContractorWhatsAppTemplateFiles(): readonly OccurrenceMailTemplateFile[] {
   return readdirSync(CONTRACTOR_WHATSAPP_TEMPLATES_DIR)
@@ -226,6 +245,11 @@ export function templateSlot(template: OccurrenceMailTemplateFile): string {
 
 /** Cada família de modelo tem a sua régua de variáveis. */
 function assessTemplateFile(template: OccurrenceMailTemplateFile): readonly PublicationProblem[] {
+  if (template.key === CONTRACTOR_ASSISTANT_ANSWERED_TEMPLATE_KEY) {
+    return channelOf(template) === OCCURRENCE_MAIL_TEMPLATE_CHANNEL
+      ? assessContractorAssistantAnsweredMailTemplate({ key: template.key, template })
+      : [{ code: 'channel_not_allowed' }]
+  }
   if (template.key.startsWith(CONTRACTOR_WHATSAPP_TEMPLATE_KEY_PREFIX)) {
     return channelOf(template) === OCCURRENCE_WHATSAPP_TEMPLATE_CHANNEL
       ? assessContractorWhatsAppTemplate({ body: template.body, key: template.key })

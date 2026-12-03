@@ -340,6 +340,26 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   manual de dados em staging/produção a aprovar**. Como o aviso não tem variável, não há entrada nova no catálogo de variáveis do editor. Se o dono quiser HTML próprio, é o `.html` + família nova no publicador (spec 272): fica como decisão dele.
   Contratos (3): payload e chave, falha engolida com log só do nome do erro, texto de partida sem variável/corpo. Gates: `tsc` ok · eslint ok · prettier ok · contratos da API 16721 pass / 1 fail (`cargo-preview-workbook-dos`, conhecido).
   **Mutação vista vermelha:** `dedupeKey` por usuário em vez de por pergunta derruba o contrato do envio.
+- T4.5-b (03/12/2026, decisão (1) do dono): o e-mail "pergunta respondida" ganhou **modelo HTML versionado** (`email-templates.md`), substituindo o texto de partida só-catálogo do desvio da T4.5. Arquivo
+  `apps/api-transportada/src/contractor-portal/contractor-assistant-mail-templates/assistant-answered.html` (assunto em `<!-- subject: … -->`, tabelas e estilos inline, área `<!-- mensagem -->`), chave do aviso
+  `trip.contractor-assistant-answered`, régua própria (`contractor-assistant-answered-mail-template.policy.ts`): lista fechada **só `linkMinhasPerguntas`** (endereço do portal, `CONTRACTOR_PORTAL_URL`); nenhuma variável
+  para a pergunta nem para a resposta (a resposta nunca vai no e-mail, só o aviso e o endereço). Publicador: família nova no mesmo script idempotente (`readContractorAssistantMailTemplateFile`, `create`/`same`/`differs`);
+  o `Dockerfile` da API copia a pasta nova. Catálogo ajustado só no necessário: `placeholders: ['linkMinhasPerguntas']` e a linha com o endereço no texto de partida (contrato do catálogo exige marcadores = declarados);
+  o aviso passou a levar `payload.linkMinhasPerguntas` (vazio sem a variável de ambiente).
+  **Achado que mudou o desenho:** o renderizador padrão do módulo de notificação escapa o corpo inteiro (tags do modelo incluídas) e gera `<br>`; um modelo HTML publicado por chave de aviso sairia como texto escapado. Pela regra 3
+  do `email-templates.md` o produto injeta o próprio renderizador: `html-email-template.renderer.ts` (API e worker, cópias por não haver `packages/`) escapa **só os valores** (`interpolateEmailHtml`), valida com
+  `findUnsafeEmailHtml` e gera o `text/plain` por `htmlToPlainText`; corpo sem tag, HTML inseguro e canal que não é e-mail seguem o renderizador padrão (nada muda para os avisos de texto). O envio do worker já deixava passar
+  intacto o e-mail em HTML (`withStandardEmailLayout`). **Limite:** o SDK recusa variável dentro de tag (`placeholder_in_tag`), então o endereço entra como **texto** ("Endereço do portal: …"), não como botão; botão pediria
+  variável de HTML do sistema no renderizador do worker (fora desta decisão).
+  **Comando de publicação (NÃO executado; mudança de dados, pede aprovação):** `railway ssh` no serviço `api` do ambiente e `bun run apps/api-transportada/scripts/occurrence-mail-templates-publish.ts --company <uuid>` (plano, nada
+  gravado) e depois o mesmo com `--confirm` (grava só os `create`; o modelo já existente no módulo, inclusive o texto de partida do seed, é `differs` e só muda com `--overwrite trip.contractor-assistant-answered`).
+  Enquanto não for publicado, vale o texto de partida do seed (texto puro no modelo padrão de envio).
+  Contratos novos: `assistant-answered-mail-template.contract.ts` (7: arquivo/assunto/régua/publicador `create`, lista fechada sem pergunta ou resposta, HTML de e-mail sem script/evento/iframe/form/flex/grid, renderização com valor
+  escapado, inseguro/texto/outro canal no padrão) no agregador do portal; `assistant-answered-notifier.contract.ts` ajustado (payload com o endereço, sem endereço, marcadores do texto de partida); worker
+  `html-email-template-renderer.contract.ts` (2). Gates: API `tsc` ok · eslint ok · prettier ok · contratos da API 16725 pass / 0 fail · worker `tsc` ok · eslint ok · `notification.contract.test.ts` 35 pass.
+  **Mutações vistas vermelhas:** `resposta` acrescentada à lista fechada derruba 2 contratos; corpo escapado em vez de `interpolateEmailHtml` derruba o contrato de renderização.
+- Decisão (2) do dono (03/12/2026): o **extrator do bot da 348 fica como está** (só a base `foldAssistantText` é comum, T4.7); a unificação com o extrator do assistente (que daria ao bot a tolerância a erro de digitação) fica **adiada**,
+  sem mudança de comportamento do bot.
 - T4.6:
 - T4.7 (03/12/2026): **entrega parcial, com desvio justificado.** O bot passa a usar a base de normalização comum (`foldAssistantText`, minúsculas + sem acento + espaços simples, exportada do normalizador do assistente);
   `normalizeContractorWhatsAppText` virou uma chamada dela, byte a byte igual ao anterior. **O extrator NÃO foi trocado:** as regras do bot são conservadoras de propósito (número solto só com palavra de pergunta, ajuda por palavra

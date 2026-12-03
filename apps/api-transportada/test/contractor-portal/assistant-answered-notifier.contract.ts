@@ -20,6 +20,7 @@ describe('aviso de pergunta respondida (spec 354 T4.5)', () => {
     const sent: Record<string, unknown>[] = []
     const notify = createContractorAssistantAnsweredNotifier({
       logger: { warn: () => undefined },
+      portalUrl: ' https://portal.exemplo.com.br ',
       send: async (params) => {
         sent.push({ ...params })
       },
@@ -30,7 +31,10 @@ describe('aviso de pergunta respondida (spec 354 T4.5)', () => {
         category: 'trip',
         companyId: 'company-1',
         dedupeKey: 'assistant-answered:question-1',
-        payload: { questionId: 'question-1' },
+        payload: {
+          linkMinhasPerguntas: 'https://portal.exemplo.com.br',
+          questionId: 'question-1',
+        },
         recipientUserId: 'user-1',
         templateKey: NOTIFICATION_TEMPLATE_KEY.TRIP_CONTRACTOR_ASSISTANT_ANSWERED,
       },
@@ -54,13 +58,26 @@ describe('aviso de pergunta respondida (spec 354 T4.5)', () => {
     ])
   })
 
-  test('o texto de partida é só e-mail, sem variável e sem lugar para a pergunta ou a resposta', () => {
+  test('sem endereço do portal configurado o aviso sai com o link vazio, nunca com texto da pergunta', async () => {
+    const sent: Record<string, unknown>[] = []
+    const notify = createContractorAssistantAnsweredNotifier({
+      logger: { warn: () => undefined },
+      send: async (params) => {
+        sent.push({ ...params })
+      },
+    })
+    await notify(INPUT)
+    expect(sent[0]?.payload).toEqual({ linkMinhasPerguntas: '', questionId: 'question-1' })
+  })
+
+  test('o texto de partida é só e-mail, só com a variável do endereço e sem lugar para a pergunta ou a resposta', () => {
     const entry = NOTIFICATION_CATALOG.find(
       (item) => item.templateKey === NOTIFICATION_TEMPLATE_KEY.TRIP_CONTRACTOR_ASSISTANT_ANSWERED,
     )
     expect(entry?.channels).toEqual([NOTIFICATION_CHANNEL.EMAIL])
-    expect(entry?.placeholders).toEqual([])
-    expect(entry?.templates.email?.body).not.toContain('{{')
+    expect(entry?.placeholders).toEqual(['linkMinhasPerguntas'])
+    expect(entry?.templates.email?.body).toContain('{{linkMinhasPerguntas}}')
+    expect(entry?.templates.email?.body).not.toMatch(/\{\{(?!linkMinhasPerguntas\}\})/u)
     expect(entry?.templates.email?.subject).not.toContain('{{')
   })
 })

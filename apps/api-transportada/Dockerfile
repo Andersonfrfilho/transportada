@@ -74,6 +74,8 @@ COPY apps/api-transportada/src/contractor-portal/contractor-whatsapp-templates a
 # Spec 349 T3: o modelo `nfe.xml-cliente` (régua e arquivo) entra no mesmo publicador.
 COPY apps/api-transportada/src/nfe-xml-delivery/domain apps/api-transportada/src/nfe-xml-delivery/domain
 COPY apps/api-transportada/src/nfe-xml-delivery/nfe-xml-mail-templates apps/api-transportada/src/nfe-xml-delivery/nfe-xml-mail-templates
+# Spec 354: o e-mail "pergunta respondida" do assistente do portal entra no mesmo publicador.
+COPY apps/api-transportada/src/contractor-portal/contractor-assistant-mail-templates apps/api-transportada/src/contractor-portal/contractor-assistant-mail-templates
 COPY apps/api-transportada/scripts/occurrence-mail-templates-publish.ts apps/api-transportada/scripts/occurrence-mail-templates-publish.ts
 # Spec 286 T8: republicação do grafo raiz do WhatsApp (falas `fala_*` do bot), também via `railway ssh`.
 COPY apps/api-transportada/scripts/whatsapp-flow-publish.ts apps/api-transportada/scripts/whatsapp-flow-publish.ts

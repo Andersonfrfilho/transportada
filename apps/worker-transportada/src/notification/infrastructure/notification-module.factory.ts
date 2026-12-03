@@ -12,6 +12,7 @@ import {
   NOTIFICATION_DEFAULT_LOCALE,
   NOTIFICATION_DEFAULT_TIMEZONE,
 } from '../notification.constant.js'
+import { createHtmlEmailTemplateRenderer } from './html-email-template.renderer.js'
 import { createIdentityRecipientResolver } from './identity-recipient.resolver.js'
 import type { EmailDeliveryEnvironment } from '../../shared/worker.types.js'
 import { createWorkerEmailDriver } from './email-driver.factory.js'
@@ -71,6 +72,7 @@ export function createWorkerNotificationModule(
       },
       queue: params.queue,
       recipientResolver: createIdentityRecipientResolver({ db: params.db }),
+      templateRenderer: createHtmlEmailTemplateRenderer(),
     },
   })
 }

@@ -16,6 +16,7 @@ import {
 } from '../notification.constant.js'
 import { createIdentityRecipientResolver } from './identity-recipient.resolver.js'
 import { createWorkerOwnedEmailDriver } from './worker-owned-email.driver.js'
+import { createHtmlEmailTemplateRenderer } from './html-email-template.renderer.js'
 import { createInMemoryNotificationCache } from './in-memory-notification-cache.provider.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
@@ -72,6 +73,7 @@ export function createApiNotificationModule({
       },
       ...(queue === undefined ? {} : { queue }),
       recipientResolver: createIdentityRecipientResolver({ db }),
+      templateRenderer: createHtmlEmailTemplateRenderer(),
     },
   })
 }

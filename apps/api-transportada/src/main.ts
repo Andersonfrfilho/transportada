@@ -2888,6 +2888,7 @@ export function bootstrap(): Bun.Server<undefined> {
       ...createApplicationRoutes({
         apiPublicUrl: config.apiPublicUrl,
         appBaseUrl: config.appBaseUrl,
+        contractorPortalUrl: config.contractorPortalUrl,
         automaticOccurrenceMail,
         driverOccurrenceNotifier,
         sendAutomaticOccurrenceMail,
@@ -3892,6 +3893,8 @@ type CreateApplicationRoutesParams = {
   readonly apiPublicUrl: string | undefined
   /** Spec 272 (D5): a origem do painel, para as marcas do rodapé do e-mail da ocorrência; ausente, só o texto. */
   readonly appBaseUrl: ApiEnvironment['appBaseUrl']
+  /** Spec 354: o endereço do portal, no e-mail "pergunta respondida". */
+  readonly contractorPortalUrl: ApiEnvironment['contractorPortalUrl']
   /** Ausente é instalação sem notificação: a emissão automática recusa igual, e só não avisa. */
   readonly automaticManifestNotifier: AutomaticManifestNotifierPort | undefined
   /** Spec 145 D14: a API reabre planta parada pelo mesmo lease que o worker deriva deste número. */
@@ -3978,6 +3981,7 @@ function createApplicationRoutes({
   whatsappTripCloseBridge,
   apiPublicUrl,
   appBaseUrl,
+  contractorPortalUrl,
   automaticOccurrenceMail,
   driverOccurrenceNotifier,
   sendAutomaticOccurrenceMail,
@@ -6568,6 +6572,7 @@ function createApplicationRoutes({
         clock: () => new Date(),
         notifyAnswered: createContractorAssistantAnsweredNotifier({
           logger,
+          portalUrl: contractorPortalUrl,
           send: (params) =>
             notifications.useCases.sendNotification.execute({
               ...params,

@@ -193,11 +193,11 @@ export const NOTIFICATION_CATALOG: readonly NotificationCatalogEntry[] = [
   {
     category: NOTIFICATION_CATEGORY.TRIP,
     channels: [NOTIFICATION_CHANNEL.EMAIL],
-    placeholders: [],
+    placeholders: ['linkMinhasPerguntas'],
     templateKey: NOTIFICATION_TEMPLATE_KEY.TRIP_CONTRACTOR_ASSISTANT_ANSWERED,
     templates: {
       email: {
-        body: 'A transportadora respondeu à sua pergunta no assistente. Entre no portal de acompanhamento, em Minhas perguntas, para ler a resposta.',
+        body: 'A transportadora respondeu à sua pergunta no assistente. Entre no portal de acompanhamento, em Minhas perguntas, para ler a resposta. Endereço do portal: {{linkMinhasPerguntas}}',
         subject: 'Sua pergunta no portal foi respondida',
       },
     },
