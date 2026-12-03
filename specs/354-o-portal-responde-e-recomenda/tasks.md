@@ -174,7 +174,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 - [x] **T6.2** (sonnet) RF-X2: zebra no componente base (`ui-table`, cartões, listas do painel). Aceite: contrato de estilo no componente base; AA nos dois temas.
 - [ ] **T6.3** (sonnet) RF-B3: ícone por status, veículo por tipo (API `vehicleCategory` + mapeamento), pino que contém o ícone, agrupamento de pinos coincidentes. Aceite: contrato do portal (um ícone por status, fallback, reduced-motion, agrupamento) + contrato da API (só categoria, nunca placa).
 - [ ] **T6.4** (sonnet) RF-B4: rota marcada por ordem relativa. Aceite: contrato negativo (nenhum `position` real, nenhuma parada alheia, ordem relativa 1..n) + render.
-- [ ] **T6.5** (sonnet) RF-B5: atualização automática. Aceite: contratos de contagem, pausa oculta, pausa com detalhe aberto e backoff em 429.
+- [x] **T6.5** (sonnet) RF-B5: atualização automática. Aceite: contratos de contagem, pausa oculta, pausa com detalhe aberto e backoff em 429.
 - [ ] **T6.6** (sonnet) RF-B6: Coletas por contratante (migration com backfill, `portal-features`, recusa na rota, chave no painel). Aceite: contratos (aba some, rota recusa, admin com mistura) + teste de migration do backfill.
 - [ ] **T6.7** (sonnet) RF-B1: tempo por etapa da ocorrência (API + Resumo + CSV). Aceite: contrato e integração; etapa sem dado some.
 - [ ] **T6.8** (sonnet) RF-B2: tempo no cliente (API + Resumo + CSV). Aceite: contrato e integração; negativo de outro contratante; `recordedTogether` fora da conta.

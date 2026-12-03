@@ -4,9 +4,14 @@ import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DeliveriesMapSection } from '@/modules/deliveries/DeliveriesMapSection.component'
-import { useDeliveryPages, useDeliverySummary } from '@/modules/deliveries/queries/portal.query'
+import {
+  DELIVERIES_KEY,
+  useDeliveryPages,
+  useDeliverySummary,
+} from '@/modules/deliveries/queries/portal.query'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
+import { AutoRefreshBar } from '@/modules/shared/AutoRefreshBar.component'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
 import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
 import { ProofExports } from '@/modules/shared/ProofExports.component'
@@ -140,6 +145,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
       <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
       <CsvExportButton client={client} period={periodQuery} />
       <ProofsPdfButton client={client} period={periodQuery} />
+      <AutoRefreshBar isPaused={false} queryKey={DELIVERIES_KEY} />
     </>
   )
 

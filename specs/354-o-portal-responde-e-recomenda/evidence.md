@@ -368,7 +368,11 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   Não medido em tema claro por JS: a revisão de telas (T6.9) mede o contraste AA nos dois temas.
 - T6.3:
 - T6.4:
-- T6.5:
+- T6.5 (03/12/2026): `AutoRefreshBar` reutilizável (`useAutoRefresh` + funções puras em `autoRefresh.service.ts`) no Resumo e nas Entregas do portal. Padrão 60 s, piso 30 s; contagem "Atualiza em 0:45" com `aria-live="off"`, botão rotulado "Atualizar agora",
+  "Atualizado às HH:MM" (24 h). Só invalida `DELIVERIES_KEY` (resumo, páginas e quebras do período): sem recarregar a página, filtro, rolagem e linha aberta ficam. Pausa com aba escondida (`visibilitychange`; ao voltar atualiza se o prazo passou), com
+  detalhe aberto e enquanto a busca ainda não foi aplicada. Em 429 o intervalo dobra até 480 s e a tela diz "Atualização automática pausada por alguns minutos". **Volume:** as rotas do resumo, da lista e das quebras do portal não têm `rateLimit` por rota
+  (só as de ocorrência, assistente e PDF têm); a 60 s cada usuário gera poucas consultas por minuto, e vários usuários da mesma contratante só somam isso — intervalo mantido, nenhum teto mexido.
+  Gates: `tsc` ok · eslint ok · portal 252 pass / 0 fail. **Mutação vista vermelha:** `currentSeconds * 1` no backoff derruba o contrato do 429. Contagem/pausa testadas pela função pura (sem DOM no portal); a ligação nas telas por contrato de fonte.
 - T6.6:
 - T6.7:
 - T6.8:

@@ -12,7 +12,7 @@ import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
 import { DeliveryTable, deliveryRowId } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
-import { useDeliveryPages, useDeliverySummary } from './queries/portal.query'
+import { DELIVERIES_KEY, useDeliveryPages, useDeliverySummary } from './queries/portal.query'
 import {
   completedShare,
   countDeliveries,
@@ -22,6 +22,7 @@ import {
 import type { DeliveryStatusFilter } from './shared/deliveryList.service'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
+import { AutoRefreshBar } from '@/modules/shared/AutoRefreshBar.component'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
 import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
 import { ProofExports } from '@/modules/shared/ProofExports.component'
@@ -283,6 +284,10 @@ export function DeliveryListPage({
             client={client}
             filter={{ search: appliedSearch, status: status === 'all' ? undefined : status }}
             period={periodQuery}
+          />
+          <AutoRefreshBar
+            isPaused={openKey !== null || search.trim() !== appliedSearch}
+            queryKey={DELIVERIES_KEY}
           />
         </div>
       </div>
