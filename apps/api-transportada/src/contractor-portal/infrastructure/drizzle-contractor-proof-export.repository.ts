@@ -5,7 +5,7 @@
  * leva `company_id` e, quando é do portal, `requested_by_user_id` — o `id` sozinho nunca basta.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm'
 
 import {
   auditLogs,
@@ -19,7 +19,9 @@ import {
   CONTRACTOR_PROOF_EXPORT_SCOPE_KIND,
   CONTRACTOR_PROOF_EXPORT_STATUS,
 } from '../../shared/contractor-proof-export.constant.js'
+import { escapeLike } from '../../trips/infrastructure/trip-report-document-filters.query.js'
 import type {
+  ContractorProofExportAdminRecord,
   ContractorProofExportFilter,
   ContractorProofExportRecord,
   ContractorProofExportRepositoryPort,
@@ -38,6 +40,21 @@ const ACTIVE_STATUS_SQL = sql`${contractorProofExports.status} in (${sql.join(
   CONTRACTOR_PROOF_EXPORT_ACTIVE_STATUSES.map((status) => sql`${status}`),
   sql`, `,
 )})`
+
+/** Texto puro com alias: o drizzle tira o prefixo da tabela das colunas do `select`, e a subconsulta ficaria ambígua. */
+const REQUESTER_NAME_SQL = sql<string | null>`(
+  select profile.name from identity_user_profiles profile
+  where profile.user_id = contractor_proof_exports.requested_by_user_id limit 1
+)`
+const CONTRACTOR_NAMES_SQL = sql<string | null>`(
+  select string_agg(client.display_name, ', ' order by client.display_name)
+    filter (where client.display_name <> '')
+  from contractor_portal_bindings binding
+  inner join contractors client
+    on client.id = binding.contractor_id and client.company_id = binding.company_id
+  where binding.membership_id = contractor_proof_exports.membership_id
+    and binding.company_id = contractor_proof_exports.company_id
+)`
 
 function toRecord(row: ExportRow): ContractorProofExportRecord {
   return {
@@ -192,15 +209,23 @@ export class DrizzleContractorProofExportRepository implements ContractorProofEx
   public async listForCompany(
     params: Parameters<ContractorProofExportRepositoryPort['listForCompany']>[0],
   ): ReturnType<ContractorProofExportRepositoryPort['listForCompany']> {
+    const pattern = params.search === undefined ? undefined : `%${escapeLike(params.search)}%`
     const where = and(
       eq(contractorProofExports.companyId, params.companyId),
       params.status === undefined ? undefined : eq(contractorProofExports.status, params.status),
       params.from === undefined ? undefined : gte(contractorProofExports.createdAt, params.from),
       params.until === undefined ? undefined : lt(contractorProofExports.createdAt, params.until),
+      pattern === undefined
+        ? undefined
+        : or(ilike(REQUESTER_NAME_SQL, pattern), ilike(CONTRACTOR_NAMES_SQL, pattern)),
     )
     const [rows, [counted]] = await Promise.all([
       this.database
-        .select()
+        .select({
+          contractorNames: CONTRACTOR_NAMES_SQL.as('contractor_names'),
+          exportRow: getTableColumns(contractorProofExports),
+          requesterName: REQUESTER_NAME_SQL.as('requester_name'),
+        })
         .from(contractorProofExports)
         .where(where)
         .orderBy(desc(contractorProofExports.createdAt), desc(contractorProofExports.id))
@@ -211,7 +236,16 @@ export class DrizzleContractorProofExportRepository implements ContractorProofEx
         .from(contractorProofExports)
         .where(where),
     ])
-    return { rows: rows.map(toRecord), total: counted?.total ?? 0 }
+    return {
+      rows: rows.map(
+        (row): ContractorProofExportAdminRecord => ({
+          ...toRecord(row.exportRow),
+          contractorNames: row.contractorNames,
+          requesterName: row.requesterName,
+        }),
+      ),
+      total: counted?.total ?? 0,
+    }
   }
 
   public async retryMany(

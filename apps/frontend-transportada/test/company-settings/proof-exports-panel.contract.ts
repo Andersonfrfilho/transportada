@@ -20,6 +20,12 @@ import {
   ProofExportRequestError,
 } from '../../src/modules/company-settings/shared/proofExportClient.service'
 import {
+  buildProofExportCsv,
+  fetchAllProofExportRows,
+  PROOF_EXPORT_FETCH_PAGE_SIZE,
+  PROOF_EXPORT_MAX_ROWS,
+} from '../../src/modules/company-settings/shared/proofExportExport.service'
+import {
   hasProofExportInProgress,
   isProofExportRetryable,
   proofExportPageCount,
@@ -34,12 +40,14 @@ const WORKER_CONSTANT =
   '../../../worker-transportada/src/shared/contractor-proof-export.constant.ts'
 
 const ROW = {
+  contractorNames: 'Distribuidora Aurora',
   createdAt: '2026-12-03T10:00:00.000Z',
   expiresAt: null,
   failureCode: null,
   id: '0198a0a0-0000-7000-8000-000000000001',
   proofCount: 3,
   readyAt: null,
+  requesterName: 'Marina Souza',
   status: 'pending',
 }
 
@@ -56,7 +64,7 @@ function recordingClient(response: Response) {
   return { client, requests }
 }
 
-const LIST_QUERY = { from: '', page: 1, perPage: 20, status: '', to: '' } as const
+const LIST_QUERY = { from: '', page: 1, perPage: 20, search: '', status: '', to: '' } as const
 
 describe('aba PDFs do portal', () => {
   test('está registrada como aba de Configurações e liga só a própria consulta', () => {
@@ -95,10 +103,11 @@ describe('aba PDFs do portal', () => {
         ...LIST_QUERY,
         from: '2026-11-01',
         status: 'failed',
+        search: '  Aurora ',
         to: '2026-11-30',
       }),
     ).toBe(
-      '/contractor-portal/proof-exports?page=1&perPage=20&status=failed&from=2026-11-01&to=2026-11-30',
+      '/contractor-portal/proof-exports?page=1&perPage=20&search=Aurora&status=failed&from=2026-11-01&to=2026-11-30',
     )
     const { client, requests } = recordingClient(
       Response.json({ data: [ROW], pagination: { page: 1, perPage: 20, total: 41 } }),
@@ -189,5 +198,73 @@ describe('aba PDFs do portal', () => {
     expect(panel).toContain('if (!canManage) return null')
     expect(panel).toContain('enabled: canManage')
     expect(panel).not.toContain('type="date"')
+  })
+
+  test('o CSV leva as colunas da tela e escapa fórmula e aspas no nome do cliente', () => {
+    const csv = buildProofExportCsv({
+      labels: {
+        header: {
+          contractor: 'Cliente',
+          proofCount: 'Comprovantes',
+          reason: 'Motivo',
+          requestedAt: 'Pedido em',
+          requester: 'Pedido por',
+          status: 'Situação',
+        },
+        reason: () => '',
+        status: () => 'Pronto',
+      },
+      rows: [{ ...ROW, contractorNames: '=1+1', requesterName: 'Ana "A" Lima', status: 'ready' }],
+    })
+    const lines = csv.replace('\ufeff', '').trim().split('\r\n')
+
+    expect(lines[0]).toBe('"Pedido em";"Cliente";"Pedido por";"Situação";"Comprovantes";"Motivo"')
+    expect(lines[1]).toContain(`;"'=1+1";"Ana ""A"" Lima";"Pronto";"3";""`)
+  })
+
+  test('"todos do filtro" junta as páginas de 100 em 100 e respeita o teto', async () => {
+    const requested: number[] = []
+    const list = (query: { page: number; perPage: number }) => {
+      requested.push(query.page)
+      const rows = Array.from({ length: 100 }, (_, index) => ({
+        ...ROW,
+        id: `${query.page}-${index}`,
+      }))
+      return Promise.resolve({ page: query.page, perPage: query.perPage, rows, total: 250 })
+    }
+
+    const rows = await fetchAllProofExportRows({
+      list: list as never,
+      query: { ...LIST_QUERY, page: 3, search: 'aurora' },
+    })
+
+    expect(PROOF_EXPORT_FETCH_PAGE_SIZE).toBe(100)
+    expect([...requested].sort()).toEqual([1, 2, 3])
+    expect(rows).toHaveLength(300)
+    const capped = await fetchAllProofExportRows({
+      list: (query: { page: number }) => {
+        requested.push(query.page)
+        return Promise.resolve({ page: query.page, perPage: 100, rows: [], total: 999_999 })
+      },
+      query: LIST_QUERY,
+    })
+    expect(capped).toHaveLength(0)
+    expect(Math.max(...requested)).toBe(PROOF_EXPORT_MAX_ROWS / PROOF_EXPORT_FETCH_PAGE_SIZE)
+  })
+
+  test('a busca vem antes dos filtros e a exportação oferece os dois formatos e os dois escopos', () => {
+    const panel = readFileSync(
+      new URL(
+        '../../src/modules/company-settings/components/ProofExportsPanel.component.tsx',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+    expect(panel.indexOf("'proofExports.filter.search'")).toBeLessThan(
+      panel.indexOf("'proofExports.filter.status'"),
+    )
+    expect(panel).toContain("runExport('all')")
+    expect(panel).toContain("runExport('page')")
+    expect(panel).toContain("'excel'")
   })
 })

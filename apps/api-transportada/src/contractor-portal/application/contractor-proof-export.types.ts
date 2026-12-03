@@ -46,8 +46,14 @@ export type RequestContractorProofExportRecordParams = {
   readonly userId: string
 }
 
+/** O pedido como a equipe o lista: com o nome de quem pediu e dos clientes do vínculo (`null` no escopo de todos). */
+export type ContractorProofExportAdminRecord = ContractorProofExportRecord & {
+  readonly contractorNames: string | null
+  readonly requesterName: string | null
+}
+
 export type ContractorProofExportPage = {
-  readonly rows: readonly ContractorProofExportRecord[]
+  readonly rows: readonly ContractorProofExportAdminRecord[]
   readonly total: number
 }
 
@@ -79,6 +85,7 @@ export type ContractorProofExportRepositoryPort = {
     readonly from: Date | undefined
     readonly page: number
     readonly perPage: number
+    readonly search: string | undefined
     readonly status: ContractorProofExportStatus | undefined
     readonly until: Date | undefined
   }) => Promise<ContractorProofExportPage>

@@ -98,7 +98,12 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
       }),
       ...createContractorProofExportAdminRoutes({
         list: async (input) => {
-          adminQueries.push({ page: input.page, perPage: input.perPage, status: input.status })
+          adminQueries.push({
+            page: input.page,
+            perPage: input.perPage,
+            search: input.search,
+            status: input.status,
+          })
           return { rows: [], total: 0 }
         },
         retryMany: async ({ ids }) => {
@@ -249,7 +254,12 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
 
     const ok = await fixture.call(
       'GET',
-      '/contractor-portal/proof-exports?page=2&perPage=50&status=failed',
+      '/contractor-portal/proof-exports?page=2&perPage=50&status=failed&search=%20aurora%20',
+    )
+    const blankSearch = await fixture.call('GET', '/contractor-portal/proof-exports?search=%20%20')
+    const longSearch = await fixture.call(
+      'GET',
+      `/contractor-portal/proof-exports?search=${'a'.repeat(101)}`,
     )
     const tooMany = await fixture.call('GET', '/contractor-portal/proof-exports?perPage=101')
     const unknown = await fixture.call('GET', '/contractor-portal/proof-exports?companyId=x')
@@ -257,8 +267,14 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
 
     expect(ok.status).toBe(200)
     expect(await ok.json()).toEqual({ data: [], pagination: { page: 2, perPage: 50, total: 0 } })
-    expect([tooMany.status, unknown.status, badStatus.status]).toEqual([400, 400, 400])
-    expect(fixture.adminQueries).toEqual([{ page: 2, perPage: 50, status: 'failed' }])
+    expect([tooMany.status, unknown.status, badStatus.status, longSearch.status]).toEqual([
+      400, 400, 400, 400,
+    ])
+    expect(blankSearch.status).toBe(200)
+    expect(fixture.adminQueries).toEqual([
+      { page: 2, perPage: 50, search: 'aurora', status: 'failed' },
+      { page: 1, perPage: 20, search: undefined, status: undefined },
+    ])
   })
 
   test('o reprocesso em massa aceita até 100 ids, sem repetidos, e devolve o resumo por item', async () => {

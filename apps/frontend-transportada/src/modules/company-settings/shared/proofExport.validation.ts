@@ -11,12 +11,14 @@ export const PROOF_EXPORT_STATUSES = [
 export type ProofExportStatus = (typeof PROOF_EXPORT_STATUSES)[number]
 
 export type ProofExportRow = Readonly<{
+  contractorNames: string | null
   createdAt: string
   expiresAt: string | null
   failureCode: string | null
   id: string
   proofCount: number
   readyAt: string | null
+  requesterName: string | null
   status: ProofExportStatus
 }>
 
@@ -58,6 +60,8 @@ export function isProofExportRow(value: unknown): value is ProofExportRow {
     isNullableString(value.expiresAt) &&
     isNullableString(value.failureCode) &&
     isNullableString(value.readyAt) &&
+    isNullableString(value.contractorNames) &&
+    isNullableString(value.requesterName) &&
     isProofExportStatus(value.status)
   )
 }

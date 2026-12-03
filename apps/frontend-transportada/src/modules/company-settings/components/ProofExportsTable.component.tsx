@@ -49,6 +49,8 @@ export function ProofExportsTable({ onToggle, rows, selected }: ProofExportsTabl
               <span className={styles.srOnly}>{t('proofExports.table.select')}</span>
             </th>
             <th scope="col">{t('proofExports.table.requestedAt')}</th>
+            <th scope="col">{t('proofExports.table.contractor')}</th>
+            <th scope="col">{t('proofExports.table.requester')}</th>
             <th scope="col">{t('proofExports.table.status')}</th>
             <th scope="col">{t('proofExports.table.proofCount')}</th>
             <th scope="col">{t('proofExports.table.reason')}</th>
@@ -68,6 +70,8 @@ export function ProofExportsTable({ onToggle, rows, selected }: ProofExportsTabl
               <td data-label={t('proofExports.table.requestedAt')}>
                 {formatDateTime(row.createdAt)}
               </td>
+              <td data-label={t('proofExports.table.contractor')}>{row.contractorNames ?? '—'}</td>
+              <td data-label={t('proofExports.table.requester')}>{row.requesterName ?? '—'}</td>
               <td data-label={t('proofExports.table.status')}>
                 <Badge variant={BADGE_VARIANTS[row.status]}>
                   {t(`proofExports.statusValue.${row.status}`)}

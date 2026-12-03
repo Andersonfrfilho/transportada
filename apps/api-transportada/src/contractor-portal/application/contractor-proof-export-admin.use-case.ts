@@ -14,12 +14,14 @@ import type {
 } from './contractor-proof-export.types.js'
 
 export type ContractorProofExportAdminRow = {
+  readonly contractorNames: string | null
   readonly createdAt: string
   readonly expiresAt: string | null
   readonly failureCode: string | null
   readonly id: string
   readonly proofCount: number
   readonly readyAt: string | null
+  readonly requesterName: string | null
   readonly status: ContractorProofExportStatus
 }
 
@@ -30,6 +32,7 @@ export function createListContractorProofExportsForCompanyUseCase(dependencies: 
   readonly from: Date | undefined
   readonly page: number
   readonly perPage: number
+  readonly search: string | undefined
   readonly status: ContractorProofExportStatus | undefined
   readonly until: Date | undefined
 }) => Promise<{ readonly rows: readonly ContractorProofExportAdminRow[]; readonly total: number }> {
@@ -40,12 +43,14 @@ export function createListContractorProofExportsForCompanyUseCase(dependencies: 
     })
     return {
       rows: rows.map((record) => ({
+        contractorNames: record.contractorNames,
         createdAt: record.createdAt.toISOString(),
         expiresAt: record.expiresAt?.toISOString() ?? null,
         failureCode: record.failureCode,
         id: record.id,
         proofCount: record.proofCount,
         readyAt: record.readyAt?.toISOString() ?? null,
+        requesterName: record.requesterName,
         status: record.status,
       })),
       total,

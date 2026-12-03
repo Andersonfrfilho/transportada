@@ -96,6 +96,14 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   Teste novo no renderer: JPEG 4000x3000 de > 2 MB gera PDF < 400 KB; mutação (embutir os bytes originais) deixou o teste vermelho, restaurado e verde. Worker: typecheck/lint/
   prettier limpos, `bun run test` 3334 pass / 5 fail (os 5 `canhoto-read`, Bun local 1.4.5); API: typecheck limpo e `proof-export-use-case.contract.ts` 20 pass. Nenhuma variável do Railway
   tocada; a pendência (b) acima deixa de existir para o teto. Memória do worker com 100 fotos continua a medir em staging.
+- T1.7/A2 (Fase 2, pendência de `feature-review.md` §3 da lista "PDFs do portal"): a rota `GET /contractor-portal/proof-exports` ganha `search` (até 100 caracteres, aparado; `ilike` com
+  `escapeLike`, no servidor) sobre o nome do cliente do vínculo (`contractor_portal_bindings` -> `contractors.display_name`) e o nome de quem pediu (`identity_user_profiles`), sempre
+  dentro de `company_id`, e as linhas passam a trazer `contractorNames` e `requesterName` (nenhum dado de recorte ou documento). Painel: busca primeiro e à esquerda, colunas Cliente e
+  Pedido por, formato CSV/Excel (Select da casa) e dois botões: "Exportar todos do filtro" (páginas de 100 em `Promise.all` até o teto de 5 000 linhas, com aviso acima disso) e
+  "Exportar esta página". CSV pelo `csv.service` (escape de fórmula: `=1+1` sai `'=1+1`), Excel pelo `useSpreadsheetExport` com timbre. **Mutações vistas vermelhas:** API integração
+  (sem `escapeLike`: `%` casava tudo; busca só por quem pediu: perdia o cliente), contrato da rota (sem `trim`), painel (página de 50 em vez de 100, sem escape de fórmula, sem o
+  `search` na URL). API: typecheck/lint/prettier limpos, integração `contractor-proof-export.integration.ts` 7 pass, contrato das rotas 29 pass. Painel: typecheck, lint (0 erros),
+  `bun run test` 1502 pass / 0 fail, `bun run build` ok. Medida de tela (1366/375) fica para o revisor.
 - T1.7: portal (frontend-client) e painel (frontend-transportada).
   **Portal:** `ProofsPdfButton` passa a pedir o PDF (`POST /client/me/delivery-proof-exports`, filtro e período como antes) e avisa
   "Pedido recebido. Acompanhe em Meus PDFs"; novo `ProofExports` ("Meus PDFs", abaixo do cabeçalho em Resumo e Notas) mostra o estado de cada

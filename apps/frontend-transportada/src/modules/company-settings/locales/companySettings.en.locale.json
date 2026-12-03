@@ -1171,7 +1171,9 @@
       "status": "Status",
       "allStatuses": "All",
       "from": "Requested from",
-      "to": "Requested until"
+      "to": "Requested until",
+      "search": "Search",
+      "searchPlaceholder": "Client or requester"
     },
     "datePicker": {
       "chooseYear": "Choose the year",
@@ -1194,7 +1196,9 @@
       "requestedAt": "Requested at",
       "status": "Status",
       "proofCount": "Proofs",
-      "reason": "Reason"
+      "reason": "Reason",
+      "contractor": "Client",
+      "requester": "Requested by"
     },
     "failure": {
       "NO_PROOFS": "No proofs in the period.",
@@ -1209,6 +1213,17 @@
     "retryError": "The generation could not be requested right now.",
     "previousPage": "Previous page",
     "nextPage": "Next page",
-    "pageOf": "Page {{page}} of {{count}}"
+    "pageOf": "Page {{page}} of {{count}}",
+    "export": {
+      "format": "Format",
+      "csv": "CSV",
+      "excel": "Excel",
+      "all": "Export all of the filter",
+      "page": "Export this page",
+      "pending": "Exporting…",
+      "error": "The export could not be done right now.",
+      "sheetName": "Portal PDFs",
+      "all_truncated": "The sheet carries up to {{count}} rows; narrow the filter to see the rest."
+    }
   }
 }

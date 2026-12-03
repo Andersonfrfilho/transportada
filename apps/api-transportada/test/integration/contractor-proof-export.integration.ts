@@ -16,8 +16,10 @@ import { runDatabaseMigrations } from '../../src/database/database-migration.ser
 import {
   auditLogs,
   companies,
+  contractorPortalBindings,
   contractorProofExportOutbox,
   contractorProofExports,
+  contractors,
   identityUsers,
   userCompanyMemberships,
 } from '../../src/database/database.schema.js'
@@ -284,6 +286,7 @@ describe('o pedido de PDF de comprovantes contra Postgres (spec 354 T1.5)', () =
         from: undefined,
         page: 1,
         perPage: 2,
+        search: undefined,
         status: 'pending',
         until: undefined,
       })
@@ -292,6 +295,7 @@ describe('o pedido de PDF de comprovantes contra Postgres (spec 354 T1.5)', () =
         from: undefined,
         page: 2,
         perPage: 2,
+        search: undefined,
         status: undefined,
         until: undefined,
       })
@@ -300,6 +304,7 @@ describe('o pedido de PDF de comprovantes contra Postgres (spec 354 T1.5)', () =
         from: undefined,
         page: 1,
         perPage: 2,
+        search: undefined,
         status: 'failed',
         until: undefined,
       })
@@ -308,6 +313,64 @@ describe('o pedido de PDF de comprovantes contra Postgres (spec 354 T1.5)', () =
       expect(pending.rows).toHaveLength(2)
       expect(second.rows).toHaveLength(1)
       expect(failed).toEqual({ rows: [], total: 0 })
+    },
+  )
+
+  testWithPostgres(
+    'a busca da equipe acha por nome do cliente ou de quem pediu, escapa curinga e fica na empresa',
+    async () => {
+      const database = requireDatabase()
+      const world = await seedWorld(database)
+      await database.db
+        .update(identityUserProfiles)
+        .set({ name: 'Marina Souza' })
+        .where(eq(identityUserProfiles.userId, world.userId))
+      const [contractor] = await database.db
+        .insert(contractors)
+        .values({
+          companyId: world.companyId,
+          displayName: 'Distribuidora Aurora',
+          taxId: '11222333000181',
+        })
+        .returning({ id: contractors.id })
+      await database.db.insert(contractorPortalBindings).values({
+        companyId: world.companyId,
+        contractorId: contractor?.id ?? '',
+        membershipId: world.membershipId,
+      })
+      await world.repository.request(requestParams(world))
+      await world.repository.request(
+        requestParams(world, {
+          companyId: world.otherCompanyId,
+          membershipId: world.otherMembershipId,
+          userId: world.otherUserId,
+        }),
+      )
+      const search = (value: string | undefined) =>
+        world.repository.listForCompany({
+          companyId: world.companyId,
+          from: undefined,
+          page: 1,
+          perPage: 10,
+          search: value,
+          status: undefined,
+          until: undefined,
+        })
+
+      const byContractor = await search('aurora')
+      const byRequester = await search('MARINA')
+      const none = await search('zzz')
+      const wildcard = await search('%')
+
+      expect(byContractor.total).toBe(1)
+      expect(byContractor.rows[0]).toMatchObject({
+        contractorNames: 'Distribuidora Aurora',
+        requesterName: 'Marina Souza',
+      })
+      expect(byRequester.total).toBe(1)
+      expect(none).toEqual({ rows: [], total: 0 })
+      expect(wildcard.total).toBe(0)
+      expect((await search(undefined)).total).toBe(1)
     },
   )
 })

@@ -52,6 +52,7 @@ const ADMIN_RETRIES_PATH = `${API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH}/retries`
 const MAX_RETRY_IDS = 100
 const MAX_PER_PAGE = 100
 const DEFAULT_PER_PAGE = 20
+const MAX_SEARCH_LENGTH = 100
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -63,7 +64,14 @@ const PROOF_EXPORT_RATE_LIMIT = {
   windowSeconds: 300,
 } as const
 
-const ADMIN_QUERY_KEYS: ReadonlySet<string> = new Set(['from', 'page', 'perPage', 'status', 'to'])
+const ADMIN_QUERY_KEYS: ReadonlySet<string> = new Set([
+  'from',
+  'page',
+  'perPage',
+  'search',
+  'status',
+  'to',
+])
 
 const retriesSchema = z.object({ ids: z.array(z.uuid()).min(1).max(MAX_RETRY_IDS) }).strict()
 
@@ -91,6 +99,7 @@ export type ContractorProofExportAdminRoutesDependencies = {
     readonly from: Date | undefined
     readonly page: number
     readonly perPage: number
+    readonly search: string | undefined
     readonly status: ContractorProofExportStatus | undefined
     readonly until: Date | undefined
   }) => Promise<{ readonly rows: readonly ContractorProofExportAdminRow[]; readonly total: number }>
@@ -169,6 +178,7 @@ export function createContractorProofExportAdminRoutes(
       readonly from: Date | undefined
       readonly page: number
       readonly perPage: number
+      readonly search: string | undefined
       readonly status: ContractorProofExportStatus | undefined
       readonly until: Date | undefined
     }>({
@@ -205,6 +215,7 @@ function parseAdminQuery(query: URLSearchParams): {
   readonly from: Date | undefined
   readonly page: number
   readonly perPage: number
+  readonly search: string | undefined
   readonly status: ContractorProofExportStatus | undefined
   readonly until: Date | undefined
 } {
@@ -216,9 +227,17 @@ function parseAdminQuery(query: URLSearchParams): {
     from,
     page: parseBoundedInteger(query.get('page'), 1, Number.MAX_SAFE_INTEGER),
     perPage: parseBoundedInteger(query.get('perPage'), DEFAULT_PER_PAGE, MAX_PER_PAGE),
+    search: parseSearch(query.get('search')),
     status: status ?? undefined,
     until: lastDay === undefined ? undefined : new Date(lastDay.getTime() + DAY_MS),
   }
+}
+
+function parseSearch(value: string | null): string | undefined {
+  const trimmed = value?.trim() ?? ''
+  if (trimmed === '') return undefined
+  if (trimmed.length > MAX_SEARCH_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
+  return trimmed
 }
 
 function isStatus(value: string): value is ContractorProofExportStatus {

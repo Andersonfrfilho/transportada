@@ -36,6 +36,7 @@ export type ProofExportListQuery = Readonly<{
   from: string
   page: number
   perPage: number
+  search: string
   status: ProofExportStatus | ''
   to: string
 }>
@@ -86,6 +87,7 @@ export function buildProofExportListPath(query: ProofExportListQuery): string {
     page: String(query.page),
     perPage: String(query.perPage),
   })
+  if (query.search.trim() !== '') parameters.set('search', query.search.trim())
   if (query.status !== '') parameters.set('status', query.status)
   if (query.from !== '') parameters.set('from', query.from)
   if (query.to !== '') parameters.set('to', query.to)
