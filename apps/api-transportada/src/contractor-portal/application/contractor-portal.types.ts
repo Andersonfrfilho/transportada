@@ -2,6 +2,10 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { ContractorDeliveryBreakdowns } from './contractor-delivery-breakdown.types.js'
+import type {
+  ContractorServedRecipients,
+  ListContractorServedRecipientsFilter,
+} from './contractor-recommendation.types.js'
 import type { ContractorDeliveryStatusFilter } from '../infrastructure/contractor-delivery-stage.support.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
@@ -153,6 +157,14 @@ export type ContractorDeliveryPage = {
 }
 
 export type ContractorPortalRepositoryPort = {
+  listServedRecipients(input: {
+    readonly context: CompanyContext
+    readonly filter: ListContractorServedRecipientsFilter
+    readonly inactiveDays: number
+    readonly now: Date
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorServedRecipients>
   summarizeBreakdowns(input: {
     readonly context: CompanyContext
     readonly inactiveDays: number

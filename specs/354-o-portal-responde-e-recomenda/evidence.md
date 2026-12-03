@@ -202,7 +202,21 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
   migration: `DRIZZLE_TEST_DATABASE_URL=$DATABASE_URL bun test ./test/database-migration.contract.test.ts` 269 pass / 0 fail (o `make migration-test` recusa o Bun 1.4.5 local; é o mesmo teste que ele roda via `db:test`) ·
   painel `bun run test` 1502 pass / 0 fail · `bun run build` ok.
   **Mutações vistas vermelhas:** tirar o `.strict()` do corpo (2 fail), teto 365 → 366 (1), padrão do prazo 30 → 31 (2), prazo sem o teto no painel (1), repositório sem o "mesmo valor não audita" (2 da integração).
-- T3.2:
+- T3.2 (03/12/2026): clientes atendidos. `GET /client/me/recommendations/recipients?from&to&page&perPage&q&sort&direction&inactive` (`deliveries.track`, `no-store`): por destinatário do recorte,
+  cidade/UF, entregas e valor entregue **do período**, última entrega e último pedido (**todo o histórico**), `daysSinceLastOrder`, `isInactive` (última nota emitida há mais de N dias, N da configuração da T3.1) e
+  o pino da última parada entregue (`geocoded_addresses`). Consulta `contractor-recommendation.query.ts` sobre a base única (`withContractorScope` sem período) com os mesmos blocos da `listStoppedRecipients`
+  (`RECIPIENT`, `CITY`, `withRecipient` passaram a ser exportados, nada copiado); busca em `HAVING` por nome, fantasia, cidade e dígitos do documento (só dentro do recorte); ordenação por lista fechada
+  (`city`, `delivered`, `deliveredValue`, `label`, `lastDeliveredAt`, `lastOrderAt`; padrão `lastOrderAt asc`, quem esfriou primeiro); página no servidor (`perPage` até 100) com total; filtro `inactive=true` (acrescentado: a spec
+  pede "inativos destacados" e a lista de §3 pede filtro). Recurso desligado: `404 NOT_FOUND` **antes** de qualquer consulta (`read-contractor-recommendations.use-case.ts`); só `recommendationsEnabled` liga esta rota.
+  Resposta por `contractorServedRecipientsSchema` (`strictObject`, valor texto decimal); **o documento do cliente não sai**, só o nome (decisão da T2.2 mantida), então a linha não tem chave.
+  Fixture nova `test/fixtures/contractor-portal-world.fixture.ts` (empresa, contratante amarrado, vizinho, viagens por chave, geocodificação) — a T3.3 a reaproveita.
+  Contratos (`recommendation-recipients-routes.contract.ts`, 8): payload fechado sem campo de documento, 404 desligado sem consulta, vínculo e N da empresa na consulta, cobertura ligada não liga a lista, lista fechada de página/ordenação,
+  400 (página 0, `perPage` 101, ordenação fora da lista, busca longa, `inactive` inválido, período invertido), 403 sem permissão, schema fechado (campo excedente e número = 500 sem o conteúdo), texto de fonte (nada do recorte vem da requisição).
+  Integração (`contractor-portal-recommendations.integration.ts`, 5): só os 3 clientes do recorte (o vizinho de R$ 9999 ausente), 92/20/3 dias e inativo só para o de 92 (N=30; nenhum com N=100), entregas e valor só do período
+  (entrega de 01/12 fica de fora, mas vira a última entrega e o pino), busca por nome/cidade/dígitos/`%`, ordenação por valor e página 2 com total 3.
+  Gates: `bunx tsc --noEmit` ok · eslint ok · prettier ok · contratos da API 16464 pass / 1 fail (o `cargo-preview-workbook-dos`, conhecido) · integrações do portal (relatório + recomendações) 11 pass.
+  **Mutações vistas vermelhas:** sem a guarda de recurso (2 fail), N fixo em 30 (1), sem o schema (1), teto de `perPage` 100 → 1000 (1), linha do schema sem `strictObject` (1); na consulta: sem o filtro de inativo (1),
+  limiar de inativo invertido (1), `isInactive` invertido (1), busca que casa tudo (1), período sem o fim (1; a primeira rodada deu verde porque a massa não tinha entrega depois do período — a nota de 01/12 foi acrescentada).
 - T3.3: (mutações do contrato negativo B2-SEG)
 - T3.4:
 - T3.5:

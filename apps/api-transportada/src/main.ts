@@ -1239,6 +1239,8 @@ import { createContractorProfileRoutes } from './contractor-portal/presentation/
 import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
 import { createReadContractorSupportUseCase } from './contractor-portal/application/read-contractor-support.use-case.js'
 import { createContractorSupportRoutes } from './contractor-portal/presentation/contractor-support.routes.js'
+import { createContractorRecommendationRoutes } from './contractor-portal/presentation/contractor-recommendation.routes.js'
+import { createReadContractorServedRecipientsUseCase } from './contractor-portal/application/read-contractor-recommendations.use-case.js'
 import { createContractorPortalFeaturesRoutes } from './contractor-portal/presentation/contractor-portal-features.routes.js'
 import { createReadContractorPortalFeaturesUseCase } from './contractor-portal/application/read-contractor-portal-features.use-case.js'
 import {
@@ -4100,6 +4102,11 @@ function createApplicationRoutes({
     repository: contractorPortalRepository,
     settings: contractorPortalSettings,
   })
+  const readContractorServedRecipients = createReadContractorServedRecipientsUseCase({
+    clock: () => new Date(),
+    repository: contractorPortalRepository,
+    settings: contractorPortalSettings,
+  })
   const readContractorPortalFeatures = createReadContractorPortalFeaturesUseCase({
     settings: contractorPortalSettings,
   })
@@ -6487,6 +6494,9 @@ function createApplicationRoutes({
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
+    }),
+    ...createContractorRecommendationRoutes({
+      readServedRecipients: { execute: (input) => readContractorServedRecipients(input) },
     }),
     ...createContractorPortalFeaturesRoutes({ readPortalFeatures: readContractorPortalFeatures }),
     ...createContractorPortalSettingsRoutes({

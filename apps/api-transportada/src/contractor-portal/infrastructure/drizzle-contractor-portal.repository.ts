@@ -8,6 +8,7 @@ import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
+import type { ContractorServedRecipients } from '../application/contractor-recommendation.types.js'
 import type {
   ContractorDelivery,
   ContractorDeliveryEvents,
@@ -46,6 +47,7 @@ import {
   summarizeReturnsByReason,
   summarizeReturnsByRecipient,
 } from './contractor-delivery-breakdown.query.js'
+import { listServedRecipients } from './contractor-recommendation.query.js'
 import {
   summarizeContractorDeliveries,
   summarizeContractorDeliveryTimes,
@@ -141,6 +143,19 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       scope: input.scope,
       search: input.search,
       status: input.status,
+    })
+  }
+
+  public async listServedRecipients(
+    input: Parameters<ContractorPortalRepositoryPort['listServedRecipients']>[0],
+  ): Promise<ContractorServedRecipients> {
+    return listServedRecipients(this.database, {
+      companyId: input.context.companyId,
+      filter: input.filter,
+      inactiveDays: input.inactiveDays,
+      now: input.now,
+      period: input.period,
+      scope: input.scope,
     })
   }
 

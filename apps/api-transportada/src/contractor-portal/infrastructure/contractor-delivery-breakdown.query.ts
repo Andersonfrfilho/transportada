@@ -50,15 +50,15 @@ import {
   type ContractorScopeInput,
 } from './contractor-delivery-scope.support.js'
 
-const recipient = alias(nfeParticipants, 'breakdown_recipient')
-const MS_PER_DAY = 24 * 60 * 60 * 1000
+export const recipient = alias(nfeParticipants, 'breakdown_recipient')
+export const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 export type ContractorBreakdownInput = ContractorScopeInput & {
   readonly period: ContractorDeliveryPeriod
 }
 
 /** O destinatário e o endereço dele entram depois do recorte; a seleção é explícita, só o tipo interno muda. */
-function withRecipient<T extends PgSelect>(query: T): T {
+export function withRecipient<T extends PgSelect>(query: T): T {
   const joined = query
     .leftJoin(
       recipient,
@@ -83,27 +83,27 @@ function withRecipient<T extends PgSelect>(query: T): T {
   return joined as unknown as T
 }
 
-type Dimension = {
+export type Dimension = {
   /** A identidade do grupo: `''` quando o dado não existe. */
   readonly key: SQL<string>
   /** Como o portal mostra o grupo; `null` é "sem informação". */
   readonly label: SQL<string | null>
 }
 
-const RECIPIENT: Dimension = {
+export const RECIPIENT: Dimension = {
   key: sql<string>`coalesce(${recipient.taxId}, '')`,
   label: sql<
     string | null
   >`nullif(max(coalesce(nullif(btrim(${recipient.legalName}), ''), nullif(btrim(${recipient.tradeName}), ''))), '')`,
 }
 
-const CITY_TEXT = sql<string>`(coalesce(btrim(${nfeAddresses.city}), '') || '/' || coalesce(btrim(${nfeAddresses.state}), ''))`
-const CITY: Dimension = {
+export const CITY_TEXT = sql<string>`(coalesce(btrim(${nfeAddresses.city}), '') || '/' || coalesce(btrim(${nfeAddresses.state}), ''))`
+export const CITY: Dimension = {
   key: CITY_TEXT,
   label: sql<string | null>`nullif(max(${CITY_TEXT}), '/')`,
 }
 
-type Measures = Readonly<Record<string, SQL>>
+export type Measures = Readonly<Record<string, SQL>>
 
 type GroupQuery = {
   readonly dimension: Dimension
@@ -142,7 +142,7 @@ async function readTotals(
   return row ?? {}
 }
 
-function toNumber(value: unknown): number {
+export function toNumber(value: unknown): number {
   return Number(value ?? 0)
 }
 
