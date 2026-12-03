@@ -1974,3 +1974,14 @@ run 47018039761 verde; o bundle de `cliente.fernandes-transportadora.com.br` já
 (`portal-header__account`). Quem estiver com o portal aberto precisa recarregar (Ctrl+Shift+R): o service worker do
 PWA guarda o bundle antigo. Entregas e Relatórios passam a contar no servidor (antes "Entregues 0" sobre as 100 notas
 carregadas); o mapa fica no topo e, sem posição ao vivo, explica e lista as notas a caminho em vez de sumir.
+
+## 5.69 Promoção staging → main de 03/12/2026 (PR #1064): relatório do portal com valor, tempos e previsão
+
+- Aprovada pelo dono ("leva pra prod"). Merge `f87c3992a`, deploy run 47102779449 verde; bundle do portal em produção
+  conferido por `curl` ("Tempo médio por etapa", "Previsão de conclusão", "Destinos do período"). Sem migration.
+- A API do portal passou a mandar o valor da NF-e, a coordenada do destino, `loadedAt` e o último evento da viagem com
+  coordenada; o resumo ganhou `times` (médias por etapa, previsão, entregas por dia, valor). Decisão do dono: valor da
+  nota e posição dos eventos vão ao cliente; o mapa não depende mais do rastro ao vivo.
+- Previsão de conclusão sem previsão na parada = carregada + média carregada→entregue (ou emitida + média
+  emitida→entregue) do próprio período; aparece com "≈" no portal.
+- Os comprovantes no portal (`e646a2379`) ficaram em staging, fora desta promoção.
