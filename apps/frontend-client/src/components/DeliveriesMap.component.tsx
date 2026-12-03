@@ -131,6 +131,7 @@ function GridMap({ ariaLabel, markers, onSelect, overview, selectedId }: GridMap
               )}
               <circle
                 aria-label={marker.label}
+                opacity={marker.kind === 'destination' ? 0.55 : 1}
                 aria-pressed={isSelected}
                 cx={position.x}
                 cy={position.y}

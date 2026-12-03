@@ -8,6 +8,10 @@ import type {
   ChargeBatchItem,
   Delivery,
   DeliveryEventKind,
+  DeliveryLastEvent,
+  DeliveryTimes,
+  GeoPoint,
+  StageDuration,
   DeliveryEvents,
   DeliveryLocation,
   DeliveryPage,
@@ -49,6 +53,76 @@ function readNullableString(record: Record<string, unknown>, key: string): strin
   return typeof value === 'string' ? value : null
 }
 
+const DECIMAL = /^-?\d+(\.\d+)?$/u
+
+function readPoint(value: unknown): GeoPoint | null {
+  if (!isRecord(value)) return null
+  const latitude = readString(value, 'latitude')
+  const longitude = readString(value, 'longitude')
+
+  return DECIMAL.test(latitude) && DECIMAL.test(longitude) ? { latitude, longitude } : null
+}
+
+function readLastEvent(value: unknown): DeliveryLastEvent | null {
+  const point = readPoint(value)
+  if (point === null || !isRecord(value)) return null
+
+  return {
+    ...point,
+    kind: readString(value, 'kind'),
+    occurredAt: readNullableString(value, 'occurredAt'),
+  }
+}
+
+function readNullableNumber(record: Record<string, unknown>, key: string): number | null {
+  const value = record[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function readStage(value: unknown): StageDuration {
+  const record = isRecord(value) ? value : {}
+  return { hours: readNullableNumber(record, 'hours'), samples: readCount(record, 'samples') }
+}
+
+function readMoney(record: Record<string, unknown>, key: string): string {
+  const value = readString(record, key)
+  return DECIMAL.test(value) ? value : '0'
+}
+
+function toDeliveryTimes(value: unknown): DeliveryTimes | null {
+  if (!isRecord(value) || !isRecord(value.stages)) return null
+  const forecast = isRecord(value.forecast) ? value.forecast : {}
+  const amount = isRecord(value.value) ? value.value : {}
+  const daily = Array.isArray(value.daily) ? value.daily.filter(isRecord) : []
+
+  return {
+    daily: daily.map((row) => ({
+      day: readString(row, 'day'),
+      delivered: readCount(row, 'delivered'),
+    })),
+    forecast: {
+      completesBy: readNullableString(forecast, 'completesBy'),
+      open: readCount(forecast, 'open'),
+      overdue: readCount(forecast, 'overdue'),
+      remainingHours: readNullableNumber(forecast, 'remainingHours'),
+      withForecast: readCount(forecast, 'withForecast'),
+    },
+    onTime: readCount(value, 'onTime'),
+    stages: {
+      issuedToDelivered: readStage(value.stages.issuedToDelivered),
+      issuedToSeparated: readStage(value.stages.issuedToSeparated),
+      loadedToDelivered: readStage(value.stages.loadedToDelivered),
+      separatedToLoaded: readStage(value.stages.separatedToLoaded),
+    },
+    value: {
+      delivered: readMoney(amount, 'delivered'),
+      inTransit: readMoney(amount, 'inTransit'),
+      total: readMoney(amount, 'total'),
+    },
+    withEstimate: readCount(value, 'withEstimate'),
+  }
+}
+
 export function toDeliveries(payload: unknown): readonly Delivery[] {
   if (!isRecord(payload) || !Array.isArray(payload.data)) return []
 
@@ -56,9 +130,13 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
     accessKey: readString(row, 'accessKey'),
     deliveredAt: readNullableString(row, 'deliveredAt'),
     destinationCity: readNullableString(row, 'destinationCity'),
+    destinationPoint: readPoint(row.destinationPoint),
     destinationState: readNullableString(row, 'destinationState'),
     estimatedArrivalAt: readNullableString(row, 'estimatedArrivalAt'),
     issuedAt: readString(row, 'issuedAt'),
+    lastEvent: readLastEvent(row.lastEvent),
+    loadedAt: readNullableString(row, 'loadedAt'),
+    totalValue: readString(row, 'totalValue'),
     number: readString(row, 'number'),
     recipientName: readNullableString(row, 'recipientName'),
     returnReason: readNullableString(row, 'returnReason'),
@@ -93,6 +171,7 @@ export function toDeliverySummary(payload: unknown): DeliverySummaryCounts {
     late: readCount(data, 'late'),
     openOccurrences: readCount(data, 'openOccurrences'),
     returned: readCount(data, 'returned'),
+    times: toDeliveryTimes(data.times),
     total: readCount(data, 'total'),
     waiting: readCount(data, 'waiting'),
   }

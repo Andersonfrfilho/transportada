@@ -6,6 +6,13 @@ import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { deliveriesToCsv, filterByPeriod } from './deliveryReport.service'
+import {
+  ReportDailyChart,
+  ReportForecast,
+  ReportKpis,
+  ReportStageTimes,
+  ReportStatusTable,
+} from './ReportSections.component'
 
 type ReportsPageProps = Readonly<{
   client: PortalClient
@@ -13,10 +20,34 @@ type ReportsPageProps = Readonly<{
   period: DeliveryPeriod
 }>
 
-/** Spec 340 D8: relatório do período, com exportação CSV. Só o que o portal já mostra — sem frete, custo ou margem. */
+function ReportsSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Carregando o relatório">
+      <div className="kpi-grid">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div className="kpi" key={index}>
+            <span className="skeleton-line skeleton-line--short" />
+            <span className="skeleton-line skeleton-line--big" />
+            <span className="skeleton-line" />
+          </div>
+        ))}
+      </div>
+      <div className="panel">
+        <span className="skeleton-line skeleton-line--short" />
+        <span className="skeleton-line skeleton-line--big" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Spec 340 D8 / 353: relatório do período para o cliente — quantidade e valor das notas, tempo
+ * médio de cada etapa, previsão de conclusão do que está em aberto e entregas por dia. Tudo
+ * contado no servidor sobre todas as notas do período; sem frete, custo ou margem.
+ */
 export function ReportsPage({ client, onPeriodChange, period }: ReportsPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
-  const counts = useDeliverySummary(client, periodQuery).data
+  const summary = useDeliverySummary(client, periodQuery)
   const deliveries = useDeliveries(client)
   const inPeriod = filterByPeriod(deliveries.data ?? [], {
     from: periodQuery?.from ?? '',
@@ -33,23 +64,17 @@ export function ReportsPage({ client, onPeriodChange, period }: ReportsPageProps
     URL.revokeObjectURL(url)
   }
 
-  const shown = (value: number | undefined): string => (value === undefined ? '…' : String(value))
-  const rows: readonly (readonly [string, string])[] = [
-    ['Notas no período', shown(counts?.total)],
-    ['Entregues', shown(counts?.delivered)],
-    ['Atrasadas', shown(counts?.late)],
-    ['A caminho', shown(counts?.inTransit)],
-    ['Em separação', shown(counts?.waiting)],
-    ['Devolvidas', shown(counts?.returned)],
-    ['Ocorrências em aberto', shown(counts?.openOccurrences)],
-  ]
+  const counts = summary.data
+  const times = counts?.times ?? null
 
   return (
     <section className="page">
       <div className="page-head">
         <div>
           <h1 className="page__title">Relatórios</h1>
-          <p className="page__subtitle">Números do período contados sobre todas as suas notas.</p>
+          <p className="page__subtitle">
+            Quantidade, valor e tempos das suas notas no período, contados sobre todas elas.
+          </p>
         </div>
         <div className="page-head__actions">
           <PeriodSelector
@@ -57,19 +82,40 @@ export function ReportsPage({ client, onPeriodChange, period }: ReportsPageProps
             onChange={onPeriodChange}
             period={period}
           />
+          <Button
+            disabled={inPeriod.length === 0}
+            onClick={download}
+            type="button"
+            variant="secondary"
+          >
+            Exportar CSV
+          </Button>
         </div>
       </div>
-      <article className="panel report-table">
-        {rows.map(([label, value]) => (
-          <div className="panel__row" key={label}>
-            <span className="panel__label">{label}</span>
-            <span className="panel__value">{value}</span>
-          </div>
-        ))}
-      </article>
-      <Button disabled={inPeriod.length === 0} onClick={download} type="button">
-        Exportar CSV
-      </Button>
+      {summary.error !== null ? (
+        <div className="panel">
+          <p className="map-panel__empty">Não foi possível carregar o relatório agora.</p>
+          <Button onClick={() => void summary.refetch()} type="button">
+            Tentar de novo
+          </Button>
+        </div>
+      ) : counts === undefined ? (
+        <ReportsSkeleton />
+      ) : (
+        <>
+          <ReportKpis counts={counts} times={times} />
+          {times !== null && (
+            <>
+              <ReportStageTimes times={times} />
+              <div className="report-grid">
+                <ReportForecast times={times} />
+                <ReportDailyChart times={times} />
+              </div>
+            </>
+          )}
+          <ReportStatusTable counts={counts} />
+        </>
+      )}
     </section>
   )
 }

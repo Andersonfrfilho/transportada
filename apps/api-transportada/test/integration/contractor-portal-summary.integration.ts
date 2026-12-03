@@ -120,6 +120,24 @@ describe('o resumo e a lista do portal contra Postgres (spec 353)', () => {
           total: 6,
           waiting: 2,
         })
+        // D (10 dias e 4 h) e F (45 dias e 4 h): só as entregues com os dois carimbos contam.
+        expect(summary.times.stages.issuedToDelivered).toEqual({ hours: 664, samples: 2 })
+        expect(summary.times.stages.issuedToSeparated).toEqual({ hours: null, samples: 0 })
+        expect(summary.times.onTime).toBe(1)
+        expect(Object.keys(summary.times.value).sort()).toEqual(['delivered', 'inTransit', 'total'])
+        expect(summary.times.withEstimate).toBe(2)
+        expect(summary.times.daily).toEqual([
+          { day: '2026-11-15', delivered: 1 },
+          { day: '2026-11-20', delivered: 1 },
+        ])
+        // A (previsão vencida), B e I (emitidas + média de 664 h): I é a última a concluir.
+        expect(summary.times.forecast).toEqual({
+          completesBy: '2026-12-28T23:00:00.000Z',
+          open: 3,
+          overdue: 1,
+          remainingHours: expect.any(Number),
+          withForecast: 3,
+        })
       })
     },
   )

@@ -56,6 +56,10 @@ function delivery(overrides: Partial<ContractorDelivery> = {}): ContractorDelive
     separationStatus: null,
     series: '1',
     tripStatus: null,
+    destinationPoint: null,
+    lastEvent: null,
+    loadedAt: null,
+    totalValue: '1530.40',
     ...overrides,
   }
 }

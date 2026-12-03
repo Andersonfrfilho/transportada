@@ -32,6 +32,10 @@ const DELIVERY: ContractorDelivery = {
   separationStatus: 'loaded',
   series: '1',
   tripStatus: 'dispatched',
+  destinationPoint: null,
+  lastEvent: null,
+  loadedAt: null,
+  totalValue: '1530.40',
 }
 
 const SUMMARY = {
@@ -41,6 +45,19 @@ const SUMMARY = {
   openOccurrences: 4,
   period: { from: '2026-11-02T12:00:00.000Z', until: '2026-12-02T12:00:00.000Z' },
   returned: 0,
+  times: {
+    daily: [{ day: '2026-12-01', delivered: 3 }],
+    forecast: { completesBy: null, open: 102, overdue: 0, remainingHours: null, withForecast: 0 },
+    onTime: 0,
+    stages: {
+      issuedToDelivered: { hours: 30.5, samples: 3 },
+      issuedToSeparated: { hours: 4, samples: 3 },
+      loadedToDelivered: { hours: 6.2, samples: 3 },
+      separatedToLoaded: { hours: 12, samples: 3 },
+    },
+    value: { delivered: '100.00', inTransit: '50.00', total: '200.00' },
+    withEstimate: 0,
+  },
   total: 5420,
   waiting: 100,
 }
@@ -135,14 +152,18 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       'accessKey',
       'deliveredAt',
       'destinationCity',
+      'destinationPoint',
       'destinationState',
       'estimatedArrivalAt',
       'issuedAt',
+      'lastEvent',
+      'loadedAt',
       'number',
       'recipientName',
       'returnReason',
       'separationStatus',
       'series',
+      'totalValue',
       'tripStatus',
     ])
   })
@@ -452,6 +473,7 @@ describe('período, cursor e resumo do portal (spec 353)', () => {
       'openOccurrences',
       'period',
       'returned',
+      'times',
       'total',
       'waiting',
     ])
