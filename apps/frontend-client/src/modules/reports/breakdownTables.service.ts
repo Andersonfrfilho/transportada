@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { returnReasonLabel } from '@/modules/shared/returnReason.service'
 import type {
   BreakdownList,
   DeliveryBreakdowns,
@@ -88,7 +89,11 @@ export function buildBreakdownTables(data: DeliveryBreakdowns): readonly Breakdo
       columns: ['Motivo', 'Notas', 'Valor'],
       fileName: 'devolucoes-por-motivo',
       rows: flatten(reasons).map((row) => [
-        row === reasons.others ? OTHERS : (row.reason ?? NO_REASON),
+        row === reasons.others
+          ? OTHERS
+          : row.reason === null
+            ? NO_REASON
+            : returnReasonLabel(row.reason),
         NUMBER.format(row.count),
         formatMoney(row.value),
       ]),
@@ -130,15 +135,34 @@ export function buildBreakdownTables(data: DeliveryBreakdowns): readonly Breakdo
       title: `Clientes que pararam de comprar (${NUMBER.format(stopped.inactiveDays)} dias ou mais)`,
     },
     {
-      columns: ['Cidade', 'Entregues', 'Emissão → entrega', 'Carregamento → entrega'],
+      columns: [
+        'Cidade',
+        'Entregues',
+        'Emissão → entrega',
+        'Carregamento → chegada',
+        'Chegada → entrega',
+        'Carregamento → entrega',
+      ],
       fileName: 'tempo-por-cidade',
       rows: flatten(data.deliveryHoursByCity).map((row) => [
         row === data.deliveryHoursByCity.others ? OTHERS : (row.label ?? NO_LABEL),
         NUMBER.format(row.delivered),
         formatDuration(row.issuedToDeliveredHours),
+        formatDuration(row.loadedToArrivedHours),
+        formatDuration(row.arrivedToDeliveredHours),
         formatDuration(row.loadedToDeliveredHours),
       ]),
       title: 'Tempo de entrega por cidade',
     },
   ]
+}
+
+const RETURNS_FILE_NAMES: ReadonlySet<string> = new Set([
+  'devolucoes-por-motivo',
+  'devolucoes-por-cliente',
+])
+
+/** Os dois blocos de devolução, que o portal só mostra com a chave ligada. */
+export function isReturnsTable(table: BreakdownTableData): boolean {
+  return RETURNS_FILE_NAMES.has(table.fileName)
 }

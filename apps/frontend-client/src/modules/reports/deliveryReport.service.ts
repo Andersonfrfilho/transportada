@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { returnReasonLabel } from '@/modules/shared/returnReason.service'
 import { toDeliveryView } from '@/modules/deliveries/shared/deliveryStatus.service'
 import type { Delivery, Occurrence } from '@/modules/shared/portal.types'
 
@@ -101,7 +102,7 @@ export function deliveriesToCsv(deliveries: readonly Delivery[]): string {
     toDeliveryView(delivery).label,
     delivery.estimatedArrivalAt ?? '',
     delivery.deliveredAt ?? '',
-    delivery.returnReason ?? '',
+    returnReasonLabel(delivery.returnReason ?? ''),
   ])
 
   return [header, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n')

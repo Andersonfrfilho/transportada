@@ -64,10 +64,14 @@ export type ContractorStoppedRecipients = {
 }
 
 export type ContractorDeliveryHoursRow = {
+  readonly arrivedToDeliveredHours: number | null
+  readonly arrivedToDeliveredSamples: number
   readonly delivered: number
   readonly issuedToDeliveredHours: number | null
   readonly issuedToDeliveredSamples: number
   readonly label: string | null
+  readonly loadedToArrivedHours: number | null
+  readonly loadedToArrivedSamples: number
   readonly loadedToDeliveredHours: number | null
   readonly loadedToDeliveredSamples: number
 }

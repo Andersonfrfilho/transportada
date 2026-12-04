@@ -34,9 +34,11 @@ export type StoppedRecipientRow = Readonly<{
 }>
 
 export type DeliveryHoursRow = Readonly<{
+  arrivedToDeliveredHours: number | null
   delivered: number
   issuedToDeliveredHours: number | null
   label: string | null
+  loadedToArrivedHours: number | null
   loadedToDeliveredHours: number | null
 }>
 
