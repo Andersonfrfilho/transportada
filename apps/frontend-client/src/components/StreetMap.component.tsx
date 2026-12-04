@@ -176,7 +176,9 @@ function buildPinContent(marker: MapMarker): readonly Node[] {
   const isRouteStop = marker.routeOrder !== undefined
 
   return [
-    isRouteStop ? buildPinOrder(marker.routeOrder) : buildPinGlyph(marker),
+    // O ícone da situação é o destaque do pino; a ordem da parada é secundária (selo no canto).
+    buildPinGlyph(marker),
+    ...(isRouteStop ? [buildPinOrder(marker.routeOrder)] : []),
     ...(isRouteStop && marker.isNextStop === true ? [buildPinVehicle(marker)] : []),
     ...(count === undefined ? [] : [buildPinCount(count)]),
   ]

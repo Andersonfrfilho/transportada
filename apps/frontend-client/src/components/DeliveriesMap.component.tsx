@@ -246,18 +246,6 @@ function GridMap({ ariaLabel, markers, onSelect, overview, routeLines, selectedI
                   stroke={isSelected ? 'var(--color-fog)' : 'var(--color-graphite)'}
                   strokeWidth={isSelected ? 1 : 0.6}
                 />
-                {marker.routeOrder !== undefined && (
-                  <text
-                    fill="var(--color-ink-on-accent)"
-                    fontSize={5}
-                    fontWeight={700}
-                    textAnchor="middle"
-                    x={position.x}
-                    y={position.y + 1.8}
-                  >
-                    {marker.routeOrder}
-                  </text>
-                )}
                 <g
                   fill="none"
                   stroke="var(--color-ink-on-accent)"
@@ -266,9 +254,22 @@ function GridMap({ ariaLabel, markers, onSelect, overview, routeLines, selectedI
                   strokeWidth={2.2}
                   transform={`translate(${position.x - GLYPH_SIZE / 2} ${position.y - GLYPH_SIZE / 2}) scale(${glyphScale})`}
                 >
-                  {marker.routeOrder === undefined &&
-                    mapStatusGlyph(marker).map((path) => <path d={path} key={path} />)}
+                  {mapStatusGlyph(marker).map((path) => (
+                    <path d={path} key={path} />
+                  ))}
                 </g>
+                {marker.routeOrder !== undefined && (
+                  <text
+                    fill="var(--color-fog)"
+                    fontSize={4.4}
+                    fontWeight={700}
+                    textAnchor="middle"
+                    x={position.x + PIN_RADIUS}
+                    y={position.y + PIN_RADIUS + 1.2}
+                  >
+                    {marker.routeOrder}
+                  </text>
+                )}
                 {marker.members !== undefined && (
                   <text
                     fill="var(--color-fog)"

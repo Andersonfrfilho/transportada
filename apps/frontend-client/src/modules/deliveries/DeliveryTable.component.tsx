@@ -62,10 +62,10 @@ function ForecastCell({
 }
 
 const BADGE_VARIANT = {
-  alert: 'warning',
+  alert: 'danger',
   done: 'success',
   pending: 'secondary',
-  transit: 'info',
+  transit: 'warning',
 } as const
 
 function StatusBadge({ delivery, now }: Readonly<{ delivery: Delivery; now: Date }>) {

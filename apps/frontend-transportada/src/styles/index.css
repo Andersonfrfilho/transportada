@@ -1303,6 +1303,7 @@ button:has([data-count-badge]) {
   font-size: 0.6875rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .ui-badge-default {
@@ -1327,6 +1328,12 @@ button:has([data-count-badge]) {
   border-color: color-mix(in srgb, var(--color-copper) 65%, transparent);
   color: var(--color-copper-ink);
   background: color-mix(in srgb, var(--color-copper) 12%, transparent);
+}
+
+.ui-badge-danger {
+  border-color: color-mix(in srgb, var(--color-alert) 55%, transparent);
+  color: var(--color-alert-ink);
+  background: color-mix(in srgb, var(--color-alert) 12%, transparent);
 }
 
 .ui-badge-info {

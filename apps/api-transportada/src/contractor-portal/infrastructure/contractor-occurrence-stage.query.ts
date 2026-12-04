@@ -6,9 +6,9 @@
  * automática da conversa com a contratante), tratativa decidida (`decided_at`) e primeira resolução (menor `seq`
  * de `resolved`, nunca `created_at`). Uma passada no banco: o subselect calcula os minutos de cada etapa por
  * ocorrência e o agrupamento por tipo faz a média; etapa sem as duas pontas fica nula e não entra na amostra, mas
- * continua listada com 0 amostras. Só entra a ocorrência com tratativa visível ao portal (a fronteira da listagem); aberta é a que o andamento não deu como resolvida, com a idade até agora.
+ * continua listada com 0 amostras. Entra a ocorrência de tipo ativo, sem tratativa ou com tratativa visível ao portal (a fronteira da listagem); aberta é a que o andamento não deu como resolvida, com a idade até agora.
  */
-import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 
 import { cargoArrivalDocuments } from '../../database/cargo-arrival-document.schema.js'
@@ -25,11 +25,14 @@ import {
   type ContractorOccurrenceStageTiming,
   type ContractorOccurrenceTypeTiming,
 } from '../application/contractor-delivery-timing.types.js'
-import { CONTRACTOR_VISIBLE_CASE_STATUSES } from '../../trips/domain/occurrence-case.policy.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorScopeDatabase as Database } from './contractor-delivery-scope.support.js'
-import { OCCURRENCE_DOCUMENT, buildScopeCondition } from './contractor-occurrence.query.js'
+import {
+  OCCURRENCE_DOCUMENT,
+  VISIBLE_OR_WITHOUT_CASE,
+  buildScopeCondition,
+} from './contractor-occurrence.query.js'
 import {
   FIRST_OFFICE_REPLY_AT,
   FIRST_RESOLVED_AT,
@@ -76,14 +79,15 @@ export async function summarizeContractorOccurrenceStages(
       and(
         eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
         eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+        // Só tipos ativos aparecem no portal (decisão do dono, 04/12/2026): desativar o tipo o tira de lista, resumo e conversa.
+        eq(companyOccurrenceTypes.active, true),
       ),
     )
-    .innerJoin(
+    .leftJoin(
       tripOccurrenceCases,
       and(
         eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
         eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
-        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
       ),
     )
     .leftJoin(
@@ -103,6 +107,7 @@ export async function summarizeContractorOccurrenceStages(
     .where(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
+        VISIBLE_OR_WITHOUT_CASE,
         gte(OCCURRENCE_OPENED_AT, input.period.from),
         lt(OCCURRENCE_OPENED_AT, input.period.until),
         buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),

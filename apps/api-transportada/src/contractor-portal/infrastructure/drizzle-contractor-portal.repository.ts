@@ -12,6 +12,7 @@ import type {
   ContractorOccurrenceStages,
   ContractorRecipientDwell,
 } from '../application/contractor-delivery-timing.types.js'
+import { ContractorConversationNotAuthorizedError } from '../domain/contractor-portal.error.js'
 import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
 import type {
   ContractorCoverageCity,
@@ -350,6 +351,13 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       membershipId: input.context.membershipId,
     })
 
+    // Admin sem vínculo consulta todos os clientes (resolveScope), mas não conversa nem decide por eles:
+    // é "sem cliente autorizado" (403), que a listagem de ocorrências trata como lista sem conversa —
+    // e não "conta sem vínculo", que derrubava a listagem inteira para o admin (04/12/2026).
+    if (bindings.length === 0 && input.context.roles.includes('company-admin')) {
+      throw new ContractorConversationNotAuthorizedError()
+    }
+
     return resolveContractorConversationScope(bindings)
   }
 
@@ -361,6 +369,11 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       companyId: input.context.companyId,
       membershipId: input.context.membershipId,
     })
+
+    // Admin sem vínculo consulta tudo, mas não conversa: a tela esconde a conversa em vez de falhar.
+    if (bindings.length === 0 && input.context.roles.includes('company-admin')) {
+      return { occurrenceConversation: false }
+    }
 
     return { occurrenceConversation: canContractorConverse(bindings) }
   }

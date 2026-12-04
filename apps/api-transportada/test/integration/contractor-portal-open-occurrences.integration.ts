@@ -60,7 +60,11 @@ const NUMBER = (index: number) => `97${String(index).padStart(4, '0')}`
 
 let shared: SharedWorldDatabase | undefined
 let world: PortalWorld
-const typeIds = { damage: crypto.randomUUID(), extension: crypto.randomUUID() }
+const typeIds = {
+  damage: crypto.randomUUID(),
+  extension: crypto.randomUUID(),
+  inactive: crypto.randomUUID(),
+}
 const seeded = new Map<string, string>()
 
 function seededId(key: string): string {
@@ -148,9 +152,11 @@ async function seedAll(): Promise<void> {
   for (const [name, id] of [
     ['Avaria', typeIds.damage],
     ['Prorrogação do boleto', typeIds.extension],
+    ['Devolução', typeIds.inactive],
   ] as const) {
     await db.insert(companyOccurrenceTypes).values({
-      active: true,
+      // Só o tipo `Devolução` fica desativado: o portal não mostra ocorrência de tipo inativo (04/12/2026).
+      active: id !== typeIds.inactive,
       companyId: world.companyId,
       id,
       name,
@@ -173,7 +179,7 @@ async function seedAll(): Promise<void> {
     resolved: true,
     typeId: extension,
   })
-  // Sem tratativa e com tratativa interna: o portal não mostra, então não conta em lugar nenhum.
+  // Sem tratativa o portal mostra (decisão do dono, 04/12/2026); com tratativa interna (`recorded`) não mostra nem conta.
   await seedOccurrence({ caseStatus: null, index: 2, label: 'no-case', typeId: extension })
   await seedOccurrence({
     caseStatus: 'recorded',
@@ -194,6 +200,12 @@ async function seedAll(): Promise<void> {
     index: 5,
     label: 'decided-open',
     typeId: typeIds.damage,
+  })
+  await seedOccurrence({
+    caseStatus: 'awaiting_contractor',
+    index: 0,
+    label: 'inactive-type',
+    typeId: typeIds.inactive,
   })
   // Do contratante vizinho: nunca entra.
   await seedOccurrence({
@@ -245,10 +257,10 @@ describe('ocorrência em aberto: três leituras, um número (spec 354 T6.15)', (
     })
 
     const openFromTypes = byType.reduce((sum, type) => sum + type.total - type.resolved, 0)
-    expect([kpi, openFromTypes, stages.overall.openCount]).toEqual([2, 2, 2])
+    expect([kpi, openFromTypes, stages.overall.openCount]).toEqual([3, 3, 3])
     expect(byType.find((type) => type.typeName === 'Prorrogação do boleto')).toMatchObject({
       resolved: 1,
-      total: 2,
+      total: 3,
     })
     expect(byType.find((type) => type.typeName === 'Avaria')).toMatchObject({
       resolved: 0,
@@ -269,9 +281,12 @@ describe('ocorrência em aberto: três leituras, um número (spec 354 T6.15)', (
       })
 
       expect(listed.map((item) => item.occurrenceId).sort()).toEqual(
-        [seededId('open'), seededId('resolved')].sort(),
+        [seededId('open'), seededId('resolved'), seededId('no-case')].sort(),
       )
-      expect(listed.filter((item) => item.resolvedAt === null)).toHaveLength(1)
+      expect(listed.filter((item) => item.resolvedAt === null)).toHaveLength(2)
+      expect(listed.find((item) => item.occurrenceId === seededId('no-case'))?.caseStatus).toBe(
+        'none',
+      )
     },
   )
 
@@ -288,6 +303,7 @@ describe('ocorrência em aberto: três leituras, um número (spec 354 T6.15)', (
         [
           seededId('open'),
           seededId('resolved'),
+          seededId('no-case'),
           seededId('before-period'),
           seededId('decided-open'),
         ].sort(),
