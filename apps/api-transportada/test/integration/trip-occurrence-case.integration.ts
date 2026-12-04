@@ -504,6 +504,7 @@ describe('a nota, os itens e a observação no portal (spec 164 RF13)', () => {
           'caseStatus',
           'decidedAt',
           'decisionKind',
+          'firstResponseAt',
           'items',
           'nfeAccessKey',
           'nfeNumber',
@@ -512,6 +513,7 @@ describe('a nota, os itens e a observação no portal (spec 164 RF13)', () => {
           'occurrenceId',
           'occurrenceTypeName',
           'openedAt',
+          'resolvedAt',
           'stage',
         ].sort(),
       )

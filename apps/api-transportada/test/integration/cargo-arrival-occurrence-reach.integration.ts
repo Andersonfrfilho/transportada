@@ -126,6 +126,7 @@ describe('o portal do contratante vê a avaria sem viagem (spec 164, sem mudar o
             'caseStatus',
             'decidedAt',
             'decisionKind',
+            'firstResponseAt',
             'items',
             'nfeAccessKey',
             'nfeNumber',
@@ -134,6 +135,7 @@ describe('o portal do contratante vê a avaria sem viagem (spec 164, sem mudar o
             'occurrenceId',
             'occurrenceTypeName',
             'openedAt',
+            'resolvedAt',
             'stage',
           ].sort(),
         )
