@@ -18,10 +18,23 @@ const LOGIN_THEME = 'transportada'
 const ADMIN_TOKEN = 'token-de-mentira'
 
 /** A CLI só é consultada por variáveis aqui: o script tira daí endereço e segredo. */
-function buildRailwayStub(baseUrl: string): string {
+const REALM_ORIGIN_VARIABLES = {
+  KEYCLOAK_CLIENT_ORIGIN: 'https://portal.example.test',
+  KEYCLOAK_DRIVER_ORIGIN: 'https://motorista.example.test',
+  KEYCLOAK_FRONTEND_ORIGIN: 'https://painel.example.test',
+} as const
+
+function buildRailwayStub(baseUrl: string, omitted: readonly string[] = []): string {
+  const variables = Object.fromEntries(
+    Object.entries({
+      KC_HOSTNAME: baseUrl,
+      KEYCLOAK_ADMIN_CLIENT_SECRET: 'segredo-de-mentira',
+      ...REALM_ORIGIN_VARIABLES,
+    }).filter(([name]) => !omitted.includes(name)),
+  )
   return `#!/usr/bin/env bash
 case "$1" in
-  variables) echo '{"KC_HOSTNAME":"${baseUrl}","KEYCLOAK_ADMIN_CLIENT_SECRET":"segredo-de-mentira"}' ;;
+  variables) echo '${JSON.stringify(variables)}' ;;
   *) echo "stub: comando inesperado: $*" >&2; exit 127 ;;
 esac
 `
@@ -336,6 +349,8 @@ async function runReconcile(input: {
   readonly storedEditUsernameAllowed?: boolean
   readonly storedRememberMe?: RememberMeSettings
   readonly loginThemeInHtml: string | undefined
+  /** Variáveis do serviço keycloak que o `railway variables` não devolve. */
+  readonly omittedVariables?: readonly string[]
   readonly spaClient?: {
     readonly attributes?: Readonly<Record<string, string>>
     readonly redirectUris: readonly string[]
@@ -352,7 +367,7 @@ async function runReconcile(input: {
   const binaryDirectory = join(home, 'bin')
   await mkdir(binaryDirectory)
   const stubPath = join(binaryDirectory, 'railway')
-  await writeFile(stubPath, buildRailwayStub(keycloak.baseUrl))
+  await writeFile(stubPath, buildRailwayStub(keycloak.baseUrl, input.omittedVariables))
   await chmod(stubPath, 0o755)
   const signatureAlgorithmFile = join(home, 'signature-algorithm.json')
   if (input.signatureAlgorithms !== undefined) {
@@ -411,6 +426,27 @@ function buildWantedPostLogoutRedirectUris(webOrigins: readonly string[]): reado
  * cobra que a configuração de realm seja aplicada de verdade e conferida no ar.
  */
 describe('contrato de reconciliação do realm', () => {
+  /** Spec 354 T5.2 B7: origem do realm.json sem variável no serviço reprova o release antes de qualquer escrita. */
+  test('variável de origem do realm.json ausente ou vazia reprova o deploy', async () => {
+    const realm = await Bun.file(REALM_PATH).text()
+    const placeholders = [...new Set(realm.match(/\$\{KEYCLOAK_[A-Z_]*ORIGIN\}/gu) ?? [])]
+    expect(placeholders.map((placeholder) => placeholder.slice(2, -1)).sort()).toEqual(
+      Object.keys(REALM_ORIGIN_VARIABLES).sort(),
+    )
+
+    for (const name of Object.keys(REALM_ORIGIN_VARIABLES)) {
+      const result = await runReconcile({
+        loginThemeInHtml: LOGIN_THEME,
+        omittedVariables: [name],
+        storedLoginTheme: LOGIN_THEME,
+      })
+
+      expect(`${name}:${result.exitCode === 0}`).toBe(`${name}:false`)
+      expect(result.output).toContain(`sem a variável de origem do realm.json: ${name}`)
+      expect(result.writes).toEqual([])
+    }
+  })
+
   /**
    * 28/10/2026: o Railway marcou o deploy do Keycloak como `SUCCESS` e o reconcile pediu o token na hora,
    * com o serviço ainda subindo — 502, API sem deploy. O passo espera o discovery do realm responder.

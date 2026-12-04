@@ -2041,6 +2041,12 @@ válido, `KC_HOSTNAME`, emissor da API e os três `VITE_KEYCLOAK_URL` nele, e os
 Gravados agora, sem redeploy: `KEYCLOAK_CLIENT_ORIGIN` e `KEYCLOAK_DRIVER_ORIGIN` no `keycloak` de staging. O
 `railway config plan` não mudou com isto (staging 0/0/11, produção 0/7/7, os mesmos números do arquivo anterior).
 
+⚠️ **O passo "Reconciliar realm" do deploy reprova se faltar (ou estiver vazia) alguma `KEYCLOAK_*_ORIGIN` do `realm.json`** (03/12/2026,
+spec 354 T5.2 B7): placeholder sem variável chega à instalação nova como texto literal na origem de login. O serviço no ar não cai (realm
+existente não lê o arquivo); o que para é o release, antes do deploy da API. **Produção ainda não tem `KEYCLOAK_CLIENT_ORIGIN` nem
+`KEYCLOAK_DRIVER_ORIGIN`:** gravá-las no `keycloak` de produção (valor = origem pública do portal e do motorista, sem barra no fim) **antes** do
+primeiro deploy de produção que passe por este passo. Contrato: `test/deploy/keycloak-realm.contract.ts` § "reconciliação do realm".
+
 ⚠️ **Não rodar `railway config apply` às cegas.** O plano de staging apaga 11 variáveis que existem no painel e não
 estão no arquivo (`VAPID_*` da API e do worker, `DRIVER_REMINDERS_ENABLED`, `NFE_XML_MAILBOX_DOMAINS` e os segredos
 `KEYCLOAK_WORKER_CLIENT_SECRET`/`KEYCLOAK_CNH_PICTURE_CLIENT_SECRET` do `keycloak`); o de produção também apaga os três
