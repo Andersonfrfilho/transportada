@@ -78,6 +78,8 @@ describe('relatório de entregas (spec 340)', () => {
       stages: {
         issuedToDelivered: { hours: 48, samples: 10 },
         issuedToSeparated: { hours: null, samples: 0 },
+        arrivedToDelivered: { hours: 3, samples: 9 },
+        loadedToArrived: { hours: 2, samples: 9 },
         loadedToDelivered: { hours: 6, samples: 10 },
         separatedToLoaded: { hours: null, samples: 0 },
       },
@@ -111,5 +113,15 @@ describe('relatório de entregas (spec 340)', () => {
     expect(formatDuration(null)).toBe('sem dados')
     expect(formatMoney('1530.4').replace(/\s/gu, ' ')).toBe('R$ 1.530,40')
     expect(formatMoney('')).toBe('—')
+  })
+})
+
+describe('motivo de devolução em português', () => {
+  test('código da lista fechada vira texto; texto livre passa como veio', async () => {
+    const { returnReasonLabel } = await import('../../src/modules/shared/returnReason.service')
+
+    expect(returnReasonLabel('establishment_closed')).toBe('Estabelecimento fechado')
+    expect(returnReasonLabel('recipient_refused')).toBe('Recusa do destinatário')
+    expect(returnReasonLabel('Cliente mudou de endereço')).toBe('Cliente mudou de endereço')
   })
 })

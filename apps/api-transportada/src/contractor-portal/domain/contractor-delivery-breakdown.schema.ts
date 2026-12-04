@@ -35,10 +35,14 @@ const valueSeries = z.strictObject({
 export const contractorDeliveryBreakdownsSchema = z.strictObject({
   deliveryHoursByCity: list(
     z.strictObject({
+      arrivedToDeliveredHours: hours,
+      arrivedToDeliveredSamples: count,
       delivered: count,
       issuedToDeliveredHours: hours,
       issuedToDeliveredSamples: count,
       label: nullableText,
+      loadedToArrivedHours: hours,
+      loadedToArrivedSamples: count,
       loadedToDeliveredHours: hours,
       loadedToDeliveredSamples: count,
     }),

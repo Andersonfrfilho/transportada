@@ -87,6 +87,8 @@ function fakeData(overrides: Partial<ContractorAssistantDataPort> = {}) {
         stages: {
           issuedToDelivered: { hours: null, samples: 0 },
           issuedToSeparated: { hours: null, samples: 0 },
+          arrivedToDelivered: { hours: null, samples: 0 },
+          loadedToArrived: { hours: null, samples: 0 },
           loadedToDelivered: { hours: null, samples: 0 },
           separatedToLoaded: { hours: null, samples: 0 },
         },
@@ -410,9 +412,13 @@ describe('assistente do portal — respondedores (spec 354 T4.2)', () => {
   test('city_delivery_time: horas da cidade; sem entrega no período, zero e horas nulas', async () => {
     const row = {
       delivered: 4,
+      arrivedToDeliveredHours: 2,
+      arrivedToDeliveredSamples: 2,
       issuedToDeliveredHours: 30.5,
       issuedToDeliveredSamples: 4,
       label: 'Campinas/SP',
+      loadedToArrivedHours: 4,
+      loadedToArrivedSamples: 2,
       loadedToDeliveredHours: 12,
       loadedToDeliveredSamples: 3,
     }

@@ -34,10 +34,20 @@ export function stageCondition(from: SQL, to: SQL): SQL {
   return sql`(${from} is not null and ${to} is not null and ${to} >= ${from})`
 }
 
+/**
+ * Etapa medida só onde os dois carimbos diferem: carimbos iguais são a nota que nasceu já no
+ * caminhão (ou o evento gravado junto) — a etapa não aconteceu, e contar 0 puxaria a média.
+ */
+export function strictStageCondition(from: SQL, to: SQL): SQL {
+  return sql`(${from} is not null and ${to} is not null and ${to} > ${from})`
+}
+
 export const ISSUED = sql`${nfeDocuments.issuedAt}`
 export const SEPARATED = sql`${tripDocuments.separatedAt}`
 export const LOADED = sql`${tripDocuments.loadedAt}`
 export const DELIVERED = sql`${tripDocuments.deliveredAt}`
+/** Chegada do motorista à parada (`trip_stops.arrived_at`). */
+export const ARRIVED = sql`${tripStops.arrivedAt}`
 
 /** A regra de "no prazo" da 353: entregue com carimbo, previsão da parada e entrega até ela. */
 export const WITH_ESTIMATE_CONDITION: SQL = sql`${IS_DELIVERED} and ${DELIVERED} is not null and ${tripStops.estimatedArrivalAt} is not null`

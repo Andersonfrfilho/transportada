@@ -99,8 +99,10 @@ export type DeliveryTimes = Readonly<{
   }>
   onTime: number
   stages: Readonly<{
+    arrivedToDelivered: StageDuration
     issuedToDelivered: StageDuration
     issuedToSeparated: StageDuration
+    loadedToArrived: StageDuration
     loadedToDelivered: StageDuration
     separatedToLoaded: StageDuration
   }>

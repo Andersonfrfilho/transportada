@@ -54,6 +54,8 @@ const SUMMARY = {
     stages: {
       issuedToDelivered: { hours: 30.5, samples: 3 },
       issuedToSeparated: { hours: 4, samples: 3 },
+      arrivedToDelivered: { hours: 3, samples: 3 },
+      loadedToArrived: { hours: 2, samples: 3 },
       loadedToDelivered: { hours: 6.2, samples: 3 },
       separatedToLoaded: { hours: 12, samples: 3 },
     },

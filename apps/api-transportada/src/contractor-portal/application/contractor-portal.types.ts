@@ -136,8 +136,10 @@ export type ContractorDeliveryTimes = {
   /** Entregues até a previsão da parada, entre as que tinham previsão (`withEstimate`). */
   readonly onTime: number
   readonly stages: {
+    readonly arrivedToDelivered: ContractorStageDuration
     readonly issuedToDelivered: ContractorStageDuration
     readonly issuedToSeparated: ContractorStageDuration
+    readonly loadedToArrived: ContractorStageDuration
     readonly loadedToDelivered: ContractorStageDuration
     readonly separatedToLoaded: ContractorStageDuration
   }
