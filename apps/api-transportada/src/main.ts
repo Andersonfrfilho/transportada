@@ -6579,11 +6579,13 @@ function createApplicationRoutes({
     ...createContractorAssistantRoutes({
       ask: askContractorAssistant,
       listMine: createListMyContractorAssistantQuestionsUseCase({
+        portal: contractorPortalRepository,
         questions: contractorAssistantQuestions,
         settings: contractorPortalSettings,
       }),
       markRead: createMarkContractorAssistantAnswerReadUseCase({
         clock: () => new Date(),
+        portal: contractorPortalRepository,
         questions: contractorAssistantQuestions,
         settings: contractorPortalSettings,
       }),

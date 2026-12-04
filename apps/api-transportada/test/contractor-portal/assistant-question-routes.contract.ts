@@ -189,11 +189,13 @@ function createFixture(
         settings: settingsPort,
       }),
       listMine: createListMyContractorAssistantQuestionsUseCase({
+        portal,
         questions,
         settings: settingsPort,
       }),
       markRead: createMarkContractorAssistantAnswerReadUseCase({
         clock: () => NOW,
+        portal,
         questions,
         settings: settingsPort,
       }),
@@ -360,17 +362,31 @@ describe('assistente do portal: tenant e dono da pergunta', () => {
     expect(fixture.recorded[0]?.contractorId).toBeNull()
   })
 
-  test('minhas perguntas e marcar lida usam só empresa e usuário do contexto', async () => {
+  test('minhas perguntas e marcar lida usam empresa e usuário do contexto e o recorte atual do vínculo', async () => {
     const fixture = createFixture()
     await fixture.call('GET', PATH)
     const own = await fixture.call('POST', `${PATH}/${QUESTION_ID}/read`)
     const alien = await fixture.call('POST', `${PATH}/${NEW_ID}/read`)
     expect(own.status).toBe(204)
     expect(alien.status).toBe(404)
-    expect(fixture.listed).toEqual([{ companyId: COMPANY_ID, limit: 50, userId: USER_ID }])
+    expect(fixture.listed).toEqual([
+      { companyId: COMPANY_ID, contractorIds: ['contractor-own'], limit: 50, userId: USER_ID },
+    ])
     expect(fixture.markReads).toEqual([
-      { companyId: COMPANY_ID, now: NOW, questionId: QUESTION_ID, userId: USER_ID },
-      { companyId: COMPANY_ID, now: NOW, questionId: NEW_ID, userId: USER_ID },
+      {
+        companyId: COMPANY_ID,
+        contractorIds: ['contractor-own'],
+        now: NOW,
+        questionId: QUESTION_ID,
+        userId: USER_ID,
+      },
+      {
+        companyId: COMPANY_ID,
+        contractorIds: ['contractor-own'],
+        now: NOW,
+        questionId: NEW_ID,
+        userId: USER_ID,
+      },
     ])
   })
 

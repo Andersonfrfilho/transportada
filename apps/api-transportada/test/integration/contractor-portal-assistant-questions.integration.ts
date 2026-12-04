@@ -21,6 +21,7 @@ import { createAskContractorAssistant } from '../../src/contractor-portal/applic
 import { DrizzleContractorAssistantQuestionRepository } from '../../src/contractor-portal/infrastructure/drizzle-contractor-assistant-question.repository.js'
 import { DrizzleContractorAssistantRepository } from '../../src/contractor-portal/infrastructure/drizzle-contractor-assistant.repository.js'
 import { companyContractorPortalSettings } from '../../src/database/company-contractor-portal-settings.schema.js'
+import { contractors } from '../../src/database/database.schema.js'
 import { contractorAssistantQuestions } from '../../src/database/contractor-assistant-question.schema.js'
 import { contractorPortalBindings } from '../../src/database/client-portal.schema.js'
 import { identityUsers, userCompanyMemberships } from '../../src/database/identity.schema.js'
@@ -85,8 +86,17 @@ function buildUseCases(database: SharedWorldDatabase['database']) {
       responder,
       settings,
     }),
-    listMine: createListMyContractorAssistantQuestionsUseCase({ questions, settings }),
-    markRead: createMarkContractorAssistantAnswerReadUseCase({ clock, questions, settings }),
+    listMine: createListMyContractorAssistantQuestionsUseCase({
+      portal: own.repository,
+      questions,
+      settings,
+    }),
+    markRead: createMarkContractorAssistantAnswerReadUseCase({
+      clock,
+      portal: own.repository,
+      questions,
+      settings,
+    }),
   }
 }
 
@@ -272,6 +282,54 @@ describe('fila de perguntas do assistente contra Postgres (spec 354 T4.3)', () =
       expect(read?.answerReadAt?.toISOString()).toBe(
         new Date(START.getTime() + HOUR_MS).toISOString(),
       )
+    },
+  )
+
+  testWithPostgres(
+    'vínculo que mudou de A para B: as perguntas de A não são lidas nem marcadas (T5.2 B3)',
+    async () => {
+      const { db } = shared!.database
+      now = START
+      const userId = crypto.randomUUID()
+      const membershipId = crypto.randomUUID()
+      const bindingId = crypto.randomUUID()
+      const contractorBId = crypto.randomUUID()
+      await db.insert(identityUsers).values({ id: userId, status: 'active' })
+      await db
+        .insert(userCompanyMemberships)
+        .values({ companyId: own.companyId, id: membershipId, status: 'active', userId })
+      await db.insert(contractorPortalBindings).values({
+        companyId: own.companyId,
+        contractorId: own.scope.contractorIds[0] ?? '',
+        id: bindingId,
+        membershipId,
+      })
+      const mover: CompanyContext = { ...own.context, membershipId, userId }
+      const questionId = await questionIdOf(mover, 'Tem fila de espera para entrega?')
+      await answer(questionId, START)
+      const useCases = buildUseCases(shared!.database)
+      expect((await useCases.listMine({ context: mover })).map((item) => item.id)).toContain(
+        questionId,
+      )
+
+      await db.insert(contractors).values({
+        companyId: own.companyId,
+        displayName: 'Outro contratante',
+        id: contractorBId,
+        taxId: '55555555000155',
+      })
+      await db.delete(contractorPortalBindings).where(eq(contractorPortalBindings.id, bindingId))
+      await db.insert(contractorPortalBindings).values({
+        companyId: own.companyId,
+        contractorId: contractorBId,
+        id: crypto.randomUUID(),
+        membershipId,
+      })
+
+      expect((await useCases.listMine({ context: mover })).map((item) => item.id)).not.toContain(
+        questionId,
+      )
+      await expectNotFound(useCases.markRead({ context: mover, questionId }))
     },
   )
 

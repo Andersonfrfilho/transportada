@@ -33,6 +33,8 @@ export type RecordContractorAssistantQuestionParams = {
 
 export type OwnContractorAssistantQuestionParams = {
   readonly companyId: string
+  /** Recorte atual do usuário: pergunta de um contratante que saiu do vínculo deixa de ser lida e marcada. */
+  readonly contractorIds: readonly string[]
   readonly userId: string
 }
 

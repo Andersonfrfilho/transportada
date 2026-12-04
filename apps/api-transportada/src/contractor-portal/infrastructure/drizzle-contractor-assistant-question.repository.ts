@@ -5,7 +5,7 @@
  * perguntou: a pergunta de outro usuário (mesma empresa ou não) não existe para quem lê.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, desc, eq, gt, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 
 import { contractorAssistantQuestions } from '../../database/contractor-assistant-question.schema.js'
 import {
@@ -32,10 +32,21 @@ function toPortalStatus(
   return 'closed'
 }
 
-function ownQuestion(params: OwnContractorAssistantQuestionParams) {
+function ownQuestion(params: Pick<OwnContractorAssistantQuestionParams, 'companyId' | 'userId'>) {
   return and(
     eq(contractorAssistantQuestions.companyId, params.companyId),
     eq(contractorAssistantQuestions.askedByUserId, params.userId),
+  )
+}
+
+/** B3: além de ser do usuário, a pergunta tem de ser de um contratante do recorte atual (ou sem contratante). */
+function ownQuestionInScope(params: OwnContractorAssistantQuestionParams) {
+  return and(
+    ownQuestion(params),
+    or(
+      isNull(contractorAssistantQuestions.contractorId),
+      inArray(contractorAssistantQuestions.contractorId, [...params.contractorIds]),
+    ),
   )
 }
 
@@ -87,7 +98,7 @@ export class DrizzleContractorAssistantQuestionRepository
         text: contractorAssistantQuestions.text,
       })
       .from(contractorAssistantQuestions)
-      .where(ownQuestion(params))
+      .where(ownQuestionInScope(params))
       .orderBy(desc(contractorAssistantQuestions.createdAt), desc(contractorAssistantQuestions.id))
       .limit(params.limit)
 
@@ -118,7 +129,9 @@ export class DrizzleContractorAssistantQuestionRepository
       .set({
         answerReadAt: sql`case when ${isUnreadAnswer} then ${params.now.toISOString()}::timestamptz else ${contractorAssistantQuestions.answerReadAt} end`,
       })
-      .where(and(eq(contractorAssistantQuestions.id, params.questionId), ownQuestion(params)))
+      .where(
+        and(eq(contractorAssistantQuestions.id, params.questionId), ownQuestionInScope(params)),
+      )
       .returning({ id: contractorAssistantQuestions.id })
     return rows.length > 0
   }

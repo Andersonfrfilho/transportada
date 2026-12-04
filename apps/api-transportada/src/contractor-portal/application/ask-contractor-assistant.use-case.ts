@@ -151,13 +151,16 @@ export type ListMyContractorAssistantQuestionsUseCase = (input: {
 
 export function createListMyContractorAssistantQuestionsUseCase(
   dependencies: FeatureDependencies & {
+    readonly portal: Pick<ContractorPortalRepositoryPort, 'resolveScope'>
     readonly questions: Pick<ContractorAssistantQuestionPort, 'listOwn'>
   },
 ): ListMyContractorAssistantQuestionsUseCase {
   return async ({ context }) => {
     await assertAssistantEnabled(dependencies.settings, context)
+    const scope = await dependencies.portal.resolveScope({ context })
     return dependencies.questions.listOwn({
       companyId: context.companyId,
+      contractorIds: scope.contractorIds,
       limit: OWN_QUESTIONS_LIMIT,
       userId: context.userId,
     })
@@ -173,13 +176,16 @@ export type MarkContractorAssistantAnswerReadUseCase = (input: {
 export function createMarkContractorAssistantAnswerReadUseCase(
   dependencies: FeatureDependencies & {
     readonly clock: () => Date
+    readonly portal: Pick<ContractorPortalRepositoryPort, 'resolveScope'>
     readonly questions: Pick<ContractorAssistantQuestionPort, 'markAnswerRead'>
   },
 ): MarkContractorAssistantAnswerReadUseCase {
   return async ({ context, questionId }) => {
     await assertAssistantEnabled(dependencies.settings, context)
+    const scope = await dependencies.portal.resolveScope({ context })
     const found = await dependencies.questions.markAnswerRead({
       companyId: context.companyId,
+      contractorIds: scope.contractorIds,
       now: dependencies.clock(),
       questionId,
       userId: context.userId,
