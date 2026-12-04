@@ -9,6 +9,7 @@
  */
 import { and, desc, eq, sql } from 'drizzle-orm'
 import type { PgSelect } from 'drizzle-orm/pg-core'
+import type { SQL } from 'drizzle-orm'
 
 import { deliveredMomentSql } from '../../database/delivered-moment.support.js'
 import { nfeDocuments } from '../../database/nfe.schema.js'
@@ -21,6 +22,7 @@ import { CONTRACTOR_BREAKDOWN_ROW_LIMIT } from '../domain/contractor-delivery-br
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import {
+  CITY_TEXT,
   RECIPIENT,
   recipient,
   toNumber,
@@ -87,6 +89,7 @@ function buildPerNoteQuery(
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
   },
+  groupKey: SQL<string> = RECIPIENT.key,
 ) {
   const source = buildDwellSource(database)
   const hasBoth = sql`(${source.deliveredEvent.moment} is not null and ${source.arrivedEvent.moment} is not null)`
@@ -94,7 +97,7 @@ function buildPerNoteQuery(
   const base = database
     .select({
       isTogether: together.mapWith(Boolean).as('is_together'),
-      key: RECIPIENT.key.as('recipient_key'),
+      key: groupKey.as('recipient_key'),
       label: sql<
         string | null
       >`nullif(coalesce(nullif(btrim(${recipient.legalName}), ''), nullif(btrim(${recipient.tradeName}), '')), '')`.as(
@@ -199,4 +202,31 @@ export async function summarizeContractorArrivalToDelivery(
   }
 
   return { hours: Number(row.averageMinutes) / ONE_HOUR_MINUTES, samples }
+}
+
+/**
+ * O "cheguei → entreguei" por cidade, na mesma base por nota do "Tempo no cliente" (a tabela por cidade e a por cliente
+ * não divergem). A chave é o texto da cidade/UF do cadastro (`CITY_TEXT`); devolve soma de minutos e amostras para
+ * a linha "Outros" sair do total, não de média de médias.
+ */
+export async function summarizeArrivalToDeliveryByCity(
+  database: Database,
+  input: DwellInput,
+): Promise<ReadonlyMap<string, { readonly minutes: number; readonly samples: number }>> {
+  const perNote = buildPerNoteQuery(database, input, CITY_TEXT)
+  const rows = await database
+    .select({
+      key: perNote.key,
+      minutes: sql<string | null>`sum(${perNote.minutes})`,
+      samples: sql<number>`count(${perNote.minutes})`.mapWith(Number),
+    })
+    .from(perNote)
+    .groupBy(perNote.key)
+
+  return new Map(
+    rows.map((row) => [
+      row.key,
+      { minutes: Number(row.minutes ?? 0), samples: toNumber(row.samples) },
+    ]),
+  )
 }

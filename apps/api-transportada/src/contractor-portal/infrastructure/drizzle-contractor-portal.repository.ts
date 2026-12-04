@@ -7,7 +7,11 @@ import { eq } from 'drizzle-orm'
 import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
-import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
+import type {
+  ContractorBreakdownList,
+  ContractorDeliveryBreakdowns,
+  ContractorDeliveryHoursRow,
+} from '../application/contractor-delivery-breakdown.types.js'
 import type {
   ContractorOccurrenceStages,
   ContractorRecipientDwell,
@@ -59,7 +63,10 @@ import {
   summarizeReturnsByRecipient,
 } from './contractor-delivery-breakdown.query.js'
 import { summarizeContractorOccurrenceStages } from './contractor-occurrence-stage.query.js'
-import { summarizeContractorRecipientDwell } from './contractor-recipient-dwell.query.js'
+import {
+  summarizeArrivalToDeliveryByCity,
+  summarizeContractorRecipientDwell,
+} from './contractor-recipient-dwell.query.js'
 import { listContractorDeliveryRoutes } from './contractor-delivery-route.query.js'
 import { listCoverageCities } from './contractor-coverage-city.query.js'
 import { listServedRecipients } from './contractor-recommendation.query.js'
@@ -193,6 +200,42 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
     })
   }
 
+  /** Horas por cidade, com o "cheguei → entreguei" trocado pela conta dos eventos (a mesma do "Tempo no cliente"). */
+  private async summarizeHoursWithArrival(
+    scoped: Parameters<typeof summarizeDeliveryHoursByCity>[1],
+  ): Promise<ContractorBreakdownList<ContractorDeliveryHoursRow>> {
+    const [hours, byCity] = await Promise.all([
+      summarizeDeliveryHoursByCity(this.database, scoped),
+      summarizeArrivalToDeliveryByCity(this.database, scoped),
+    ])
+    const withArrival = (row: ContractorDeliveryHoursRow): ContractorDeliveryHoursRow => {
+      const found = byCity.get(row.label ?? '/')
+      return found === undefined || found.samples === 0
+        ? row
+        : {
+            ...row,
+            arrivedToDeliveredHours: Math.round((found.minutes / found.samples / 60) * 10) / 10,
+            arrivedToDeliveredSamples: found.samples,
+          }
+    }
+    const rows = hours.rows.map(withArrival)
+    if (hours.others === null) return { others: null, rows }
+    const shown = new Set(hours.rows.map((row) => row.label ?? '/'))
+    const rest = [...byCity].filter(([key]) => !shown.has(key))
+    const samples = rest.reduce((sum, [, value]) => sum + value.samples, 0)
+    const minutes = rest.reduce((sum, [, value]) => sum + value.minutes, 0)
+
+    return {
+      others: {
+        ...hours.others,
+        arrivedToDeliveredHours:
+          samples === 0 ? null : Math.round((minutes / samples / 60) * 10) / 10,
+        arrivedToDeliveredSamples: samples,
+      },
+      rows,
+    }
+  }
+
   public async summarizeBreakdowns(
     input: Parameters<ContractorPortalRepositoryPort['summarizeBreakdowns']>[0],
   ): Promise<ContractorDeliveryBreakdowns> {
@@ -215,7 +258,7 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       summarizeDeliveredValueByWeek(this.database, scoped),
       summarizeDeliveredValueByMonth(this.database, scoped),
       listTopRecipients(this.database, scoped),
-      summarizeDeliveryHoursByCity(this.database, scoped),
+      this.summarizeHoursWithArrival(scoped),
       listStoppedRecipients(this.database, {
         ...scoped,
         inactiveDays: input.inactiveDays,
