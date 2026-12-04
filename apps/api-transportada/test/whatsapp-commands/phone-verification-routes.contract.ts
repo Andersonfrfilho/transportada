@@ -74,11 +74,13 @@ function createScenario(
     readonly companyNumber?: string
     readonly identity?: IdentityOverride
     readonly permissions?: readonly CompanyPermission[]
+    readonly registeredPhone?: string
     readonly targetStanding?: 'absent' | 'suspended'
   } = {},
 ) {
   const fake = createWhatsAppPhoneRepositoryFake({
     companyNumber: options.companyNumber ?? '551633334444',
+    registeredPhone: options.registeredPhone,
   })
   const memberships = { findStanding: async () => options.targetStanding ?? 'suspended' } as const
   const readState = createReadWhatsAppPhoneStateUseCase({
@@ -234,6 +236,18 @@ describe('quem não é pessoa não pede código (spec 144 T005b)', () => {
 })
 
 describe('GET /me/whatsapp-phone (spec 144 T017 Passo 0)', () => {
+  test('sem vínculo, devolve o telefone do cadastro como sugestão (registeredPhone)', async () => {
+    const scenario = createScenario({ registeredPhone: '5516999990001' })
+
+    const { data } = await readJson(
+      await scenario.handle({ method: 'GET', path: '/me/whatsapp-phone' }),
+    )
+
+    expect(data?.status).toBe('none')
+    expect(data?.phone).toBeUndefined()
+    expect(data?.registeredPhone).toBe('5516999990001')
+  })
+
   test('sem vínculo e sem pedido é status none, sem phone e sem pendingRequest', async () => {
     const scenario = createScenario()
 
