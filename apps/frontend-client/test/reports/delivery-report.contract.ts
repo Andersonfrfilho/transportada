@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   deliveriesToCsv,
   escapeCsvCell,
+  stageHours,
   summarizeDeliveries,
 } from '../../src/modules/reports/deliveryReport.service'
 import type { Delivery } from '../../src/modules/shared/portal.types'
@@ -66,8 +67,28 @@ describe('relatório de entregas (spec 340)', () => {
 
     expect(csv).not.toContain(BASE.accessKey)
     expect(csv.split('\r\n')[0]).toBe(
-      'Nota,Série,Emissão,Destino,Destinatário,Valor,Situação,Previsão,Entregue em,Motivo da devolução',
+      'Nota,Série,Emissão,Destino,Destinatário,Valor,Situação,Previsão,Entregue em,Motivo da devolução,Emissão → separação (h),Separação → carregamento (h),Carregamento → chegada (h),Chegada → entrega (h),Emissão → entrega (h)',
     )
+  })
+
+  test('o CSV traz o tempo de cada etapa da nota, e deixa vazio o que não foi medido', () => {
+    const csv = deliveriesToCsv([
+      {
+        ...BASE,
+        arrivedAt: '2026-12-03T08:00:00.000Z',
+        deliveredAt: '2026-12-03T09:30:00.000Z',
+        issuedAt: '2026-12-01T08:00:00.000Z',
+        loadedAt: '2026-12-02T08:00:00.000Z',
+        separatedAt: '2026-12-01T20:00:00.000Z',
+      },
+    ])
+    const row = csv.split('\r\n')[1] ?? ''
+
+    expect(row.endsWith(',12,12,24,1.5,49.5')).toBe(true)
+    // Sem carimbo, ou com os dois no mesmo instante: vazio, nunca "0".
+    expect(stageHours(null, '2026-12-03T08:00:00.000Z')).toBe('')
+    expect(stageHours('2026-12-03T08:00:00.000Z', '2026-12-03T08:00:00.000Z')).toBe('')
+    expect(stageHours(undefined, undefined)).toBe('')
   })
 
   test('previsão: a da rota vale; sem ela, a média do período; concluída não tem', () => {

@@ -37,6 +37,8 @@ const TODAY = {
 function delivery(overrides: Partial<ContractorDelivery> = {}): ContractorDelivery {
   return {
     accessKey: '3'.repeat(44),
+    arrivedAt: null,
+    separatedAt: null,
     deliveredAt: null,
     destinationCity: 'Campinas',
     destinationPoint: null,
