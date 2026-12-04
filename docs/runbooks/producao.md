@@ -2081,3 +2081,14 @@ serviços `evolution-*-production`. É drift anterior, não desta mudança: decl
 `https://auth.<zona>`, tirar `production` de `PENDING_OWN_AUTH_DOMAIN` no contrato, `railway-domain-variables.py
 production` para conferir, gravar, redeployar e conferir; o `*.up.railway.app` só sai do `FRONTEND_ORIGIN` depois do
 login. O worker (`KEYCLOAK_TOKEN_URL`) e o `staging-refresh` não estão no arquivo como literal: conferir à mão.
+
+## 5.33 Portal da contratante mostra 0 ocorrências (04/12/2026) — leitura em produção, nada alterado
+
+Sintoma: "Ocorrências por tipo: 0 no período" e lista vazia para qualquer usuário do portal. Conferência (somente leitura):
+`bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-ocorrencias-spani-confere.sh` — mesmo caminho da API
+(contratante, CNPJ, nota como emitente/destinatário, ocorrência, tratativa); saída em `tmp/ops/saidas/`.
+
+Medido: 74 ocorrências de nota na empresa e **nenhuma com tratativa** (tipo com `redelivery_policy = unset` não abre
+tratativa). O portal só contava ocorrência com tratativa visível, então dava 0. Correção (PR #1070): o portal passa a
+mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
+interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.

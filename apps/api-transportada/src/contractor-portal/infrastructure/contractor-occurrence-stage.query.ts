@@ -29,7 +29,11 @@ import { CONTRACTOR_VISIBLE_CASE_STATUSES } from '../../trips/domain/occurrence-
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorScopeDatabase as Database } from './contractor-delivery-scope.support.js'
-import { OCCURRENCE_DOCUMENT, buildScopeCondition } from './contractor-occurrence.query.js'
+import {
+  OCCURRENCE_DOCUMENT,
+  VISIBLE_OR_WITHOUT_CASE,
+  buildScopeCondition,
+} from './contractor-occurrence.query.js'
 import {
   FIRST_OFFICE_REPLY_AT,
   FIRST_RESOLVED_AT,
@@ -76,14 +80,15 @@ export async function summarizeContractorOccurrenceStages(
       and(
         eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
         eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+        // Só tipos ativos aparecem no portal (decisão do dono, 04/12/2026): desativar o tipo o tira de lista, resumo e conversa.
+        eq(companyOccurrenceTypes.active, true),
       ),
     )
-    .innerJoin(
+    .leftJoin(
       tripOccurrenceCases,
       and(
         eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
         eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
-        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
       ),
     )
     .leftJoin(
@@ -103,6 +108,7 @@ export async function summarizeContractorOccurrenceStages(
     .where(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
+        VISIBLE_OR_WITHOUT_CASE,
         gte(OCCURRENCE_OPENED_AT, input.period.from),
         lt(OCCURRENCE_OPENED_AT, input.period.until),
         buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),

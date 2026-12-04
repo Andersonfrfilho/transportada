@@ -32,6 +32,8 @@ describe('o vocabulário do portal para a tratativa (spec 164 T25)', () => {
     expect(toOccurrenceView(occurrence()).label).toBe('Aguardando sua decisão')
     expect(toOccurrenceView(occurrence({ caseStatus: 'decided' })).label).toBe('Decisão registrada')
     expect(toOccurrenceView(occurrence({ caseStatus: 'closed' })).label).toBe('Encerrada')
+    expect(toOccurrenceView(occurrence({ caseStatus: 'none' })).label).toBe('Registrada')
+    expect(isDecidable(occurrence({ caseStatus: 'none' }))).toBe(false)
   })
 
   test('só oferece o formulário de decisão em awaiting_contractor', () => {
