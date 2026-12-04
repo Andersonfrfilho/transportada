@@ -114,10 +114,7 @@ export const contractorProofExports = pgTable(
       'contractor_proof_exports_scope_kind_check',
       sql`${table.scopeKind} in (${raw(inList(CONTRACTOR_PROOF_EXPORT_SCOPE_KINDS))})`,
     ),
-    check(
-      'contractor_proof_exports_scope_check',
-      sql`cardinality(${table.scopeTaxIds}) > 0`,
-    ),
+    check('contractor_proof_exports_scope_check', sql`cardinality(${table.scopeTaxIds}) > 0`),
     check('contractor_proof_exports_proof_count_check', sql`${table.proofCount} > 0`),
     check(
       'contractor_proof_exports_attempt_check',
