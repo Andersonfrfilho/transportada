@@ -50,7 +50,6 @@ import {
   WITH_ESTIMATE_CONDITION,
   countWhere,
   stageCondition,
-  strictStageCondition,
   sumValueWhere,
   withContractorScope,
   type ContractorScopeDatabase as Database,
@@ -446,8 +445,6 @@ function hoursSumWhere(
 }
 
 const HOURS_MEASURES: Measures = {
-  arrivedHours: hoursSumWhere(ARRIVED, DELIVERED, strictStageCondition),
-  arrivedSamples: countWhere(strictStageCondition(ARRIVED, DELIVERED)),
   delivered: countWhere(IS_DELIVERED),
   issuedHours: hoursSumWhere(ISSUED, DELIVERED),
   issuedSamples: countWhere(stageCondition(ISSUED, DELIVERED)),
@@ -468,12 +465,12 @@ function toHoursRow(
   const issuedSamples = toNumber(row['issuedSamples'])
   const loadedSamples = toNumber(row['loadedSamples'])
 
-  const arrivedSamples = toNumber(row['arrivedSamples'])
   const toArrivalSamples = toNumber(row['toArrivalSamples'])
 
   return {
-    arrivedToDeliveredHours: averageOf(row['arrivedHours'], arrivedSamples),
-    arrivedToDeliveredSamples: arrivedSamples,
+    // O cheguei → entreguei vem dos eventos do motorista (`overlayArrivalToDelivery`), não do carimbo da parada.
+    arrivedToDeliveredHours: null,
+    arrivedToDeliveredSamples: 0,
     delivered: toNumber(row['delivered']),
     issuedToDeliveredHours: averageOf(row['issuedHours'], issuedSamples),
     issuedToDeliveredSamples: issuedSamples,
@@ -545,13 +542,12 @@ export async function summarizeDeliveryHoursByCity(
   }
   const issued = remainder('issuedHours', 'issuedSamples')
   const loaded = remainder('loadedHours', 'loadedSamples')
-  const arrived = remainder('arrivedHours', 'arrivedSamples')
   const toArrival = remainder('toArrivalHours', 'toArrivalSamples')
 
   return {
     others: {
-      arrivedToDeliveredHours: arrived.average,
-      arrivedToDeliveredSamples: arrived.samples,
+      arrivedToDeliveredHours: null,
+      arrivedToDeliveredSamples: 0,
       delivered: totalDelivered - sumOf(rows, 'delivered'),
       issuedToDeliveredHours: issued.average,
       issuedToDeliveredSamples: issued.samples,
