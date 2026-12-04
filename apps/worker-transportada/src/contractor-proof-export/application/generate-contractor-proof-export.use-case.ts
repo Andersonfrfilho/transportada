@@ -17,9 +17,9 @@ import {
   CONTRACTOR_PROOF_EXPORT_CLAIM_LEASE_MS,
   CONTRACTOR_PROOF_EXPORT_FAILURE,
   CONTRACTOR_PROOF_EXPORT_MAX_PROOFS,
-  CONTRACTOR_PROOF_EXPORT_OBJECT_PREFIX,
   CONTRACTOR_PROOF_EXPORT_RETRY_BASE_DELAY_MS,
 } from '../../shared/contractor-proof-export.constant.js'
+import { buildProofExportObjectKey } from '../domain/contractor-proof-export-object-key.policy.js'
 import { buildProofInfoLines } from '../domain/contractor-proof-export-lines.policy.js'
 import {
   PROOF_PDF_TEXT,
@@ -42,6 +42,7 @@ const PDF_MIME_TYPE = 'application/pdf'
 export type ContractorProofExportOutcome = 'failed' | 'generated' | 'retry_scheduled' | 'skipped'
 
 type StoragePort = {
+  deleteObject(input: { readonly bucket: string; readonly key: string }): Promise<void>
   getObjectStream(input: {
     readonly bucket: string
     readonly key: string
@@ -160,7 +161,11 @@ export function createGenerateContractorProofExportUseCase(
   async function upload(claim: ClaimedProofExport, outputPath: string): Promise<string> {
     const { size } = await stat(outputPath)
     const sha256 = await hashFile(outputPath)
-    const key = `${CONTRACTOR_PROOF_EXPORT_OBJECT_PREFIX}/${claim.companyId}/${claim.id}/${claim.attempt}.pdf`
+    const key = buildProofExportObjectKey({
+      attempt: claim.attempt,
+      companyId: claim.companyId,
+      exportId: claim.id,
+    })
     try {
       await storage.storeObject({
         body: Bun.file(outputPath).stream(),
@@ -179,11 +184,22 @@ export function createGenerateContractorProofExportUseCase(
     return key
   }
 
+  /** O arquivo subiu mas o pedido não ficou `ready`: sem a linha apontando para ele, só a limpeza o alcança. */
+  async function discardUploadedObject(key: string): Promise<void> {
+    try {
+      await storage.deleteObject({ bucket, key })
+    } catch {
+      // A varredura repete a limpeza dos pedidos `failed` e `expired`.
+    }
+  }
+
   async function settleFailure(
     claim: ClaimedProofExport,
     params: GenerateContractorProofExportParams,
     error: unknown,
+    uploadedKey: string | undefined,
   ): Promise<ContractorProofExportOutcome> {
+    if (uploadedKey !== undefined) await discardUploadedObject(uploadedKey)
     const ids = { claimOwner, companyId: claim.companyId, exportId: claim.id }
     if (error instanceof ContractorProofExportPermanentError) {
       await repository.markFailed({ ...ids, failureCode: error.failureCode, now: now() })
@@ -218,9 +234,11 @@ export function createGenerateContractorProofExportUseCase(
     if (claim === undefined) return 'skipped'
 
     const outputPath = join(directory, `${claim.id}-${claim.attempt}.pdf`)
+    let uploadedKey: string | undefined
     try {
       await buildPdf(claim, outputPath)
       const objectKey = await upload(claim, outputPath)
+      uploadedKey = objectKey
       const { size } = await stat(outputPath)
       await repository.markReady({
         claimOwner,
@@ -232,7 +250,7 @@ export function createGenerateContractorProofExportUseCase(
       })
       return 'generated'
     } catch (error) {
-      return await settleFailure(claim, params, error)
+      return await settleFailure(claim, params, error, uploadedKey)
     } finally {
       await rm(outputPath, { force: true })
     }

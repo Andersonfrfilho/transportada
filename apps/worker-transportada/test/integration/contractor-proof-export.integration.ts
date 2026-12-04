@@ -466,6 +466,39 @@ describeDatabase('o trilho de PDFs do portal contra o banco (integration, spec 3
     expect((await exportRow(id)).status).toBe('ready')
   })
 
+  test('varredura apaga o PDF de tentativas órfãs de pedido abandonado, falho na última hora e expirado (T5.2 B4)', async () => {
+    const past = new Date(NOW.getTime() - 60 * 60 * 1000).toISOString()
+    const longAgo = new Date(NOW.getTime() - 3 * 60 * 60 * 1000).toISOString()
+    const keysOf = (id: string, attempts: number) =>
+      Array.from(
+        { length: attempts },
+        (_, index) => `contractor-proof-exports/${graph.companyId}/${id}/${index + 1}.pdf`,
+      )
+    const abandoned = await insertExport({ attempt: 5, claimExpiresAt: past, status: 'generating' })
+    const failedNow = await insertExport({ attempt: 2, status: 'failed' })
+    const failedLongAgo = await insertExport({ attempt: 2, status: 'failed', updatedAt: longAgo })
+    const expiring = await insertExport({
+      attempt: 2,
+      expiresAt: past,
+      objectKey: 'contractor-proof-exports/kept-name.pdf',
+      status: 'ready',
+    })
+
+    const deleted: string[] = []
+    await sweepRepository.sweep({
+      batchSize: 20,
+      deleteObject: async ({ key }) => void deleted.push(key),
+      now: NOW,
+    })
+
+    for (const key of [...keysOf(abandoned, 5), ...keysOf(failedNow, 2), ...keysOf(expiring, 2)]) {
+      expect(deleted).toContain(key)
+    }
+    expect(deleted).toContain('contractor-proof-exports/kept-name.pdf')
+    for (const key of keysOf(failedLongAgo, 2)) expect(deleted).not.toContain(key)
+    expect((await exportRow(expiring)).status).toBe('expired')
+  })
+
   test('o relay reivindica o evento devido uma vez, entrega o envelope válido e marca publicado', async () => {
     const id = await insertExport()
     const dueAt = new Date(NOW.getTime() - 1_000)

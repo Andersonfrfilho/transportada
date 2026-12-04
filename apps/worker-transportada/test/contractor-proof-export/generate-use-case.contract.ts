@@ -67,6 +67,7 @@ function proofOf(position: number): PeriodProof {
 }
 
 type Calls = {
+  deleted: string[]
   failed: Array<{ failureCode: string }>
   ready: Array<{ objectKey: string; sizeBytes: number }>
   rendered: RenderContractorProofPdfParams[]
@@ -77,11 +78,13 @@ type Calls = {
 function harness(input: {
   claim?: ClaimedProofExport | undefined
   proofs?: readonly PeriodProof[]
+  deleteError?: unknown
+  markReadyError?: unknown
   storeError?: unknown
   temporaryDirectory: string
   maxProofs?: number
 }) {
-  const calls: Calls = { failed: [], ready: [], rendered: [], retried: [], stored: [] }
+  const calls: Calls = { deleted: [], failed: [], ready: [], rendered: [], retried: [], stored: [] }
   const repository: ContractorProofExportRepositoryPort = {
     claim: async () => input.claim,
     findExporterName: async () => 'Maria Operadora',
@@ -92,8 +95,10 @@ function harness(input: {
     }),
     listProofs: async () => input.proofs ?? [],
     markFailed: async (params) => void calls.failed.push({ failureCode: params.failureCode }),
-    markReady: async (params) =>
-      void calls.ready.push({ objectKey: params.objectKey, sizeBytes: params.sizeBytes }),
+    markReady: async (params) => {
+      if (input.markReadyError !== undefined) throw input.markReadyError
+      calls.ready.push({ objectKey: params.objectKey, sizeBytes: params.sizeBytes })
+    },
     scheduleRetry: async (params) =>
       void calls.retried.push({ nextAttemptAt: params.nextAttemptAt }),
   }
@@ -110,6 +115,10 @@ function harness(input: {
     },
     repository,
     storage: {
+      deleteObject: async ({ key }) => {
+        calls.deleted.push(key)
+        if (input.deleteError !== undefined) throw input.deleteError
+      },
       getObjectStream: async () =>
         new Response(new Uint8Array([1])).body as ReadableStream<Uint8Array>,
       storeObject: async (stored) => {
@@ -234,5 +243,39 @@ describe('geração do PDF de comprovantes do portal (spec 354 D1)', () => {
     expect(await generate(params)).toBe('failed')
     expect(calls.failed).toEqual([{ failureCode: CONTRACTOR_PROOF_EXPORT_FAILURE.tooLarge }])
     expect(calls.retried).toHaveLength(0)
+  })
+  test('o arquivo subiu mas o pedido não ficou pronto: apaga o objeto da tentativa e agenda nova tentativa (T5.2 B4)', async () => {
+    const { calls, generate } = harness({
+      claim: claimOf({ attempt: 2 }),
+      markReadyError: new Error('database is down'),
+      proofs: [proofOf(1)],
+      temporaryDirectory: directory,
+    })
+    expect(await generate(params)).toBe('retry_scheduled')
+    expect(calls.deleted).toEqual([`contractor-proof-exports/${COMPANY_ID}/${EXPORT_ID}/2.pdf`])
+    expect(calls.ready).toHaveLength(0)
+  })
+
+  test('esgotadas as tentativas, o objeto da última também sai; erro ao apagar não muda o desfecho', async () => {
+    const { calls, generate } = harness({
+      claim: claimOf({ attempt: 5, maxAttempts: 5 }),
+      deleteError: new Error('storage is down'),
+      markReadyError: new Error('database is down'),
+      proofs: [proofOf(1)],
+      temporaryDirectory: directory,
+    })
+    expect(await generate(params)).toBe('failed')
+    expect(calls.deleted).toHaveLength(1)
+    expect(calls.failed).toEqual([{ failureCode: CONTRACTOR_PROOF_EXPORT_FAILURE.exhausted }])
+  })
+
+  test('falha antes do envio não apaga nada', async () => {
+    const { calls, generate } = harness({
+      claim: claimOf(),
+      proofs: [],
+      temporaryDirectory: directory,
+    })
+    expect(await generate(params)).toBe('failed')
+    expect(calls.deleted).toEqual([])
   })
 })

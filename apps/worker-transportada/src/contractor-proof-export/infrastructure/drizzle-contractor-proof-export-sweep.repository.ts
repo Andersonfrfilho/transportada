@@ -14,6 +14,7 @@ import {
   CONTRACTOR_PROOF_EXPORT_STALE_PENDING_MS,
   CONTRACTOR_PROOF_EXPORT_STATUS,
 } from '../../shared/contractor-proof-export.constant.js'
+import { listProofExportAttemptKeys } from '../domain/contractor-proof-export-object-key.policy.js'
 import type {
   ContractorProofExportSweepPort,
   ContractorProofExportSweepResult,
@@ -26,6 +27,51 @@ const SWEEP_CORRELATION_ID = 'contractor-proof-export-sweep'
 
 function rowsOf<TRow>(result: unknown): readonly TRow[] {
   return result as readonly TRow[]
+}
+
+/** O pedido `failed` pode ter deixado PDF de tentativa que subiu e não foi registrada; a limpeza roda por 1 h. */
+const FAILED_PURGE_WINDOW_MS = 60 * 60 * 1000
+
+async function deleteAll(
+  deleteObject: (input: { readonly key: string }) => Promise<void>,
+  keys: Iterable<string>,
+): Promise<boolean> {
+  try {
+    await Promise.all([...keys].map((key) => deleteObject({ key })))
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function purgeFailedExportObjects(
+  transaction: Pick<Database, 'execute'>,
+  params: {
+    readonly deleteObject: (input: { readonly key: string }) => Promise<void>
+    readonly now: Date
+  },
+  nowIso: string,
+): Promise<void> {
+  const since = new Date(params.now.getTime() - FAILED_PURGE_WINDOW_MS).toISOString()
+  const failed = rowsOf<{ attempt: number; company_id: string; id: string }>(
+    await transaction.execute(sql`
+      select id, company_id, attempt from contractor_proof_exports
+      where status = ${CONTRACTOR_PROOF_EXPORT_STATUS.failed}
+        and updated_at >= ${since}::timestamptz and updated_at <= ${nowIso}::timestamptz
+      order by updated_at limit 100`),
+  )
+  await Promise.all(
+    failed.map((row) =>
+      deleteAll(
+        params.deleteObject,
+        listProofExportAttemptKeys({
+          attempt: row.attempt,
+          companyId: row.company_id,
+          exportId: row.id,
+        }),
+      ),
+    ),
+  )
 }
 
 export function createDrizzleContractorProofExportSweepRepository(
@@ -93,20 +139,29 @@ export function createDrizzleContractorProofExportSweepRepository(
             select id from lost`),
           )
 
-          const due = rowsOf<{ company_id: string; id: string; object_key: string }>(
+          const due = rowsOf<{
+            attempt: number
+            company_id: string
+            id: string
+            object_key: string
+          }>(
             await transaction.execute(sql`
-            select id, company_id, object_key from contractor_proof_exports
+            select id, company_id, object_key, attempt from contractor_proof_exports
             where status = ${CONTRACTOR_PROOF_EXPORT_STATUS.ready}
               and expires_at < ${nowIso}::timestamptz
             order by expires_at limit ${params.batchSize}`),
           )
           let expired = 0
           for (const row of due) {
-            try {
-              await params.deleteObject({ key: row.object_key })
-            } catch {
-              continue
-            }
+            const keys = new Set([
+              row.object_key,
+              ...listProofExportAttemptKeys({
+                attempt: row.attempt,
+                companyId: row.company_id,
+                exportId: row.id,
+              }),
+            ])
+            if (!(await deleteAll(params.deleteObject, keys))) continue
             await transaction.execute(sql`
             update contractor_proof_exports
             set status = ${CONTRACTOR_PROOF_EXPORT_STATUS.expired}, updated_at = ${nowIso}::timestamptz
@@ -114,6 +169,8 @@ export function createDrizzleContractorProofExportSweepRepository(
               and status = ${CONTRACTOR_PROOF_EXPORT_STATUS.ready}`)
             expired += 1
           }
+
+          await purgeFailedExportObjects(transaction, params, nowIso)
 
           const abandoned = recovered.filter(
             (row) => row.status === CONTRACTOR_PROOF_EXPORT_STATUS.failed,
