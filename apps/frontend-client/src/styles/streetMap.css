@@ -104,8 +104,9 @@
   width: 62%;
 }
 
-/* Contador do pino de grupo: abre a lista das notas do ponto. */
-.street-map__pin-count {
+/* Contador do pino de grupo (abre a lista das notas do ponto) e selo da ordem da parada: mesma forma, cantos opostos. */
+.street-map__pin-count,
+.street-map__pin-order {
   align-items: center;
   background: var(--color-graphite);
   border-radius: 999px;
@@ -119,6 +120,9 @@
   padding: 0 0.25rem;
   position: absolute;
   right: -0.4rem;
+}
+
+.street-map__pin-count {
   top: -0.4rem;
 }
 
@@ -291,25 +295,11 @@
   width: 100%;
 }
 
-/* Rota numerada (spec 354 RF-B4): o ícone da situação é o destaque; a ordem é um selo pequeno no canto de baixo. */
+/* Rota numerada (spec 354 RF-B4): o ícone da situação é o destaque; a ordem é um selo no canto de baixo. */
 .street-map__pin-order {
-  align-items: center;
-  background: var(--color-graphite);
   border: 1px solid var(--pin-color);
-  border-radius: 999px;
   bottom: -0.4rem;
-  color: var(--color-fog);
-  display: flex;
-  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  height: 1.125rem;
-  justify-content: center;
-  line-height: 1;
-  min-width: 1.125rem;
-  padding: 0 0.25rem;
-  position: absolute;
-  right: -0.4rem;
 }
 
 .street-map__pin--route.is-next-stop {

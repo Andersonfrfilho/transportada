@@ -83,6 +83,15 @@ describe('design system do portal', () => {
     }
   })
 
+  test('o selo de situação não quebra linha e tem a variante de perigo nas duas apps', async () => {
+    for (const path of ['frontend-client', 'frontend-transportada']) {
+      const css = await read(`${path}/src/styles/index.css`)
+      const base = css.slice(css.indexOf('.ui-badge {'), css.indexOf('.ui-badge-default'))
+      expect(base).toContain('white-space: nowrap')
+      expect(css).toContain('.ui-badge-danger {')
+    }
+  })
+
   test('o campo do login declara fundo, borda e cor nas duas apps (sem o cinza nativo)', async () => {
     for (const path of [
       'frontend-transportada/src/modules/identity/styles/loginIdentifier.module.css',

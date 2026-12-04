@@ -261,11 +261,11 @@ function GridMap({ ariaLabel, markers, onSelect, overview, routeLines, selectedI
                 {marker.routeOrder !== undefined && (
                   <text
                     fill="var(--color-fog)"
-                    fontSize={3.4}
+                    fontSize={4.4}
                     fontWeight={700}
                     textAnchor="middle"
                     x={position.x + PIN_RADIUS}
-                    y={position.y + PIN_RADIUS}
+                    y={position.y + PIN_RADIUS + 1.2}
                   >
                     {marker.routeOrder}
                   </text>
