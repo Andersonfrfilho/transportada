@@ -6,9 +6,9 @@
  * automática da conversa com a contratante), tratativa decidida (`decided_at`) e primeira resolução (menor `seq`
  * de `resolved`, nunca `created_at`). Uma passada no banco: o subselect calcula os minutos de cada etapa por
  * ocorrência e o agrupamento por tipo faz a média; etapa sem as duas pontas fica nula e não entra na amostra, mas
- * continua listada com 0 amostras. Só entra a ocorrência com tratativa visível ao portal (a fronteira da listagem); aberta é a que o andamento não deu como resolvida, com a idade até agora.
+ * continua listada com 0 amostras. Entra a ocorrência de tipo ativo, sem tratativa ou com tratativa visível ao portal (a fronteira da listagem); aberta é a que o andamento não deu como resolvida, com a idade até agora.
  */
-import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 
 import { cargoArrivalDocuments } from '../../database/cargo-arrival-document.schema.js'
@@ -25,7 +25,6 @@ import {
   type ContractorOccurrenceStageTiming,
   type ContractorOccurrenceTypeTiming,
 } from '../application/contractor-delivery-timing.types.js'
-import { CONTRACTOR_VISIBLE_CASE_STATUSES } from '../../trips/domain/occurrence-case.policy.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorScopeDatabase as Database } from './contractor-delivery-scope.support.js'
