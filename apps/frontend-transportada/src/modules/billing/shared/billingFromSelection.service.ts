@@ -46,6 +46,7 @@ export type BillingProgress = Readonly<{
   errorCount: number
   isComplete: boolean
   percent: number
+  processedCteCount: number
   successCount: number
   totalCteCount: number
 }>
@@ -175,16 +176,22 @@ export function resolveBillingProgress(
   }>,
 ): BillingProgress {
   const errorCount = input.outcomes.filter((outcome) => outcome.errorCode !== undefined).length
-  const completedCteCount = input.outcomes.reduce((sum, outcome) => sum + outcome.cteCount, 0)
+  /** Só o grupo que virou fatura conta como faturado: o que falhou foi processado, não faturado. */
+  const completedCteCount = input.outcomes.reduce(
+    (sum, outcome) => sum + (outcome.errorCode === undefined ? outcome.cteCount : 0),
+    0,
+  )
+  const processedCteCount = input.outcomes.reduce((sum, outcome) => sum + outcome.cteCount, 0)
 
   return {
     completedCteCount,
     errorCount,
     isComplete: input.total > 0 && input.completed >= input.total,
     percent: resolveProgressPercent({
-      completed: completedCteCount,
+      completed: processedCteCount,
       total: input.totalCteCount,
     }),
+    processedCteCount,
     successCount: input.outcomes.length - errorCount,
     totalCteCount: input.totalCteCount,
   }

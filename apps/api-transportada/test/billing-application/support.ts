@@ -83,6 +83,7 @@ export const EXPECTED_INVOICE = {
 export async function createBillingUseCaseForTest(
   unitOfWork: BillingUnitOfWorkFixture,
   fingerprint = FINGERPRINT,
+  now = NOW,
 ): Promise<BillingUseCaseContract> {
   let moduleExports: Record<string, unknown>
 
@@ -99,15 +100,17 @@ export async function createBillingUseCaseForTest(
   expect(typeof factory).toBe('function')
 
   return (factory as BillingApplicationFactory)({
-    clock: new BillingClockFixture(),
+    clock: new BillingClockFixture(now),
     fingerprintService: new BillingFingerprintFixture(fingerprint),
     unitOfWork,
   })
 }
 
 export class BillingClockFixture {
+  public constructor(private readonly value: string = NOW) {}
+
   public now(): string {
-    return NOW
+    return this.value
   }
 }
 
