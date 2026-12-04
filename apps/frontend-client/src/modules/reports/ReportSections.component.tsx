@@ -36,7 +36,7 @@ export function buildStageTimesTable(times: DeliveryTimes): BreakdownTableData {
   return {
     columns: ['Etapa', 'Tempo médio', 'Notas'],
     fileName: 'tempo-medio-por-etapa',
-    note: 'Nota sem carimbo nos dois lados da etapa fica fora da média. Em Separação → carregamento e Chegada → entrega, os dois no mesmo instante também ficam fora.',
+    note: 'Nota sem carimbo nos dois lados da etapa, ou com os dois no mesmo instante, fica fora da média.',
     rows: [
       ...STAGES.map(([key, label]) => stageRow(label, times.stages[key])),
       stageRow('Emissão → entrega (total)', times.stages.issuedToDelivered),
