@@ -360,6 +360,7 @@ export function parseContractorAccessKey(value: string): string {
 function serialize(delivery: ContractorDelivery): Record<string, unknown> {
   return {
     accessKey: delivery.accessKey,
+    arrivedAt: delivery.arrivedAt,
     deliveredAt: delivery.deliveredAt,
     destinationCity: delivery.destinationCity,
     destinationPoint: delivery.destinationPoint,
@@ -368,6 +369,7 @@ function serialize(delivery: ContractorDelivery): Record<string, unknown> {
     issuedAt: delivery.issuedAt,
     lastEvent: delivery.lastEvent,
     loadedAt: delivery.loadedAt,
+    separatedAt: delivery.separatedAt,
     totalValue: delivery.totalValue,
     number: delivery.number,
     recipientName: delivery.recipientName,

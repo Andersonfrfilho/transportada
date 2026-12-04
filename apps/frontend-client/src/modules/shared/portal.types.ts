@@ -39,6 +39,8 @@ export type DeliveryRoute = Readonly<{
 
 export type Delivery = Readonly<{
   accessKey: string
+  /** Chegada do motorista à parada; ausente com servidor antigo. */
+  arrivedAt?: string | null
   deliveredAt: string | null
   /** Spec 348 D17: cidade/UF do destino e nome do destinatário — sem endereço completo. */
   destinationCity: string | null
@@ -53,6 +55,8 @@ export type Delivery = Readonly<{
   number: string
   recipientName: string | null
   returnReason: string | null
+  /** Quando a nota foi separada; ausente com servidor antigo. */
+  separatedAt?: string | null
   separationStatus: string | null
   series: string
   tripStatus: string | null
