@@ -24,9 +24,14 @@ describe('a resposta do perfil é entrada não confiável (spec 348 T10)', () =>
   })
 
   test('o estado do WhatsApp aceita só os quatro status e nunca expõe o código', () => {
-    expect(toWhatsAppPhoneState({ data: { phone: '5516999990001', status: 'verified' } })).toEqual({
+    expect(
+      toWhatsAppPhoneState({
+        data: { phone: '5516999990001', registeredPhone: '5511988887777', status: 'verified' },
+      }),
+    ).toEqual({
       expiresAt: undefined,
       phone: '5516999990001',
+      registeredPhone: '5511988887777',
       status: 'verified',
       verifiedAt: undefined,
     })
