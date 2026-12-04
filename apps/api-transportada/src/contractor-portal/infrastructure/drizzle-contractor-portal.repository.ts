@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { contractors } from '../../database/delivery-client.schema.js'
 
@@ -340,10 +340,21 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
   public async listProfileCompanies(input: {
     readonly context: CompanyContext
   }): Promise<readonly { readonly displayName: string; readonly taxId: string }[]> {
-    return listContractorProfileCompanies(this.database, {
+    const bound = await listContractorProfileCompanies(this.database, {
       companyId: input.context.companyId,
       membershipId: input.context.membershipId,
     })
+    if (bound.length > 0 || !input.context.roles.includes('company-admin')) return bound
+
+    // Mesma decisão do dono (03/12/2026) de `resolveScope`: o admin sem vínculo enxerga todos os
+    // contratantes. Sem isto o perfil dava 403 enquanto o resto do portal abria.
+    return this.database
+      .select({ displayName: contractors.displayName, taxId: contractors.taxId })
+      .from(contractors)
+      .where(
+        and(eq(contractors.companyId, input.context.companyId), eq(contractors.status, 'active')),
+      )
+      .orderBy(contractors.displayName)
   }
 
   public async resolveScope(input: { readonly context: CompanyContext }): Promise<ContractorScope> {
