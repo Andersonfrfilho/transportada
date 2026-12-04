@@ -5,7 +5,10 @@ import { useDeliveryBreakdowns } from '@/modules/deliveries/queries/portal.query
 import type { DeliveryPeriodQuery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { BreakdownTable } from './BreakdownTable.component'
-import { buildBreakdownTables } from './breakdownTables.service'
+import { buildBreakdownTables, isReturnsTable } from './breakdownTables.service'
+
+/** Devoluções ainda não vão ao cliente (dono, 04/12/2026): `VITE_PORTAL_SHOW_RETURNS=true` liga os dois blocos. */
+const SHOW_RETURNS = import.meta.env.VITE_PORTAL_SHOW_RETURNS === 'true'
 
 type BreakdownsSectionProps = Readonly<{ client: PortalClient; period: DeliveryPeriodQuery }>
 
@@ -13,7 +16,12 @@ type BreakdownsSectionProps = Readonly<{ client: PortalClient; period: DeliveryP
 export function BreakdownsSection({ client, period }: BreakdownsSectionProps) {
   const breakdowns = useDeliveryBreakdowns(client, period)
   const tables = useMemo(
-    () => (breakdowns.data === undefined ? [] : buildBreakdownTables(breakdowns.data)),
+    () =>
+      breakdowns.data === undefined
+        ? []
+        : buildBreakdownTables(breakdowns.data).filter(
+            (table) => SHOW_RETURNS || !isReturnsTable(table),
+          ),
     [breakdowns.data],
   )
 
