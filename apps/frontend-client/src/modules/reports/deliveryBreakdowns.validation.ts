@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { cleanName } from '@/modules/shared/reportFormat.service'
 import type {
   BreakdownList,
   DeliveryBreakdowns,
@@ -18,7 +19,7 @@ function text(record: UnknownRecord, key: string): string {
 
 function nullableText(record: UnknownRecord, key: string): string | null {
   const value = record[key]
-  return typeof value === 'string' ? value : null
+  return typeof value === 'string' ? cleanName(value) : null
 }
 
 function count(record: UnknownRecord, key: string): number {

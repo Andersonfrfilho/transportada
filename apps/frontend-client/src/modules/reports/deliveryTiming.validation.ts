@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { cleanName } from '@/modules/shared/reportFormat.service'
 import type {
   OccurrenceStageKey,
   OccurrenceStages,
@@ -90,7 +91,7 @@ export function toRecipientDwell(payload: unknown): RecipientDwell {
     rows: rowsOf(data.rows, (row) => ({
       averageMinutes: count(row, 'averageMinutes'),
       deliveries: count(row, 'deliveries'),
-      label: typeof row.label === 'string' ? row.label : null,
+      label: typeof row.label === 'string' ? cleanName(row.label) : null,
       medianMinutes: count(row, 'medianMinutes'),
       overOneHour: count(row, 'overOneHour'),
     })),

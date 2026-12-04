@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { cleanName } from '@/modules/shared/reportFormat.service'
 import type {
   AddressChangeBlockReason,
   AddressChangeRequest,
@@ -107,6 +108,10 @@ function readNullableNumber(record: Record<string, unknown>, key: string): numbe
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+function cleanNullable(value: string | null): string | null {
+  return value === null ? null : cleanName(value)
+}
+
 function readStage(value: unknown): StageDuration {
   const record = isRecord(value) ? value : {}
   return { hours: readNullableNumber(record, 'hours'), samples: readCount(record, 'samples') }
@@ -168,7 +173,7 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
     loadedAt: readNullableString(row, 'loadedAt'),
     totalValue: readString(row, 'totalValue'),
     number: readString(row, 'number'),
-    recipientName: readNullableString(row, 'recipientName'),
+    recipientName: cleanNullable(readNullableString(row, 'recipientName')),
     returnReason: readNullableString(row, 'returnReason'),
     separationStatus: readNullableString(row, 'separationStatus'),
     series: readString(row, 'series'),

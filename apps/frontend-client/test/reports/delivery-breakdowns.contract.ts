@@ -52,9 +52,9 @@ describe('relatório detalhado do portal (spec 354 T2.3)', () => {
 
   test('rótulo nulo vira texto, a linha Outros entra no fim', () => {
     expect(byFile('pontualidade-por-cidade')?.rows).toEqual([
-      ['=1+1', '10', '9', '90%'],
-      ['Sem informação', '2', '0', '—'],
-      ['Outros', '4', '1', '25%'],
+      ['=1+1', '10', '10', '9', '90%'],
+      ['Sem informação', '2', '0', 'sem previsão', 'sem previsão'],
+      ['Outros', '4', '4', '1', '25%'],
     ])
     expect(byFile('devolucoes-por-motivo')?.rows[0]?.[0]).toBe('Sem motivo informado')
   })
@@ -63,7 +63,7 @@ describe('relatório detalhado do portal (spec 354 T2.3)', () => {
     expect(bucketLabel('2026-11-02')).toBe('02/11')
     expect(bucketLabel('2026-11')).toBe('11/2026')
     const rows = byFile('valor-por-semana')?.rows ?? []
-    expect(rows.at(-1)).toEqual(['Variação', '+50%', ''])
+    expect(rows.at(-1)).toEqual(['Variação', '+50%', '—'])
   })
 
   test('parados mostram a data em dia/mês/ano', () => {
@@ -74,12 +74,24 @@ describe('relatório detalhado do portal (spec 354 T2.3)', () => {
     const table = byFile('pontualidade-por-cidade')
     if (table === undefined) throw new Error('tabela ausente')
     const csv = breakdownToCsv(table)
-    expect(csv.split('\r\n')[1]).toBe("'=1+1;10;9;90%")
+    expect(csv.split('\r\n')[1]).toBe("'=1+1;10;10;9;90%")
     expect(csv).not.toContain('\n=1+1')
   })
 
   test('célula com ponto e vírgula ganha aspas', () => {
     const csv = breakdownToCsv({ columns: ['a'], fileName: 'x', rows: [['x;y']], title: 't' })
     expect(csv).toBe('a\r\n"x;y"')
+  })
+
+  test('horas arredondam sem "24 h" e nome com entidade de XML volta ao texto', async () => {
+    const { cleanName, formatDuration } = await import(
+      '../../src/modules/shared/reportFormat.service'
+    )
+
+    expect(formatDuration(47.9)).toBe('2 d')
+    expect(formatDuration(47)).toBe('1 d 23 h')
+    expect(formatDuration(1 * 24 + 0.2)).toBe('1 d')
+    expect(cleanName('VICENTE &amp; REGATIERI LTDA')).toBe('VICENTE & REGATIERI LTDA')
+    expect(cleanName('A &lt;B&gt; &#38; C &unknown; D')).toBe('A <B> & C &unknown; D')
   })
 })
