@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { and, eq } from 'drizzle-orm'
 
 import { resolveContractorDeliveryPeriod } from '../../src/contractor-portal/domain/contractor-delivery-period.policy.js'
+import { listContractorOccurrences } from '../../src/contractor-portal/infrastructure/contractor-occurrence.query.js'
 import { summarizeContractorOccurrenceStages } from '../../src/contractor-portal/infrastructure/contractor-occurrence-stage.query.js'
 import { summarizeContractorRecipientDwell } from '../../src/contractor-portal/infrastructure/contractor-recipient-dwell.query.js'
 import { nfeDocuments } from '../../src/database/nfe.schema.js'
@@ -468,6 +469,31 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
         { averageMinutes: 2175, samples: 2, stage: 'resolution' },
       ])
       expect(result.overall.openCount).toBe(1)
+    },
+  )
+
+  testWithPostgres(
+    'detalhe da ocorrência: carimbos de 1ª resposta e resolução só das ocorrências do recorte',
+    async () => {
+      const list = await listContractorOccurrences(shared?.database.db as never, {
+        companyId: world.companyId,
+        limit: 50,
+        scope: world.scope,
+      })
+      const withReply = list.filter((item) => item.firstResponseAt !== null)
+
+      // Só a primeira humana (2 h) vale, em ISO UTC; a do motorista e a automática não viram carimbo.
+      expect(withReply.map((item) => item.firstResponseAt)).toEqual([
+        at(OCCURRENCE_CREATED_AT, 2 * HOUR_MS).toISOString(),
+      ])
+      // Primeira resolução por seq (72 h gravada antes da de 48 h).
+      expect(list.find((item) => item.firstResponseAt !== null)?.resolvedAt).toBe(
+        at(OCCURRENCE_CREATED_AT, 72 * HOUR_MS).toISOString(),
+      )
+      // O vizinho (1000 min de resposta do motorista e de resolução) nunca aparece com carimbo.
+      expect(JSON.stringify(list)).not.toContain(
+        at(OCCURRENCE_CREATED_AT, 1000 * MINUTE_MS).toISOString(),
+      )
     },
   )
 
