@@ -79,9 +79,11 @@ export function toDeliveryBreakdowns(payload: unknown): DeliveryBreakdowns {
 
   return {
     deliveryHoursByCity: listOf(data.deliveryHoursByCity, (row) => ({
+      arrivedToDeliveredHours: nullableNumber(row, 'arrivedToDeliveredHours'),
       delivered: count(row, 'delivered'),
       issuedToDeliveredHours: nullableNumber(row, 'issuedToDeliveredHours'),
       label: nullableText(row, 'label'),
+      loadedToArrivedHours: nullableNumber(row, 'loadedToArrivedHours'),
       loadedToDeliveredHours: nullableNumber(row, 'loadedToDeliveredHours'),
     })),
     onTimeByCity: listOf(data.onTimeByCity, readOnTime),
