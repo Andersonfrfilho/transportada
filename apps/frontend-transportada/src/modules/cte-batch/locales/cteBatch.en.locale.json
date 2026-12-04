@@ -281,7 +281,7 @@
     "progress": {
       "title": "Progress",
       "label": "Invoice generation progress",
-      "value": "{{percent}}% — {{completed}} of {{total}} CT-e(s) invoiced",
+      "value": "{{percent}}% processed — {{completed}} of {{total}} CT-e(s) invoiced",
       "summary": "{{successCount}} invoice(s) generated · {{errorCount}} failed"
     },
     "outcomeIssued": "{{customer}}: invoice {{number}} issued.",

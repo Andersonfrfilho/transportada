@@ -46,6 +46,7 @@ export type BillingProgress = Readonly<{
   errorCount: number
   isComplete: boolean
   percent: number
+  processedCteCount: number
   successCount: number
   totalCteCount: number
 }>
@@ -190,6 +191,7 @@ export function resolveBillingProgress(
       completed: processedCteCount,
       total: input.totalCteCount,
     }),
+    processedCteCount,
     successCount: input.outcomes.length - errorCount,
     totalCteCount: input.totalCteCount,
   }

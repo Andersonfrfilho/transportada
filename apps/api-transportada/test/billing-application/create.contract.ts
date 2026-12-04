@@ -35,6 +35,26 @@ describe('billing application create contract', () => {
     expect(result).toEqual(EXPECTED_INVOICE)
   })
 
+  test('uses the Brasília day when issue falls late evening there but already next day in UTC', async () => {
+    const lateEvening = '2026-12-05T00:30:00.000Z'
+    for (const [dueDate, accepted] of [
+      ['2026-12-04', true],
+      ['2026-12-03', false],
+    ] as const) {
+      const useCase = await createBillingUseCaseForTest(
+        new BillingUnitOfWorkFixture(),
+        undefined,
+        lateEvening,
+      )
+      if (accepted)
+        expect(await useCase.create({ ...CREATE_INPUT, dueDate })).toEqual(EXPECTED_INVOICE)
+      else {
+        const error = await captureApiError(() => useCase.create({ ...CREATE_INPUT, dueDate }))
+        expect(error.code).toBe('BILLING_INVOICE_INVALID_STATE')
+      }
+    }
+  })
+
   test('rejects a due date before the issue day', async () => {
     const useCase = await createBillingUseCaseForTest(new BillingUnitOfWorkFixture())
     const day = 24 * 60 * 60 * 1000
