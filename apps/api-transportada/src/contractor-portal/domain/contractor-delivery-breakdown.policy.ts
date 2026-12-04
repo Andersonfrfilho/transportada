@@ -110,3 +110,27 @@ export function groupReturnReasons(
 function compareReasons(left: string | null, right: string | null): number {
   return (left ?? '').localeCompare(right ?? '', 'pt-BR')
 }
+
+const REPORT_TIME_ZONE_NAME = 'America/Sao_Paulo'
+
+/**
+ * A semana ou o mês que ainda não começou e não tem valor nenhum (nem no período, nem no anterior) não vai à
+ * série: ele só existia como grupo vazio da consulta, e aparecia como "07/12 · R$ 0,00" no futuro.
+ * `bucket` é `AAAA-MM-DD` (semana) ou `AAAA-MM` (mês), no fuso do relatório.
+ */
+export function isFutureEmptyBucket(
+  bucket: string,
+  values: { readonly previousValue: string; readonly value: string },
+  now: Date,
+): boolean {
+  const isZero = (amount: string) => Number(amount) === 0
+  if (!isZero(values.value) || !isZero(values.previousValue)) return false
+  const today = new Intl.DateTimeFormat('en-CA', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: REPORT_TIME_ZONE_NAME,
+    year: 'numeric',
+  }).format(now)
+
+  return bucket > today.slice(0, bucket.length)
+}

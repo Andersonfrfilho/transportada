@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  isFutureEmptyBucket,
   groupReturnReasons,
   normalizeReturnReasonKey,
   subtractDecimals,
@@ -47,5 +48,18 @@ describe('política dos recortes do relatório (spec 354 C1/C2)', () => {
     expect(toVariationPercent('1800.75', '400.00')).toBe(350.2)
     expect(toVariationPercent('50.00', '100.00')).toBe(-50)
     expect(toVariationPercent('10.00', '0.00')).toBeNull()
+  })
+
+  test('semana ou mês futuro e vazio sai da série; passado zerado e futuro com valor ficam', () => {
+    const friday = new Date('2026-12-04T15:00:00.000Z')
+    const zero = { previousValue: '0.00', value: '0.00' }
+
+    expect(isFutureEmptyBucket('2026-12-07', zero, friday)).toBe(true)
+    expect(isFutureEmptyBucket('2026-12-01', zero, friday)).toBe(false)
+    expect(isFutureEmptyBucket('2026-12', zero, friday)).toBe(false)
+    expect(isFutureEmptyBucket('2027-01', zero, friday)).toBe(true)
+    expect(
+      isFutureEmptyBucket('2026-12-07', { previousValue: '5.00', value: '0.00' }, friday),
+    ).toBe(false)
   })
 })
