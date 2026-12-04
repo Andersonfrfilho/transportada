@@ -28,7 +28,11 @@ const ROUTE_ROW_LIMIT = 2000
 
 export async function listContractorDeliveryRoutes(
   database: Database,
-  input: { readonly companyId: string; readonly scope: ContractorScope },
+  input: {
+    readonly companyId: string
+    readonly rowLimit?: number
+    readonly scope: ContractorScope
+  },
 ): Promise<readonly ContractorDeliveryRoute[]> {
   const rows = await database
     .selectDistinct({
@@ -79,7 +83,9 @@ export async function listContractorDeliveryRoutes(
       and(eq(fleetVehicles.companyId, trips.companyId), eq(fleetVehicles.id, trips.vehicleId)),
     )
     .where(eq(nfeDocuments.companyId, input.companyId))
-    .limit(ROUTE_ROW_LIMIT)
+    // Sem ordem o corte do teto escolheria linhas ao acaso: a viagem inteira, parada a parada, em ordem estável.
+    .orderBy(trips.id, tripStops.sequence, tripStops.id, nfeDocuments.accessKey)
+    .limit(input.rowLimit ?? ROUTE_ROW_LIMIT)
 
   return buildContractorDeliveryRoutes(rows)
 }
