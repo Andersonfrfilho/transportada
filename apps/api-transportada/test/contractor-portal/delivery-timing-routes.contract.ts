@@ -41,6 +41,7 @@ const DWELL_PATH = '/client/me/delivery-breakdowns/recipient-dwell'
 const STAGES: ContractorOccurrenceStages = {
   overall: {
     openAverageAgeMinutes: 90,
+    contractorSentCount: 3,
     openCount: 2,
     stages: [
       { averageMinutes: 12, samples: 3, stage: 'firstResponse' },
@@ -53,6 +54,7 @@ const STAGES: ContractorOccurrenceStages = {
     {
       hasCase: true,
       openAverageAgeMinutes: 90,
+      contractorSentCount: 3,
       openCount: 2,
       stages: [
         { averageMinutes: null, samples: 0, stage: 'firstResponse' },

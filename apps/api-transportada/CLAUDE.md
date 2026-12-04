@@ -1539,7 +1539,7 @@ inteiros e por tipo, de aberta → resposta da contratante (primeira mensagem `i
 `automatic` no registro e não conta; a do motorista é interna), → resposta entregue ao motorista (primeiro `resolved` com
 `contractor_reply_id`, medido em produção em 04/12/2026: 68 de 73), → tratativa decidida (`decided_at`, só tipo com
 tratativa; sem ela o marco some) e → resolvida (primeiro `resolved` por `seq`,
-nunca `created_at`). Etapa sem as duas pontas não entra na amostra, mas a resposta é `{ types }` com as quatro etapas sempre listadas por tipo (`averageMinutes: null`, `samples: 0` sem amostra), `hasCase` e as ocorrências em aberto (`openCount`, `openAverageAgeMinutes`, sem nenhum `resolved`; o portal mostra isso dentro de "Ocorrências por tipo"). Recorte pela
+nunca `created_at`). Etapa sem as duas pontas não entra na amostra, mas a resposta é `{ types }` com as quatro etapas sempre listadas por tipo (`averageMinutes: null`, `samples: 0` sem amostra), `hasCase`, `contractorSentCount` (ocorrências com mensagem de saída na conversa `contractor`, o aviso automático conta; zero = o tipo não passa pela contratante e o portal escreve "não passa pela contratante" em vez de "—" nas etapas dela) e as ocorrências em aberto (`openCount`, `openAverageAgeMinutes`, sem nenhum `resolved`; o portal mostra isso dentro de "Ocorrências por tipo"). Recorte pela
 fronteira da 164 (`buildScopeCondition`) + empresa + `created_at` no período; uma passada no banco (subselect por ocorrência,
 agrupamento por tipo). Consulta em `contractor-occurrence-stage.query.ts`.
 
