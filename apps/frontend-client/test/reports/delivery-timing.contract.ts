@@ -20,6 +20,7 @@ import {
 const STAGES_PAYLOAD = {
   data: {
     overall: {
+      contractorSentCount: 4,
       openAverageAgeMinutes: 90,
       openCount: 2,
       stages: [
@@ -31,6 +32,7 @@ const STAGES_PAYLOAD = {
     },
     types: [
       {
+        contractorSentCount: 4,
         hasCase: true,
         openAverageAgeMinutes: 90,
         openCount: 2,
@@ -43,6 +45,7 @@ const STAGES_PAYLOAD = {
         typeName: '=Avaria',
       },
       {
+        contractorSentCount: 0,
         hasCase: false,
         openAverageAgeMinutes: null,
         openCount: 0,
@@ -138,6 +141,8 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
     expect(html).toContain('Ver as ocorrências deste tipo')
     expect(html).toContain('Exportar planilha')
     expect(html).toContain('em notas')
+    // Falta nunca foi enviada à contratante: diz isso em vez de "—"; Avaria foi, e não diz.
+    expect(html.match(/não passa pela contratante/g)).toHaveLength(2)
     expect(html.match(/em notas/g)).toHaveLength(1)
   })
 

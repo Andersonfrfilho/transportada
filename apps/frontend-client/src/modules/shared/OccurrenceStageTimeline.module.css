@@ -53,6 +53,20 @@
   opacity: 0.6;
 }
 
+.outside {
+  color: var(--color-slate-ink);
+  font-size: var(--field-font-size-compact);
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+@media (min-width: 40rem) {
+  .outside {
+    text-align: start;
+  }
+}
+
 .samples {
   color: var(--color-slate-ink);
   font-size: var(--field-font-size-compact);

@@ -22,6 +22,9 @@ export const FIRST_CONTRACTOR_REPLY_AT = sql<Date | null>`(select min(m.created_
 
 export const DELIVERED_TO_DRIVER_AT = sql<Date | null>`(select min(r.created_at) from ${tripOccurrenceResolutionEvents} r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} and r.kind = 'resolved' and r.contractor_reply_id is not null)`
 
+/** A ocorrência foi enviada à contratante: há mensagem de saída (o aviso automático conta) na conversa com ela. */
+export const WAS_SENT_TO_CONTRACTOR = sql<boolean>`exists (select 1 from ${occurrenceConversationMessages} m inner join ${occurrenceConversations} c on c.company_id = m.company_id and c.id = m.conversation_id where c.company_id = ${tripDocumentOccurrences.companyId} and c.occurrence_kind = 'document' and c.occurrence_id = ${tripDocumentOccurrences.id} and c.participant = ${CONTRACTOR_PARTICIPANT} and m.direction = 'outbound')`
+
 export const FIRST_RESOLVED_AT = sql<Date | null>`(select r.created_at from ${tripOccurrenceResolutionEvents} r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} and r.kind = 'resolved' order by r.seq asc limit 1)`
 
 /** "Em aberto" do portal, nas três leituras (KPI, bloco por tipo e etapas): o último evento do andamento (spec 266) não é `resolved`. */

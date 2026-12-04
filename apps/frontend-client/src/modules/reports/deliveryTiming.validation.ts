@@ -62,6 +62,7 @@ function readSummary(row: UnknownRecord): OccurrenceTimingSummary {
   return {
     openAverageAgeMinutes:
       typeof row.openAverageAgeMinutes === 'number' ? row.openAverageAgeMinutes : null,
+    contractorSentCount: count(row, 'contractorSentCount'),
     openCount: count(row, 'openCount'),
     stages: STAGE_KEYS.map((stage) => readStageTiming(stage, stageRows)),
   }

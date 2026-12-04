@@ -252,6 +252,7 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
           <p className="panel__label">Tempo médio de todas as ocorrências do período</p>
           <OccurrenceStageTimeline
             hasCase={stages.types.some((timing) => timing.hasCase)}
+            isOutsideContractor={stages.overall.contractorSentCount === 0}
             isOverall
             registeredCount={total}
             stages={stages.overall.stages}
@@ -309,6 +310,7 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
                   <div className="occurrence-type__details">
                     <OccurrenceStageTimeline
                       hasCase={timing.hasCase}
+                      isOutsideContractor={timing.contractorSentCount === 0}
                       registeredCount={type.total}
                       stages={timing.stages}
                     />

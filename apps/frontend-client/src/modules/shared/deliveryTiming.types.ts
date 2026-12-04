@@ -11,6 +11,8 @@ export type OccurrenceStageTiming = Readonly<{
 
 export type OccurrenceTimingSummary = Readonly<{
   openAverageAgeMinutes: number | null
+  /** Quantas ocorrências foram enviadas à contratante; zero = o tipo não passa por ela. */
+  contractorSentCount: number
   openCount: number
   stages: readonly OccurrenceStageTiming[]
 }>
