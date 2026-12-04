@@ -213,7 +213,10 @@ function WhatsAppSection({ client }: ProfilePageProps) {
   const state = useWhatsAppPhone(client)
   const requestVerification = useRequestWhatsAppVerification(client)
   const unbind = useUnbindWhatsAppPhone(client)
-  const [phone, setPhone] = useState('')
+  /** `undefined` = a pessoa ainda não digitou: o campo mostra o telefone do cadastro, se houver. */
+  const [typedPhone, setTypedPhone] = useState<string | undefined>(undefined)
+  const registeredPhone = state.data?.registeredPhone
+  const phone = typedPhone ?? (registeredPhone === undefined ? '' : formatPhone(registeredPhone))
 
   const status = state.data?.status ?? 'none'
   const code = requestVerification.data
@@ -239,7 +242,7 @@ function WhatsAppSection({ client }: ProfilePageProps) {
               <Input
                 autoComplete="tel"
                 inputMode="tel"
-                onChange={(event) => setPhone(event.target.value)}
+                onChange={(event) => setTypedPhone(event.target.value)}
                 placeholder="(00) 00000-0000"
                 type="tel"
                 value={phone}

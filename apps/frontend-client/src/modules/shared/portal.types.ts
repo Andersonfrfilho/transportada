@@ -434,6 +434,7 @@ export type WhatsAppPhoneStatus = 'expired' | 'none' | 'pending' | 'verified'
 export type WhatsAppPhoneState = Readonly<{
   expiresAt: string | undefined
   phone: string | undefined
+  registeredPhone: string | undefined
   status: WhatsAppPhoneStatus
   verifiedAt: string | undefined
 }>
