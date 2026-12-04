@@ -6,6 +6,7 @@
 import { defineRoute } from '../../http/router.service.js'
 import { JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
 import type { ReadContractorPortalFeaturesUseCase } from '../application/read-contractor-portal-features.use-case.js'
+import { CONTRACTOR_REPORT_RATE_LIMIT } from './contractor-report-rate-limit.constant.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 export const PORTAL_FEATURES_PATH = '/client/me/portal-features'
@@ -38,6 +39,7 @@ export function createContractorPortalFeaturesRoutes(dependencies: {
       parse: () => undefined,
       pathname: PORTAL_FEATURES_PATH,
       policy: TRACK_POLICY,
+      rateLimit: CONTRACTOR_REPORT_RATE_LIMIT,
     }),
   ]
 }

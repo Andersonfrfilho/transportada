@@ -364,6 +364,25 @@ describe('os recortes do relatório contra Postgres (spec 354 T2.1)', () => {
       })
     },
   )
+
+  testWithPostgres(
+    '"pararam de comprar" varre só até 365 dias antes do limite de inatividade (T5.2 M1)',
+    async () => {
+      await withSharedDatabase(async (database) => {
+        const world = await seed(database, MAIN_SEEDS)
+        const stoppedAt = (daysAfterNow: number) =>
+          listStoppedRecipients(database.db, {
+            ...world.input,
+            inactiveDays: 30,
+            now: new Date(NOW.getTime() + daysAfterNow * 24 * 60 * 60 * 1000),
+            period: undefined,
+          })
+
+        expect((await stoppedAt(300)).rows.map((row) => row.label)).toContain('Casa Velha')
+        expect((await stoppedAt(400)).rows).toEqual([])
+      })
+    },
+  )
 })
 
 async function seed(database: TestDatabase, seeds: readonly Seed[]) {

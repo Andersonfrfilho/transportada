@@ -26,6 +26,7 @@ import {
   ASSISTANT_QUESTION_MAX_LENGTH,
   ASSISTANT_SUGGESTION_IDS,
 } from '../domain/assistant/assistant.constant.js'
+import { CONTRACTOR_REPORT_RATE_LIMIT } from './contractor-report-rate-limit.constant.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 const READ_PATH = `${API_CLIENT_ASSISTANT_QUESTIONS_PATH}/:id/read`
@@ -116,6 +117,7 @@ export function createContractorAssistantRoutes(
       parse: () => undefined,
       pathname: API_CLIENT_ASSISTANT_QUESTIONS_PATH,
       policy: TRACK_POLICY,
+      rateLimit: CONTRACTOR_REPORT_RATE_LIMIT,
     }),
     defineRoute<{ readonly questionId: string }>({
       async handle({ context, input }): Promise<Response> {
@@ -128,6 +130,7 @@ export function createContractorAssistantRoutes(
       }),
       pathname: READ_PATH,
       policy: TRACK_POLICY,
+      rateLimit: CONTRACTOR_REPORT_RATE_LIMIT,
     }),
   ]
 }

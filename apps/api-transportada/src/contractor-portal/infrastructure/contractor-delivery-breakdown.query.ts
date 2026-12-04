@@ -57,6 +57,8 @@ import {
 
 export const recipient = alias(nfeParticipants, 'breakdown_recipient')
 export const MS_PER_DAY = 24 * 60 * 60 * 1000
+/** Quem parou há mais tempo que isso antes do limite de inatividade deixou de ser recomendação: corta a varredura. */
+export const STOPPED_RECIPIENT_LOOKBACK_DAYS = 365
 
 export type ContractorBreakdownInput = ContractorScopeInput & {
   readonly period: ContractorDeliveryPeriod
@@ -541,7 +543,8 @@ export async function summarizeDeliveryHoursByCity(
 }
 
 /**
- * Clientes com pedido e sem nota emitida há mais de `inactiveDays` dias, sobre todo o histórico do contratante.
+ * Clientes com pedido e sem nota emitida há mais de `inactiveDays` dias. A varredura é limitada às notas emitidas até
+ * `STOPPED_RECIPIENT_LOOKBACK_DAYS` antes desse limite (e todas as mais novas, para a última nota valer).
  * É a consulta que a aba Recomendações reaproveita (B1).
  */
 export async function listStoppedRecipients(
@@ -556,6 +559,7 @@ export async function listStoppedRecipients(
     ),
     orders: countWhere(sql`true`),
   }
+  const issuedSince = new Date(threshold.getTime() - STOPPED_RECIPIENT_LOOKBACK_DAYS * MS_PER_DAY)
   const query: GroupQuery = {
     dimension: RECIPIENT,
     having: sql`${RECIPIENT.key} <> '' and ${lastOrder} < ${threshold.toISOString()}::timestamptz`,
@@ -567,14 +571,14 @@ export async function listStoppedRecipients(
     withContractorScope(
       database.select({ key: RECIPIENT.key }).from(nfeDocuments).$dynamic(),
       database,
-      input,
+      { ...input, issuedSince },
     ),
   )
     .groupBy(RECIPIENT.key)
     .having(query.having ?? sql`true`)
     .as('stopped_recipients')
   const [groups, [counted]] = await Promise.all([
-    scopedGroups(database, input, query),
+    scopedGroups(database, { ...input, issuedSince }, query),
     database.select({ total: sql<number>`count(*)`.mapWith(Number) }).from(countable),
   ])
 

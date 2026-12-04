@@ -21,6 +21,7 @@ import {
 } from '../domain/contractor-delivery-timing.schema.js'
 import { DELIVERY_BREAKDOWNS_PATH } from './contractor-delivery-breakdown.routes.js'
 import { parseContractorPeriod } from './contractor-delivery.routes.js'
+import { CONTRACTOR_REPORT_RATE_LIMIT } from './contractor-report-rate-limit.constant.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 export const OCCURRENCE_STAGES_PATH = `${DELIVERY_BREAKDOWNS_PATH}/occurrence-stages`
@@ -58,6 +59,7 @@ function createTimingRoute<TResult>(input: {
     }),
     pathname: input.pathname,
     policy: TRACK_POLICY,
+    rateLimit: CONTRACTOR_REPORT_RATE_LIMIT,
   })
 }
 

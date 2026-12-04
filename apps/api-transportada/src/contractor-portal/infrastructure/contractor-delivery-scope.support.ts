@@ -5,7 +5,7 @@
  * moram aqui, e nenhuma consulta copia a condição.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, eq, exists, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, exists, gte, inArray, isNull, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 import type { PgSelect } from 'drizzle-orm/pg-core'
 
@@ -50,6 +50,8 @@ export type ContractorScopeInput = {
   readonly companyId: string
   readonly period: ContractorDeliveryPeriod | undefined
   readonly scope: ContractorScope
+  /** Limite inferior da emissão da nota: corta a varredura quando o relatório olha o histórico inteiro. */
+  readonly issuedSince?: Date
 }
 
 /**
@@ -97,6 +99,7 @@ export function withContractorScope<T extends PgSelect>(
             ),
         ),
         input.period === undefined ? undefined : buildPeriodCondition(input.period),
+        input.issuedSince === undefined ? undefined : gte(nfeDocuments.issuedAt, input.issuedSince),
       ),
     )
 

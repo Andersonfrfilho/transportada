@@ -449,7 +449,9 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 ## Fase 5 — Publicação
 
 - T5.1: (p95 das rotas novas; prints finais)
-- T5.2:
+- T5.2 (03/12/2026, achados da revisão de segurança):
+  - **M1** relatórios sem teto. Rotas de quebras, rota, etapas da ocorrência, tempo no cliente, funcionalidades e GET + `:id/read` do assistente passam a gastar o balde `contractor-report` (Postgres, por empresa e usuário). **Conta:** a atualização automática refaz 4 relatórios por aba a cada 60 s = 20 por janela de 5 min por aba + 4 da carga inicial; duas abas ~48; teto **120** (60 não deixaria folga para três abas). `listStoppedRecipients` varre só as notas emitidas até 365 dias antes do limite de inatividade (`STOPPED_RECIPIENT_LOOKBACK_DAYS`, `issuedSince` no recorte): quem parou há mais que isso deixa de ser recomendação. `docs/SECURITY.md` ganhou os itens do teto global no roteador e do `zod` 4.4.3 (GHSA-mrhx-c7xc-m3w5), ambos abertos.
+    Teste: `rate-limited-routes.contract` (balde nas 8 rotas) e `contractor-portal-breakdowns.integration` (janela de 365 dias). **Vermelho visto:** sem as rotas com `rateLimit` o contrato falha; sem o `gte(issuedAt, issuedSince)` a integração devolve "Casa Velha" fora da janela. Verde: contrato 33 pass, integração 7 pass, tsc/eslint/prettier ok.
 - T5.3:
 
 ## Escaladas de modelo

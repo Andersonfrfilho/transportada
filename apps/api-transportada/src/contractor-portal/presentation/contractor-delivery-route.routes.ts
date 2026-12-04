@@ -9,6 +9,7 @@ import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import { JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
 import { contractorDeliveryRoutesSchema } from '../domain/contractor-delivery-route.schema.js'
 import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
+import { CONTRACTOR_REPORT_RATE_LIMIT } from './contractor-report-rate-limit.constant.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 export const DELIVERY_ROUTES_PATH = '/client/me/delivery-routes'
@@ -41,6 +42,7 @@ export function createContractorDeliveryRouteRoutes(
       parse: () => ({}),
       pathname: DELIVERY_ROUTES_PATH,
       policy: TRACK_POLICY,
+      rateLimit: CONTRACTOR_REPORT_RATE_LIMIT,
     }),
   ]
 }

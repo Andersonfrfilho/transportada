@@ -11,6 +11,7 @@ import type { ContractorDeliveryBreakdowns } from '../application/contractor-del
 import { contractorDeliveryBreakdownsSchema } from '../domain/contractor-delivery-breakdown.schema.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import { parseContractorPeriod } from './contractor-delivery.routes.js'
+import { CONTRACTOR_REPORT_RATE_LIMIT } from './contractor-report-rate-limit.constant.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 export const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
@@ -49,6 +50,7 @@ export function createContractorDeliveryBreakdownRoutes(
       }),
       pathname: DELIVERY_BREAKDOWNS_PATH,
       policy: TRACK_POLICY,
+      rateLimit: CONTRACTOR_REPORT_RATE_LIMIT,
     }),
   ]
 }
