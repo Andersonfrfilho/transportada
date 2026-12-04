@@ -37,6 +37,21 @@ describe('o vocabulário do portal para a tratativa (spec 164 T25)', () => {
     expect(isDecidable(occurrence({ caseStatus: 'none' }))).toBe(false)
   })
 
+  test('sem tratativa, o selo segue o fluxo real e nunca mostra a chave em inglês da etapa', () => {
+    const none = { caseStatus: 'none' }
+    const at = '2026-12-01T10:30:00.000Z'
+
+    expect(toOccurrenceView(occurrence({ ...none, firstResponseAt: at })).label).toBe(
+      'Contratante respondeu',
+    )
+    expect(
+      toOccurrenceView(occurrence({ ...none, deliveredToDriverAt: at, firstResponseAt: at })).label,
+    ).toBe('Resposta entregue ao motorista')
+    expect(toOccurrenceView(occurrence({ ...none, resolvedAt: at })).badge).toBe('done')
+    expect(toOccurrenceView(occurrence({ ...none, resolvedAt: at })).label).toBe('Resolvida')
+    expect(stageLabel('receiving')).toBe('Na doca')
+  })
+
   test('só oferece o formulário de decisão em awaiting_contractor', () => {
     expect(isDecidable(occurrence())).toBe(true)
     expect(isDecidable(occurrence({ caseStatus: 'decided' }))).toBe(false)

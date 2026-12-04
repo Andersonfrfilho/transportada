@@ -8,7 +8,11 @@ import type {
   StageDuration,
 } from '@/modules/shared/portal.types'
 import { Tooltip } from '@/components/ui/tooltip'
-import { formatDuration, formatShortDateTime } from '@/modules/shared/reportFormat.service'
+import {
+  formatDuration,
+  formatMoney,
+  formatShortDateTime,
+} from '@/modules/shared/reportFormat.service'
 import { BreakdownTable, downloadBreakdownCsv } from './BreakdownTable.component'
 import type { BreakdownTableData } from './breakdownTables.service'
 import { minutesText } from '@/modules/shared/occurrenceStages.service'
@@ -288,6 +292,12 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
                 <span className="occurrence-type__count">
                   <strong>{NUMBER.format(type.total)}</strong> · {NUMBER.format(type.resolved)}{' '}
                   {type.resolved === 1 ? 'resolvida' : 'resolvidas'}
+                  {type.totalValue === null ? null : (
+                    <>
+                      {' · '}
+                      <strong>{formatMoney(type.totalValue)}</strong> em notas
+                    </>
+                  )}
                   {type.averageResolutionHours === null ? null : (
                     <>
                       {' · resolvida em média em '}

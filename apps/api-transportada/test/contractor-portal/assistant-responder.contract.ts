@@ -294,7 +294,15 @@ describe('assistente do portal — respondedores (spec 354 T4.2)', () => {
   })
 
   test('open_occurrences sem nota: total aberto e por tipo; sem período, os últimos 30 dias', async () => {
-    const byType = [{ averageResolutionHours: null, resolved: 1, total: 3, typeName: 'Avaria' }]
+    const byType = [
+      {
+        averageResolutionHours: null,
+        resolved: 1,
+        total: 3,
+        totalValue: '1500.00',
+        typeName: 'Avaria',
+      },
+    ]
     const { calls, result } = await answer(
       { intent: 'open_occurrences', note: null, period: null },
       { summarizeOpenOccurrences: async () => ({ byType, open: 2 }) },

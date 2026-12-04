@@ -16,6 +16,7 @@ const DECISION_LABEL: Readonly<Record<OccurrenceDecisionKind, string>> = {
 
 const STAGE_LABEL: Readonly<Record<string, string>> = {
   delivery: 'Na entrega',
+  receiving: 'Na doca',
   separation: 'No galpão',
 }
 
@@ -27,8 +28,17 @@ export function toOccurrenceView(occurrence: Occurrence): OccurrenceView {
   if (occurrence.caseStatus === 'awaiting_contractor') {
     return { badge: 'alert', label: 'Aguardando sua decisão' }
   }
-  // Sem tratativa: o escritório só registrou; o portal consulta e não há o que decidir.
+  // Sem tratativa: o portal só consulta e não há o que decidir; o selo segue o andamento real do fluxo
+  // (resolvida > resposta entregue ao motorista > contratante respondeu > registrada).
   if (occurrence.caseStatus === 'none') {
+    if (occurrence.resolvedAt !== null) return { badge: 'done', label: 'Resolvida' }
+    if (occurrence.deliveredToDriverAt !== null) {
+      return { badge: 'pending', label: 'Resposta entregue ao motorista' }
+    }
+    if (occurrence.firstResponseAt !== null) {
+      return { badge: 'pending', label: 'Contratante respondeu' }
+    }
+
     return { badge: 'pending', label: 'Registrada' }
   }
   if (occurrence.caseStatus === 'decided') {

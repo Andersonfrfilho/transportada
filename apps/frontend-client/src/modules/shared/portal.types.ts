@@ -77,6 +77,8 @@ export type DeliverySummaryCounts = Readonly<{
     averageResolutionHours: number | null
     resolved: number
     total: number
+    /** Valor das notas das ocorrências do tipo (decimal em texto); `null` com servidor antigo. */
+    totalValue: string | null
     typeName: string
   }>[]
   /** `null` com servidor antigo, que ainda não manda os tempos. */

@@ -366,6 +366,7 @@ export async function summarizeContractorOccurrencesByType(
       >`avg(extract(epoch from (${resolvedAt} - ${tripDocumentOccurrences.createdAt})) / 3600) filter (where ${resolved})`,
       resolved: sql<number>`count(*) filter (where ${resolved})`.mapWith(Number),
       total: count(),
+      totalValue: sql<string>`coalesce(sum(${nfeDocuments.totalValue}), 0)::text`,
       typeName: companyOccurrenceTypes.name,
     })
     .from(tripDocumentOccurrences)
@@ -399,6 +400,13 @@ export async function summarizeContractorOccurrencesByType(
         eq(cargoArrivalDocuments.id, tripDocumentOccurrences.cargoArrivalDocumentId),
       ),
     )
+    .leftJoin(
+      nfeDocuments,
+      and(
+        eq(nfeDocuments.companyId, tripDocumentOccurrences.companyId),
+        eq(nfeDocuments.id, OCCURRENCE_NFE_DOCUMENT_ID),
+      ),
+    )
     .where(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
@@ -416,6 +424,7 @@ export async function summarizeContractorOccurrencesByType(
       row.averageResolutionHours === null ? null : Number(row.averageResolutionHours),
     resolved: row.resolved,
     total: row.total,
+    totalValue: row.totalValue,
     typeName: row.typeName,
   }))
 }
@@ -424,6 +433,8 @@ export type ContractorOccurrenceTypeCount = {
   readonly averageResolutionHours: number | null
   readonly resolved: number
   readonly total: number
+  /** Soma, em decimal texto, do valor das notas das ocorrências do tipo (uma parcela por ocorrência). */
+  readonly totalValue: string
   readonly typeName: string
 }
 

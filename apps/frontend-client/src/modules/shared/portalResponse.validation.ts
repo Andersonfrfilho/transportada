@@ -207,6 +207,7 @@ export function toDeliverySummary(payload: unknown): DeliverySummaryCounts {
         averageResolutionHours: readNullableNumber(row, 'averageResolutionHours'),
         resolved: readCount(row, 'resolved'),
         total: readCount(row, 'total'),
+        totalValue: readNullableString(row, 'totalValue'),
         typeName: readString(row, 'typeName'),
       }))
       .filter((row) => row.typeName !== ''),

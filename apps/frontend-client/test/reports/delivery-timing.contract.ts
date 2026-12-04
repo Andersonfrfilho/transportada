@@ -108,8 +108,20 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
         onSelectType: () => undefined,
         stages: toOccurrenceStages(STAGES_PAYLOAD),
         types: [
-          { averageResolutionHours: null, resolved: 0, total: 3, typeName: '=Avaria' },
-          { averageResolutionHours: null, resolved: 0, total: 1, typeName: 'Falta' },
+          {
+            averageResolutionHours: null,
+            resolved: 0,
+            total: 3,
+            totalValue: '1500.5',
+            typeName: '=Avaria',
+          },
+          {
+            averageResolutionHours: null,
+            resolved: 0,
+            total: 1,
+            totalValue: null,
+            typeName: 'Falta',
+          },
         ],
       }),
     )
@@ -125,6 +137,8 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
     expect(html).toContain('<strong>2</strong> em aberto · há <strong>1 h 30 min</strong> em média')
     expect(html).toContain('Ver as ocorrências deste tipo')
     expect(html).toContain('Exportar planilha')
+    expect(html).toContain('em notas')
+    expect(html.match(/em notas/g)).toHaveLength(1)
   })
 
   test('os carimbos de uma ocorrência viram as mesmas etapas, ignorando carimbo anterior ao registro', () => {

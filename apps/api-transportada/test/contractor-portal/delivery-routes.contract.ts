@@ -43,7 +43,15 @@ const SUMMARY = {
   delivered: 3,
   inTransit: 2,
   late: 1,
-  occurrencesByType: [{ averageResolutionHours: 5.5, resolved: 1, total: 3, typeName: 'Avaria' }],
+  occurrencesByType: [
+    {
+      averageResolutionHours: 5.5,
+      resolved: 1,
+      total: 3,
+      totalValue: '1500.00',
+      typeName: 'Avaria',
+    },
+  ],
   openOccurrences: 4,
   period: { from: '2026-11-02T12:00:00.000Z', until: '2026-12-02T12:00:00.000Z' },
   returned: 0,
