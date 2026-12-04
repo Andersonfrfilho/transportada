@@ -216,6 +216,7 @@ async function readDeliveryRows(
   const rows = await database
     .selectDistinct({
       accessKey: nfeDocuments.accessKey,
+      arrivedAt: tripStops.arrivedAt,
       deliveredAt: tripDocuments.deliveredAt,
       destinationLatitude: geocodedAddresses.latitude,
       destinationLongitude: geocodedAddresses.longitude,
@@ -227,6 +228,7 @@ async function readDeliveryRows(
       issuedAt: nfeDocuments.issuedAt,
       number: nfeDocuments.number,
       returnReason: tripDocuments.returnReason,
+      separatedAt: tripDocuments.separatedAt,
       separationStatus: tripDocuments.separationStatus,
       series: nfeDocuments.series,
       tripStatus: trips.status,
@@ -321,6 +323,7 @@ function dedupe(rows: readonly DeliveryRow[]): readonly DeliveryRow[] {
 function toContractorDelivery(row: DeliveryRow): ContractorDelivery {
   return {
     accessKey: row.accessKey,
+    arrivedAt: row.arrivedAt?.toISOString() ?? null,
     destinationCity: row.destinationCity?.trim() || null,
     destinationState: row.destinationState?.trim() || null,
     recipientName: (row.recipientLegalName ?? row.recipientTradeName)?.trim() || null,
@@ -337,6 +340,7 @@ function toContractorDelivery(row: DeliveryRow): ContractorDelivery {
     totalValue: row.totalValue,
     number: row.number,
     returnReason: row.returnReason ?? null,
+    separatedAt: row.separatedAt?.toISOString() ?? null,
     separationStatus: row.separationStatus ?? null,
     series: row.series,
     tripStatus: row.tripStatus ?? null,

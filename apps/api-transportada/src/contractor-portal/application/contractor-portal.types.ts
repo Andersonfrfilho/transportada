@@ -36,6 +36,10 @@ export type ContractorDeliveryLastEvent = {
 
 export type ContractorDelivery = {
   readonly accessKey: string
+  /** Chegada do motorista à parada (`trip_stops.arrived_at`); nulo antes dela. */
+  readonly arrivedAt: string | null
+  /** Quando a nota foi separada; nulo antes disso. */
+  readonly separatedAt: string | null
   readonly deliveredAt: string | null
   readonly destinationCity: string | null
   /** Coordenada do endereço de entrega (geocodificado), quando a parada já existe. */

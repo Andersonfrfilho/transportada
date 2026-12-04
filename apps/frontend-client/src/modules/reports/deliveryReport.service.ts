@@ -79,6 +79,19 @@ export function escapeCsvCell(value: string): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
+/**
+ * Horas entre dois carimbos da própria nota, com uma casa decimal; vazio quando falta um dos lados
+ * ou quando os dois caem no mesmo instante (mesma regra das médias do Resumo — etapa sem duração
+ * medida não vira "0").
+ */
+export function stageHours(from: string | null | undefined, to: string | null | undefined): string {
+  if (!from || !to) return ''
+  const start = Date.parse(from)
+  const end = Date.parse(to)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return ''
+  return (Math.round(((end - start) / 3_600_000) * 10) / 10).toString()
+}
+
 export function deliveriesToCsv(deliveries: readonly Delivery[]): string {
   const header = [
     'Nota',
@@ -91,6 +104,11 @@ export function deliveriesToCsv(deliveries: readonly Delivery[]): string {
     'Previsão',
     'Entregue em',
     'Motivo da devolução',
+    'Emissão → separação (h)',
+    'Separação → carregamento (h)',
+    'Carregamento → chegada (h)',
+    'Chegada → entrega (h)',
+    'Emissão → entrega (h)',
   ]
   const rows = deliveries.map((delivery) => [
     delivery.number,
@@ -103,6 +121,11 @@ export function deliveriesToCsv(deliveries: readonly Delivery[]): string {
     delivery.estimatedArrivalAt ?? '',
     delivery.deliveredAt ?? '',
     returnReasonLabel(delivery.returnReason ?? ''),
+    stageHours(delivery.issuedAt, delivery.separatedAt),
+    stageHours(delivery.separatedAt, delivery.loadedAt),
+    stageHours(delivery.loadedAt, delivery.arrivedAt),
+    stageHours(delivery.arrivedAt, delivery.deliveredAt),
+    stageHours(delivery.issuedAt, delivery.deliveredAt),
   ])
 
   return [header, ...rows].map((row) => row.map(escapeCsvCell).join(',')).join('\r\n')
