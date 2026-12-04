@@ -14,7 +14,8 @@ export type ClaimedProofExport = {
   readonly id: string
   readonly maxAttempts: number
   readonly requestedByUserId: string
-  readonly scopeKind: 'all' | 'bound'
+  /** Valor cru do banco: só `bound` com documentos vale; o resto o repositório recusa. */
+  readonly scopeKind: string
   readonly scopeTaxIds: readonly string[]
 }
 

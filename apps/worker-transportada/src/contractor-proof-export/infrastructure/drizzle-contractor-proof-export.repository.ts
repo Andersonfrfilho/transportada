@@ -8,9 +8,12 @@
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { sql, type SQL } from 'drizzle-orm'
 
+import { ContractorProofExportPermanentError } from '../application/generate-contractor-proof-export.use-case.js'
 import {
+  CONTRACTOR_PROOF_EXPORT_FAILURE,
   CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT,
   CONTRACTOR_PROOF_EXPORT_RETENTION_DAYS,
+  CONTRACTOR_PROOF_EXPORT_SCOPE_KIND,
   CONTRACTOR_PROOF_EXPORT_STATUS,
 } from '../../shared/contractor-proof-export.constant.js'
 import type {
@@ -38,7 +41,7 @@ type ExportRow = Readonly<{
   id: string
   max_attempts: number
   requested_by_user_id: string
-  scope_kind: 'all' | 'bound'
+  scope_kind: string
   scope_tax_ids: string[]
 }>
 
@@ -64,8 +67,13 @@ function rowsOf<TRow>(result: unknown): readonly TRow[] {
   return result as readonly TRow[]
 }
 
-function scopeCondition(claim: ClaimedProofExport): SQL | undefined {
-  if (claim.scopeKind === 'all') return undefined
+function scopeCondition(claim: ClaimedProofExport): SQL {
+  if (
+    claim.scopeKind !== CONTRACTOR_PROOF_EXPORT_SCOPE_KIND.bound ||
+    claim.scopeTaxIds.length === 0
+  ) {
+    throw new ContractorProofExportPermanentError(CONTRACTOR_PROOF_EXPORT_FAILURE.invalidScope)
+  }
   const taxIds = sql.join(
     claim.scopeTaxIds.map((taxId) => sql`${taxId}`),
     sql`, `,

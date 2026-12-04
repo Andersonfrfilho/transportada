@@ -24,7 +24,7 @@ export const CONTRACTOR_PROOF_EXPORT_ACTIVE_STATUSES = [
   CONTRACTOR_PROOF_EXPORT_STATUS.ready,
 ] as const
 
-export const CONTRACTOR_PROOF_EXPORT_SCOPE_KIND = { all: 'all', bound: 'bound' } as const
+export const CONTRACTOR_PROOF_EXPORT_SCOPE_KIND = { bound: 'bound' } as const
 export type ContractorProofExportScopeKind =
   (typeof CONTRACTOR_PROOF_EXPORT_SCOPE_KIND)[keyof typeof CONTRACTOR_PROOF_EXPORT_SCOPE_KIND]
 export const CONTRACTOR_PROOF_EXPORT_SCOPE_KINDS = Object.values(CONTRACTOR_PROOF_EXPORT_SCOPE_KIND)

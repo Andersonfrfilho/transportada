@@ -15,7 +15,7 @@ export const CONTRACTOR_PROOF_EXPORT_STATUS = {
 export type ContractorProofExportStatus =
   (typeof CONTRACTOR_PROOF_EXPORT_STATUS)[keyof typeof CONTRACTOR_PROOF_EXPORT_STATUS]
 
-export const CONTRACTOR_PROOF_EXPORT_SCOPE_KIND = { all: 'all', bound: 'bound' } as const
+export const CONTRACTOR_PROOF_EXPORT_SCOPE_KIND = { bound: 'bound' } as const
 export type ContractorProofExportScopeKind =
   (typeof CONTRACTOR_PROOF_EXPORT_SCOPE_KIND)[keyof typeof CONTRACTOR_PROOF_EXPORT_SCOPE_KIND]
 
@@ -38,6 +38,7 @@ export const CONTRACTOR_PROOF_EXPORT_SWEEP_BATCH = 20
 export const CONTRACTOR_PROOF_EXPORT_FAILURE = {
   abandoned: 'GENERATION_ABANDONED',
   exhausted: 'GENERATION_FAILED',
+  invalidScope: 'INVALID_SCOPE',
   noProofs: 'NO_PROOFS',
   tooLarge: 'PDF_TOO_LARGE',
 } as const

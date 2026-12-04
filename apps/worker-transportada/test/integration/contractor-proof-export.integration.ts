@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm'
 import { DrizzleContractorProofExportOutboxRepository } from '../../src/contractor-proof-export/infrastructure/drizzle-contractor-proof-export-outbox.repository.js'
 import { createDrizzleContractorProofExportRepository } from '../../src/contractor-proof-export/infrastructure/drizzle-contractor-proof-export.repository.js'
 import { createDrizzleContractorProofExportSweepRepository } from '../../src/contractor-proof-export/infrastructure/drizzle-contractor-proof-export-sweep.repository.js'
+import { CONTRACTOR_PROOF_EXPORT_FAILURE } from '../../src/shared/contractor-proof-export.constant.js'
 import { createCanhotoGraph, type CanhotoGraph } from '../fixtures/canhoto-graph.fixture.js'
 
 const databaseUrl = process.env.DATABASE_URL
@@ -62,7 +63,7 @@ describeDatabase('o trilho de PDFs do portal contra o banco (integration, spec 3
       expiresAt?: string | null
       nextAttemptAt?: string | null
       objectKey?: string | null
-      scopeKind?: 'all' | 'bound'
+      scopeKind?: 'bound'
       status?: string
       updatedAt?: string
     } = {},
@@ -78,7 +79,7 @@ describeDatabase('o trilho de PDFs do portal contra o banco (integration, spec 3
          filter, idempotency_key, status, proof_count, attempt, max_attempts, next_attempt_at, failure_code,
          object_key, size_bytes, claim_owner, claim_expires_at, ready_at, expires_at, updated_at)
       values (${id}::uuid, ${graph.companyId}::uuid, ${userId}::uuid, ${membershipId}::uuid, ${scopeKind},
-        ${scopeKind === 'all' ? sql`array[]::text[]` : sql`array[${SCOPE_TAX_ID}]::text[]`},
+        array[${SCOPE_TAX_ID}]::text[],
         ${'s'.repeat(64)},
         jsonb_build_object('from', ${PERIOD.from.toISOString()}::text, 'until', ${PERIOD.until.toISOString()}::text),
         ${id.replaceAll('-', '').padEnd(64, '0')}, ${status}, 1, ${attempt}, 5,
@@ -191,14 +192,21 @@ describeDatabase('o trilho de PDFs do portal contra o banco (integration, spec 3
     expect(proofs[0]?.original.mimeType).toBe('image/jpeg')
   })
 
-  test('recorte "all" não restringe por documento; recorte de outro CNPJ não vê a nota', async () => {
+  test('recorte de outro CNPJ não vê a nota; recorte "all" ou sem documentos é erro definitivo (T5.2 B1)', async () => {
     expect(await repository.listProofs(claimInput([OTHER_TAX_ID]))).toHaveLength(1)
     const everything = claimInput([])
-    const all = await repository.listProofs({
-      ...everything,
-      claim: { ...everything.claim, scopeKind: 'all' },
-    })
-    expect(all).toHaveLength(2)
+    const failure = { failureCode: CONTRACTOR_PROOF_EXPORT_FAILURE.invalidScope }
+
+    await expect(repository.listProofs(everything)).rejects.toMatchObject(failure)
+    await expect(
+      repository.listProofs({ ...everything, claim: { ...everything.claim, scopeKind: 'all' } }),
+    ).rejects.toMatchObject(failure)
+    await expect(
+      repository.listProofs({
+        ...claimInput([SCOPE_TAX_ID]),
+        claim: { ...claimInput([SCOPE_TAX_ID]).claim, scopeKind: 'all' },
+      }),
+    ).rejects.toMatchObject(failure)
   })
 
   test('busca por prefixo do número e por nome, e filtros de situação executam', async () => {

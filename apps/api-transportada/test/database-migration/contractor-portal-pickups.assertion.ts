@@ -10,6 +10,7 @@ import { expect } from 'bun:test'
 import { join } from 'node:path'
 
 import { runDatabaseMigrations } from '../../src/database/database-migration.service.js'
+import { rollbackContractorProofExportScopeIfApplied } from './contractor-proof-export-scope.assertion.js'
 import { migrationsDirectory, readMigrationNames } from './support.js'
 
 const MIGRATION_SUFFIX = '_contractor_portal_pickups'
@@ -43,6 +44,7 @@ export async function rollbackContractorPortalPickupsIfApplied(
   database: SQL,
   directories: readonly string[],
 ): Promise<void> {
+  await rollbackContractorProofExportScopeIfApplied(database, directories)
   const directory = directories.find((name) => name.endsWith(MIGRATION_SUFFIX))
   if (directory === undefined) return
   if (!(await readMigrationNames(database)).includes(directory)) return

@@ -1,0 +1,2 @@
+ALTER TABLE "contractor_proof_exports" DROP CONSTRAINT "contractor_proof_exports_scope_kind_check", ADD CONSTRAINT "contractor_proof_exports_scope_kind_check" CHECK ("scope_kind" in ('bound'));--> statement-breakpoint
+ALTER TABLE "contractor_proof_exports" DROP CONSTRAINT "contractor_proof_exports_scope_check", ADD CONSTRAINT "contractor_proof_exports_scope_check" CHECK (cardinality("scope_tax_ids") > 0);
