@@ -63,7 +63,8 @@ export const OCCURRENCE_DOCUMENT = {
 export type ContractorOccurrenceItem = OccurrenceItemView
 
 export type ContractorOccurrenceListItem = {
-  readonly caseStatus: TripOccurrenceCaseStatus
+  /** `none`: ocorrência sem tratativa — o portal só consulta, não há o que decidir. */
+  readonly caseStatus: TripOccurrenceCaseStatus | 'none'
   readonly decidedAt: string | null
   readonly decisionKind: TripOccurrenceCaseDecisionKind | null
   /** Spec 354 T6.7b: carimbos das etapas desta ocorrência (nulos enquanto a etapa não aconteceu). */
@@ -83,8 +84,15 @@ export type ContractorOccurrenceListItem = {
 
 export type ContractorOccurrenceDetail = ContractorOccurrenceListItem & {
   readonly caseId: string
+  readonly caseStatus: TripOccurrenceCaseStatus
   readonly decisionNote: string
 }
+
+/**
+ * Decisão do dono (04/12/2026): o portal mostra toda ocorrência da nota, com ou sem tratativa. A tratativa só esconde
+ * a ocorrência quando está numa fase interna (`recorded`, `under_review`…): sem tratativa não há o que esconder.
+ */
+export const VISIBLE_OR_WITHOUT_CASE = sql<boolean>`(${tripOccurrenceCases.id} is null or ${inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES])})`
 
 /**
  * A mesma condição de escopo que `listContractorDeliveries` usa — a nota é do contratante quando ele
@@ -112,6 +120,7 @@ export function buildScopeCondition(
 
 const visibleOccurrence = alias(tripDocumentOccurrences, 'contractor_visible_occurrence')
 const visibleCase = alias(tripOccurrenceCases, 'contractor_visible_case')
+const visibleType = alias(companyOccurrenceTypes, 'contractor_visible_type')
 const visibleTripDocument = alias(tripDocuments, 'contractor_visible_document')
 const visibleArrivalDocument = alias(cargoArrivalDocuments, 'contractor_visible_arrival_document')
 /** A nota da ocorrência visível, da viagem ou da chegada (spec 237), na empresa da ocorrência. */
@@ -142,12 +151,19 @@ export function buildContractorVisibleOccurrenceCondition(
     database
       .select({ one: visibleOccurrence.id })
       .from(visibleOccurrence)
-      .innerJoin(
+      .leftJoin(
         visibleCase,
         and(
           eq(visibleCase.companyId, visibleOccurrence.companyId),
           eq(visibleCase.occurrenceId, visibleOccurrence.id),
-          inArray(visibleCase.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
+        ),
+      )
+      .innerJoin(
+        visibleType,
+        and(
+          eq(visibleType.companyId, visibleOccurrence.companyId),
+          eq(visibleType.id, visibleOccurrence.occurrenceTypeId),
+          eq(visibleType.active, true),
         ),
       )
       .leftJoin(
@@ -168,6 +184,7 @@ export function buildContractorVisibleOccurrenceCondition(
         and(
           eq(visibleOccurrence.companyId, input.companyId),
           eq(visibleOccurrence.id, input.occurrenceId),
+          sql`(${visibleCase.id} is null or ${inArray(visibleCase.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES])})`,
           buildScopeCondition(database, input.scope, visibleDocument),
         ),
       ),
@@ -281,11 +298,18 @@ export async function countContractorOpenOccurrences(
     .select({ total: count() })
     .from(tripDocumentOccurrences)
     .innerJoin(
+      companyOccurrenceTypes,
+      and(
+        eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
+        eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+        eq(companyOccurrenceTypes.active, true),
+      ),
+    )
+    .leftJoin(
       tripOccurrenceCases,
       and(
         eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
         eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
-        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
       ),
     )
     .leftJoin(
@@ -305,6 +329,7 @@ export async function countContractorOpenOccurrences(
     .where(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
+        VISIBLE_OR_WITHOUT_CASE,
         gte(tripDocumentOccurrences.createdAt, input.from),
         lt(tripDocumentOccurrences.createdAt, input.until),
         sql`not ${IS_OCCURRENCE_RESOLVED}`,
@@ -347,14 +372,15 @@ export async function summarizeContractorOccurrencesByType(
       and(
         eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
         eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+        // Só tipos ativos aparecem no portal (decisão do dono, 04/12/2026): desativar o tipo o tira de lista, resumo e conversa.
+        eq(companyOccurrenceTypes.active, true),
       ),
     )
-    .innerJoin(
+    .leftJoin(
       tripOccurrenceCases,
       and(
         eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
         eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
-        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
       ),
     )
     .leftJoin(
@@ -374,6 +400,7 @@ export async function summarizeContractorOccurrencesByType(
     .where(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
+        VISIBLE_OR_WITHOUT_CASE,
         gte(tripDocumentOccurrences.createdAt, input.from),
         lt(tripDocumentOccurrences.createdAt, input.until),
         buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),
@@ -424,18 +451,20 @@ export async function listContractorOccurrences(
       note: tripDocumentOccurrences.note,
       occurrenceId: tripDocumentOccurrences.id,
       occurrenceTypeName: companyOccurrenceTypes.name,
-      openedAt: tripOccurrenceCases.openedAt,
+      openedAt:
+        sql<Date>`coalesce(${tripOccurrenceCases.openedAt}, ${tripDocumentOccurrences.createdAt})`.mapWith(
+          tripDocumentOccurrences.createdAt,
+        ),
       productCode: tripDocumentOccurrences.productCode,
       resolvedAt: FIRST_RESOLVED_ISO,
       stage: tripDocumentOccurrences.stage,
     })
     .from(tripDocumentOccurrences)
-    .innerJoin(
+    .leftJoin(
       tripOccurrenceCases,
       and(
         eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
         eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
-        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
       ),
     )
     .innerJoin(
@@ -443,6 +472,8 @@ export async function listContractorOccurrences(
       and(
         eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
         eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+        // Só tipos ativos aparecem no portal (decisão do dono, 04/12/2026): desativar o tipo o tira de lista, resumo e conversa.
+        eq(companyOccurrenceTypes.active, true),
       ),
     )
     .leftJoin(
@@ -469,6 +500,7 @@ export async function listContractorOccurrences(
     .where(
       and(
         eq(tripDocumentOccurrences.companyId, input.companyId),
+        VISIBLE_OR_WITHOUT_CASE,
         buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT),
         input.nfeDocumentIds === undefined
           ? undefined
@@ -482,7 +514,9 @@ export async function listContractorOccurrences(
             ),
       ),
     )
-    .orderBy(desc(tripOccurrenceCases.openedAt))
+    .orderBy(
+      desc(sql`coalesce(${tripOccurrenceCases.openedAt}, ${tripDocumentOccurrences.createdAt})`),
+    )
     .limit(input.limit)
 
   const itemsByOccurrence = await resolveOccurrenceItems(database, {
@@ -491,7 +525,7 @@ export async function listContractorOccurrences(
   })
 
   return rows.map((row) => ({
-    caseStatus: row.caseStatus,
+    caseStatus: row.caseStatus ?? ('none' as const),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionKind: row.decisionKind,
     firstResponseAt: row.firstResponseAt,
@@ -556,6 +590,8 @@ export async function findContractorOccurrenceDetail(
       and(
         eq(companyOccurrenceTypes.companyId, tripDocumentOccurrences.companyId),
         eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
+        // Só tipos ativos aparecem no portal (decisão do dono, 04/12/2026): desativar o tipo o tira de lista, resumo e conversa.
+        eq(companyOccurrenceTypes.active, true),
       ),
     )
     .leftJoin(

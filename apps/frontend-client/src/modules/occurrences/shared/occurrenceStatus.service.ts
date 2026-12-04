@@ -27,6 +27,10 @@ export function toOccurrenceView(occurrence: Occurrence): OccurrenceView {
   if (occurrence.caseStatus === 'awaiting_contractor') {
     return { badge: 'alert', label: 'Aguardando sua decisão' }
   }
+  // Sem tratativa: o escritório só registrou; o portal consulta e não há o que decidir.
+  if (occurrence.caseStatus === 'none') {
+    return { badge: 'pending', label: 'Registrada' }
+  }
   if (occurrence.caseStatus === 'decided') {
     return { badge: 'pending', label: 'Decisão registrada' }
   }

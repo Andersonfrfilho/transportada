@@ -1481,6 +1481,17 @@ Sintoma: o bot cobrou motoristas (lembretes `idle` e `arrival`, spec 299) às 18
 - **Correção aplicada em produção (Anderson, 13/11/2026, 17:02):** `scripts/ops/producao-corrigir-telefone-thiago.sh` (simulação por padrão, `--confirm` grava; só altera a linha que ainda tem o número antigo). Resultado: `phone` de `16988062774` para `16988092774`, `version` 4 para 5, uma linha. Depois, o motorista marca o bot de novo no grupo.
 - **Cuidado:** simulação e `--confirm` no mesmo minuto gravam no mesmo arquivo de saída e o segundo sobrescreve o primeiro.
 
+## 5.33 Portal da contratante mostra 0 ocorrências (04/12/2026) — leitura em produção, nada alterado
+
+Sintoma: "Ocorrências por tipo: 0 no período" e lista vazia para qualquer usuário do portal. Conferência (somente leitura):
+`bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-ocorrencias-spani-confere.sh` — mesmo caminho da API
+(contratante, CNPJ, nota como emitente/destinatário, ocorrência, tratativa); saída em `tmp/ops/saidas/`.
+
+Medido: 74 ocorrências de nota na empresa e **nenhuma com tratativa** (tipo com `redelivery_policy = unset` não abre
+tratativa). O portal só contava ocorrência com tratativa visível, então dava 0. Correção (PR #1070): o portal passa a
+mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
+interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.
+
 ## 5.36 Orçamento de frete (spec 326, 15/11/2026) — nada alterado em produção
 
 A spec 326 só vai a `staging`. Ela cria a tabela `company_freight_quote_settings` (migration `20261115050000_freight_quote_settings`) e a tela `/orcamento`; sem linha gravada a API devolve os valores iniciais do sistema. Ordem de publicação: migration, API, painel. Rollback manual em `apps/api-transportada/drizzle/20261115050000_freight_quote_settings/rollback.sql` (recusa rodar com parâmetro gravado). Nenhum passo em produção até a promoção de `staging`; a tabela do piso da ANTT é código (Res. 6.084/2026), não dado do banco.
