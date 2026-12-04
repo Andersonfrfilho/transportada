@@ -15,6 +15,8 @@ export type WhatsAppPhoneState = {
   readonly expiresAt: Date | undefined
   readonly pendingRequest: WhatsAppPhonePendingRequest | undefined
   readonly phone: string | undefined
+  /** Telefone do cadastro, para pré-preencher o campo; não é prova de nada, só sugestão. */
+  readonly registeredPhone: string | undefined
   readonly status: WhatsAppPhoneStatus
   readonly verifiedAt: Date | undefined
 }
@@ -30,7 +32,10 @@ export type ReadWhatsAppPhoneState = (
 
 type ReadWhatsAppPhoneStateDependencies = {
   readonly clock: () => Date
-  readonly repository: Pick<WhatsAppPhoneRepositoryPort, 'findByUserId' | 'findLiveRequestByUserId'>
+  readonly repository: Pick<
+    WhatsAppPhoneRepositoryPort,
+    'findByUserId' | 'findLiveRequestByUserId' | 'findRegisteredPhone'
+  >
 }
 
 /**
@@ -43,9 +48,10 @@ export function createReadWhatsAppPhoneStateUseCase({
   repository,
 }: ReadWhatsAppPhoneStateDependencies): ReadWhatsAppPhoneState {
   return async function readWhatsAppPhoneState({ companyId, userId }) {
-    const [binding, liveRequest] = await Promise.all([
+    const [binding, liveRequest, registeredPhone] = await Promise.all([
       repository.findByUserId({ userId }),
       repository.findLiveRequestByUserId({ companyId, userId }),
+      repository.findRegisteredPhone({ userId }),
     ])
 
     const pendingRequest =
@@ -56,6 +62,7 @@ export function createReadWhatsAppPhoneStateUseCase({
         expiresAt: undefined,
         pendingRequest,
         phone: undefined,
+        registeredPhone,
         status: liveRequest === undefined ? 'none' : 'pending',
         verifiedAt: undefined,
       }
@@ -70,6 +77,7 @@ export function createReadWhatsAppPhoneStateUseCase({
       expiresAt: validityExpiresAt,
       pendingRequest,
       phone: maskPhone(binding.phone),
+      registeredPhone,
       status,
       verifiedAt: binding.verifiedAt,
     }

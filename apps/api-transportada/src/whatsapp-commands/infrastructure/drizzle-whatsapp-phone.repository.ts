@@ -204,6 +204,16 @@ export class DrizzleWhatsAppPhoneRepository implements WhatsAppPhoneRepositoryPo
     return row !== undefined
   }
 
+  public async findRegisteredPhone(input: { readonly userId: string }): Promise<string | undefined> {
+    const [row] = await this.database
+      .select({ phone: identityUserProfiles.phone })
+      .from(identityUserProfiles)
+      .where(eq(identityUserProfiles.userId, input.userId))
+      .limit(1)
+    const phone = row?.phone.trim() ?? ''
+    return phone === '' ? undefined : phone
+  }
+
   public async findByUserId(input: {
     readonly userId: string
   }): Promise<WhatsAppPhoneBinding | undefined> {
