@@ -17,6 +17,7 @@ import type {
   DeliverySummaryCounts,
   GeoPoint,
   Occurrence,
+  OccurrenceListFilter,
   OccurrenceDecisionInput,
   OccurrenceDecisionResult,
   PickupRequest,
@@ -159,7 +160,7 @@ export type PortalClient = Readonly<{
   }) => Promise<ServedRecipients>
   /** Spec 354 B2: cidades atendidas pela transportadora onde o contratante ainda não tem cliente. */
   listCoverageCities: () => Promise<readonly CoverageCity[]>
-  listOccurrences: () => Promise<readonly Occurrence[]>
+  listOccurrences: (filter?: OccurrenceListFilter) => Promise<readonly Occurrence[]>
   markConversationRead: (ref: string) => Promise<void>
   /** Spec 183 T702b: o PUT direto ao bucket, sem o token — a URL assinada já é a autorização. */
   putConversationUpload: (input: { readonly file: File; readonly url: string }) => Promise<void>
@@ -436,8 +437,19 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
         }),
       )
     },
-    async listOccurrences() {
-      return toOccurrences(await request({ method: 'GET', path: OCCURRENCES_PATH }))
+    async listOccurrences(filter) {
+      const parameters = new URLSearchParams(
+        filter === undefined ? '' : periodQueryString(filter.period),
+      )
+      if (filter !== undefined) parameters.set('type', filter.typeName)
+      const query = parameters.toString()
+
+      return toOccurrences(
+        await request({
+          method: 'GET',
+          path: query === '' ? OCCURRENCES_PATH : `${OCCURRENCES_PATH}?${query}`,
+        }),
+      )
     },
     async markConversationRead(ref) {
       await request({

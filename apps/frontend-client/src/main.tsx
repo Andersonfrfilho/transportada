@@ -145,6 +145,7 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
           <OccurrenceListPage
             client={client}
             onClearTypeFilter={() => setTarget({ tab: 'occurrences' })}
+            period={period}
             typeFilter={target.occurrenceType ?? null}
           />
         )}

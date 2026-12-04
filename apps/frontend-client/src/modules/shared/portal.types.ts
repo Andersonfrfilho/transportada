@@ -111,6 +111,9 @@ export type DeliveryTimes = Readonly<{
 /** `from`/`to` no formato `AAAA-MM-DD`; ausentes valem o período padrão do servidor (30 dias). */
 export type DeliveryPeriodQuery = Readonly<{ from?: string; to?: string }>
 
+/** O tipo e o período escolhidos no resumo: a lista mostra as ocorrências que o bloco por tipo contou. */
+export type OccurrenceListFilter = Readonly<{ period: DeliveryPeriodQuery; typeName: string }>
+
 export type DeliveryLocation = Readonly<{
   latitude: string
   longitude: string

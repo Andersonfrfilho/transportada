@@ -277,7 +277,12 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
         scope: input.scope,
         until: input.period.until,
       }),
-      countContractorOpenOccurrences(this.database, { companyId, scope: input.scope }),
+      countContractorOpenOccurrences(this.database, {
+        companyId,
+        from: input.period.from,
+        scope: input.scope,
+        until: input.period.until,
+      }),
     ])
 
     return {

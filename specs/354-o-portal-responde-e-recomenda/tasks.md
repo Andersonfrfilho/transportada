@@ -184,6 +184,7 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 - [x] **T6.12** (sonnet) Destravar o CI: as listas exatas de chaves da listagem de ocorrência do portal (spec 164) ganham `firstResponseAt` e `resolvedAt`. Aceite: integração `cargo-arrival-occurrence-reach` e `trip-occurrence-case` verdes.
 - [x] **T6.13** (sonnet) Botão de ação da linha de Entregas: o ícone vira "fechar" quando a linha está aberta. Aceite: teste do componente nos dois estados (ícone, rótulo, `aria-expanded`).
 - [x] **T6.14** (sonnet) "Atualizar agora": ícone de atualizar (gira enquanto atualiza, sem animação com `prefers-reduced-motion`), alinhado à direita da barra, alvo de 44 px. Aceite: teste do componente (ícone e rótulo).
+- [x] **T6.15** (sonnet) Reprovação do revisor de telas: "Atualizar agora" encosta na borda direita do conteúdo; mapa filtrado sem nota não diz "sem endereço"; folga no "Agendar recebimento"; ocorrência em aberto conta igual no KPI, no bloco por tipo, nas etapas e na lista (só tratativa visível ao portal, mesmo período, aberta = andamento da 266 não resolvido); clicar no tipo lista as do período. Aceite: `contractor-portal-open-occurrences.integration` (três números iguais) e contratos do `frontend-client`.
 
 ## Prompt de execução
 

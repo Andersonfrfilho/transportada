@@ -77,7 +77,7 @@ function buildKpis(counts: DeliverySummaryCounts): readonly Kpi[] {
       value: counts.late,
     },
     {
-      hint: 'aguardando tratativa',
+      hint: 'ainda sem resolução',
       label: 'Ocorrências em aberto',
       target: 'occurrences',
       tone: 'alert',

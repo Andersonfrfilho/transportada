@@ -19,6 +19,7 @@ import type {
   AddressChangeInput,
   ChargeDecision,
   OccurrenceDecisionInput,
+  OccurrenceListFilter,
   ScheduleInput,
 } from '@/modules/shared/portal.types'
 
@@ -239,8 +240,11 @@ export function useDecideBatch(client: PortalClient) {
   })
 }
 
-export function useOccurrences(client: PortalClient) {
-  return useQuery({ queryFn: () => client.listOccurrences(), queryKey: OCCURRENCES_KEY })
+export function useOccurrences(client: PortalClient, filter?: OccurrenceListFilter) {
+  return useQuery({
+    queryFn: () => client.listOccurrences(filter),
+    queryKey: filter === undefined ? OCCURRENCES_KEY : [...OCCURRENCES_KEY, filter],
+  })
 }
 
 export function useDecideOccurrence(client: PortalClient) {

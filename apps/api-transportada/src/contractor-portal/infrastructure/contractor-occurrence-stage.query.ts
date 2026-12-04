@@ -6,9 +6,9 @@
  * automática da conversa com a contratante), tratativa decidida (`decided_at`) e primeira resolução (menor `seq`
  * de `resolved`, nunca `created_at`). Uma passada no banco: o subselect calcula os minutos de cada etapa por
  * ocorrência e o agrupamento por tipo faz a média; etapa sem as duas pontas fica nula e não entra na amostra, mas
- * continua listada com 0 amostras. As ocorrências sem `resolved` contam como abertas, com a idade até agora.
+ * continua listada com 0 amostras. Só entra a ocorrência com tratativa visível ao portal (a fronteira da listagem); aberta é a que o andamento não deu como resolvida, com a idade até agora.
  */
-import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
 import type { SQL } from 'drizzle-orm'
 
 import { cargoArrivalDocuments } from '../../database/cargo-arrival-document.schema.js'
@@ -25,11 +25,16 @@ import {
   type ContractorOccurrenceStageTiming,
   type ContractorOccurrenceTypeTiming,
 } from '../application/contractor-delivery-timing.types.js'
+import { CONTRACTOR_VISIBLE_CASE_STATUSES } from '../../trips/domain/occurrence-case.policy.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorScopeDatabase as Database } from './contractor-delivery-scope.support.js'
 import { OCCURRENCE_DOCUMENT, buildScopeCondition } from './contractor-occurrence.query.js'
-import { FIRST_OFFICE_REPLY_AT, FIRST_RESOLVED_AT } from './contractor-occurrence-stamps.support.js'
+import {
+  FIRST_OFFICE_REPLY_AT,
+  FIRST_RESOLVED_AT,
+  IS_OCCURRENCE_RESOLVED,
+} from './contractor-occurrence-stamps.support.js'
 
 const OCCURRENCE_OPENED_AT = tripDocumentOccurrences.createdAt
 /** Minutos entre as pontas; nulo quando falta uma ou a ordem está invertida (relógio, baixa retroativa). */
@@ -43,7 +48,7 @@ function minutesBetween(end: SQL): SQL<number | null> {
 function openAgeMinutes(now: Date): SQL<number | null> {
   return sql<
     number | null
-  >`(case when ${FIRST_RESOLVED_AT} is null then extract(epoch from (${now.toISOString()}::timestamptz - ${OCCURRENCE_OPENED_AT})) / 60.0 end)`
+  >`(case when not ${IS_OCCURRENCE_RESOLVED} then extract(epoch from (${now.toISOString()}::timestamptz - ${OCCURRENCE_OPENED_AT})) / 60.0 end)`
 }
 
 export async function summarizeContractorOccurrenceStages(
@@ -73,11 +78,12 @@ export async function summarizeContractorOccurrenceStages(
         eq(companyOccurrenceTypes.id, tripDocumentOccurrences.occurrenceTypeId),
       ),
     )
-    .leftJoin(
+    .innerJoin(
       tripOccurrenceCases,
       and(
         eq(tripOccurrenceCases.companyId, tripDocumentOccurrences.companyId),
         eq(tripOccurrenceCases.occurrenceId, tripDocumentOccurrences.id),
+        inArray(tripOccurrenceCases.status, [...CONTRACTOR_VISIBLE_CASE_STATUSES]),
       ),
     )
     .leftJoin(

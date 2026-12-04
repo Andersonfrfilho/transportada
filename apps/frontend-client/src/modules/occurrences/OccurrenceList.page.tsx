@@ -13,6 +13,8 @@ import {
 } from './shared/occurrenceStatus.service'
 import { OccurrenceStageTimeline } from '@/modules/shared/OccurrenceStageTimeline.component'
 import { buildOccurrenceStageTimings } from '@/modules/shared/occurrenceStages.service'
+import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
+import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
@@ -27,6 +29,8 @@ const DECISION_CONFLICT_CODE = 'OCCURRENCE_CASE_DECISION_CONFLICT'
 type OccurrenceListPageProps = Readonly<{
   client: PortalClient
   onClearTypeFilter?: () => void
+  /** Período do resumo; com o tipo, a lista traz as ocorrências que o bloco por tipo contou. */
+  period?: DeliveryPeriod
   /** Tipo escolhido no resumo; a lista mostra só as ocorrências dele. */
   typeFilter?: string | null
 }>
@@ -34,9 +38,16 @@ type OccurrenceListPageProps = Readonly<{
 export function OccurrenceListPage({
   client,
   onClearTypeFilter,
+  period,
   typeFilter = null,
 }: OccurrenceListPageProps) {
-  const occurrences = useOccurrences(client)
+  const periodQuery = period === undefined ? null : toPeriodQuery(period, new Date())
+  const occurrences = useOccurrences(
+    client,
+    typeFilter === null || periodQuery === null
+      ? undefined
+      : { period: periodQuery, typeName: typeFilter },
+  )
 
   if (occurrences.isLoading) {
     return (
@@ -69,7 +80,9 @@ export function OccurrenceListPage({
       <h1 className="page__title">Ocorrências</h1>
       <p className="page__subtitle">
         {items.length === 0
-          ? 'Nenhuma ocorrência aberta nas suas notas.'
+          ? typeFilter === null
+            ? 'Nenhuma ocorrência registrada nas suas notas.'
+            : `Nenhuma ocorrência de ${typeFilter} no período.`
           : `${items.length} ocorrência(s) registrada(s).`}
       </p>
       {typeFilter !== null && (

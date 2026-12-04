@@ -20,6 +20,9 @@ export const FIRST_OFFICE_REPLY_AT = sql<Date | null>`(select min(m.created_at) 
 
 export const FIRST_RESOLVED_AT = sql<Date | null>`(select r.created_at from ${tripOccurrenceResolutionEvents} r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} and r.kind = 'resolved' order by r.seq asc limit 1)`
 
+/** "Em aberto" do portal, nas três leituras (KPI, bloco por tipo e etapas): o último evento do andamento (spec 266) não é `resolved`. */
+export const IS_OCCURRENCE_RESOLVED = sql<boolean>`coalesce((select r.kind from ${tripOccurrenceResolutionEvents} r where r.company_id = ${tripDocumentOccurrences.companyId} and r.document_occurrence_id = ${tripDocumentOccurrences.id} order by r.seq desc limit 1) = 'resolved', false)`
+
 /** ISO em UTC direto do banco, para o carimbo sair como texto igual ao dos outros campos de data. */
 export const FIRST_OFFICE_REPLY_ISO = sql<
   string | null

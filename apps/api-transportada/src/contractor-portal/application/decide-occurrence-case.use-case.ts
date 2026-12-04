@@ -36,6 +36,12 @@ export class ContractorOccurrenceNoteRequiredError extends ApiError {
 
 const OCCURRENCE_LIST_LIMIT = 50
 
+/** Spec 354 T6.15: tipo e período vindos do resumo; ausentes, a listagem é a de sempre. */
+export type ContractorOccurrenceListFilter = {
+  readonly period?: { readonly from: Date; readonly until: Date }
+  readonly typeName?: string
+}
+
 export type ContractorOccurrenceCaseTransition = {
   readonly kind: 'changed' | 'unchanged'
   readonly status: string
@@ -50,6 +56,7 @@ export type DecideOccurrenceCaseUseCase = {
   }): Promise<ContractorOccurrenceCaseTransition>
   list(input: {
     readonly context: CompanyContext
+    readonly filter?: ContractorOccurrenceListFilter
   }): Promise<readonly ContractorOccurrenceListItem[]>
 }
 
@@ -75,7 +82,9 @@ export function createDecideOccurrenceCaseUseCase(dependencies: {
     list(input: {
       readonly companyId: string
       readonly limit: number
+      readonly period?: ContractorOccurrenceListFilter['period']
       readonly scope: ContractorScope
+      readonly typeName?: string
     }): Promise<readonly ContractorOccurrenceListItem[]>
   }
   readonly repository: {
@@ -145,12 +154,14 @@ export function createDecideOccurrenceCaseUseCase(dependencies: {
 
       return { kind: result.kind, status: result.status }
     },
-    async list({ context }) {
+    async list({ context, filter }) {
       const scope = await resolveScope(context)
       return dependencies.occurrences.list({
         companyId: context.companyId,
         limit: OCCURRENCE_LIST_LIMIT,
         scope,
+        ...(filter?.period === undefined ? {} : { period: filter.period }),
+        ...(filter?.typeName === undefined ? {} : { typeName: filter.typeName }),
       })
     },
   }

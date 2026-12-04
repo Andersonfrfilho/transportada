@@ -106,7 +106,12 @@ export class DrizzleContractorAssistantRepository implements ContractorAssistant
   public readonly summarizeOpenOccurrences = async (input: Params<'summarizeOpenOccurrences'>) => {
     const companyId = input.context.companyId
     const [open, byType] = await Promise.all([
-      countContractorOpenOccurrences(this.database, { companyId, scope: input.scope }),
+      countContractorOpenOccurrences(this.database, {
+        companyId,
+        from: input.period.from,
+        scope: input.scope,
+        until: input.period.until,
+      }),
       summarizeContractorOccurrencesByType(this.database, {
         companyId,
         from: input.period.from,
