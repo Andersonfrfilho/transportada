@@ -2081,3 +2081,10 @@ serviços `evolution-*-production`. É drift anterior, não desta mudança: decl
 `https://auth.<zona>`, tirar `production` de `PENDING_OWN_AUTH_DOMAIN` no contrato, `railway-domain-variables.py
 production` para conferir, gravar, redeployar e conferir; o `*.up.railway.app` só sai do `FRONTEND_ORIGIN` depois do
 login. O worker (`KEYCLOAK_TOKEN_URL`) e o `staging-refresh` não estão no arquivo como literal: conferir à mão.
+
+## 5.75 Telefone do perfil do portal (04/12/2026)
+
+O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhone`: `identity_user_profiles.phone` e,
+sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferência de leitura, com telefone mascarado:
+`tmp/ops/producao-perfil-anderson-confere.sh` e `tmp/ops/producao-perfil-gleidson-confere.sh` (saída em
+`tmp/ops/saidas/`). Nada é gravado.
