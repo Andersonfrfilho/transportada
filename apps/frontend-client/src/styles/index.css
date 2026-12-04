@@ -1760,12 +1760,18 @@ button.kpi:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   gap: var(--space-3);
   color: var(--color-slate);
   font-size: 0.875rem;
 }
 
 .auto-refresh__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin-inline-start: auto;
   min-height: var(--touch-target);
   padding-inline: var(--space-4);
   border: 1px solid var(--color-slate);
@@ -1778,6 +1784,16 @@ button.kpi:hover {
 @media (prefers-reduced-motion: no-preference) {
   .auto-refresh__button {
     transition: background-color 150ms ease;
+  }
+
+  .auto-refresh__icon--spinning {
+    animation: auto-refresh-spin 900ms linear infinite;
+  }
+}
+
+@keyframes auto-refresh-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 

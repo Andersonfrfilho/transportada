@@ -194,7 +194,7 @@ export function DeliveryTable({
                       type="button"
                       variant="secondary"
                     >
-                      <Icon name="map-pin" size="sm" />
+                      <Icon name={isOpen ? 'close' : 'map-pin'} size="sm" />
                       <span className="col-wide-inline">{isOpen ? 'Fechar' : 'Ver'}</span>
                     </Button>
                   </td>

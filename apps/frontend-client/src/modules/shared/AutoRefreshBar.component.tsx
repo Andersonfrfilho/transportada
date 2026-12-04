@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import type { QueryKey } from '@tanstack/react-query'
+import { type QueryKey, useIsFetching } from '@tanstack/react-query'
 
+import { Icon } from '@/components/ui/icon'
 import { formatCountdown, formatUpdatedAt } from '@/modules/shared/autoRefresh.service'
 import { useAutoRefresh } from '@/modules/shared/useAutoRefresh.hook'
 
@@ -16,6 +17,8 @@ export function AutoRefreshBar({ isPaused, queryKey }: AutoRefreshBarProps) {
     isPaused,
     queryKey,
   })
+
+  const isRefreshing = useIsFetching({ queryKey }) > 0
 
   return (
     <div className="auto-refresh">
@@ -33,6 +36,11 @@ export function AutoRefreshBar({ isPaused, queryKey }: AutoRefreshBarProps) {
         onClick={refreshNow}
         type="button"
       >
+        <Icon
+          className={isRefreshing ? 'auto-refresh__icon--spinning' : ''}
+          name="refresh"
+          size="sm"
+        />
         Atualizar agora
       </button>
     </div>
