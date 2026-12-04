@@ -83,4 +83,15 @@ describe('atualização automática do Resumo e das Entregas', () => {
     const list = await readApplicationFile('src/modules/deliveries/DeliveryList.page.tsx')
     expect(list).toContain('isPaused={openKey !== null')
   })
+
+  test('a barra ocupa a linha do cabeçalho até a borda direita e o formulário de agendar tem folga (spec 354 T6.15)', async () => {
+    const styles = await readApplicationFile('src/styles/index.css')
+    const actions = styles.slice(styles.indexOf('.page-head__actions {'))
+    expect(actions.slice(0, 260)).toContain('flex: 1 1 auto;')
+    expect(actions.slice(0, 260)).toContain('justify-content: flex-end;')
+    expect(styles).toContain('.schedule-form__actions {')
+    const form = await readApplicationFile('src/modules/deliveries/ScheduleForm.component.tsx')
+    expect(form).toContain('className="schedule-form"')
+    expect(form).toContain('className="schedule-form__actions"')
+  })
 })

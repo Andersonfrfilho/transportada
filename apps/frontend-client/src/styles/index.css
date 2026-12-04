@@ -1580,8 +1580,10 @@ button.kpi:hover {
 .page-head__actions {
   align-items: flex-end;
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: var(--space-3);
+  justify-content: flex-end;
 }
 
 .page-head__actions > button,
@@ -1608,6 +1610,18 @@ button.kpi:hover {
   right: 0;
   top: calc(100% + var(--space-1));
   white-space: nowrap;
+}
+
+/* Agendar recebimento: campos e botões com folga entre si. */
+.schedule-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.schedule-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 /* Ocorrências por tipo: barra proporcional ao total e o quanto já foi resolvido. */
@@ -1758,6 +1772,7 @@ button.kpi:hover {
 
 .auto-refresh {
   display: flex;
+  flex-basis: 100%;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
@@ -1779,6 +1794,12 @@ button.kpi:hover {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+@media (min-width: 40rem) {
+  .auto-refresh {
+    flex-basis: auto;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

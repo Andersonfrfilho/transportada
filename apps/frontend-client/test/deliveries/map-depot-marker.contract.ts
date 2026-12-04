@@ -153,6 +153,12 @@ describe('"Atrasadas" com zero e com várias notas (spec 354 T6.11)', () => {
     )
   })
 
+  test('filtro sem nota diz isso, e não que falta endereço (spec 354 T6.15)', () => {
+    const empty = renderSection([])
+    expect(empty).toContain('Nenhuma nota para mostrar no mapa com o filtro')
+    expect(empty).not.toContain('ainda não têm endereço localizado')
+  })
+
   test('o painel da lista continua na tela quando o filtro não devolve nota', () => {
     expect(showsDeliveryPanels({ activeFilters: 1, rowCount: 0 })).toBe(true)
     expect(showsDeliveryPanels({ activeFilters: 0, rowCount: 0 })).toBe(false)

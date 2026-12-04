@@ -145,7 +145,11 @@ export function DeliveriesMapSection({
       {scopeLegend !== null && <p className="map-panel__legend">{scopeLegend}</p>}
       {markers.length === 0 ? (
         <p className="map-panel__empty">
-          As notas do período ainda não têm endereço localizado no mapa.
+          {deliveries.length > 0
+            ? 'As notas do período ainda não têm endereço localizado no mapa.'
+            : isFiltered
+              ? `Nenhuma nota para mostrar no mapa com o filtro “${filterLabel}”.`
+              : 'Nenhuma nota do período para mostrar no mapa.'}
         </p>
       ) : (
         <DeliveriesMap
