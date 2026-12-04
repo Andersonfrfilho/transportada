@@ -302,7 +302,7 @@ async function sendMessage(input: {
     conversationId: input.conversationId,
     createdAt: input.createdAt,
     direction: input.direction,
-    status: 'delivered',
+    status: input.direction === 'outbound' ? 'delivered' : null,
   })
 }
 
