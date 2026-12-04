@@ -176,3 +176,27 @@ function toDwellRow(row: {
     overOneHour: row.overOneHour,
   }
 }
+
+/**
+ * A média geral do "cheguei → entreguei" no mesmo critério da tabela "Tempo no cliente" (mesma base por
+ * nota: chegada e baixa pelos eventos, par gravado junto fora da conta), para o bloco "Tempo médio por
+ * etapa" e a tabela nunca divergirem.
+ */
+export async function summarizeContractorArrivalToDelivery(
+  database: Database,
+  input: DwellInput,
+): Promise<{ readonly hours: number | null; readonly samples: number }> {
+  const perNote = buildPerNoteQuery(database, input)
+  const [row] = await database
+    .select({
+      averageMinutes: sql<string | null>`avg(${perNote.minutes})`,
+      samples: sql<number>`count(${perNote.minutes})`.mapWith(Number),
+    })
+    .from(perNote)
+  const samples = toNumber(row?.samples)
+  if (samples === 0 || row?.averageMinutes === null || row?.averageMinutes === undefined) {
+    return { hours: null, samples: 0 }
+  }
+
+  return { hours: Number(row.averageMinutes) / ONE_HOUR_MINUTES, samples }
+}

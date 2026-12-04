@@ -87,6 +87,8 @@ function fakeData(overrides: Partial<ContractorAssistantDataPort> = {}) {
         stages: {
           issuedToDelivered: { hours: null, samples: 0 },
           issuedToSeparated: { hours: null, samples: 0 },
+          arrivedToDelivered: { hours: null, samples: 0 },
+          loadedToArrived: { hours: null, samples: 0 },
           loadedToDelivered: { hours: null, samples: 0 },
           separatedToLoaded: { hours: null, samples: 0 },
         },

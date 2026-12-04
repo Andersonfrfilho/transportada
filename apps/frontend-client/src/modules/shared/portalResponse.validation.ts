@@ -137,8 +137,10 @@ function toDeliveryTimes(value: unknown): DeliveryTimes | null {
     },
     onTime: readCount(value, 'onTime'),
     stages: {
+      arrivedToDelivered: readStage(value.stages.arrivedToDelivered),
       issuedToDelivered: readStage(value.stages.issuedToDelivered),
       issuedToSeparated: readStage(value.stages.issuedToSeparated),
+      loadedToArrived: readStage(value.stages.loadedToArrived),
       loadedToDelivered: readStage(value.stages.loadedToDelivered),
       separatedToLoaded: readStage(value.stages.separatedToLoaded),
     },
