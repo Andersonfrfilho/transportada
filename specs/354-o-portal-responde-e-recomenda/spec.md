@@ -311,6 +311,11 @@ issued_at desc)`).
 6. Perguntas apagadas **180 dias** depois de tratadas; pendentes ficam até serem tratadas.
 7. Recortes por cidade/cliente com **50 linhas + "Outros"**.
 8. "No prazo" pela previsão da parada (353), não pelo prazo da 236.
+9. **Cidade de cobertura exige 3 viagens e 2 destinatários distintos** (`CONTRACTOR_COVERAGE_MIN_RECIPIENTS = 2`, T5.2 B2): cidade com
+   um cliente só identificaria o cliente de outro contratante. Padrão conservador; o dono pode subir o piso ou trocá-lo por outra regra.
+10. **Pergunta do assistente e vínculo** (T5.2 B3): "Minhas perguntas" só mostra as perguntas do recorte atual do usuário.
+11. **Aberta, decisão do dono (T5.2 I2):** o motivo da devolução é texto livre digitado por motorista/escritório e aparece no portal
+    do contratante (relatório de devoluções por motivo). Decidir se passa a lista fechada ou se fica com revisão antes de aparecer.
 
 ## Dúvidas
 

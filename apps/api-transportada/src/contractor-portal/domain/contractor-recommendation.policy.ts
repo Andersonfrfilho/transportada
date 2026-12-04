@@ -33,6 +33,8 @@ export const CONTRACTOR_SERVED_RECIPIENT_DEFAULT_DIRECTION: ContractorSortDirect
  */
 export const CONTRACTOR_COVERAGE_WINDOW_DAYS = 90
 export const CONTRACTOR_COVERAGE_MIN_TRIPS = 3
+/** Cidade com um só destinatário identificaria o cliente de outro contratante: o piso é de dois documentos distintos. */
+export const CONTRACTOR_COVERAGE_MIN_RECIPIENTS = 2
 export const CONTRACTOR_COVERAGE_WEEKLY_MIN_TRIPS = 12
 export const CONTRACTOR_COVERAGE_ROW_LIMIT = 200
 

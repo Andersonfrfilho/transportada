@@ -7,7 +7,7 @@
  * - a seleção final tem quatro colunas (código, cidade, UF e a **faixa**); a contagem de viagens existe só dentro do
  *   `HAVING` e do `CASE`, nunca como coluna;
  * - nenhuma coluna de participante (nome, documento), de nota (valor, número, chave) ou de endereço de rua é lida;
- * - o piso de viagens distintas vale no `HAVING`, e as cidades do próprio recorte são subtraídas por código e por nome.
+ * - o piso de viagens distintas e o de destinatários distintos (dois) valem no `HAVING`, e as cidades do próprio recorte são subtraídas por código e por nome.
  *
  * O contrato `coverage-city-confidentiality.contract.ts` (e a integração) cobram cada uma dessas linhas.
  */
@@ -19,6 +19,7 @@ import { tripDocuments } from '../../database/trip.schema.js'
 import type { ContractorCoverageCity } from '../application/contractor-recommendation.types.js'
 import {
   CONTRACTOR_COVERAGE_FREQUENCY,
+  CONTRACTOR_COVERAGE_MIN_RECIPIENTS,
   CONTRACTOR_COVERAGE_MIN_TRIPS,
   CONTRACTOR_COVERAGE_ROW_LIMIT,
   CONTRACTOR_COVERAGE_WEEKLY_MIN_TRIPS,
@@ -155,7 +156,12 @@ export async function listCoverageCities(
       ),
     )
     .groupBy(nfeAddresses.cityCode)
-    .having(sql`${distinctTrips} >= ${CONTRACTOR_COVERAGE_MIN_TRIPS}`)
+    .having(
+      and(
+        sql`${distinctTrips} >= ${CONTRACTOR_COVERAGE_MIN_TRIPS}`,
+        sql`count(distinct ${nfeParticipants.taxId}) >= ${CONTRACTOR_COVERAGE_MIN_RECIPIENTS}`,
+      ),
+    )
     .orderBy(
       sql`(${distinctTrips} >= ${CONTRACTOR_COVERAGE_WEEKLY_MIN_TRIPS}) desc`,
       sql`mode() within group (order by btrim(${nfeAddresses.city}))`,

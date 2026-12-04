@@ -38,6 +38,12 @@ type CitySpec = {
   readonly emitterTax?: string
   /** Separa as viagens de duas grafias do mesmo código. */
   readonly keyPrefix?: string
+  /** Quantos destinatários distintos recebem as viagens (padrão: um por viagem). */
+  readonly recipients?: number
+}
+
+function recipientTaxOf(position: number): string {
+  return position === 0 ? SECRET_TAX_ID : `9999999900${String(position).padStart(4, '0')}`
 }
 
 /** Uma nota do vizinho por viagem, mais uma segunda nota na primeira viagem (a viagem conta uma vez só). */
@@ -51,7 +57,7 @@ function neighborTrips(spec: CitySpec): readonly WorldNote[] {
       emitterTax: spec.emitterTax ?? NEIGHBOR_TAX_ID,
       issuedAt: '2026-11-10T06:00:00Z',
       recipientName: SECRET_NAME,
-      recipientTax: SECRET_TAX_ID,
+      recipientTax: recipientTaxOf(index % (spec.recipients ?? spec.trips)),
       state: spec.state ?? 'SP',
       tripKey: `${spec.keyPrefix ?? ''}${spec.cityCode}-${index}`,
       value: SECRET_VALUE,
@@ -104,6 +110,9 @@ const CITIES: readonly CitySpec[] = [
   { city: 'Curta', cityCode: '123', trips: 3 },
   // A grafia mais frequente do código vence, não a "maior" em ordem alfabética.
   { city: 'ZZ Loja Secreta', cityCode: '3505708', keyPrefix: 'v-', trips: 1 },
+  // Muitas viagens, um destinatário só: identificaria o cliente do vizinho (T5.2 B2).
+  { city: 'Cidade de Um Cliente', cityCode: '3501608', recipients: 1, trips: 20 },
+  { city: 'Cidade de Dois Clientes', cityCode: '3502705', recipients: 2, trips: 3 },
 ]
 
 let shared: SharedWorldDatabase | undefined
@@ -163,6 +172,7 @@ describe('cidades de cobertura contra Postgres (spec 354 T3.3, B2-SEG)', () => {
       ['Barretos', 'weekly'],
       ['Franca', 'weekly'],
       ['Batatais', 'monthly'],
+      ['Cidade de Dois Clientes', 'monthly'],
       ['Jaboticabal', 'monthly'],
       ['Pirassununga', 'monthly'],
     ])
@@ -183,6 +193,7 @@ describe('cidades de cobertura contra Postgres (spec 354 T3.3, B2-SEG)', () => {
       expect(names).not.toContain('Curta')
       expect(JSON.stringify(await cities())).not.toContain('ZZ Loja Secreta')
       expect(names).not.toContain('Bauru')
+      expect(names).not.toContain('Cidade de Um Cliente')
       expect((await cities(otherCompany)).map((row) => row.city)).toEqual(['Bauru'])
     },
   )

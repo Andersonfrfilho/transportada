@@ -158,7 +158,12 @@ describe('cidades de cobertura: a rota e a confidencialidade (spec 354 T3.3, B2-
   test('por texto de fonte: a consulta não seleciona nome, documento, valor, endereço nem chave de nota', () => {
     const read = (relative: string) =>
       readFileSync(new URL(`../../src/contractor-portal/${relative}`, import.meta.url), 'utf8')
-    const query = read('infrastructure/contractor-coverage-city.query.ts')
+    const source = read('infrastructure/contractor-coverage-city.query.ts')
+    // T5.2 B2: o documento do destinatário só existe dentro do HAVING, para contar destinatários distintos.
+    const recipientCount = 'count(distinct ${nfeParticipants.taxId})'
+    expect(source.split(recipientCount)).toHaveLength(2)
+    expect(source.slice(source.indexOf('.having('))).toContain(recipientCount)
+    const query = source.replace(recipientCount, '')
     const routes = read('presentation/contractor-recommendation.routes.ts')
 
     for (const forbidden of [
