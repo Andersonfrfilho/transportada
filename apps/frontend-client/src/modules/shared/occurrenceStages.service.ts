@@ -7,6 +7,7 @@ const MILLISECONDS_PER_MINUTE = 60_000
 
 export const STAGE_ORDER: readonly OccurrenceStageKey[] = [
   'firstResponse',
+  'deliveredToDriver',
   'decision',
   'resolution',
 ]
@@ -14,21 +15,25 @@ export const STAGE_ORDER: readonly OccurrenceStageKey[] = [
 /** Rótulo completo (planilha e leitor de tela); a tela usa o curto, com o ponto de partida no título do bloco. */
 export const STAGE_LABELS: Readonly<Record<OccurrenceStageKey, string>> = {
   decision: 'Registrada → tratativa decidida',
-  firstResponse: 'Registrada → 1ª resposta da transportadora',
+  deliveredToDriver: 'Registrada → resposta entregue ao motorista',
+  firstResponse: 'Registrada → contratante respondeu',
   resolution: 'Registrada → resolvida',
 }
 
 export const STAGE_SHORT_LABELS: Readonly<Record<OccurrenceStageKey, string>> = {
   decision: 'Tratativa decidida',
-  firstResponse: '1ª resposta',
+  deliveredToDriver: 'Entregue ao motorista',
+  firstResponse: 'Contratante respondeu',
   resolution: 'Resolvida',
 }
 
 export const STAGE_HELP: Readonly<Record<OccurrenceStageKey, string>> = {
   decision:
     'Tempo entre o registro da ocorrência e a decisão da tratativa (reentrega, devolução ou outra solução).',
+  deliveredToDriver:
+    'Tempo entre o registro da ocorrência e o momento em que a resposta da contratante chegou ao motorista.',
   firstResponse:
-    'Tempo entre o registro da ocorrência e a primeira resposta de uma pessoa da transportadora. O aviso automático não conta.',
+    'Tempo entre o registro da ocorrência (o aviso à contratante sai na hora) e a primeira resposta dela.',
   resolution:
     'Tempo entre o registro da ocorrência e a primeira vez que ela foi marcada como resolvida.',
 }
@@ -40,6 +45,7 @@ export function minutesText(minutes: number): string {
 
 type OccurrenceStamps = Readonly<{
   decidedAt: string | null
+  deliveredToDriverAt: string | null
   firstResponseAt: string | null
   openedAt: string
   resolvedAt: string | null
@@ -59,6 +65,7 @@ export function buildOccurrenceStageTimings(
 ): readonly OccurrenceStageTiming[] {
   const stampByStage: Readonly<Record<OccurrenceStageKey, string | null>> = {
     decision: stamps.decidedAt,
+    deliveredToDriver: stamps.deliveredToDriverAt,
     firstResponse: stamps.firstResponseAt,
     resolution: stamps.resolvedAt,
   }

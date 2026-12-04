@@ -1492,6 +1492,19 @@ tratativa). O portal só contava ocorrência com tratativa visível, então dava
 mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
 interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.
 
+**Etapas do relatório saem do fluxo real (04/12/2026, leitura).** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-fluxo-ocorrencia-v3.sh`
+(somente leitura, saída em `tmp/ops/saidas/`). Medido nas 73 "Prorrogação do boleto": 73 com aviso à contratante (mensagem de
+**saída automática** da conversa `contractor`, ~0,2 s depois do registro), 73 com resposta dela (mensagem de **entrada** da mesma
+conversa, minutos depois) e 68 com o retorno entregue ao motorista (evento `resolved` com `contractor_reply_id`, ~2 min após a
+resposta). Mensagem de saída **não automática** da contratante: zero (por isso "1ª resposta" ficava "—"). Por isso as etapas
+passaram a ser: Contratante respondeu (primeira entrada), Entregue ao motorista (primeiro `resolved` com `contractor_reply_id`),
+Tratativa decidida (só tipo com tratativa) e Resolvida.
+
+**Regra de script de produção:** todo `.sh` entra na pasta do transportada (`cd "$REPO"`) e fixa o projeto do Railway pelo id
+(`railway ssh -p <id> -s api -e production`); rodado de outra pasta (ex.: `adatechnology-game-kit`) o Railway responde
+`Service 'api' not found`. Ao regravar um script na máquina do Anderson, confira pelo tamanho que o arquivo novo chegou (a
+regravação com o mesmo nome não sobrescreveu uma vez): use nome novo (`-v2`, `-v3`).
+
 ## 5.36 Orçamento de frete (spec 326, 15/11/2026) — nada alterado em produção
 
 A spec 326 só vai a `staging`. Ela cria a tabela `company_freight_quote_settings` (migration `20261115050000_freight_quote_settings`) e a tela `/orcamento`; sem linha gravada a API devolve os valores iniciais do sistema. Ordem de publicação: migration, API, painel. Rollback manual em `apps/api-transportada/drizzle/20261115050000_freight_quote_settings/rollback.sql` (recusa rodar com parâmetro gravado). Nenhum passo em produção até a promoção de `staging`; a tabela do piso da ANTT é código (Res. 6.084/2026), não dado do banco.

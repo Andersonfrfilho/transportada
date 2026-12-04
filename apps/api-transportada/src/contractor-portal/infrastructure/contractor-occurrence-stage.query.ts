@@ -2,8 +2,8 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Spec 354 T6.7 (RF-B1): tempo médio por etapa da ocorrência, por tipo, só com dado que já existe — aberta
- * (`trip_document_occurrences.created_at`), primeira resposta do escritório (primeira mensagem de saída não
- * automática da conversa com a contratante), tratativa decidida (`decided_at`) e primeira resolução (menor `seq`
+ * (`trip_document_occurrences.created_at`), resposta da contratante (primeira mensagem de entrada da conversa com ela), resposta entregue ao motorista (primeiro
+ * `resolved` causado por retorno da contratante), tratativa decidida (`decided_at`) e primeira resolução (menor `seq`
  * de `resolved`, nunca `created_at`). Uma passada no banco: o subselect calcula os minutos de cada etapa por
  * ocorrência e o agrupamento por tipo faz a média; etapa sem as duas pontas fica nula e não entra na amostra, mas
  * continua listada com 0 amostras. Entra a ocorrência de tipo ativo, sem tratativa ou com tratativa visível ao portal (a fronteira da listagem); aberta é a que o andamento não deu como resolvida, com a idade até agora.
@@ -34,7 +34,8 @@ import {
   buildScopeCondition,
 } from './contractor-occurrence.query.js'
 import {
-  FIRST_OFFICE_REPLY_AT,
+  DELIVERED_TO_DRIVER_AT,
+  FIRST_CONTRACTOR_REPLY_AT,
   FIRST_RESOLVED_AT,
   IS_OCCURRENCE_RESOLVED,
 } from './contractor-occurrence-stamps.support.js'
@@ -67,7 +68,8 @@ export async function summarizeContractorOccurrenceStages(
   const perOccurrence = database
     .select({
       decision: minutesBetween(sql`${tripOccurrenceCases.decidedAt}`).as('decision_minutes'),
-      firstResponse: minutesBetween(FIRST_OFFICE_REPLY_AT).as('first_response_minutes'),
+      deliveredToDriver: minutesBetween(DELIVERED_TO_DRIVER_AT).as('delivered_to_driver_minutes'),
+      firstResponse: minutesBetween(FIRST_CONTRACTOR_REPLY_AT).as('first_response_minutes'),
       hasCase: sql<boolean>`(${tripOccurrenceCases.occurrenceId} is not null)`.as('has_case'),
       openAge: openAgeMinutes(input.now ?? new Date()).as('open_age_minutes'),
       resolution: minutesBetween(FIRST_RESOLVED_AT).as('resolution_minutes'),
@@ -118,6 +120,10 @@ export async function summarizeContractorOccurrenceStages(
   const aggregates = {
     decisionAverage: sql<string | null>`avg(${perOccurrence.decision})`,
     decisionSamples: sql<number>`count(${perOccurrence.decision})`.mapWith(Number),
+    deliveredToDriverAverage: sql<string | null>`avg(${perOccurrence.deliveredToDriver})`,
+    deliveredToDriverSamples: sql<number>`count(${perOccurrence.deliveredToDriver})`.mapWith(
+      Number,
+    ),
     firstResponseAverage: sql<string | null>`avg(${perOccurrence.firstResponse})`,
     firstResponseSamples: sql<number>`count(${perOccurrence.firstResponse})`.mapWith(Number),
     hasCase: sql<boolean>`coalesce(bool_or(${perOccurrence.hasCase}), false)`,

@@ -207,6 +207,7 @@ export function toDeliverySummary(payload: unknown): DeliverySummaryCounts {
         averageResolutionHours: readNullableNumber(row, 'averageResolutionHours'),
         resolved: readCount(row, 'resolved'),
         total: readCount(row, 'total'),
+        totalValue: readNullableString(row, 'totalValue'),
         typeName: readString(row, 'typeName'),
       }))
       .filter((row) => row.typeName !== ''),
@@ -503,6 +504,7 @@ function toOccurrence(row: Record<string, unknown>): Occurrence {
     conversationUnreadCount: readNumber(row, 'conversationUnreadCount'),
     decidedAt: readNullableString(row, 'decidedAt'),
     decisionKind: toOccurrenceDecisionKind(row.decisionKind),
+    deliveredToDriverAt: readNullableString(row, 'deliveredToDriverAt'),
     firstResponseAt: readNullableString(row, 'firstResponseAt'),
     occurrenceId: readString(row, 'occurrenceId'),
     occurrenceTypeName: readString(row, 'occurrenceTypeName'),
