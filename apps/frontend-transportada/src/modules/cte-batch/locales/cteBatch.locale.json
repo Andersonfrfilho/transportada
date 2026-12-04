@@ -281,7 +281,7 @@
     "progress": {
       "title": "Progresso",
       "label": "Progresso da geração de faturas",
-      "value": "{{percent}}% — {{completed}} de {{total}} CT-e(s) faturado(s)",
+      "value": "{{percent}}% processado — {{completed}} de {{total}} CT-e(s) faturado(s)",
       "summary": "{{successCount}} fatura(s) gerada(s) · {{errorCount}} com erro"
     },
     "outcomeIssued": "{{customer}}: fatura {{number}} emitida.",
