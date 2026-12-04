@@ -45,10 +45,11 @@ export function parseBadgeVariants(source: string): readonly BadgeVariant[] {
 }
 
 describe('o selo é legível nos dois temas (spec 220 T4.6)', () => {
-  test('encontra as cinco variantes do selo, com a receita de fundo de cada uma', async () => {
+  test('encontra as seis variantes do selo, com a receita de fundo de cada uma', async () => {
     const variants = parseBadgeVariants(await readApplicationFile('src/styles/index.css'))
 
     expect(variants.map((variant) => variant.name).sort()).toEqual([
+      'danger',
       'default',
       'info',
       'secondary',

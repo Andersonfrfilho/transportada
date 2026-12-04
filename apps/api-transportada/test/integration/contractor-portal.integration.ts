@@ -36,7 +36,10 @@ import { ContractorBatchNotFoundError } from '../../src/contractor-portal/domain
 import { extraChargeBatches } from '../../src/database/delivery-client.schema.js'
 import { createReadContractorDeliveryRoutesUseCase } from '../../src/contractor-portal/application/read-contractor-delivery-routes.use-case.js'
 import { createReadContractorDeliveriesUseCase } from '../../src/contractor-portal/application/read-contractor-deliveries.use-case.js'
-import { ContractorNotBoundError } from '../../src/contractor-portal/domain/contractor-portal.error.js'
+import {
+  ContractorConversationNotAuthorizedError,
+  ContractorNotBoundError,
+} from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import { DrizzleContractorPortalRepository } from '../../src/contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
 import type { CompanyContext } from '../../src/identity/domain/tenant-context.js'
 
@@ -145,7 +148,13 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
         await expect(
           repository.resolveScope({ context: { ...world.unboundContext, roles: ['operator'] } }),
         ).rejects.toBeInstanceOf(ContractorNotBoundError)
-        await expect(repository.resolveConversationScope({ context: admin })).rejects.toBeDefined()
+        // Sem conversa para o admin, mas como "não autorizado" (a listagem segue) e não "sem vínculo" (derrubava a lista).
+        await expect(
+          repository.resolveConversationScope({ context: admin }),
+        ).rejects.toBeInstanceOf(ContractorConversationNotAuthorizedError)
+        expect(await repository.readPermissions({ context: admin })).toEqual({
+          occurrenceConversation: false,
+        })
       })
     },
   )

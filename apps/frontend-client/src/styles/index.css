@@ -583,6 +583,8 @@ button:has([data-count-badge]) {
   border: 1px solid transparent;
   font-size: 0.78rem;
   font-weight: 600;
+  /* A situação ("A caminho") nunca quebra em duas linhas: a coluna cresce, o selo não. */
+  white-space: nowrap;
 }
 
 .ui-badge-default {
@@ -607,6 +609,12 @@ button:has([data-count-badge]) {
   border-color: color-mix(in srgb, var(--color-copper) 65%, transparent);
   color: var(--color-copper-ink);
   background: color-mix(in srgb, var(--color-copper) 12%, transparent);
+}
+
+.ui-badge-danger {
+  border-color: color-mix(in srgb, var(--color-alert) 55%, transparent);
+  color: var(--color-alert-ink);
+  background: color-mix(in srgb, var(--color-alert) 12%, transparent);
 }
 
 .ui-badge-info {
