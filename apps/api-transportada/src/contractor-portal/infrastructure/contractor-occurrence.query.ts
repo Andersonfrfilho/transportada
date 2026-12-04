@@ -39,7 +39,8 @@ import { resolveContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import { occurrenceNfeDocumentId } from './contractor-occurrence-document.support.js'
 import {
-  FIRST_OFFICE_REPLY_ISO,
+  DELIVERED_TO_DRIVER_ISO,
+  FIRST_CONTRACTOR_REPLY_ISO,
   FIRST_RESOLVED_ISO,
   IS_OCCURRENCE_RESOLVED,
 } from './contractor-occurrence-stamps.support.js'
@@ -68,6 +69,7 @@ export type ContractorOccurrenceListItem = {
   readonly decidedAt: string | null
   readonly decisionKind: TripOccurrenceCaseDecisionKind | null
   /** Spec 354 T6.7b: carimbos das etapas desta ocorrência (nulos enquanto a etapa não aconteceu). */
+  readonly deliveredToDriverAt: string | null
   readonly firstResponseAt: string | null
   /** Lista vazia é a nota inteira (RF13) — nunca "sem item". */
   readonly items: readonly ContractorOccurrenceItem[]
@@ -443,7 +445,8 @@ export async function listContractorOccurrences(
       caseStatus: tripOccurrenceCases.status,
       decidedAt: tripOccurrenceCases.decidedAt,
       decisionKind: tripOccurrenceCases.decisionKind,
-      firstResponseAt: FIRST_OFFICE_REPLY_ISO,
+      deliveredToDriverAt: DELIVERED_TO_DRIVER_ISO,
+      firstResponseAt: FIRST_CONTRACTOR_REPLY_ISO,
       nfeAccessKey: nfeDocuments.accessKey,
       nfeDocumentId: nfeDocuments.id,
       nfeNumber: nfeDocuments.number,
@@ -528,6 +531,7 @@ export async function listContractorOccurrences(
     caseStatus: row.caseStatus ?? ('none' as const),
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionKind: row.decisionKind,
+    deliveredToDriverAt: row.deliveredToDriverAt,
     firstResponseAt: row.firstResponseAt,
     items: itemsByOccurrence.get(row.occurrenceId) ?? [],
     nfeAccessKey: row.nfeAccessKey,
@@ -563,7 +567,8 @@ export async function findContractorOccurrenceDetail(
       decidedAt: tripOccurrenceCases.decidedAt,
       decisionKind: tripOccurrenceCases.decisionKind,
       decisionNote: tripOccurrenceCases.decisionNote,
-      firstResponseAt: FIRST_OFFICE_REPLY_ISO,
+      deliveredToDriverAt: DELIVERED_TO_DRIVER_ISO,
+      firstResponseAt: FIRST_CONTRACTOR_REPLY_ISO,
       nfeAccessKey: nfeDocuments.accessKey,
       nfeDocumentId: nfeDocuments.id,
       nfeNumber: nfeDocuments.number,
@@ -637,6 +642,7 @@ export async function findContractorOccurrenceDetail(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionKind: row.decisionKind,
     decisionNote: row.decisionNote,
+    deliveredToDriverAt: row.deliveredToDriverAt,
     firstResponseAt: row.firstResponseAt,
     items: itemsByOccurrence.get(row.occurrenceId) ?? [],
     nfeAccessKey: row.nfeAccessKey,

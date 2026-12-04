@@ -7,6 +7,12 @@
  */
 import { describe, expect, test } from 'bun:test'
 
+import { PgDialect } from 'drizzle-orm/pg-core'
+
+import {
+  DELIVERED_TO_DRIVER_AT,
+  FIRST_CONTRACTOR_REPLY_AT,
+} from '../../src/contractor-portal/infrastructure/contractor-occurrence-stamps.support.js'
 import type {
   ContractorOccurrenceStages,
   ContractorRecipientDwell,
@@ -38,6 +44,7 @@ const STAGES: ContractorOccurrenceStages = {
     openCount: 2,
     stages: [
       { averageMinutes: 12, samples: 3, stage: 'firstResponse' },
+      { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
       { averageMinutes: null, samples: 0, stage: 'decision' },
       { averageMinutes: 2175, samples: 2, stage: 'resolution' },
     ],
@@ -49,6 +56,7 @@ const STAGES: ContractorOccurrenceStages = {
       openCount: 2,
       stages: [
         { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+        { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
         { averageMinutes: null, samples: 0, stage: 'decision' },
         { averageMinutes: 2175, samples: 2, stage: 'resolution' },
       ],
@@ -192,6 +200,7 @@ describe('as rotas de tempo do relatório (spec 354 T6.7/T6.8)', () => {
 
     expect(body.data.types[0]?.stages).toEqual([
       { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+      { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
       { averageMinutes: null, samples: 0, stage: 'decision' },
       { averageMinutes: 2175, samples: 2, stage: 'resolution' },
     ])
@@ -229,5 +238,26 @@ describe('as rotas de tempo do relatório (spec 354 T6.7/T6.8)', () => {
       { context, period, scope },
       { context, period, scope },
     ])
+  })
+})
+
+describe('carimbos das etapas do fluxo real (04/12/2026)', () => {
+  const text = (value: Parameters<PgDialect['sqlToQuery']>[0]) =>
+    new PgDialect().sqlToQuery(value).sql
+
+  test('"entregue ao motorista" é só o `resolved` causado por retorno da contratante, não o do escritório', () => {
+    const sqlText = text(DELIVERED_TO_DRIVER_AT)
+
+    expect(sqlText).toContain("r.kind = 'resolved'")
+    expect(sqlText).toContain('r.contractor_reply_id is not null')
+    expect(sqlText).toContain('min(r.created_at)')
+  })
+
+  test('"contratante respondeu" é a primeira mensagem de ENTRADA da conversa da contratante', () => {
+    const sqlText = text(FIRST_CONTRACTOR_REPLY_AT)
+
+    expect(sqlText).toContain("m.direction = 'inbound'")
+    expect(sqlText).not.toContain("'outbound'")
+    expect(sqlText).toContain('c.participant = $')
   })
 })

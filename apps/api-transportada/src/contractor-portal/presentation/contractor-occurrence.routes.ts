@@ -184,6 +184,7 @@ async function serialize(
     caseStatus: occurrence.caseStatus,
     decidedAt: occurrence.decidedAt,
     decisionKind: occurrence.decisionKind,
+    deliveredToDriverAt: occurrence.deliveredToDriverAt,
     firstResponseAt: occurrence.firstResponseAt,
     items: occurrence.items.map(serializeItem),
     nfe: {

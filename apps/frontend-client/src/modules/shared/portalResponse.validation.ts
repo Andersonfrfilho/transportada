@@ -503,6 +503,7 @@ function toOccurrence(row: Record<string, unknown>): Occurrence {
     conversationUnreadCount: readNumber(row, 'conversationUnreadCount'),
     decidedAt: readNullableString(row, 'decidedAt'),
     decisionKind: toOccurrenceDecisionKind(row.decisionKind),
+    deliveredToDriverAt: readNullableString(row, 'deliveredToDriverAt'),
     firstResponseAt: readNullableString(row, 'firstResponseAt'),
     occurrenceId: readString(row, 'occurrenceId'),
     occurrenceTypeName: readString(row, 'occurrenceTypeName'),

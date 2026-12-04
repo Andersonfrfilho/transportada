@@ -16,6 +16,7 @@ function occurrence(overrides: Partial<Occurrence> = {}): Occurrence {
     conversationUnreadCount: 0,
     decidedAt: null,
     decisionKind: null,
+    deliveredToDriverAt: null,
     firstResponseAt: null,
     occurrenceId: '11111111-1111-1111-1111-111111111111',
     occurrenceTypeName: 'Avaria',

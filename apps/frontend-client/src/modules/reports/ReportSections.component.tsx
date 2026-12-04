@@ -246,7 +246,12 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
       {stages !== undefined && types.length > 0 && (
         <div className="occurrence-overall">
           <p className="panel__label">Tempo médio de todas as ocorrências do período</p>
-          <OccurrenceStageTimeline isOverall stages={stages.overall.stages} />
+          <OccurrenceStageTimeline
+            hasCase={stages.types.some((timing) => timing.hasCase)}
+            isOverall
+            registeredCount={total}
+            stages={stages.overall.stages}
+          />
           <OpenPill
             count={stages.overall.openCount}
             minutes={stages.overall.openAverageAgeMinutes}
@@ -292,7 +297,11 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
                 </span>
                 {timing !== undefined && (
                   <div className="occurrence-type__details">
-                    <OccurrenceStageTimeline hasCase={timing.hasCase} stages={timing.stages} />
+                    <OccurrenceStageTimeline
+                      hasCase={timing.hasCase}
+                      registeredCount={type.total}
+                      stages={timing.stages}
+                    />
                     <OpenPill count={timing.openCount} minutes={timing.openAverageAgeMinutes} />
                   </div>
                 )}
