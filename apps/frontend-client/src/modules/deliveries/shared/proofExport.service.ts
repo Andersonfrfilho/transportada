@@ -64,6 +64,9 @@ export function proofExportErrorMessage(error: unknown): string {
   if (code === 'CONTRACTOR_PROOF_EXPORT_TOO_LARGE') {
     return 'Há comprovantes demais neste filtro. Escolha um período menor.'
   }
+  if (code === 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT') {
+    return 'Você já tem 3 PDFs sendo gerados. Aguarde um terminar em "Meus PDFs".'
+  }
   const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : 0
   if (status === 429) return 'Muitos pedidos seguidos. Tente de novo em alguns minutos.'
 

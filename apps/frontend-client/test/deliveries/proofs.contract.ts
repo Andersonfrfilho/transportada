@@ -193,6 +193,11 @@ describe('comprovantes de entrega no portal', () => {
     expect(
       proofExportErrorMessage(new PortalRequestError('CONTRACTOR_DELIVERY_PROOFS_EMPTY', 404)),
     ).toBe('Nenhum comprovante de entrega neste período.')
+    expect(
+      proofExportErrorMessage(
+        new PortalRequestError('CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT', 429),
+      ),
+    ).toContain('3 PDFs sendo gerados')
     expect(proofExportErrorMessage(new PortalRequestError('RATE_LIMITED', 429))).toContain(
       'alguns minutos',
     )
