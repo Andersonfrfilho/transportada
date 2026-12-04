@@ -107,6 +107,17 @@ export const RECIPIENT: Dimension = {
   >`nullif(max(coalesce(nullif(btrim(${recipient.legalName}), ''), nullif(btrim(${recipient.tradeName}), ''))), '')`,
 }
 
+/**
+ * O cliente do relatório é a **raiz do CNPJ** (8 primeiros dígitos): filial com outro CNPJ é o mesmo cliente, e a
+ * tabela não pode repetir "RETA ALIMENTOS" em três linhas. CPF e identificação ilegível seguem inteiros; o
+ * rótulo vem do nome do grupo, como em `RECIPIENT`. A aba Recomendações continua no CNPJ inteiro (`RECIPIENT`).
+ */
+const RECIPIENT_DIGITS = sql`regexp_replace(coalesce(${recipient.taxId}, ''), '[^0-9]', '', 'g')`
+export const RECIPIENT_GROUP: Dimension = {
+  key: sql<string>`(case when length(${RECIPIENT_DIGITS}) = 14 then left(${RECIPIENT_DIGITS}, 8) else coalesce(${recipient.taxId}, '') end)`,
+  label: RECIPIENT.label,
+}
+
 export const CITY_TEXT = sql<string>`(coalesce(btrim(${nfeAddresses.city}), '') || '/' || coalesce(btrim(${nfeAddresses.state}), ''))`
 export const CITY: Dimension = {
   key: CITY_TEXT,
@@ -232,7 +243,7 @@ export function summarizeOnTimeByCity(database: Database, input: ContractorBreak
 }
 
 export function summarizeOnTimeByRecipient(database: Database, input: ContractorBreakdownInput) {
-  return summarizeOnTime(database, input, RECIPIENT)
+  return summarizeOnTime(database, input, RECIPIENT_GROUP)
 }
 
 const RETURN_MEASURES: Measures = {
@@ -247,7 +258,7 @@ export async function summarizeReturnsByRecipient(
 ): Promise<ContractorBreakdownList<ContractorReturnRecipientRow>> {
   const [groups, totals] = await Promise.all([
     scopedGroups(database, input, {
-      dimension: RECIPIENT,
+      dimension: RECIPIENT_GROUP,
       having: HAS_RETURNS,
       limit: CONTRACTOR_BREAKDOWN_ROW_LIMIT,
       measures: RETURN_MEASURES,
@@ -344,7 +355,7 @@ export async function listTopRecipients(
     value: sumValueWhere(IS_DELIVERED),
   }
   const groups = await scopedGroups(database, input, {
-    dimension: RECIPIENT,
+    dimension: RECIPIENT_GROUP,
     having: sql`${measures['delivered']} > 0`,
     limit: CONTRACTOR_TOP_RECIPIENT_LIMIT,
     measures,
@@ -585,20 +596,20 @@ export async function listStoppedRecipients(
   }
   const issuedSince = new Date(threshold.getTime() - STOPPED_RECIPIENT_LOOKBACK_DAYS * MS_PER_DAY)
   const query: GroupQuery = {
-    dimension: RECIPIENT,
-    having: sql`${RECIPIENT.key} <> '' and ${lastOrder} < ${threshold.toISOString()}::timestamptz`,
+    dimension: RECIPIENT_GROUP,
+    having: sql`${RECIPIENT_GROUP.key} <> '' and ${lastOrder} < ${threshold.toISOString()}::timestamptz`,
     limit: CONTRACTOR_BREAKDOWN_ROW_LIMIT,
     measures,
     order: [sql`${lastOrder} desc`],
   }
   const countable = withRecipient(
     withContractorScope(
-      database.select({ key: RECIPIENT.key }).from(nfeDocuments).$dynamic(),
+      database.select({ key: RECIPIENT_GROUP.key }).from(nfeDocuments).$dynamic(),
       database,
       { ...input, issuedSince },
     ),
   )
-    .groupBy(RECIPIENT.key)
+    .groupBy(RECIPIENT_GROUP.key)
     .having(query.having ?? sql`true`)
     .as('stopped_recipients')
   const [groups, [counted]] = await Promise.all([

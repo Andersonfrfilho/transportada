@@ -173,7 +173,8 @@ const FILLER_SEEDS: readonly Seed[] = Array.from({ length: 53 }, (_, index) =>
     deliveredAt: '2026-11-10T10:00:00Z',
     issuedAt: '2026-11-05T06:00:00Z',
     recipientName: `Cliente ${String(index).padStart(2, '0')}`,
-    recipientTax: `5${String(index).padStart(13, '0')}`,
+    // Raiz do CNPJ própria de cada cliente (o relatório agrupa pelos 8 primeiros dígitos).
+    recipientTax: `${String(60_000_000 + index)}000100`,
     value: '10.00',
   }),
 )

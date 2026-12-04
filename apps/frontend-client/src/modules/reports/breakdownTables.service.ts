@@ -40,20 +40,31 @@ export function bucketLabel(bucket: string): string {
   return day === undefined ? `${month}/${year}` : `${day}/${month}`
 }
 
+const NO_ESTIMATE = 'sem previsão'
+
 function onTimeTable(
   title: string,
   firstColumn: string,
   fileName: string,
   list: DeliveryBreakdowns['onTimeByCity'],
 ): BreakdownTableData {
+  // "No prazo" compara a entrega com a previsão de chegada da parada: sem previsão não há o que medir, e "0" ou "—"
+  // pareceria defeito. A linha diz quantas notas tinham previsão e escreve "sem previsão" quando nenhuma tinha.
   const rows = flatten(list).map((row) => [
     row === list.others ? OTHERS : (row.label ?? NO_LABEL),
     NUMBER.format(row.delivered),
-    NUMBER.format(row.onTime),
-    percentText(row.onTimePercent),
+    NUMBER.format(row.withEstimate),
+    row.withEstimate === 0 ? NO_ESTIMATE : NUMBER.format(row.onTime),
+    row.withEstimate === 0 ? NO_ESTIMATE : percentText(row.onTimePercent),
   ])
 
-  return { columns: [firstColumn, 'Entregues', 'No prazo', '% no prazo'], fileName, rows, title }
+  return {
+    columns: [firstColumn, 'Entregues', 'Com previsão', 'No prazo', '% no prazo'],
+    fileName,
+    note: 'No prazo = entregue até a previsão de chegada da parada. Nota sem previsão não entra na conta.',
+    rows,
+    title,
+  }
 }
 
 function valueSeriesTable(
@@ -67,7 +78,7 @@ function valueSeriesTable(
     formatMoney(row.previousValue),
   ])
   rows.push(['Total', formatMoney(series.total), formatMoney(series.previousTotal)])
-  rows.push(['Variação', variationText(series.variationPercent), ''])
+  rows.push(['Variação', variationText(series.variationPercent), '—'])
 
   return { columns: ['Período', 'Valor', 'Período anterior'], fileName, rows, title }
 }
