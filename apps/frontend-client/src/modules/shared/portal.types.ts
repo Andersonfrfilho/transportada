@@ -39,6 +39,8 @@ export type DeliveryRoute = Readonly<{
 
 export type Delivery = Readonly<{
   accessKey: string
+  /** Minutos de cheguei → entreguei pelos eventos do motorista (a base do Resumo); ausente com servidor antigo. */
+  arrivalToDeliveryMinutes?: number | null
   /** Chegada do motorista à parada; ausente com servidor antigo. */
   arrivedAt?: string | null
   deliveredAt: string | null

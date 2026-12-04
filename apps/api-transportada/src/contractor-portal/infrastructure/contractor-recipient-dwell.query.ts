@@ -74,6 +74,35 @@ function buildDwellSource(database: Database) {
 
 type DwellSource = ReturnType<typeof buildDwellSource>
 
+/**
+ * O "cheguei → entreguei" de uma nota, em minutos, como expressão escalar para a lista de entregas: o mesmo par de
+ * eventos e a mesma regra da base por nota acima (última baixa; última chegada que não passa dela; par gravado
+ * junto, ou sem par, fica nulo). A planilha e o Resumo, assim, nunca divergem.
+ */
+export const ARRIVAL_TO_DELIVERY_MINUTES = sql<
+  number | null
+>`(select case when not (d.together or a.together) then extract(epoch from (d.moment - a.moment)) / 60.0 end
+  from (
+    select ${EVENT_MOMENT} as moment, ${tripStopEvents.recordedTogether} as together
+    from ${tripStopEvents}
+    where ${tripStopEvents.companyId} = ${tripDocuments.companyId}
+      and ${tripStopEvents.stopId} = ${tripStops.id}
+      and ${tripStopEvents.tripDocumentId} = ${tripDocuments.id}
+      and ${tripStopEvents.kind} = 'delivered'
+    order by ${EVENT_MOMENT} desc
+    limit 1
+  ) d
+  cross join lateral (
+    select ${EVENT_MOMENT} as moment, ${tripStopEvents.recordedTogether} as together
+    from ${tripStopEvents}
+    where ${tripStopEvents.companyId} = ${tripStops.companyId}
+      and ${tripStopEvents.stopId} = ${tripStops.id}
+      and ${tripStopEvents.kind} = 'arrived'
+      and ${EVENT_MOMENT} <= d.moment
+    order by ${EVENT_MOMENT} desc
+    limit 1
+  ) a)`.mapWith((value: unknown) => (value === null || value === undefined ? null : Number(value)))
+
 function withStopEvents<T extends PgSelect>(query: T, source: DwellSource): T {
   const joined = query
     .leftJoinLateral(source.deliveredEvent, sql`true`)
