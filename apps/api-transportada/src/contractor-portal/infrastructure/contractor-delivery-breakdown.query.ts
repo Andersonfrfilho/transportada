@@ -112,7 +112,7 @@ export const RECIPIENT: Dimension = {
  * tabela não pode repetir "RETA ALIMENTOS" em três linhas. CPF e identificação ilegível seguem inteiros; o
  * rótulo vem do nome do grupo, como em `RECIPIENT`. A aba Recomendações continua no CNPJ inteiro (`RECIPIENT`).
  */
-const RECIPIENT_DIGITS = sql`regexp_replace(coalesce(${recipient.taxId}, ''), '\D', '', 'g')`
+const RECIPIENT_DIGITS = sql`regexp_replace(coalesce(${recipient.taxId}, ''), '[^0-9]', '', 'g')`
 export const RECIPIENT_GROUP: Dimension = {
   key: sql<string>`(case when length(${RECIPIENT_DIGITS}) = 14 then left(${RECIPIENT_DIGITS}, 8) else coalesce(${recipient.taxId}, '') end)`,
   label: RECIPIENT.label,
