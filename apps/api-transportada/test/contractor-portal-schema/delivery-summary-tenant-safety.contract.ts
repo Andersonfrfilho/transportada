@@ -106,7 +106,9 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
       OCCURRENCE.indexOf('export async function listContractorOccurrences('),
     )
 
-    expect(count).toInclude('CONTRACTOR_VISIBLE_CASE_STATUSES')
+    // A fronteira vem do helper compartilhado (sem tratativa ou tratativa visível), que cita as fases visíveis.
+    expect(count).toInclude('VISIBLE_OR_WITHOUT_CASE')
+    expect(OCCURRENCE).toMatch(/VISIBLE_OR_WITHOUT_CASE = [^\n]*CONTRACTOR_VISIBLE_CASE_STATUSES/u)
     expect(count).toInclude('buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT)')
     expect(count).toInclude('eq(tripDocumentOccurrences.companyId, input.companyId)')
     for (const join of joinsOf(count)) expect(join).toInclude('ompanyId')
