@@ -63,6 +63,13 @@ let world: PortalWorld
 const typeIds = { damage: crypto.randomUUID(), extension: crypto.randomUUID() }
 const seeded = new Map<string, string>()
 
+function seededId(key: string): string {
+  const id = seeded.get(key)
+  if (id === undefined) throw new Error(`seeded occurrence missing: ${key}`)
+
+  return id
+}
+
 function database() {
   if (shared === undefined) throw new Error('database')
 
@@ -262,7 +269,7 @@ describe('ocorrência em aberto: três leituras, um número (spec 354 T6.15)', (
       })
 
       expect(listed.map((item) => item.occurrenceId).sort()).toEqual(
-        [seeded.get('open'), seeded.get('resolved')].sort(),
+        [seededId('open'), seededId('resolved')].sort(),
       )
       expect(listed.filter((item) => item.resolvedAt === null)).toHaveLength(1)
     },
@@ -279,10 +286,10 @@ describe('ocorrência em aberto: três leituras, um número (spec 354 T6.15)', (
 
       expect(listed.map((item) => item.occurrenceId).sort()).toEqual(
         [
-          seeded.get('open'),
-          seeded.get('resolved'),
-          seeded.get('before-period'),
-          seeded.get('decided-open'),
+          seededId('open'),
+          seededId('resolved'),
+          seededId('before-period'),
+          seededId('decided-open'),
         ].sort(),
       )
     },
