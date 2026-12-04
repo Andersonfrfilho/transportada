@@ -64,6 +64,14 @@ const PROOF_EXPORT_RATE_LIMIT = {
   windowSeconds: 300,
 } as const
 
+/** O reprocesso em massa cria até 100 pedidos de uma vez: balde próprio e curto. */
+const PROOF_EXPORT_ADMIN_RETRY_RATE_LIMIT = {
+  maxRequests: 10,
+  scope: 'contractor-proof-export-admin',
+  store: 'postgres',
+  windowSeconds: 300,
+} as const
+
 const ADMIN_QUERY_KEYS: ReadonlySet<string> = new Set([
   'from',
   'page',
@@ -207,6 +215,7 @@ export function createContractorProofExportAdminRoutes(
       },
       pathname: ADMIN_RETRIES_PATH,
       policy: MANAGE_POLICY,
+      rateLimit: PROOF_EXPORT_ADMIN_RETRY_RATE_LIMIT,
     }),
   ]
 }

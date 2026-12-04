@@ -6,7 +6,10 @@
  */
 import { describe, expect, test } from 'bun:test'
 
-import { PortalProofExportNotFoundError } from '../../src/contractor-portal/domain/contractor-portal.error.js'
+import {
+  ContractorProofExportInFlightLimitError,
+  PortalProofExportNotFoundError,
+} from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import {
   createContractorProofExportAdminRoutes,
   createContractorProofExportRoutes,
@@ -68,6 +71,7 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
   const retried: string[][] = []
   const adminQueries: Record<string, unknown>[] = []
   let isCreated = true
+  let requestFailure: Error | undefined
   const context = buildContext(permissions)
   const router = createRouter({
     authentication: { authenticate: async () => context.identity },
@@ -88,6 +92,7 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
         },
         list: async () => [VIEW],
         request: async (input) => {
+          if (requestFailure !== undefined) throw requestFailure
           requests.push({ filter: input.filter, from: input.period.from.toISOString() })
           return { created: isCreated, view: VIEW }
         },
@@ -141,6 +146,9 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
     links,
     requests,
     retried,
+    failRequestWith: (error: Error) => {
+      requestFailure = error
+    },
     setCreated: (value: boolean) => {
       isCreated = value
     },
@@ -210,6 +218,21 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
       ),
     )
     expect(new Set(codes)).toEqual(new Set(['PORTAL_PROOF_EXPORT_NOT_FOUND']))
+  })
+
+  test('pedidos em andamento demais: 429 com código estável (T5.2 B5)', async () => {
+    const fixture = createFixture()
+    fixture.failRequestWith(new ContractorProofExportInFlightLimitError())
+
+    const response = await fixture.call(
+      'POST',
+      '/client/me/delivery-proof-exports?from=2026-11-01&to=2026-11-30',
+    )
+
+    expect(response.status).toBe(429)
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+      'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT',
+    )
   })
 
   test('gerar de novo responde 201 com o pedido novo', async () => {
@@ -302,7 +325,7 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect(fixture.retried).toEqual([[EXPORT_ID]])
   })
 
-  test('só o pedido e o gerar de novo gastam o balde do Postgres', () => {
+  test('o pedido e o gerar de novo gastam o balde do portal e o reprocesso em massa o da equipe', () => {
     const portal = createContractorProofExportRoutes({} as never)
     const admin = createContractorProofExportAdminRoutes({} as never)
 
@@ -322,7 +345,12 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
       'GET /contractor-portal/proof-exports': undefined,
       'POST /client/me/delivery-proof-exports': bucket,
       'POST /client/me/delivery-proof-exports/:id/retry': bucket,
-      'POST /contractor-portal/proof-exports/retries': undefined,
+      'POST /contractor-portal/proof-exports/retries': {
+        maxRequests: 10,
+        scope: 'contractor-proof-export-admin',
+        store: 'postgres',
+        windowSeconds: 300,
+      },
     })
   })
 })

@@ -11,6 +11,7 @@ import { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { and, eq } from 'drizzle-orm'
 
 import type { RequestContractorProofExportRecordParams } from '../../src/contractor-portal/application/contractor-proof-export.types.js'
+import { ContractorProofExportInFlightLimitError } from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import { DrizzleContractorProofExportRepository } from '../../src/contractor-portal/infrastructure/drizzle-contractor-proof-export.repository.js'
 import { runDatabaseMigrations } from '../../src/database/database-migration.service.js'
 import {
@@ -187,6 +188,50 @@ describe('o pedido de PDF de comprovantes contra Postgres (spec 354 T1.5)', () =
     expect(otherCompany).toBeNull()
     expect(listed).toEqual([])
   })
+
+  testWithPostgres(
+    'no máximo 3 pedidos em andamento por usuário: o 4º é 429 e não grava; repetido e outro usuário seguem (T5.2 B5)',
+    async () => {
+      const database = requireDatabase()
+      const world = await seedWorld(database)
+      const keyOf = (letter: string) => letter.repeat(64)
+      const created = []
+      for (const letter of ['1', '2', '3']) {
+        created.push(
+          await world.repository.request(requestParams(world, { idempotencyKey: keyOf(letter) })),
+        )
+      }
+
+      const blocked = world.repository.request(requestParams(world, { idempotencyKey: keyOf('4') }))
+      await expect(blocked).rejects.toBeInstanceOf(ContractorProofExportInFlightLimitError)
+      const stored = await database.db
+        .select()
+        .from(contractorProofExports)
+        .where(eq(contractorProofExports.companyId, world.companyId))
+      expect(stored).toHaveLength(3)
+
+      const repeated = await world.repository.request(
+        requestParams(world, { idempotencyKey: keyOf('1') }),
+      )
+      expect(repeated.created).toBe(false)
+      expect(repeated.record.id).toBe(created[0]?.record.id ?? '')
+
+      const colleague = await seedUser(database, world.companyId)
+      await world.repository.request(
+        requestParams(world, {
+          idempotencyKey: keyOf('5'),
+          membershipId: colleague.membershipId,
+          userId: colleague.userId,
+        }),
+      )
+
+      await failExport(database, created[0]?.record.id ?? '')
+      const afterFailure = await world.repository.request(
+        requestParams(world, { idempotencyKey: keyOf('4') }),
+      )
+      expect(afterFailure.created).toBe(true)
+    },
+  )
 
   testWithPostgres('pedido falho libera a chave: o pedido seguinte cria um novo', async () => {
     const database = requireDatabase()

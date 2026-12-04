@@ -220,6 +220,17 @@ export class ContractorProofExportTooLargeError extends ApiError {
   }
 }
 
+/** O usuário já tem pedidos de PDF demais em andamento: espera um terminar (429 com código estável). */
+export class ContractorProofExportInFlightLimitError extends ApiError {
+  public constructor() {
+    super({
+      code: 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT',
+      message: 'Too many proof exports in progress',
+      status: 429,
+    })
+  }
+}
+
 /** Pedido de outro usuário, de outra empresa, de recorte que mudou ou que ainda não está pronto: todos respondem igual. */
 export class PortalProofExportNotFoundError extends ApiError {
   public constructor() {

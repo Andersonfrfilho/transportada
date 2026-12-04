@@ -15,10 +15,12 @@ import {
 import {
   CONTRACTOR_PROOF_EXPORT_ACTIVE_STATUSES,
   CONTRACTOR_PROOF_EXPORT_MAX_ATTEMPTS,
+  CONTRACTOR_PROOF_EXPORT_MAX_IN_FLIGHT_PER_USER,
   CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT,
   CONTRACTOR_PROOF_EXPORT_SCOPE_KIND,
   CONTRACTOR_PROOF_EXPORT_STATUS,
 } from '../../shared/contractor-proof-export.constant.js'
+import { ContractorProofExportInFlightLimitError } from '../domain/contractor-portal.error.js'
 import { escapeLike } from '../../trips/infrastructure/trip-report-document-filters.query.js'
 import type {
   ContractorProofExportAdminRecord,
@@ -118,6 +120,26 @@ async function insertWithOutbox(
   return row
 }
 
+async function countInFlight(
+  transaction: Transaction,
+  params: Pick<InsertParams, 'companyId' | 'userId'>,
+): Promise<number> {
+  const [row] = await transaction
+    .select({ total: sql<number>`count(*)`.mapWith(Number) })
+    .from(contractorProofExports)
+    .where(
+      and(
+        eq(contractorProofExports.companyId, params.companyId),
+        eq(contractorProofExports.requestedByUserId, params.userId),
+        inArray(contractorProofExports.status, [
+          CONTRACTOR_PROOF_EXPORT_STATUS.pending,
+          CONTRACTOR_PROOF_EXPORT_STATUS.generating,
+        ]),
+      ),
+    )
+  return row?.total ?? 0
+}
+
 async function writeAudit(
   transaction: Transaction,
   params: {
@@ -151,7 +173,16 @@ export class DrizzleContractorProofExportRepository implements ContractorProofEx
   ): Promise<{ readonly created: boolean; readonly record: ContractorProofExportRecord }> {
     return this.database.transaction(async (transaction) => {
       const inserted = await insertWithOutbox(transaction, params)
-      if (inserted !== undefined) return { created: true, record: toRecord(inserted) }
+      if (inserted !== undefined) {
+        // Depois do insert: o pedido repetido (chave ativa) devolve o existente sem passar por aqui; estourar desfaz o insert.
+        if (
+          (await countInFlight(transaction, params)) >
+          CONTRACTOR_PROOF_EXPORT_MAX_IN_FLIGHT_PER_USER
+        ) {
+          throw new ContractorProofExportInFlightLimitError()
+        }
+        return { created: true, record: toRecord(inserted) }
+      }
       const [existing] = await transaction
         .select()
         .from(contractorProofExports)

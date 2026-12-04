@@ -29,6 +29,9 @@ export type ContractorProofExportScopeKind =
   (typeof CONTRACTOR_PROOF_EXPORT_SCOPE_KIND)[keyof typeof CONTRACTOR_PROOF_EXPORT_SCOPE_KIND]
 export const CONTRACTOR_PROOF_EXPORT_SCOPE_KINDS = Object.values(CONTRACTOR_PROOF_EXPORT_SCOPE_KIND)
 
+/** Pedidos `pending`/`generating` de um mesmo usuário: cada um ocupa o worker e o bucket até terminar. */
+export const CONTRACTOR_PROOF_EXPORT_MAX_IN_FLIGHT_PER_USER = 3
+
 export const CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT = { requested: 'requested' } as const
 export type ContractorProofExportOutboxEvent =
   (typeof CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT)[keyof typeof CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT]
