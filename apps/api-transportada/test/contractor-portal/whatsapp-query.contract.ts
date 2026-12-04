@@ -44,6 +44,8 @@ const TEMPLATES_DIR = new URL(
 function delivery(overrides: Partial<ContractorDelivery> = {}): ContractorDelivery {
   return {
     accessKey: '35261212345678000190550010000482131000482131',
+    arrivedAt: null,
+    separatedAt: null,
     deliveredAt: null,
     destinationCity: null,
     destinationState: null,

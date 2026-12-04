@@ -20,6 +20,8 @@ const TRACK_PERMISSIONS: CompanyContext['permissions'] = new Set(['deliveries.tr
 
 const DELIVERY: ContractorDelivery = {
   accessKey: `3526${'1'.repeat(40)}`,
+  arrivedAt: null,
+  separatedAt: null,
   deliveredAt: null,
   destinationCity: 'Ribeirão Preto',
   destinationState: 'SP',
@@ -166,6 +168,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
     const body = (await response.json()) as { data: readonly Record<string, unknown>[] }
     expect(Object.keys(body.data[0] ?? {}).sort()).toEqual([
       'accessKey',
+      'arrivedAt',
       'deliveredAt',
       'destinationCity',
       'destinationPoint',
@@ -177,6 +180,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       'number',
       'recipientName',
       'returnReason',
+      'separatedAt',
       'separationStatus',
       'series',
       'totalValue',
