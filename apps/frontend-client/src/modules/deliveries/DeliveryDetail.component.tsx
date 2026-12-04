@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { returnReasonLabel } from '@/modules/shared/returnReason.service'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { DeliveryMap } from '@/components/DeliveryMap.component'
@@ -34,7 +35,7 @@ export function DeliveryDetail({ client, delivery }: DeliveryDetailProps) {
       {delivery.returnReason !== null && delivery.returnReason !== '' && (
         <p>
           <span className="panel__label">Motivo da devolução</span>{' '}
-          <span className="panel__value">{delivery.returnReason}</span>
+          <span className="panel__value">{returnReasonLabel(delivery.returnReason)}</span>
         </p>
       )}
       {events.data !== undefined && <DeliveryTimeline events={events.data} />}

@@ -9,7 +9,8 @@ import type {
 } from '@/modules/shared/portal.types'
 import { Tooltip } from '@/components/ui/tooltip'
 import { formatDuration, formatShortDateTime } from '@/modules/shared/reportFormat.service'
-import { downloadBreakdownCsv } from './BreakdownTable.component'
+import { BreakdownTable, downloadBreakdownCsv } from './BreakdownTable.component'
+import type { BreakdownTableData } from './breakdownTables.service'
 import { minutesText } from '@/modules/shared/occurrenceStages.service'
 import { buildOccurrenceStageTable } from './timingTables.service'
 
@@ -18,8 +19,39 @@ const NUMBER = new Intl.NumberFormat('pt-BR')
 const STAGES: readonly (readonly [keyof DeliveryTimes['stages'], string, string])[] = [
   ['issuedToSeparated', 'Emissão → separação', 'Da nota emitida até a carga separada'],
   ['separatedToLoaded', 'Separação → carregamento', 'Da carga separada até subir no veículo'],
-  ['loadedToDelivered', 'Carregamento → entrega', 'Do veículo carregado até a entrega'],
+  [
+    'loadedToArrived',
+    'Carregamento → chegada',
+    'Do veículo carregado até o motorista chegar ao cliente',
+  ],
+  [
+    'arrivedToDelivered',
+    'Chegada → entrega',
+    'Do “cheguei” ao “entreguei” do motorista (mesma conta do Tempo no cliente)',
+  ],
 ]
+
+/** A tabela do bloco: uma linha por etapa, com a média e quantas notas entraram na conta. */
+export function buildStageTimesTable(times: DeliveryTimes): BreakdownTableData {
+  return {
+    columns: ['Etapa', 'Tempo médio', 'Notas'],
+    fileName: 'tempo-medio-por-etapa',
+    note: 'Nota sem carimbo nos dois lados da etapa, ou com os dois no mesmo instante, fica fora da média.',
+    rows: [
+      ...STAGES.map(([key, label]) => stageRow(label, times.stages[key])),
+      stageRow('Emissão → entrega (total)', times.stages.issuedToDelivered),
+    ],
+    title: 'Tempo por etapa',
+  }
+}
+
+function stageRow(label: string, stage: StageDuration): string[] {
+  return [
+    label,
+    stage.samples > 0 ? formatDuration(stage.hours) : 'sem registro ainda',
+    NUMBER.format(stage.samples),
+  ]
+}
 
 function StageCard({
   description,
@@ -43,20 +75,28 @@ export function ReportStageTimes({ times }: Readonly<{ times: DeliveryTimes }>) 
   const total = times.stages.issuedToDelivered
 
   return (
-    <section aria-label="Tempo médio por etapa" className="panel">
-      <div className="map-panel__head">
-        <h2 className="panel__title">Tempo médio por etapa</h2>
-        <span className="map-panel__count">
-          Duração total média: <strong>{formatDuration(total.hours)}</strong>
-          {total.samples > 0 ? ` (${NUMBER.format(total.samples)} notas entregues)` : ''}
-        </span>
-      </div>
-      <ol className="stage-times">
-        {STAGES.map(([key, label, description]) => (
-          <StageCard description={description} key={key} label={label} stage={times.stages[key]} />
-        ))}
-      </ol>
-    </section>
+    <>
+      <section aria-label="Tempo médio por etapa" className="panel">
+        <div className="map-panel__head">
+          <h2 className="panel__title">Tempo médio por etapa</h2>
+          <span className="map-panel__count">
+            Duração total média: <strong>{formatDuration(total.hours)}</strong>
+            {total.samples > 0 ? ` (${NUMBER.format(total.samples)} notas entregues)` : ''}
+          </span>
+        </div>
+        <ol className="stage-times">
+          {STAGES.map(([key, label, description]) => (
+            <StageCard
+              description={description}
+              key={key}
+              label={label}
+              stage={times.stages[key]}
+            />
+          ))}
+        </ol>
+      </section>
+      <BreakdownTable table={buildStageTimesTable(times)} />
+    </>
   )
 }
 

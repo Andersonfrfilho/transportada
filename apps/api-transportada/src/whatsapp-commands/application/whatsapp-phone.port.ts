@@ -88,6 +88,11 @@ export type WhatsAppPhoneRepositoryPort = {
   readonly findUserDisplayName: (input: { readonly userId: string }) => Promise<string | undefined>
   /** Número declarado e ainda sem verificação: só separa `unknown_phone` de `unverified_or_expired` no log. */
   readonly hasUnverifiedBindingByPhone: (input: { readonly phone: string }) => Promise<boolean>
+  /** O telefone do cadastro da pessoa (ficha de identidade); vazio ou sem ficha, `undefined`. Só sugestão: não é verificado. */
+  readonly findRegisteredPhone: (input: {
+    readonly companyId: string
+    readonly userId: string
+  }) => Promise<string | undefined>
   readonly findByUserId: (input: {
     readonly userId: string
   }) => Promise<WhatsAppPhoneBinding | undefined>

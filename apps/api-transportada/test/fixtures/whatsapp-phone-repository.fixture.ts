@@ -39,6 +39,7 @@ export function createWhatsAppPhoneRepositoryFake(
   options: {
     readonly companyNumber?: string | undefined
     readonly displayNames?: Readonly<Record<string, string>>
+    readonly registeredPhone?: string | undefined
   } = {},
 ) {
   const bindings = new Map<string, WhatsAppPhoneBindingRow>()
@@ -124,6 +125,9 @@ export function createWhatsAppPhoneRepositoryFake(
         (candidate) => candidate.id === requestId && candidate.companyId === companyId,
       )
       if (request !== undefined && request.consumedAt === undefined) request.consumedAt = consumedAt
+    },
+    async findRegisteredPhone() {
+      return options.registeredPhone
     },
     async findByUserId({ userId }) {
       const binding = bindings.get(userId)

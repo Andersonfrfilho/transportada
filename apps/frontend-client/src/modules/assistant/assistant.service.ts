@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { returnReasonLabel } from '@/modules/shared/returnReason.service'
 import type { PortalTarget } from '@/components/PortalHeader.component'
 import { formatDuration, formatMoney } from '@/modules/shared/reportFormat.service'
 
@@ -146,7 +147,7 @@ export function cardLines(card: AssistantCard): readonly string[] {
         ...card.reasons.map((row) =>
           fillTemplate(text.returnReason, {
             count: row.count,
-            reason: row.reason ?? text.noReason,
+            reason: row.reason === null ? text.noReason : returnReasonLabel(row.reason),
           }),
         ),
       ]

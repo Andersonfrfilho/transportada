@@ -21,7 +21,9 @@ import {
   IS_WAITING,
   buildLateCondition,
 } from './contractor-delivery-stage.support.js'
+import { summarizeContractorArrivalToDelivery } from './contractor-recipient-dwell.query.js'
 import {
+  ARRIVED,
   DELIVERED,
   ISSUED,
   LOADED,
@@ -31,6 +33,7 @@ import {
   WITH_ESTIMATE_CONDITION,
   countWhere,
   stageCondition,
+  strictStageCondition,
   sumValueWhere,
   withContractorScope,
   type ContractorScopeDatabase as Database,
@@ -42,10 +45,14 @@ type SummaryInput = ContractorScopeInput & {
   readonly period: ContractorDeliveryPeriod
 }
 
-function averageHours(from: SQL, to: SQL): SQL<number | null> {
+function averageHours(
+  from: SQL,
+  to: SQL,
+  condition: (from: SQL, to: SQL) => SQL = stageCondition,
+): SQL<number | null> {
   return sql<
     number | null
-  >`avg(extract(epoch from (${to} - ${from})) / 3600.0) filter (where ${stageCondition(from, to)})`.mapWith(
+  >`avg(extract(epoch from (${to} - ${from})) / 3600.0) filter (where ${condition(from, to)})`.mapWith(
     (value: unknown) => (value === null ? null : Number(value)),
   )
 }
@@ -107,13 +114,15 @@ export async function summarizeContractorDeliveryTimes(
       .select({
         issuedToDelivered: averageHours(ISSUED, DELIVERED),
         issuedToDeliveredSamples: countWhere(stageCondition(ISSUED, DELIVERED)),
-        issuedToSeparated: averageHours(ISSUED, SEPARATED),
-        issuedToSeparatedSamples: countWhere(stageCondition(ISSUED, SEPARATED)),
+        issuedToSeparated: averageHours(ISSUED, SEPARATED, strictStageCondition),
+        issuedToSeparatedSamples: countWhere(strictStageCondition(ISSUED, SEPARATED)),
+        loadedToArrived: averageHours(LOADED, ARRIVED, strictStageCondition),
+        loadedToArrivedSamples: countWhere(strictStageCondition(LOADED, ARRIVED)),
         loadedToDelivered: averageHours(LOADED, DELIVERED),
         loadedToDeliveredSamples: countWhere(stageCondition(LOADED, DELIVERED)),
         onTime: countWhere(ON_TIME_CONDITION),
-        separatedToLoaded: averageHours(SEPARATED, LOADED),
-        separatedToLoadedSamples: countWhere(stageCondition(SEPARATED, LOADED)),
+        separatedToLoaded: averageHours(SEPARATED, LOADED, strictStageCondition),
+        separatedToLoadedSamples: countWhere(strictStageCondition(SEPARATED, LOADED)),
         valueDelivered: sumValueWhere(IS_DELIVERED),
         valueInTransit: sumValueWhere(IS_IN_TRANSIT),
         valueTotal: sumValueWhere(sql`true`),
@@ -127,7 +136,8 @@ export async function summarizeContractorDeliveryTimes(
 
   const issuedToDeliveredHours = row?.issuedToDelivered ?? null
   const loadedToDeliveredHours = row?.loadedToDelivered ?? null
-  const [daily, forecast] = await Promise.all([
+  const [arrivedToDelivered, daily, forecast] = await Promise.all([
+    summarizeContractorArrivalToDelivery(database, input),
     listDeliveredPerDay(database, input),
     forecastOpenDeliveries(database, { ...input, issuedToDeliveredHours, loadedToDeliveredHours }),
   ])
@@ -137,6 +147,7 @@ export async function summarizeContractorDeliveryTimes(
     forecast,
     onTime: row?.onTime ?? 0,
     stages: {
+      arrivedToDelivered: toStage(arrivedToDelivered.hours, arrivedToDelivered.samples),
       issuedToDelivered: toStage(
         row?.issuedToDelivered ?? null,
         row?.issuedToDeliveredSamples ?? 0,
@@ -145,6 +156,7 @@ export async function summarizeContractorDeliveryTimes(
         row?.issuedToSeparated ?? null,
         row?.issuedToSeparatedSamples ?? 0,
       ),
+      loadedToArrived: toStage(row?.loadedToArrived ?? null, row?.loadedToArrivedSamples ?? 0),
       loadedToDelivered: toStage(
         row?.loadedToDelivered ?? null,
         row?.loadedToDeliveredSamples ?? 0,
