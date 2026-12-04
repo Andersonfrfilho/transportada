@@ -33,7 +33,28 @@ const STAGES_PATH = '/client/me/delivery-breakdowns/occurrence-stages'
 const DWELL_PATH = '/client/me/delivery-breakdowns/recipient-dwell'
 
 const STAGES: ContractorOccurrenceStages = {
-  rows: [{ averageMinutes: 2175, samples: 2, stage: 'resolution', typeName: 'Avaria' }],
+  overall: {
+    openAverageAgeMinutes: 90,
+    openCount: 2,
+    stages: [
+      { averageMinutes: 12, samples: 3, stage: 'firstResponse' },
+      { averageMinutes: null, samples: 0, stage: 'decision' },
+      { averageMinutes: 2175, samples: 2, stage: 'resolution' },
+    ],
+  },
+  types: [
+    {
+      hasCase: true,
+      openAverageAgeMinutes: 90,
+      openCount: 2,
+      stages: [
+        { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+        { averageMinutes: null, samples: 0, stage: 'decision' },
+        { averageMinutes: 2175, samples: 2, stage: 'resolution' },
+      ],
+      typeName: 'Avaria',
+    },
+  ],
 }
 const DWELL: ContractorRecipientDwell = {
   recipientTotal: 1,
@@ -103,7 +124,7 @@ describe('as rotas de tempo do relatório (spec 354 T6.7/T6.8)', () => {
 
     expect([stages.status, dwell.status]).toEqual([200, 200])
     expect(stages.headers.get('cache-control')).toBe('no-store')
-    expect(Object.keys(stagesBody.data)).toEqual(['rows'])
+    expect(Object.keys(stagesBody.data)).toEqual(['overall', 'types'])
     expect(Object.keys(dwellBody.data).sort()).toEqual([
       'recipientTotal',
       'recordedTogether',
@@ -149,7 +170,7 @@ describe('as rotas de tempo do relatório (spec 354 T6.7/T6.8)', () => {
       dwell: { ...DWELL, rows: [{ ...DWELL.rows[0], taxId: '11111111000191' }] },
     })
     const withFraction = createFixture({
-      stages: { rows: [{ ...STAGES.rows[0], averageMinutes: 12.5 }] },
+      stages: { types: [{ ...STAGES.types[0], openAverageAgeMinutes: 12.5 }] },
     })
 
     const first = await withExtra.handle(jsonRequest({ method: 'GET', path: DWELL_PATH }))
@@ -157,6 +178,27 @@ describe('as rotas de tempo do relatório (spec 354 T6.7/T6.8)', () => {
 
     expect([first.status, second.status]).toEqual([500, 500])
     expect(await first.text()).not.toContain('11111111000191')
+  })
+
+  test('o tipo sempre traz as três etapas, com nulo na sem amostra, e a idade das abertas', async () => {
+    const fixture = createFixture({})
+    const incomplete = createFixture({
+      stages: { types: [{ ...STAGES.types[0], stages: STAGES.types[0]?.stages.slice(0, 2) }] },
+    })
+
+    const ok = await fixture.handle(jsonRequest({ method: 'GET', path: STAGES_PATH }))
+    const missing = await incomplete.handle(jsonRequest({ method: 'GET', path: STAGES_PATH }))
+    const body = (await ok.json()) as { data: { types: (typeof STAGES.types)[number][] } }
+
+    expect(body.data.types[0]?.stages).toEqual([
+      { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+      { averageMinutes: null, samples: 0, stage: 'decision' },
+      { averageMinutes: 2175, samples: 2, stage: 'resolution' },
+    ])
+    expect([body.data.types[0]?.openCount, body.data.types[0]?.openAverageAgeMinutes]).toEqual([
+      2, 90,
+    ])
+    expect(missing.status).toBe(500)
   })
 
   test('o recorte vem de resolveScope: os casos de uso passam o vínculo, nunca documento do cliente', async () => {

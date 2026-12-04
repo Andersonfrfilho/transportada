@@ -12,17 +12,25 @@ const count = z.number().int().nonnegative()
 const minutes = z.number().int().nonnegative()
 const MAX_ROWS = 50
 
-export const contractorOccurrenceStagesSchema = z.strictObject({
-  rows: z
+const timingSummaryShape = {
+  openAverageAgeMinutes: minutes.nullable(),
+  openCount: count,
+  stages: z
     .array(
       z.strictObject({
-        averageMinutes: minutes,
+        averageMinutes: minutes.nullable(),
         samples: count,
         stage: z.enum(OCCURRENCE_STAGES),
-        typeName: z.string(),
       }),
     )
-    .max(MAX_ROWS * OCCURRENCE_STAGES.length),
+    .length(OCCURRENCE_STAGES.length),
+}
+
+export const contractorOccurrenceStagesSchema = z.strictObject({
+  overall: z.strictObject(timingSummaryShape),
+  types: z
+    .array(z.strictObject({ ...timingSummaryShape, hasCase: z.boolean(), typeName: z.string() }))
+    .max(MAX_ROWS),
 })
 
 export const contractorRecipientDwellSchema = z.strictObject({

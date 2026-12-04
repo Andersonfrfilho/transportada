@@ -1537,7 +1537,7 @@ considera todos). A rota do escritório (`/pickup-requests`) e o pedido por chav
 `GET /client/me/delivery-breakdowns/occurrence-stages` (`deliveries.track`, só o período, `strictObject`): média, em minutos
 inteiros e por tipo, de aberta → primeira resposta do escritório (primeira mensagem `outbound` não `automatic` da conversa
 `contractor`; a do motorista é interna), → tratativa decidida (`decided_at`) e → resolvida (primeiro `resolved` por `seq`,
-nunca `created_at`). Etapa sem as duas pontas não entra na amostra e etapa sem amostra não sai na resposta. Recorte pela
+nunca `created_at`). Etapa sem as duas pontas não entra na amostra, mas a resposta é `{ types }` com as três etapas sempre listadas por tipo (`averageMinutes: null`, `samples: 0` sem amostra), `hasCase` e as ocorrências em aberto (`openCount`, `openAverageAgeMinutes`, sem nenhum `resolved`; o portal mostra isso dentro de "Ocorrências por tipo"). Recorte pela
 fronteira da 164 (`buildScopeCondition`) + empresa + `created_at` no período; uma passada no banco (subselect por ocorrência,
 agrupamento por tipo). Consulta em `contractor-occurrence-stage.query.ts`.
 

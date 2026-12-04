@@ -633,6 +633,7 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
       caseStatus: 'awaiting_contractor' as const,
       decidedAt: null,
       decisionKind: null,
+      firstResponseAt: null,
       items: [],
       nfeAccessKey: '35260911222333000181550010000045121000045128',
       nfeNumber: '4512',
@@ -641,6 +642,7 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
       occurrenceId,
       occurrenceTypeName: 'Caixa violada',
       openedAt: '2026-09-24T10:00:00.000Z',
+      resolvedAt: null,
       stage: 'separation',
     }
   }

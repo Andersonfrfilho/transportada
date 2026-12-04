@@ -38,6 +38,10 @@ import type { OccurrenceItemView } from '../../trips/infrastructure/occurrence-i
 import { resolveContractorScope } from '../domain/contractor-scope.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import { occurrenceNfeDocumentId } from './contractor-occurrence-document.support.js'
+import {
+  FIRST_OFFICE_REPLY_ISO,
+  FIRST_RESOLVED_ISO,
+} from './contractor-occurrence-stamps.support.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -61,6 +65,8 @@ export type ContractorOccurrenceListItem = {
   readonly caseStatus: TripOccurrenceCaseStatus
   readonly decidedAt: string | null
   readonly decisionKind: TripOccurrenceCaseDecisionKind | null
+  /** Spec 354 T6.7b: carimbos das etapas desta ocorrência (nulos enquanto a etapa não aconteceu). */
+  readonly firstResponseAt: string | null
   /** Lista vazia é a nota inteira (RF13) — nunca "sem item". */
   readonly items: readonly ContractorOccurrenceItem[]
   readonly nfeAccessKey: string
@@ -70,6 +76,7 @@ export type ContractorOccurrenceListItem = {
   readonly occurrenceId: string
   readonly occurrenceTypeName: string
   readonly openedAt: string
+  readonly resolvedAt: string | null
   readonly stage: string
 }
 
@@ -390,6 +397,7 @@ export async function listContractorOccurrences(
       caseStatus: tripOccurrenceCases.status,
       decidedAt: tripOccurrenceCases.decidedAt,
       decisionKind: tripOccurrenceCases.decisionKind,
+      firstResponseAt: FIRST_OFFICE_REPLY_ISO,
       nfeAccessKey: nfeDocuments.accessKey,
       nfeDocumentId: nfeDocuments.id,
       nfeNumber: nfeDocuments.number,
@@ -399,6 +407,7 @@ export async function listContractorOccurrences(
       occurrenceTypeName: companyOccurrenceTypes.name,
       openedAt: tripOccurrenceCases.openedAt,
       productCode: tripDocumentOccurrences.productCode,
+      resolvedAt: FIRST_RESOLVED_ISO,
       stage: tripDocumentOccurrences.stage,
     })
     .from(tripDocumentOccurrences)
@@ -459,6 +468,7 @@ export async function listContractorOccurrences(
     caseStatus: row.caseStatus,
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionKind: row.decisionKind,
+    firstResponseAt: row.firstResponseAt,
     items: itemsByOccurrence.get(row.occurrenceId) ?? [],
     nfeAccessKey: row.nfeAccessKey,
     nfeNumber: row.nfeNumber,
@@ -467,6 +477,7 @@ export async function listContractorOccurrences(
     occurrenceId: row.occurrenceId,
     occurrenceTypeName: row.occurrenceTypeName,
     openedAt: row.openedAt.toISOString(),
+    resolvedAt: row.resolvedAt,
     stage: row.stage,
   }))
 }
@@ -492,6 +503,7 @@ export async function findContractorOccurrenceDetail(
       decidedAt: tripOccurrenceCases.decidedAt,
       decisionKind: tripOccurrenceCases.decisionKind,
       decisionNote: tripOccurrenceCases.decisionNote,
+      firstResponseAt: FIRST_OFFICE_REPLY_ISO,
       nfeAccessKey: nfeDocuments.accessKey,
       nfeDocumentId: nfeDocuments.id,
       nfeNumber: nfeDocuments.number,
@@ -501,6 +513,7 @@ export async function findContractorOccurrenceDetail(
       occurrenceTypeName: companyOccurrenceTypes.name,
       openedAt: tripOccurrenceCases.openedAt,
       productCode: tripDocumentOccurrences.productCode,
+      resolvedAt: FIRST_RESOLVED_ISO,
       stage: tripDocumentOccurrences.stage,
     })
     .from(tripDocumentOccurrences)
@@ -562,6 +575,7 @@ export async function findContractorOccurrenceDetail(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     decisionKind: row.decisionKind,
     decisionNote: row.decisionNote,
+    firstResponseAt: row.firstResponseAt,
     items: itemsByOccurrence.get(row.occurrenceId) ?? [],
     nfeAccessKey: row.nfeAccessKey,
     nfeNumber: row.nfeNumber,
@@ -570,6 +584,7 @@ export async function findContractorOccurrenceDetail(
     occurrenceId: row.occurrenceId,
     occurrenceTypeName: row.occurrenceTypeName,
     openedAt: row.openedAt.toISOString(),
+    resolvedAt: row.resolvedAt,
     stage: row.stage,
   }
 }

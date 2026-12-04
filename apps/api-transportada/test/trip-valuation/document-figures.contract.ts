@@ -483,6 +483,7 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
       caseStatus: 'awaiting_contractor' as const,
       decidedAt: null,
       decisionKind: null,
+      firstResponseAt: null,
       items: [],
       nfeAccessKey: '35260911222333000181550010000045121000045128',
       nfeNumber: '4512',
@@ -491,6 +492,7 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
       occurrenceId: '00000000-0000-4000-8000-000000000005',
       occurrenceTypeName: 'Caixa violada',
       openedAt: '2026-09-24T10:00:00.000Z',
+      resolvedAt: null,
       stage: 'separation',
       ...LEAKED_FIGURES,
     }

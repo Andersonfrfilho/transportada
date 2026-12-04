@@ -384,7 +384,7 @@ function input() {
   const period = resolveContractorDeliveryPeriod({ from: '2026-11-01', to: '2026-11-30' }, NOW)
   if (period === null) throw new Error('period')
 
-  return { companyId: world.companyId, period, scope: world.scope }
+  return { companyId: world.companyId, now: NOW, period, scope: world.scope }
 }
 
 describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8)', () => {
@@ -408,27 +408,80 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
         input(),
       )
 
-      expect(result.rows).toEqual([
-        { averageMinutes: 120, samples: 1, stage: 'firstResponse', typeName: 'Avaria' },
-        { averageMinutes: 1440, samples: 1, stage: 'decision', typeName: 'Avaria' },
+      expect(result.types.find((type) => type.typeName === 'Avaria')?.stages).toEqual([
+        { averageMinutes: 120, samples: 1, stage: 'firstResponse' },
+        { averageMinutes: 1440, samples: 1, stage: 'decision' },
         // (72 h da primeira gravada + 30 min) / 2: a primeira por seq vale, não a de menor created_at.
-        { averageMinutes: 2175, samples: 2, stage: 'resolution', typeName: 'Avaria' },
+        { averageMinutes: 2175, samples: 2, stage: 'resolution' },
       ])
     },
   )
 
   testWithPostgres(
-    'etapa da ocorrência: tipo sem nenhuma etapa não aparece e o vizinho nunca entra',
+    'etapa da ocorrência: tipo sem amostra lista as três etapas nulas, e o vizinho nunca entra',
     async () => {
       const result = await summarizeContractorOccurrenceStages(
         shared?.database.db as never,
         input(),
       )
 
-      expect(result.rows.map((row) => row.typeName)).not.toContain('Falta')
+      expect(result.types.find((type) => type.typeName === 'Falta')?.stages).toEqual([
+        { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+        { averageMinutes: null, samples: 0, stage: 'decision' },
+        { averageMinutes: null, samples: 0, stage: 'resolution' },
+      ])
       expect(JSON.stringify(result)).not.toContain('16.')
       // Se o vizinho (1000 min) entrasse, a decisão deixaria de ser 1440 exato.
-      expect(result.rows.find((row) => row.stage === 'decision')?.samples).toBe(1)
+      expect(result.types.find((type) => type.typeName === 'Avaria')?.stages[1]?.samples).toBe(1)
+    },
+  )
+
+  testWithPostgres(
+    'ocorrência em aberto: conta só as sem resolução, com a idade média até o relógio injetado',
+    async () => {
+      const result = await summarizeContractorOccurrenceStages(
+        shared?.database.db as never,
+        input(),
+      )
+      const openedAt = at(OCCURRENCE_CREATED_AT).getTime()
+      const expectedAge = Math.round((NOW.getTime() - openedAt) / MINUTE_MS)
+
+      const damage = result.types.find((type) => type.typeName === 'Avaria')
+      const shortage = result.types.find((type) => type.typeName === 'Falta')
+      expect([damage?.openCount, damage?.openAverageAgeMinutes]).toEqual([0, null])
+      expect([shortage?.openCount, shortage?.openAverageAgeMinutes]).toEqual([1, expectedAge])
+    },
+  )
+
+  testWithPostgres(
+    'agregado geral: soma as ocorrências de todos os tipos, ponderado pelas amostras',
+    async () => {
+      const result = await summarizeContractorOccurrenceStages(
+        shared?.database.db as never,
+        input(),
+      )
+
+      // Resolução: só Avaria tem amostra (2); a Falta aberta não puxa a média nem entra na contagem.
+      expect(result.overall.stages).toEqual([
+        { averageMinutes: 120, samples: 1, stage: 'firstResponse' },
+        { averageMinutes: 1440, samples: 1, stage: 'decision' },
+        { averageMinutes: 2175, samples: 2, stage: 'resolution' },
+      ])
+      expect(result.overall.openCount).toBe(1)
+    },
+  )
+
+  testWithPostgres(
+    'primeira resposta: só mensagem de saída não automática da conversa da contratante',
+    async () => {
+      const result = await summarizeContractorOccurrenceStages(
+        shared?.database.db as never,
+        input(),
+      )
+      const damage = result.types.find((type) => type.typeName === 'Avaria')
+
+      // Automática (1 min) e a do motorista (1 min) ficam de fora: a amostra é a humana de 2 h, uma só.
+      expect(damage?.stages[0]).toEqual({ averageMinutes: 120, samples: 1, stage: 'firstResponse' })
     },
   )
 

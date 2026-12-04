@@ -161,6 +161,7 @@ async function serialize(
     caseStatus: occurrence.caseStatus,
     decidedAt: occurrence.decidedAt,
     decisionKind: occurrence.decisionKind,
+    firstResponseAt: occurrence.firstResponseAt,
     items: occurrence.items.map(serializeItem),
     nfe: {
       accessKey: occurrence.nfeAccessKey,
@@ -171,6 +172,7 @@ async function serialize(
     occurrenceId: occurrence.occurrenceId,
     occurrenceTypeName: occurrence.occurrenceTypeName,
     openedAt: occurrence.openedAt,
+    resolvedAt: occurrence.resolvedAt,
     stage: occurrence.stage,
   }
 }

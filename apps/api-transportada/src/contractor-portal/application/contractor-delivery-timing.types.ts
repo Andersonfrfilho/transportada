@@ -8,16 +8,31 @@
 export const OCCURRENCE_STAGES = ['firstResponse', 'decision', 'resolution'] as const
 export type OccurrenceStage = (typeof OCCURRENCE_STAGES)[number]
 
-export type ContractorOccurrenceStageRow = {
-  readonly averageMinutes: number
+export type ContractorOccurrenceStageTiming = {
+  /** Nulo quando nenhuma ocorrência do tipo tem as duas pontas da etapa: a tela diz "sem registro ainda". */
+  readonly averageMinutes: number | null
   readonly samples: number
   readonly stage: OccurrenceStage
+}
+
+/** As três etapas sempre listadas (na ordem de `OCCURRENCE_STAGES`) e as ocorrências ainda abertas. */
+export type ContractorOccurrenceTimingSummary = {
+  /** Idade média, em minutos, das ocorrências sem nenhum evento `resolved`; nulo sem nenhuma aberta. */
+  readonly openAverageAgeMinutes: number | null
+  readonly openCount: number
+  readonly stages: readonly ContractorOccurrenceStageTiming[]
+}
+
+export type ContractorOccurrenceTypeTiming = ContractorOccurrenceTimingSummary & {
+  /** Alguma ocorrência do tipo tem tratativa: só então a etapa "tratativa decidida" faz sentido. */
+  readonly hasCase: boolean
   readonly typeName: string
 }
 
-/** Só as etapas com ao menos uma ocorrência que tem os dois carimbos; etapa sem amostra não aparece. */
 export type ContractorOccurrenceStages = {
-  readonly rows: readonly ContractorOccurrenceStageRow[]
+  /** Todas as ocorrências do período juntas, de todos os tipos. */
+  readonly overall: ContractorOccurrenceTimingSummary
+  readonly types: readonly ContractorOccurrenceTypeTiming[]
 }
 
 export type ContractorRecipientDwellRow = {

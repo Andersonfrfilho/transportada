@@ -203,6 +203,7 @@ describe('assistente do portal — respondedores (spec 354 T4.2)', () => {
       caseStatus: 'awaiting_contractor',
       decidedAt: null,
       decisionKind: null,
+      firstResponseAt: null,
       items: [],
       nfeAccessKey: '3'.repeat(44),
       nfeNumber: '48213',
@@ -211,6 +212,7 @@ describe('assistente do portal — respondedores (spec 354 T4.2)', () => {
       occurrenceId: 'occurrence-1',
       occurrenceTypeName: 'Avaria',
       openedAt: '2026-12-02T10:00:00.000Z',
+      resolvedAt: null,
       stage: 'delivery',
     } as const
     const { calls, result } = await answer(
@@ -253,6 +255,7 @@ describe('assistente do portal — respondedores (spec 354 T4.2)', () => {
             caseStatus: 'awaiting_contractor',
             decidedAt: null,
             decisionKind: null,
+            firstResponseAt: null,
             items: [],
             nfeAccessKey: '4'.repeat(44),
             nfeNumber: '48213',
@@ -261,6 +264,7 @@ describe('assistente do portal — respondedores (spec 354 T4.2)', () => {
             occurrenceId: 'occurrence-2',
             occurrenceTypeName: 'Avaria',
             openedAt: '2026-12-02T10:00:00.000Z',
+            resolvedAt: null,
             stage: 'delivery',
           },
         ],
