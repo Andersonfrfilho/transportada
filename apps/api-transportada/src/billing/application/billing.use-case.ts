@@ -514,16 +514,21 @@ function resolveReplay(
   return requiredRecord(replay, 'invoice')
 }
 
+/**
+ * O vencimento é uma data civil (`YYYY-MM-DD`) e a emissão é um instante. Comparar os dois como
+ * instantes recusava o vencimento "hoje" (meia-noite UTC < agora) com BILLING_INVOICE_INVALID_STATE.
+ * Compara-se o dia: a emissão no fuso de Brasília (UTC-3, sem horário de verão) contra o vencimento.
+ */
+const BRASILIA_OFFSET_MS = 3 * 60 * 60 * 1000
+
 function assertValidDates(issueDate: string, dueDate: string): void {
   const issueTimestamp = Date.parse(issueDate)
   const dueTimestamp = Date.parse(dueDate)
-  if (
-    !Number.isFinite(issueTimestamp) ||
-    !Number.isFinite(dueTimestamp) ||
-    dueTimestamp < issueTimestamp
-  ) {
+  if (!Number.isFinite(issueTimestamp) || !Number.isFinite(dueTimestamp)) {
     throw invoiceInvalidStateError()
   }
+  const issueDay = new Date(issueTimestamp - BRASILIA_OFFSET_MS).toISOString().slice(0, 10)
+  if (dueDate.slice(0, 10) < issueDay) throw invoiceInvalidStateError()
 }
 
 function sumMoney(values: readonly string[]): string {

@@ -103,7 +103,8 @@ describe('billing progress contract', () => {
         totalCteCount: 167,
       }),
     ).toEqual({
-      completedCteCount: 167,
+      /** O grupo de 67 falhou: processado (100%), mas não faturado. */
+      completedCteCount: 100,
       errorCount: 1,
       isComplete: true,
       percent: 100,

@@ -10,6 +10,7 @@ import {
   FINGERPRINT,
   IDEMPOTENCY_KEY,
   INVOICE_ID,
+  NOW,
   BillingUnitOfWorkFixture,
   captureApiError,
   createBillingUseCaseForTest,
@@ -25,6 +26,29 @@ const CREATE_INPUT = {
 } as const
 
 describe('billing application create contract', () => {
+  test('accepts a due date on the issue day even though issue is later than midnight', async () => {
+    const useCase = await createBillingUseCaseForTest(new BillingUnitOfWorkFixture())
+    const issueDay = new Date(Date.parse(NOW) - 3 * 60 * 60 * 1000).toISOString().slice(0, 10)
+
+    const result = await useCase.create({ ...CREATE_INPUT, dueDate: issueDay })
+
+    expect(result).toEqual(EXPECTED_INVOICE)
+  })
+
+  test('rejects a due date before the issue day', async () => {
+    const useCase = await createBillingUseCaseForTest(new BillingUnitOfWorkFixture())
+    const day = 24 * 60 * 60 * 1000
+    const yesterday = new Date(Date.parse(NOW) - 3 * 60 * 60 * 1000 - day)
+      .toISOString()
+      .slice(0, 10)
+
+    const error = await captureApiError(() =>
+      useCase.create({ ...CREATE_INPUT, dueDate: yesterday }),
+    )
+
+    expect(error.code).toBe('BILLING_INVOICE_INVALID_STATE')
+  })
+
   test('creates an immutable invoice and decimal item snapshots in one transaction', async () => {
     const unitOfWork = new BillingUnitOfWorkFixture()
     const useCase = await createBillingUseCaseForTest(unitOfWork)
