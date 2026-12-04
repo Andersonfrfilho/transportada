@@ -669,6 +669,7 @@ export function toWhatsAppPhoneState(payload: unknown): WhatsAppPhoneState {
   return {
     expiresAt: readOptionalString(data, 'expiresAt'),
     phone: readOptionalString(data, 'phone'),
+    registeredPhone: readOptionalString(data, 'registeredPhone'),
     status,
     verifiedAt: readOptionalString(data, 'verifiedAt'),
   }

@@ -2096,3 +2096,10 @@ para os CT-es).
 
 **Correção:** compara o dia (emissão no fuso de Brasília contra o vencimento); o progresso conta como faturado só o que virou fatura
 e a barra mede os processados. Até a correção chegar à `main`, contornar gerando com vencimento de amanhã em diante.
+
+## 5.75 Telefone do perfil do portal (04/12/2026)
+
+O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhone`: `identity_user_profiles.phone` e,
+sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferência de leitura, com telefone mascarado:
+`tmp/ops/producao-perfil-anderson-confere.sh` e `tmp/ops/producao-perfil-gleidson-confere.sh` (saída em
+`tmp/ops/saidas/`). Nada é gravado.
