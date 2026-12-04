@@ -135,12 +135,21 @@ export function buildBreakdownTables(data: DeliveryBreakdowns): readonly Breakdo
       title: `Clientes que pararam de comprar (${NUMBER.format(stopped.inactiveDays)} dias ou mais)`,
     },
     {
-      columns: ['Cidade', 'Entregues', 'Emissão → entrega', 'Carregamento → entrega'],
+      columns: [
+        'Cidade',
+        'Entregues',
+        'Emissão → entrega',
+        'Carregamento → chegada',
+        'Chegada → entrega',
+        'Carregamento → entrega',
+      ],
       fileName: 'tempo-por-cidade',
       rows: flatten(data.deliveryHoursByCity).map((row) => [
         row === data.deliveryHoursByCity.others ? OTHERS : (row.label ?? NO_LABEL),
         NUMBER.format(row.delivered),
         formatDuration(row.issuedToDeliveredHours),
+        formatDuration(row.loadedToArrivedHours),
+        formatDuration(row.arrivedToDeliveredHours),
         formatDuration(row.loadedToDeliveredHours),
       ]),
       title: 'Tempo de entrega por cidade',

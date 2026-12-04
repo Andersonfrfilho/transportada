@@ -41,6 +41,7 @@ import {
 } from './contractor-assistant-city.support.js'
 import { IS_DELIVERED, IS_RETURNED } from './contractor-delivery-stage.support.js'
 import {
+  ARRIVED,
   DELIVERED,
   ISSUED,
   LOADED,
@@ -49,6 +50,7 @@ import {
   WITH_ESTIMATE_CONDITION,
   countWhere,
   stageCondition,
+  strictStageCondition,
   sumValueWhere,
   withContractorScope,
   type ContractorScopeDatabase as Database,
@@ -431,20 +433,28 @@ export function summarizeDeliveredValueByMonth(
   return summarizeValueSeries(database, input, 'month')
 }
 
-function hoursSumWhere(from: SQL, to: SQL): SQL<number | null> {
+function hoursSumWhere(
+  from: SQL,
+  to: SQL,
+  condition: (from: SQL, to: SQL) => SQL = stageCondition,
+): SQL<number | null> {
   return sql<
     number | null
-  >`sum(extract(epoch from (${to} - ${from})) / 3600.0) filter (where ${stageCondition(from, to)})`.mapWith(
+  >`sum(extract(epoch from (${to} - ${from})) / 3600.0) filter (where ${condition(from, to)})`.mapWith(
     (value: unknown) => (value === null ? null : Number(value)),
   )
 }
 
 const HOURS_MEASURES: Measures = {
+  arrivedHours: hoursSumWhere(ARRIVED, DELIVERED, strictStageCondition),
+  arrivedSamples: countWhere(strictStageCondition(ARRIVED, DELIVERED)),
   delivered: countWhere(IS_DELIVERED),
   issuedHours: hoursSumWhere(ISSUED, DELIVERED),
   issuedSamples: countWhere(stageCondition(ISSUED, DELIVERED)),
   loadedHours: hoursSumWhere(LOADED, DELIVERED),
   loadedSamples: countWhere(stageCondition(LOADED, DELIVERED)),
+  toArrivalHours: hoursSumWhere(LOADED, ARRIVED),
+  toArrivalSamples: countWhere(stageCondition(LOADED, ARRIVED)),
 }
 
 function averageOf(hours: unknown, samples: number): number | null {
@@ -458,11 +468,18 @@ function toHoursRow(
   const issuedSamples = toNumber(row['issuedSamples'])
   const loadedSamples = toNumber(row['loadedSamples'])
 
+  const arrivedSamples = toNumber(row['arrivedSamples'])
+  const toArrivalSamples = toNumber(row['toArrivalSamples'])
+
   return {
+    arrivedToDeliveredHours: averageOf(row['arrivedHours'], arrivedSamples),
+    arrivedToDeliveredSamples: arrivedSamples,
     delivered: toNumber(row['delivered']),
     issuedToDeliveredHours: averageOf(row['issuedHours'], issuedSamples),
     issuedToDeliveredSamples: issuedSamples,
     label: row.label,
+    loadedToArrivedHours: averageOf(row['toArrivalHours'], toArrivalSamples),
+    loadedToArrivedSamples: toArrivalSamples,
     loadedToDeliveredHours: averageOf(row['loadedHours'], loadedSamples),
     loadedToDeliveredSamples: loadedSamples,
   }
@@ -528,13 +545,19 @@ export async function summarizeDeliveryHoursByCity(
   }
   const issued = remainder('issuedHours', 'issuedSamples')
   const loaded = remainder('loadedHours', 'loadedSamples')
+  const arrived = remainder('arrivedHours', 'arrivedSamples')
+  const toArrival = remainder('toArrivalHours', 'toArrivalSamples')
 
   return {
     others: {
+      arrivedToDeliveredHours: arrived.average,
+      arrivedToDeliveredSamples: arrived.samples,
       delivered: totalDelivered - sumOf(rows, 'delivered'),
       issuedToDeliveredHours: issued.average,
       issuedToDeliveredSamples: issued.samples,
       label: null,
+      loadedToArrivedHours: toArrival.average,
+      loadedToArrivedSamples: toArrival.samples,
       loadedToDeliveredHours: loaded.average,
       loadedToDeliveredSamples: loaded.samples,
     },

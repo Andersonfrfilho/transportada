@@ -44,9 +44,13 @@ const BREAKDOWNS: ContractorDeliveryBreakdowns = {
     rows: [
       {
         delivered: 3,
+        arrivedToDeliveredHours: 2,
+        arrivedToDeliveredSamples: 2,
         issuedToDeliveredHours: 88,
         issuedToDeliveredSamples: 2,
         label: 'Ribeirão Preto/SP',
+        loadedToArrivedHours: 4,
+        loadedToArrivedSamples: 2,
         loadedToDeliveredHours: null,
         loadedToDeliveredSamples: 0,
       },
