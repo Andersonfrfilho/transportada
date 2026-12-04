@@ -92,6 +92,13 @@ export function stageHours(from: string | null | undefined, to: string | null | 
   return (Math.round(((end - start) / 3_600_000) * 10) / 10).toString()
 }
 
+/** Minutos da API em horas, uma casa decimal; vazio quando a API não mediu (nunca "0"). */
+export function minutesToHours(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined || !Number.isFinite(minutes) || minutes <= 0)
+    return ''
+  return (Math.round((minutes / 60) * 10) / 10).toString()
+}
+
 export function deliveriesToCsv(deliveries: readonly Delivery[]): string {
   const header = [
     'Nota',
@@ -124,7 +131,7 @@ export function deliveriesToCsv(deliveries: readonly Delivery[]): string {
     stageHours(delivery.issuedAt, delivery.separatedAt),
     stageHours(delivery.separatedAt, delivery.loadedAt),
     stageHours(delivery.loadedAt, delivery.arrivedAt),
-    stageHours(delivery.arrivedAt, delivery.deliveredAt),
+    minutesToHours(delivery.arrivalToDeliveryMinutes),
     stageHours(delivery.issuedAt, delivery.deliveredAt),
   ])
 
