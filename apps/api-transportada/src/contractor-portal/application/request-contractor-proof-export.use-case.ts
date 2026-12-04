@@ -1,0 +1,131 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ *
+ * Spec 354 D1 (ADR-0119): pede o PDF de comprovantes do período. Confere o tamanho, grava pedido e outbox na
+ * mesma transação e responde na hora; quem gera o arquivo é o worker. O mesmo pedido (mesmo usuário, recorte e
+ * filtro) devolve o que já existe.
+ */
+import { randomUUID } from 'node:crypto'
+
+import type { CompanyContext } from '../../identity/domain/tenant-context.js'
+import {
+  CONTRACTOR_PROOF_EXPORT_MAX_PROOFS,
+  CONTRACTOR_PROOF_EXPORT_STATUS,
+  type ContractorProofExportStatus,
+} from '../../shared/contractor-proof-export.constant.js'
+import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
+import {
+  buildContractorProofExportIdempotencyKey,
+  buildContractorProofExportScopeSignature,
+} from '../domain/contractor-proof-export-key.policy.js'
+import {
+  ContractorDeliveryProofsEmptyError,
+  ContractorProofExportTooLargeError,
+} from '../domain/contractor-portal.error.js'
+import type {
+  ContractorDeliveryProofPort,
+  ContractorProofNoteFilter,
+} from './contractor-delivery-proof.types.js'
+import type {
+  ContractorProofExportRecord,
+  ContractorProofExportRepositoryPort,
+  ContractorProofExportView,
+} from './contractor-proof-export.types.js'
+import type { ContractorPortalRepositoryPort } from './contractor-portal.types.js'
+
+export type RequestContractorProofExportParams = {
+  readonly context: CompanyContext
+  readonly correlationId: string
+  readonly filter: Pick<ContractorProofNoteFilter, 'search' | 'status'>
+  readonly period: ContractorDeliveryPeriod
+}
+
+export type RequestContractorProofExportResult = {
+  readonly created: boolean
+  readonly view: ContractorProofExportView
+}
+
+export type RequestContractorProofExport = (
+  params: RequestContractorProofExportParams,
+) => Promise<RequestContractorProofExportResult>
+
+export function toContractorProofExportView(
+  record: ContractorProofExportRecord,
+): ContractorProofExportView {
+  return {
+    createdAt: record.createdAt.toISOString(),
+    expiresAt: record.expiresAt?.toISOString() ?? null,
+    failureCode:
+      record.status === CONTRACTOR_PROOF_EXPORT_STATUS.failed ? record.failureCode : null,
+    filter: { from: record.filter.from, until: record.filter.until },
+    id: record.id,
+    proofCount: record.proofCount,
+    readyAt: record.readyAt?.toISOString() ?? null,
+    status: record.status as ContractorProofExportStatus,
+  }
+}
+
+export function createRequestContractorProofExportUseCase(dependencies: {
+  readonly clock: () => Date
+  readonly newId?: () => string
+  readonly proofs: ContractorDeliveryProofPort
+  readonly repository: ContractorProofExportRepositoryPort
+  readonly portal: Pick<ContractorPortalRepositoryPort, 'resolveScope'>
+}): RequestContractorProofExport {
+  const { clock, proofs, repository, portal } = dependencies
+  const newId = dependencies.newId ?? randomUUID
+
+  /** Uma nota a mais que o teto basta: toda nota listada tem comprovante. */
+  async function countProofs(params: RequestContractorProofExportParams): Promise<number> {
+    const { context, period } = params
+    const scope = await portal.resolveScope({ context })
+    const notes = await proofs.listPeriodNotes({
+      companyId: context.companyId,
+      filter: { ...params.filter, now: clock() },
+      limit: CONTRACTOR_PROOF_EXPORT_MAX_PROOFS + 1,
+      period,
+      scope,
+    })
+    const records = await proofs.listDocumentProofs({
+      companyId: context.companyId,
+      nfeDocumentIds: notes.map((note) => note.nfeDocumentId),
+    })
+    return records.length
+  }
+
+  return async (params) => {
+    const { context, period } = params
+    const proofCount = await countProofs(params)
+    if (proofCount === 0) throw new ContractorDeliveryProofsEmptyError()
+    if (proofCount > CONTRACTOR_PROOF_EXPORT_MAX_PROOFS)
+      throw new ContractorProofExportTooLargeError()
+
+    const scope = await portal.resolveScope({ context })
+    const scopeSignature = buildContractorProofExportScopeSignature(scope.taxIds)
+    const filter = {
+      from: period.from.toISOString(),
+      search: params.filter.search,
+      status: params.filter.status,
+      until: period.until.toISOString(),
+    }
+    const { created, record } = await repository.request({
+      companyId: context.companyId,
+      correlationId: params.correlationId,
+      filter,
+      idempotencyKey: buildContractorProofExportIdempotencyKey({
+        companyId: context.companyId,
+        filter,
+        scopeSignature,
+        userId: context.userId,
+      }),
+      membershipId: context.membershipId,
+      newId: newId(),
+      now: clock(),
+      proofCount,
+      scopeSignature,
+      scopeTaxIds: scope.taxIds,
+      userId: context.userId,
+    })
+    return { created, view: toContractorProofExportView(record) }
+  }
+}

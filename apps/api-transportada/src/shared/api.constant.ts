@@ -59,6 +59,8 @@ export const API_COMPANY_SETTINGS_LOCATION_RETENTION_IMPACT_PATH =
   '/company-settings/location-retention/impact'
 /** Spec 264 RF17: a empresa liga ou desliga a transcrição dos áudios das conversas por assunto. */
 export const API_COMPANY_SETTINGS_AUDIO_TRANSCRIPTION_PATH = '/company-settings/audio-transcription'
+/** Spec 354 B4: o que o portal do contratante oferece na empresa (assistente, recomendações, cobertura). */
+export const API_COMPANY_SETTINGS_CONTRACTOR_PORTAL_PATH = '/company-settings/contractor-portal'
 /** Spec 345: o provedor da NFS-e da empresa (`nacional` ou `nota_rp`), com a prontidão para emitir. */
 export const API_COMPANY_SETTINGS_NFSE_PROVIDER_PATH = '/company-settings/nfse-provider'
 /** Spec 322: a empresa liga ou desliga o e-mail do aviso da ocorrência que o motorista registra. */
@@ -93,6 +95,13 @@ export const API_FREIGHT_QUOTES_PATH = '/freight-quotes'
 export const API_FREIGHT_QUOTES_BY_ADDRESS_PATH = '/freight-quotes/by-address'
 /** Spec 339: o escritório decide; o portal pede por `/client/me/pickup-requests`. */
 export const API_PICKUP_REQUESTS_PATH = '/pickup-requests'
+export const API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
+export const API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH = '/contractor-portal/proof-exports'
+/** Spec 354 A1/A4: o assistente do portal pergunta e lê as próprias perguntas por aqui. */
+export const API_CLIENT_ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
+/** Spec 354 A5: a fila de perguntas do portal, do lado da equipe (`portal-questions.answer`). */
+export const API_CONTRACTOR_PORTAL_ASSISTANT_QUESTIONS_PATH =
+  '/contractor-portal/assistant-questions'
 export const API_CLIENT_PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
 /** Spec 060: o cliente que tem hora e tem preço, e o embarcador que paga o repasse. */
 export const API_DELIVERY_CLIENTS_PATH = '/delivery-clients'

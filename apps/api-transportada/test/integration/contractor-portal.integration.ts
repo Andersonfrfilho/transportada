@@ -23,7 +23,8 @@ import {
   storedObjects,
   userCompanyMemberships,
 } from '../../src/database/database.schema.js'
-import { tripDocuments, trips } from '../../src/database/trip.schema.js'
+import { geocodedAddresses } from '../../src/database/geocoding.schema.js'
+import { tripDocuments, tripStops, trips } from '../../src/database/trip.schema.js'
 import { createReadContractorDeliveryLocationUseCase } from '../../src/contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createRecordTripLocationUseCase } from '../../src/trips/application/record-trip-location.use-case.js'
 import { DrizzleTripLocationRepository } from '../../src/trips/infrastructure/drizzle-trip-location.repository.js'
@@ -33,6 +34,7 @@ import { tripLocationPings } from '../../src/database/client-portal.schema.js'
 import { createContractorExtraChargesUseCase } from '../../src/contractor-portal/application/contractor-extra-charges.use-case.js'
 import { ContractorBatchNotFoundError } from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import { extraChargeBatches } from '../../src/database/delivery-client.schema.js'
+import { createReadContractorDeliveryRoutesUseCase } from '../../src/contractor-portal/application/read-contractor-delivery-routes.use-case.js'
 import { createReadContractorDeliveriesUseCase } from '../../src/contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { ContractorNotBoundError } from '../../src/contractor-portal/domain/contractor-portal.error.js'
 import { DrizzleContractorPortalRepository } from '../../src/contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
@@ -80,6 +82,41 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
   })
 
   testWithPostgres(
+    'a categoria do veículo vem do tipo; cavalo com carreta vale como carreta, sem viagem é desconhecida e a placa não sai (spec 354 RF-B3)',
+    async () => {
+      await withSharedDatabase(async (database) => {
+        const world = await seedPortal(database)
+        const useCase = createReadContractorDeliveriesUseCase({
+          repository: new DrizzleContractorPortalRepository(database.db),
+        })
+        const readByNumber = async () =>
+          new Map((await useCase({ context: world.context })).map((item) => [item.number, item]))
+
+        const before = await readByNumber()
+        expect(before.get('900001')?.vehicleCategory).toBe('truck')
+        expect(before.get('900002')?.vehicleCategory).toBe('unknown')
+
+        const trailerId = crypto.randomUUID()
+        await database.db.insert(fleetVehicles).values({
+          companyId: world.companyId,
+          id: trailerId,
+          plate: 'ABC1D23',
+          role: 'trailer',
+          state: 'SP',
+        })
+        await database.db
+          .update(trips)
+          .set({ trailerVehicleId: trailerId })
+          .where(and(eq(trips.companyId, world.companyId), eq(trips.id, world.tripId)))
+
+        const after = await readByNumber()
+        expect(after.get('900001')?.vehicleCategory).toBe('semitrailer')
+        expect(JSON.stringify([...after.values()])).not.toMatch(/GCQ8E47|ABC1D23/u)
+      })
+    },
+  )
+
+  testWithPostgres(
     'a conta sem vínculo é recusada, e a de outro contratante não empresta',
     async () => {
       await withSharedDatabase(async (database) => {
@@ -109,6 +146,88 @@ describe('o portal do contratante contra Postgres (spec 063 T003)', () => {
           repository.resolveScope({ context: { ...world.unboundContext, roles: ['operator'] } }),
         ).rejects.toBeInstanceOf(ContractorNotBoundError)
         await expect(repository.resolveConversationScope({ context: admin })).rejects.toBeDefined()
+      })
+    },
+  )
+
+  testWithPostgres(
+    'a rota numera só as paradas dele pela ordem relativa e nunca mostra a parada do vizinho (spec 354 RF-B4)',
+    async () => {
+      await withSharedDatabase(async (database) => {
+        const world = await seedPortal(database)
+        const stops = [
+          { key: 'a', sequence: 2n, latitude: '-21.1000000' },
+          { key: 'neighbor', sequence: 5n, latitude: '-21.5000000' },
+          { key: 'b', sequence: 9n, latitude: '-21.9000000' },
+        ] as const
+        const stopIds = new Map<string, string>()
+        for (const stop of stops) {
+          const addressKey = `${world.companyId}-${stop.key}`
+          stopIds.set(stop.key, crypto.randomUUID())
+          await database.db.insert(geocodedAddresses).values({
+            addressKey,
+            latitude: stop.latitude,
+            longitude: '-47.8000000',
+            externalPlaceId: `place-${stop.key}`,
+            precision: 'rooftop',
+            source: 'google',
+          })
+          await database.db.insert(tripStops).values({
+            addressKey,
+            companyId: world.companyId,
+            id: stopIds.get(stop.key) as string,
+            label: stop.key,
+            sequence: stop.sequence,
+            tripId: world.tripId,
+          })
+        }
+        const documents = await database.db
+          .select({ id: nfeDocuments.id, number: nfeDocuments.number })
+          .from(nfeDocuments)
+          .where(eq(nfeDocuments.companyId, world.companyId))
+        const byNumber = new Map(documents.map((document) => [document.number, document.id]))
+        const placements = [
+          { number: '900001', stop: 'a' },
+          { number: '900003', stop: 'neighbor' },
+          { number: '900002', stop: 'b' },
+        ] as const
+        for (const placement of placements) {
+          await database.db
+            .insert(tripDocuments)
+            .values({
+              companyId: world.companyId,
+              id: crypto.randomUUID(),
+              nfeDocumentId: byNumber.get(placement.number) as string,
+              separationStatus: 'loaded',
+              stopId: stopIds.get(placement.stop) as string,
+              tripId: world.tripId,
+            })
+            .onConflictDoNothing()
+          await database.db
+            .update(tripDocuments)
+            .set({ stopId: stopIds.get(placement.stop) as string })
+            .where(
+              and(
+                eq(tripDocuments.companyId, world.companyId),
+                eq(tripDocuments.nfeDocumentId, byNumber.get(placement.number) as string),
+              ),
+            )
+        }
+        const useCase = createReadContractorDeliveryRoutesUseCase({
+          repository: new DrizzleContractorPortalRepository(database.db),
+        })
+
+        const routes = await useCase({ context: world.context })
+
+        expect(routes).toHaveLength(1)
+        expect(routes[0]?.stops.map((stop) => stop.order)).toEqual([1, 2])
+        expect(routes[0]?.stops.map((stop) => stop.latitude)).toEqual([
+          '-21.1000000',
+          '-21.9000000',
+        ])
+        expect(routes[0]?.stops.map((stop) => stop.isNext)).toEqual([true, false])
+        expect(JSON.stringify(routes)).not.toContain('-21.5000000')
+        expect(JSON.stringify(routes)).not.toMatch(/sequence|stopId|tripId|GCQ8E47/u)
       })
     },
   )

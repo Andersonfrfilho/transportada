@@ -164,6 +164,7 @@ import {
 } from './aggregate-attachment/infrastructure/threaded-extraction.gateway.js'
 import { startAggregateAttachmentConsumer } from './runtime/aggregate-attachment-consumer.service.js'
 import { startCargoPreviewConsumer } from './runtime/cargo-preview-consumer.service.js'
+import { startContractorProofExportConsumer } from './runtime/contractor-proof-export-consumer.service.js'
 import { startDeliveryProofProcessingConsumer } from './runtime/delivery-proof-processing-consumer.service.js'
 import { buildDeliveryProofProcessingRabbitMqTopology } from './messaging/delivery-proof-processing-rabbitmq-topology.js'
 import {
@@ -175,6 +176,18 @@ import { createDrizzleDeliveryProofProcessingRepository } from './delivery-proof
 import { createStorageDeliveryProofObjectGateway } from './delivery-proof-processing/infrastructure/storage-delivery-proof-object.gateway.js'
 import { createThreadedDeliveryProofImageProcessor } from './delivery-proof-processing/infrastructure/threaded-delivery-proof-image.processor.js'
 import { buildCargoPreviewRabbitMqTopology } from './messaging/cargo-preview-rabbitmq-topology.js'
+import { buildContractorProofExportRabbitMqTopology } from './messaging/contractor-proof-export-rabbitmq-topology.js'
+import {
+  ContractorProofExportOutboxRelayService,
+  createContractorProofExportOutboxPublisher,
+} from './contractor-proof-export/application/contractor-proof-export-outbox-relay.service.js'
+import { createContractorProofExportSweepRelay } from './contractor-proof-export/application/contractor-proof-export-sweep.service.js'
+import { createGenerateContractorProofExportUseCase } from './contractor-proof-export/application/generate-contractor-proof-export.use-case.js'
+import { createContractorProofPdfRenderer } from './contractor-proof-export/infrastructure/contractor-proof-pdf.renderer.js'
+import { createDrizzleContractorProofExportRepository } from './contractor-proof-export/infrastructure/drizzle-contractor-proof-export.repository.js'
+import { DrizzleContractorProofExportOutboxRepository } from './contractor-proof-export/infrastructure/drizzle-contractor-proof-export-outbox.repository.js'
+import { createDrizzleContractorProofExportSweepRepository } from './contractor-proof-export/infrastructure/drizzle-contractor-proof-export-sweep.repository.js'
+import { CONTRACTOR_PROOF_EXPORT_SWEEP_INTERVAL_MS } from './shared/contractor-proof-export.constant.js'
 import {
   CargoPreviewOutboxRelayService,
   createCargoPreviewOutboxPublisher,
@@ -319,6 +332,9 @@ import {
 import { createTripCargoLayoutPurgeRoutine } from './trip-cargo-layout-purge/application/trip-cargo-layout-purge.routine.js'
 import { TRIP_CARGO_LAYOUT_PURGE_JOB } from './trip-cargo-layout-purge/domain/trip-cargo-layout-purge.constant.js'
 import { createDrizzlePurgeStaleCargoLayoutPreviews } from './trip-cargo-layout-purge/infrastructure/drizzle-trip-cargo-layout-purge.repository.js'
+import { createContractorAssistantQuestionPurgeRoutine } from './contractor-assistant-question-purge/application/contractor-assistant-question-purge.routine.js'
+import { CONTRACTOR_ASSISTANT_QUESTION_PURGE_JOB } from './contractor-assistant-question-purge/domain/contractor-assistant-question-purge.constant.js'
+import { createDrizzlePurgeHandledContractorAssistantQuestions } from './contractor-assistant-question-purge/infrastructure/drizzle-contractor-assistant-question-purge.repository.js'
 import { createRateLimitWindowPurgeRoutine } from './rate-limit-window-purge/application/rate-limit-window-purge.routine.js'
 import { RATE_LIMIT_WINDOW_PURGE_JOB } from './rate-limit-window-purge/domain/rate-limit-window-purge.constant.js'
 import { createDrizzlePurgeExpiredRateLimitWindows } from './rate-limit-window-purge/infrastructure/drizzle-rate-limit-window-purge.repository.js'
@@ -548,6 +564,9 @@ type WorkerRuntimeDependencies = {
   readonly startCargoPreviewConsumer?: (
     input: Parameters<typeof startCargoPreviewConsumer>[0],
   ) => Promise<RuntimeConsumer | undefined>
+  readonly startContractorProofExportConsumer?: (
+    input: Parameters<typeof startContractorProofExportConsumer>[0],
+  ) => Promise<RuntimeConsumer | undefined>
   readonly startDeliveryProofProcessingConsumer?: (
     input: Parameters<typeof startDeliveryProofProcessingConsumer>[0],
   ) => Promise<RuntimeConsumer | undefined>
@@ -654,6 +673,8 @@ export async function startWorkerRuntime(
   const contractorMailOutboundStarter =
     dependencies.startContractorMailOutboundConsumer ?? startContractorMailOutboundConsumer
   const cargoPreviewStarter = dependencies.startCargoPreviewConsumer ?? startCargoPreviewConsumer
+  const contractorProofExportStarter =
+    dependencies.startContractorProofExportConsumer ?? startContractorProofExportConsumer
   const deliveryProofProcessingStarter =
     dependencies.startDeliveryProofProcessingConsumer ?? startDeliveryProofProcessingConsumer
   const contractorMailInboundStarter =
@@ -771,6 +792,9 @@ export async function startWorkerRuntime(
   const cargoPreviewTopology = buildCargoPreviewRabbitMqTopology({
     queuePrefix: config.queuePrefix,
   })
+  const contractorProofExportTopology = buildContractorProofExportRabbitMqTopology({
+    queuePrefix: config.queuePrefix,
+  })
   const deliveryProofProcessingTopology = buildDeliveryProofProcessingRabbitMqTopology({
     queuePrefix: config.queuePrefix,
   })
@@ -821,6 +845,10 @@ export async function startWorkerRuntime(
   let cargoPreviewConsumer: RuntimeConsumer | undefined
   let cargoPreviewPublisher: RabbitMqProvider | undefined
   let cargoPreviewRelayLoop: OutboxRelayLoop | undefined
+  let contractorProofExportConsumer: RuntimeConsumer | undefined
+  let contractorProofExportPublisher: RabbitMqProvider | undefined
+  let contractorProofExportRelayLoop: OutboxRelayLoop | undefined
+  let contractorProofExportSweepLoop: OutboxRelayLoop | undefined
   let deliveryProofProcessingConsumer: RuntimeConsumer | undefined
   let deliveryProofProcessingPublisher: RabbitMqProvider | undefined
   let deliveryProofProcessingRelayLoop: OutboxRelayLoop | undefined
@@ -889,6 +917,10 @@ export async function startWorkerRuntime(
     cargoPreviewPublisher = await rabbitProviderFactory({
       connection: config.rabbitMqUrl,
       topology: cargoPreviewTopology,
+    })
+    contractorProofExportPublisher = await rabbitProviderFactory({
+      connection: config.rabbitMqUrl,
+      topology: contractorProofExportTopology,
     })
     deliveryProofProcessingPublisher = await rabbitProviderFactory({
       connection: config.rabbitMqUrl,
@@ -1308,6 +1340,21 @@ export async function startWorkerRuntime(
       maxRetries: cargoPreviewTopology.retry?.maxRetries ?? 0,
       provider: cargoPreviewPublisher,
     })
+    contractorProofExportConsumer = await contractorProofExportStarter({
+      generate: createGenerateContractorProofExportUseCase({
+        bucket: storageBucket,
+        claimOwner: `${config.queuePrefix}.contractor-proof-export.${crypto.randomUUID()}`,
+        now: () => new Date(),
+        renderer: createContractorProofPdfRenderer(),
+        repository: createDrizzleContractorProofExportRepository(
+          database.db as ReturnType<typeof createDrizzleProvider>['db'],
+        ),
+        storage: storageGateway,
+      }),
+      logger,
+      maxRetries: contractorProofExportTopology.retry?.maxRetries ?? 0,
+      provider: contractorProofExportPublisher,
+    })
     deliveryProofProcessingConsumer = await deliveryProofProcessingStarter({
       dependencies: {
         /**
@@ -1708,6 +1755,14 @@ export async function startWorkerRuntime(
             logger,
             now: () => new Date(),
             purge: createDrizzlePurgeExpiredRateLimitWindows(
+              database.db as ReturnType<typeof createDrizzleProvider>['db'],
+            ),
+          }),
+          /** Spec 354 T4.8: sempre registrada — a pergunta do portal tratada há mais de 180 dias é apagada. */
+          [CONTRACTOR_ASSISTANT_QUESTION_PURGE_JOB]: createContractorAssistantQuestionPurgeRoutine({
+            logger,
+            now: () => new Date(),
+            purge: createDrizzlePurgeHandledContractorAssistantQuestions(
               database.db as ReturnType<typeof createDrizzleProvider>['db'],
             ),
           }),
@@ -2293,6 +2348,41 @@ export async function startWorkerRuntime(
       }),
     })
     cargoPreviewRelayLoop.start()
+    contractorProofExportRelayLoop = new OutboxRelayLoop({
+      claimOwner: `${config.queuePrefix}.contractor-proof-export.relay.${crypto.randomUUID()}`,
+      failureMessage: 'contractor_proof_export_outbox_relay_failed',
+      intervalMs: 1_000,
+      leaseMs: 30_000,
+      limit: 25,
+      logger,
+      relay: new ContractorProofExportOutboxRelayService({
+        now: () => new Date(),
+        publisher: createContractorProofExportOutboxPublisher(contractorProofExportPublisher),
+        repository: new DrizzleContractorProofExportOutboxRepository(
+          database.db as ReturnType<typeof createDrizzleProvider>['db'],
+        ),
+      }),
+    })
+    contractorProofExportRelayLoop.start()
+    const contractorProofExportSweep = createContractorProofExportSweepRelay({
+      bucket: storageBucket,
+      deleteObject: (location) => storageGateway.deleteObject(location),
+      logger,
+      now: () => new Date(),
+      repository: createDrizzleContractorProofExportSweepRepository(
+        database.db as ReturnType<typeof createDrizzleProvider>['db'],
+      ),
+    })
+    contractorProofExportSweepLoop = new OutboxRelayLoop({
+      claimOwner: `${config.queuePrefix}.contractor-proof-export.sweep`,
+      failureMessage: 'contractor_proof_export_sweep_failed',
+      intervalMs: CONTRACTOR_PROOF_EXPORT_SWEEP_INTERVAL_MS,
+      leaseMs: 0,
+      limit: 0,
+      logger,
+      relay: { relayDueEntries: () => contractorProofExportSweep.relayDueEntries() },
+    })
+    contractorProofExportSweepLoop.start()
     deliveryProofProcessingRelayLoop = new OutboxRelayLoop({
       claimOwner: `${config.queuePrefix}.delivery-proof-processing.relay.${crypto.randomUUID()}`,
       failureMessage: 'delivery_proof_outbox_relay_failed',
@@ -2460,6 +2550,8 @@ export async function startWorkerRuntime(
         aggregateAttachmentRelayLoop,
         fleetDriverAttachmentRelayLoop,
         cargoPreviewRelayLoop,
+        contractorProofExportRelayLoop,
+        contractorProofExportSweepLoop,
         deliveryProofProcessingRelayLoop,
         contractorMailOutboundRelayLoop,
         contractorMailInboundRelayLoop,
@@ -2490,6 +2582,7 @@ export async function startWorkerRuntime(
         passwordResetDeliveryConsumer,
         aggregateAttachmentConsumer,
         cargoPreviewConsumer,
+        contractorProofExportConsumer,
         deliveryProofProcessingConsumer,
         contractorMailOutboundConsumer,
         contractorMailInboundConsumer,
@@ -2521,6 +2614,7 @@ export async function startWorkerRuntime(
          */
         aggregateAttachmentPublisher,
         cargoPreviewPublisher,
+        contractorProofExportPublisher,
         deliveryProofProcessingPublisher,
         contractorMailOutboundPublisher,
         contractorMailInboundPublisher,
@@ -2573,6 +2667,9 @@ export async function startWorkerRuntime(
     await fleetDriverAttachmentRelayLoop?.close().catch(() => undefined)
     await cargoPreviewConsumer?.cancel().catch(() => undefined)
     await cargoPreviewRelayLoop?.close().catch(() => undefined)
+    await contractorProofExportConsumer?.cancel().catch(() => undefined)
+    await contractorProofExportRelayLoop?.close().catch(() => undefined)
+    await contractorProofExportSweepLoop?.close().catch(() => undefined)
     await deliveryProofProcessingConsumer?.cancel().catch(() => undefined)
     await deliveryProofProcessingRelayLoop?.close().catch(() => undefined)
     await cargoLayoutRelayLoop?.close().catch(() => undefined)
@@ -2588,6 +2685,7 @@ export async function startWorkerRuntime(
     await passwordResetDeliveryPublisher?.close().catch(() => undefined)
     await aggregateAttachmentPublisher?.close().catch(() => undefined)
     await cargoPreviewPublisher?.close().catch(() => undefined)
+    await contractorProofExportPublisher?.close().catch(() => undefined)
     await deliveryProofProcessingPublisher?.close().catch(() => undefined)
     await contractorMailOutboundPublisher?.close().catch(() => undefined)
     await contractorMailInboundPublisher?.close().catch(() => undefined)

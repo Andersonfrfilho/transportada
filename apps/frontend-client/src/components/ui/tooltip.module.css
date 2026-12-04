@@ -27,14 +27,12 @@
   background: var(--color-graphite);
   box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
   pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--motion-ease-out);
+  /* Fechado sai do layout: balão invisível fora da janela ainda alargaria a página. */
+  display: none;
 }
 
 .bubble[data-open='true'] {
-  visibility: visible;
-  opacity: 1;
+  display: block;
 }
 
 .center {
@@ -48,10 +46,4 @@
 
 .end {
   right: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bubble {
-    transition: none;
-  }
 }

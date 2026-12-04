@@ -115,6 +115,8 @@ export const COMPANY_PERMISSIONS = [
   'financial-results.read',
   /** Reconectar o WhatsApp (estado da sessão e QR) sem `settings.manage`. */
   'whatsapp.connect',
+  /** Spec 354 A5: a fila de perguntas do portal do contratante — só o `company-admin` recebe por papel. */
+  'portal-questions.answer',
 ] as const
 
 const FISCAL_ENVIRONMENTS = ['homologation', 'production'] as const

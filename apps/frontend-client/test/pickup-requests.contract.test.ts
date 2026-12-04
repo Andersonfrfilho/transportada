@@ -10,6 +10,7 @@ import {
   type PickupRequestForm,
 } from '../src/modules/pickup-requests/pickupRequestForm.validation'
 import { toPickupRequests } from '../src/modules/shared/portalResponse.validation'
+import './pickup-requests/pickups-tab.contract'
 
 const ADDRESS = {
   ...EMPTY_ADDRESS,

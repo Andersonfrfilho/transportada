@@ -21,6 +21,7 @@
   --color-ready-ink: #71b292;
   --color-copper-ink: #d78f4e;
   --color-slate-ink: #90a4ae;
+  --zebra-row-background: color-mix(in srgb, var(--color-slate) 7%, transparent);
   --color-alert-ink: #ff6b63;
   /* O portal usa uma fonte só (pedido do dono, 02/12/2026): nada de display em caixa alta nem mono. */
   --font-body: Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -122,16 +123,24 @@ body {
 }
 
 .environment-banner {
-  width: var(--layout-width);
-  margin: var(--space-4) auto 0;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-copper) 55%, transparent);
-  background: color-mix(in srgb, var(--color-copper) 18%, transparent);
+  /* O texto segue alinhado ao contêiner da página; o fundo vai de ponta a ponta da janela. */
+  padding: var(--space-2) max(var(--space-4), calc((100% - var(--layout-width)) / 2));
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-copper) 55%, transparent);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--color-copper) 18%, var(--color-asphalt));
   color: var(--color-fog);
+  overflow-wrap: anywhere;
 }
 
 .page {
@@ -1026,6 +1035,13 @@ button:has([data-count-badge]) {
   justify-items: start;
 }
 
+.proofs-pdf__notice {
+  color: var(--color-ready-ink);
+  font-size: var(--field-font-size-compact);
+  margin: 0;
+  max-width: 18rem;
+}
+
 .proofs-pdf__error {
   color: var(--color-copper-ink);
   font-size: var(--field-font-size-compact);
@@ -1098,14 +1114,14 @@ button:has([data-count-badge]) {
 .portal-header__account {
   align-items: center;
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .portal-header__tabs {
   margin-inline: auto;
   width: var(--layout-width);
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
   overflow-x: auto;
 }
 
@@ -1299,6 +1315,7 @@ button.kpi:hover {
 
 .map-panel__count,
 .map-panel__empty,
+.map-panel__legend,
 .map-panel__place {
   color: var(--color-slate);
   font-size: 0.9rem;
@@ -1326,9 +1343,38 @@ button.kpi:hover {
   width: 100%;
 }
 
+/* Zebra por token, no componente base: toda tabela e lista de dados alterna o tom, nunca tabela a tabela. */
+.ui-table:not(.data-table) tbody tr:nth-child(even) td {
+  background: var(--zebra-row-background);
+}
+
+.assistant-questions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.assistant-questions > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+
+.occurrence-types > .occurrence-type,
+.stage-times > .stage-time {
+  padding: var(--space-2) var(--space-3);
+}
+
+.occurrence-types > .occurrence-type:nth-child(even),
+.stage-times > .stage-time:nth-child(even),
+.assistant-questions > li:nth-child(even) {
+  background: var(--zebra-row-background);
+}
+
 /* Tabela zebrada: a linha de detalhe aberta acompanha a cor da linha dela. */
 .data-table tbody tr:nth-child(even of .data-table__row) td {
-  background: color-mix(in srgb, var(--color-slate) 7%, transparent);
+  background: var(--zebra-row-background);
 }
 
 .data-table tbody tr.data-table__row:hover td {
@@ -1363,7 +1409,7 @@ button.kpi:hover {
 }
 
 .report-table .panel__row:nth-child(even) {
-  background: color-mix(in srgb, var(--color-slate) 6%, transparent);
+  background: var(--zebra-row-background);
 }
 
 .report-table .panel__row:first-child {
@@ -1457,7 +1503,7 @@ button.kpi:hover {
 .report-grid {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
 }
 
 .forecast-grid {
@@ -1534,8 +1580,10 @@ button.kpi:hover {
 .page-head__actions {
   align-items: flex-end;
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   gap: var(--space-3);
+  justify-content: flex-end;
 }
 
 .page-head__actions > button,
@@ -1547,11 +1595,33 @@ button.kpi:hover {
   position: relative;
 }
 
+.page-head__actions .proofs-pdf__notice {
+  color: var(--color-ready-ink);
+  font-size: var(--field-font-size-compact);
+  margin: 0;
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  white-space: nowrap;
+}
+
 .page-head__actions .proofs-pdf__error {
   position: absolute;
   right: 0;
   top: calc(100% + var(--space-1));
   white-space: nowrap;
+}
+
+/* Agendar recebimento: campos e botões com folga entre si. */
+.schedule-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.schedule-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
 }
 
 /* Ocorrências por tipo: barra proporcional ao total e o quanto já foi resolvido. */
@@ -1567,7 +1637,75 @@ button.kpi:hover {
   align-items: center;
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: minmax(10rem, 16rem) 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 40rem) {
+  .occurrence-type {
+    grid-template-columns: minmax(10rem, 16rem) 1fr auto;
+  }
+
+  .occurrence-type__count {
+    white-space: nowrap;
+  }
+}
+
+.occurrence-type__details {
+  display: grid;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.occurrence-filter {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin: 0 0 var(--space-3);
+}
+
+.occurrence-card__times {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.occurrence-overall {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.occurrence-type__name {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  padding: 0;
+  text-align: left;
+}
+
+.occurrence-type__name:hover,
+.occurrence-type__name:focus-visible {
+  text-decoration: underline;
+}
+
+/* Pílula suave de alerta: o que ainda está aberto e há quanto tempo. */
+.occurrence-type__open {
+  background: color-mix(in srgb, var(--color-alert) 14%, transparent);
+  border-radius: 999px;
+  color: var(--color-alert-ink, var(--color-alert));
+  font-size: var(--field-font-size-compact);
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-1) var(--space-3);
 }
 
 .occurrence-type__track {
@@ -1585,5 +1723,232 @@ button.kpi:hover {
 
 .occurrence-type__count {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
+
+/* "Meus PDFs": uma linha por pedido, com o estado e a ação à direita. */
+.proof-exports__list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+
+.proof-exports__item {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.proof-exports__info {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.proof-exports__meta {
+  color: var(--color-slate-ink);
+  font-size: var(--field-font-size-compact);
+}
+
+.proof-exports__failure {
+  color: var(--color-copper-ink);
+  font-size: var(--field-font-size-compact);
+}
+
+/* Cabeçalho de coluna que ordena no servidor (spec 354 T3.4): botão sem moldura, alvo de toque de 44 px. */
+.table-sort {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0;
+  text-align: left;
+}
+
+.auto-refresh {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  gap: var(--space-3);
+  color: var(--color-slate);
+  font-size: 0.875rem;
+}
+
+.auto-refresh__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin-inline-start: auto;
+  min-height: var(--touch-target);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-slate);
+  border-radius: var(--radius-2, 0.5rem);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+@media (min-width: 40rem) {
+  .auto-refresh {
+    flex-basis: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auto-refresh__button {
+    transition: background-color 150ms ease;
+  }
+
+  .auto-refresh__icon--spinning {
+    animation: auto-refresh-spin 900ms linear infinite;
+  }
+}
+
+@keyframes auto-refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/*
+ * Celular primeiro (spec 354 T6.9): alvo de toque de 44 px em todo controle e listas em cartões;
+ * a altura compacta e a tabela voltam por `min-width`.
+ */
+:root {
+  --control-height-compact: var(--touch-target);
+}
+
+.ui-button-size-sm {
+  min-width: var(--touch-target);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --control-height-compact: var(--field-height-compact);
+  }
+
+  .ui-button-size-sm {
+    min-width: 0;
+  }
+}
+
+/* Lista vira cartões: um item por cartão, com os mesmos dados e o rótulo em cada linha. */
+.ui-table--cards,
+.ui-table--cards tbody,
+.ui-table--cards tr {
+  display: block;
+  width: 100%;
+}
+
+.ui-table--cards thead tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.ui-table--cards thead th {
+  padding: 0;
+  width: auto;
+}
+
+.ui-table--cards thead th:not(:has(.table-sort)) {
+  display: none;
+}
+
+.ui-table--cards tbody tr {
+  border: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+  margin-bottom: var(--space-3);
+}
+
+.ui-table--cards td {
+  border-top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-3);
+}
+
+.ui-table--cards td[data-label]::before {
+  color: var(--color-slate);
+  content: attr(data-label);
+  font-size: var(--field-font-size-compact);
+}
+
+.ui-table--cards .col-wide {
+  display: flex;
+}
+
+.ui-table--cards .cell-mobile {
+  display: none;
+}
+
+.ui-table--cards .col-wide-inline {
+  display: inline;
+}
+
+.ui-table--cards .cell-client {
+  max-width: 100%;
+}
+
+.ui-table--cards .data-table__actions > button {
+  flex: 1 1 auto;
+}
+
+.ui-table--cards .data-table__detail {
+  border-top: 0;
+  margin-top: calc(var(--space-3) * -1);
+}
+
+@media (min-width: 48rem) {
+  .ui-table--cards {
+    display: table;
+  }
+
+  .ui-table--cards tbody {
+    display: table-row-group;
+  }
+
+  .ui-table--cards tr,
+  .ui-table--cards thead tr {
+    display: table-row;
+    width: auto;
+  }
+
+  .ui-table--cards thead th,
+  .ui-table--cards thead th:not(:has(.table-sort)) {
+    display: table-cell;
+    padding: var(--space-3);
+  }
+
+  .ui-table--cards tbody tr {
+    border: 0;
+    margin-bottom: 0;
+  }
+
+  .ui-table--cards td {
+    border-top: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+    display: table-cell;
+    padding: var(--space-3);
+  }
+
+  .ui-table--cards td[data-label]::before {
+    content: none;
+  }
+
+  .ui-table--cards .col-wide {
+    display: table-cell;
+  }
+
+  .ui-table--cards .data-table__detail {
+    margin-top: 0;
+  }
 }

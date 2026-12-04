@@ -1,10 +1,22 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
+import type { ContractorDeliveryBreakdowns } from './contractor-delivery-breakdown.types.js'
+import type {
+  ContractorOccurrenceStages,
+  ContractorRecipientDwell,
+} from './contractor-delivery-timing.types.js'
+import type {
+  ContractorCoverageCity,
+  ContractorServedRecipients,
+  ListContractorServedRecipientsFilter,
+} from './contractor-recommendation.types.js'
 import type { ContractorDeliveryStatusFilter } from '../infrastructure/contractor-delivery-stage.support.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
+import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
+import type { ContractorVehicleCategory } from '../domain/contractor-vehicle-category.policy.js'
 
 /**
  * ADR-0050 §4: o **payload mínimo**. Aqui não entra id de viagem, id de vínculo, nome de motorista,
@@ -43,6 +55,8 @@ export type ContractorDelivery = {
   readonly separationStatus: string | null
   readonly series: string
   readonly tripStatus: string | null
+  /** Só a categoria do veículo da viagem (ícone do mapa); nunca placa nem outro dado do veículo. */
+  readonly vehicleCategory: ContractorVehicleCategory
 }
 
 /**
@@ -152,6 +166,40 @@ export type ContractorDeliveryPage = {
 }
 
 export type ContractorPortalRepositoryPort = {
+  listCoverageCities(input: {
+    readonly context: CompanyContext
+    readonly now: Date
+    readonly scope: ContractorScope
+  }): Promise<readonly ContractorCoverageCity[]>
+  listServedRecipients(input: {
+    readonly context: CompanyContext
+    readonly filter: ListContractorServedRecipientsFilter
+    readonly inactiveDays: number
+    readonly now: Date
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorServedRecipients>
+  listDeliveryRoutes(input: {
+    readonly context: CompanyContext
+    readonly scope: ContractorScope
+  }): Promise<readonly ContractorDeliveryRoute[]>
+  summarizeBreakdowns(input: {
+    readonly context: CompanyContext
+    readonly inactiveDays: number
+    readonly now: Date
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorDeliveryBreakdowns>
+  summarizeOccurrenceStages(input: {
+    readonly context: CompanyContext
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorOccurrenceStages>
+  summarizeRecipientDwell(input: {
+    readonly context: CompanyContext
+    readonly period: ContractorDeliveryPeriod
+    readonly scope: ContractorScope
+  }): Promise<ContractorRecipientDwell>
   summarizeDeliveries(input: {
     readonly context: CompanyContext
     readonly now: Date

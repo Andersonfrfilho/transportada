@@ -78,7 +78,23 @@ describe('o recorte do contratante (spec 063 T003)', () => {
         isBatchWithinScope: async () => false,
         listBatchIds: async () => [],
         listDeliveryEvents: async () => null,
+        listDeliveryRoutes: async () => [],
         listDeliveryPage: async () => ({ deliveries: [], last: undefined }),
+        listCoverageCities: async () => {
+          throw new Error('not used')
+        },
+        listServedRecipients: async () => {
+          throw new Error('not used')
+        },
+        summarizeBreakdowns: async () => {
+          throw new Error('not used')
+        },
+        summarizeOccurrenceStages: async () => {
+          throw new Error('not used')
+        },
+        summarizeRecipientDwell: async () => {
+          throw new Error('not used')
+        },
         summarizeDeliveries: async () => {
           throw new Error('not used')
         },
@@ -259,7 +275,23 @@ function emptyRepository(): ContractorPortalRepositoryPort {
     isBatchWithinScope: async () => false,
     listBatchIds: async () => [],
     listDeliveryEvents: async () => null,
+    listDeliveryRoutes: async () => [],
     listDeliveryPage: async () => ({ deliveries: [], last: undefined }),
+    listCoverageCities: async () => {
+      throw new Error('not used')
+    },
+    listServedRecipients: async () => {
+      throw new Error('not used')
+    },
+    summarizeBreakdowns: async () => {
+      throw new Error('not used')
+    },
+    summarizeOccurrenceStages: async () => {
+      throw new Error('not used')
+    },
+    summarizeRecipientDwell: async () => {
+      throw new Error('not used')
+    },
     summarizeDeliveries: async () => {
       throw new Error('not used')
     },

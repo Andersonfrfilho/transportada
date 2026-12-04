@@ -311,7 +311,51 @@ issued_at desc)`).
 6. Perguntas apagadas **180 dias** depois de tratadas; pendentes ficam até serem tratadas.
 7. Recortes por cidade/cliente com **50 linhas + "Outros"**.
 8. "No prazo" pela previsão da parada (353), não pelo prazo da 236.
+9. **Cidade de cobertura exige 3 viagens e 2 destinatários distintos** (`CONTRACTOR_COVERAGE_MIN_RECIPIENTS = 2`, T5.2 B2): cidade com
+   um cliente só identificaria o cliente de outro contratante. Padrão conservador; o dono pode subir o piso ou trocá-lo por outra regra.
+10. **Pergunta do assistente e vínculo** (T5.2 B3): "Minhas perguntas" só mostra as perguntas do recorte atual do usuário.
+11. **Aberta, decisão do dono (T5.2 I2):** o motivo da devolução é texto livre digitado por motorista/escritório e aparece no portal
+    do contratante (relatório de devoluções por motivo). Decidir se passa a lista fechada ou se fica com revisão antes de aparecer.
 
 ## Dúvidas
 
 Nenhum `[NEEDS CLARIFICATION]`. B3 está em "Fora do escopo v1 / decisão futura".
+
+## Pedidos do dono de 03/12/2026 (Fase 6)
+
+Registrados no meio da execução da Fase 4; ordem de execução e desenho em `plan.md` § Fase 6, tarefas em `tasks.md`.
+
+- **RF-B1 Tempo por etapa da ocorrência.** No bloco "Ocorrências por tipo" do Resumo, além de "N · X resolvidas · resolvida em média em Y", cada
+  tipo mostra o tempo médio de **cada etapa que existe nos dados**: aberta → primeira resposta do escritório → tratativa decidida (só tipo que tem
+  tratativa) → resolvida. Etapa sem dado some (nunca inventada). Formato "1 d 21 h"/"3 min"; CSV como as quebras da Fase 2.
+- **RF-B2 Tempo no cliente.** Por destinatário das notas do contratante: tempo entre a chegada da parada e a baixa (entrega), em lista da mais crítica
+  (mais lenta) à mais rápida, com média, mediana, número de entregas e quantas passaram de 1 h. Período como as outras seções; só o recorte do contratante.
+  Par sem chegada, sem baixa ou com baixa antes da chegada fica fora; parada registrada junto (`recordedTogether`) fica **fora** da conta (decisão em plan.md).
+- **RF-B3 Ícones por status no mapa.** Cada status real do mapa/legenda do portal ganha ícone próprio (barracão, empilhadeira, caixa, veículo animado por
+  tipo quando despachada/a caminho/em entrega, o ícone de conclusão que já existe para entregue, seta de retorno para devolvida, alerta para ocorrência),
+  mesmo tamanho e alvo de toque, tooltip com o nome; só o veículo anima (CSS, parado com `prefers-reduced-motion`). A API do portal devolve só a
+  **categoria** do veículo da viagem, nunca placa nem dado de outra viagem. Pino contém o ícone inteiro (≥ 32 px no desktop, alvo ≥ 44 px no celular);
+  pinos na mesma coordenada ou muito próximos viram um pino com contador que abre a lista das notas do ponto.
+- **RF-B4 Rota marcada por ordem.** No mapa, entregas do contratante numa viagem em rota são desenhadas com pinos numerados 1..n na sequência da viagem e
+  uma linha ligando-os. **Confidencialidade:** só paradas do próprio contratante; a numeração é a ordem **relativa** entre as paradas dele, nunca a
+  posição real; a linha liga só as paradas dele (reta entre pontos, nunca a geometria da rota otimizada); a API devolve só a ordem relativa, sem `position`
+  real nem id de parada alheia. Entregue mantém número e cor de entregue; a próxima destacada; o veículo no pino da próxima parada (ou na posição atual,
+  só se houver dado de localização permitido ao portal — documentado em plan.md).
+- **RF-B5 Atualização automática.** Resumo e Entregas atualizam sozinhos (padrão 60 s, nunca abaixo de 30 s) com contador "Atualiza em 0:45", botão
+  "Atualizar agora" e "Atualizado às HH:MM"; pausa com a aba oculta, com detalhe/modal aberto ou digitação em filtro; 429 dobra o intervalo até o teto e
+  mostra "Atualização automática pausada por alguns minutos"; sem recarregar a página nem perder filtro, rolagem ou linha expandida. O volume cabe nos
+  tetos das rotas (ajusta-se o intervalo, não o teto).
+- **RF-B6 Aba Coletas por contratante.** A aba "Coletas" some do portal quando o contratante não usa coletas. Configuração **por contratante**
+  ("Mostrar Coletas no portal", ficha do contratante, "Acesso ao portal"), coluna com default `true` para contratante novo e **backfill** `false` para quem
+  nunca teve coleta e `true` para quem já tem. `portal-features` expõe a chave por contratante do recorte (admin com vários: aparece se algum tiver ligado);
+  a rota de coletas do portal recusa com código quando desligado.
+- **RF-X1 Faixa de homologação.** A faixa "🚧 Ambiente de homologação" é de largura total, colada ao topo, **fora** do contêiner de largura máxima e fixa ao
+  rolar, em portal, painel e app do motorista; cabeçalho e abas descem a altura dela; só fora de produção (`APP_ENV`).
+- **RF-X2 Listas sempre zebradas.** Toda tabela/lista de dados do portal e do painel (inclusive `ui-table` do relatório, tipos de ocorrência, etapas, "Minhas
+  perguntas", fila do painel, "PDFs do portal") é zebrada por token da paleta (linha par com fundo sutil, contraste AA nos dois temas), corrigida no
+  componente base e não por tabela; cartões no celular alternam o tom. Gráfico de barras fica de fora.
+- **RF-X3 Aba aberta recarrega sozinha em versão nova.** O portal deve trocar para o bundle novo depois de um deploy, sem pedir ao usuário que desregistre o service
+  worker (defeito medido em staging: o `index.html` ao vivo apontava o bundle novo e a aba seguia no antigo). O service worker assume a aba sem esperar
+  (`registerType: 'autoUpdate'`, o `skipWaiting` e o `clientsClaim` do Workbox), a aba pergunta por versão nova a cada 60 s e ao voltar a ficar visível, e a
+  recarga acontece **uma vez** quando a versão nova assume. A aba, o período e a tela abertos sobrevivem à recarga (`sessionStorage`). Diferente do painel (que só
+  avisa, para não perder formulário), o portal recarrega: não tem formulário longo.

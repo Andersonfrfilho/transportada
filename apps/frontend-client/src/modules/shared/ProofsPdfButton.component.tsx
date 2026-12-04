@@ -1,12 +1,11 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useMutation } from '@tanstack/react-query'
-
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { useRequestProofExport } from '@/modules/deliveries/queries/portal.query'
 import {
-  proofsPdfErrorMessage,
-  proofsPdfFileName,
-} from '@/modules/deliveries/shared/deliveryProof.service'
+  proofExportErrorMessage,
+  proofExportRequestedMessage,
+} from '@/modules/deliveries/shared/proofExport.service'
 import type { DeliveryPeriodQuery } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 
@@ -18,42 +17,33 @@ type ProofsPdfButtonProps = Readonly<{
   period: DeliveryPeriodQuery | null
 }>
 
-/** Os comprovantes das notas do período (e do filtro, quando há) num PDF só, gerado pela API. */
+/** Pede o PDF dos comprovantes do período (e do filtro, quando há); ele aparece em "Meus PDFs". */
 export function ProofsPdfButton({ client, filter, period }: ProofsPdfButtonProps) {
-  const download = useMutation({
-    mutationFn: async (query: DeliveryPeriodQuery) => {
-      const pdf = await client.downloadDeliveryProofsPdf(query, filter)
-      saveFile(pdf, proofsPdfFileName(query))
-    },
-  })
+  const request = useRequestProofExport(client)
 
   return (
     <div className="proofs-pdf">
       <Button
-        disabled={period === null || download.isPending}
+        disabled={period === null || request.isPending}
         onClick={() => {
-          if (period !== null) download.mutate(period)
+          if (period !== null) request.mutate({ filter, period })
         }}
         type="button"
         variant="secondary"
       >
         <Icon name="download" size="sm" />
-        {download.isPending ? 'Gerando PDF…' : 'Baixar comprovantes (PDF)'}
+        {request.isPending ? 'Pedindo PDF…' : 'Gerar comprovantes (PDF)'}
       </Button>
-      {download.error !== null && (
+      {request.isSuccess && (
+        <p className="proofs-pdf__notice" role="status">
+          {proofExportRequestedMessage()}
+        </p>
+      )}
+      {request.error !== null && (
         <p className="proofs-pdf__error" role="alert">
-          {proofsPdfErrorMessage(download.error)}
+          {proofExportErrorMessage(request.error)}
         </p>
       )}
     </div>
   )
-}
-
-function saveFile(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
 }

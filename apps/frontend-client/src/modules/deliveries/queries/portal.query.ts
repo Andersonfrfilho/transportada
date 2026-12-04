@@ -8,6 +8,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
+import { hasProofExportInProgress, PROOF_EXPORT_POLL_MS } from '../shared/proofExport.service'
 import type {
   DeliveryPage,
   DeliveryPeriodQuery,
@@ -18,12 +19,14 @@ import type {
   AddressChangeInput,
   ChargeDecision,
   OccurrenceDecisionInput,
+  OccurrenceListFilter,
   ScheduleInput,
 } from '@/modules/shared/portal.types'
 
 export const DELIVERIES_KEY = ['client', 'deliveries'] as const
 export const BATCHES_KEY = ['client', 'extra-charge-batches'] as const
 export const OCCURRENCES_KEY = ['client', 'occurrences'] as const
+export const PROOF_EXPORTS_KEY = ['client', 'proof-exports'] as const
 const LOCATION_REFRESH_MS = 60_000
 
 export function useDeliveries(client: PortalClient) {
@@ -74,6 +77,51 @@ export function useDeliverySummary(client: PortalClient, period: DeliveryPeriodQ
     enabled: period !== null,
     queryFn: () => client.readDeliverySummary(period ?? {}),
     queryKey: [...DELIVERIES_KEY, 'summary', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
+/** Spec 354 RF-B4: sob `DELIVERIES_KEY`, a atualização automática refaz a rota junto com a lista. */
+export function useDeliveryRoutes(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readDeliveryRoutes(),
+    queryKey: [...DELIVERIES_KEY, 'routes'],
+    retry: false,
+  })
+}
+
+/** Spec 354 T6.11: o barracão muda quase nunca; a atualização automática não precisa refazê-lo. */
+export function useDepotPoint(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readDepotPoint(),
+    queryKey: ['depot-point'],
+    retry: false,
+    staleTime: 10 * 60 * 1000,
+  })
+}
+
+export function useDeliveryBreakdowns(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readDeliveryBreakdowns(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'breakdowns', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
+/** Spec 354 T6.7: sob `DELIVERIES_KEY`, a atualização automática refaz o relatório junto com a lista. */
+export function useOccurrenceStages(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readOccurrenceStages(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'occurrence-stages', period?.from ?? '', period?.to ?? ''],
+  })
+}
+
+/** Spec 354 T6.8: o tempo no cliente, no mesmo período do relatório. */
+export function useRecipientDwell(client: PortalClient, period: DeliveryPeriodQuery | null) {
+  return useQuery({
+    enabled: period !== null,
+    queryFn: () => client.readRecipientDwell(period ?? {}),
+    queryKey: [...DELIVERIES_KEY, 'recipient-dwell', period?.from ?? '', period?.to ?? ''],
   })
 }
 
@@ -192,8 +240,11 @@ export function useDecideBatch(client: PortalClient) {
   })
 }
 
-export function useOccurrences(client: PortalClient) {
-  return useQuery({ queryFn: () => client.listOccurrences(), queryKey: OCCURRENCES_KEY })
+export function useOccurrences(client: PortalClient, filter?: OccurrenceListFilter) {
+  return useQuery({
+    queryFn: () => client.listOccurrences(filter),
+    queryKey: filter === undefined ? OCCURRENCES_KEY : [...OCCURRENCES_KEY, filter],
+  })
 }
 
 export function useDecideOccurrence(client: PortalClient) {
@@ -203,6 +254,43 @@ export function useDecideOccurrence(client: PortalClient) {
     mutationFn: (input: OccurrenceDecisionInput) => client.decideOccurrence(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: OCCURRENCES_KEY })
+    },
+  })
+}
+
+/** Spec 354: "Meus PDFs"; atualiza a cada poucos segundos enquanto algum pedido não terminou. */
+export function useProofExports(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.listProofExports(),
+    queryKey: PROOF_EXPORTS_KEY,
+    refetchInterval: (query) =>
+      hasProofExportInProgress(query.state.data ?? []) ? PROOF_EXPORT_POLL_MS : false,
+  })
+}
+
+export function useRequestProofExport(client: PortalClient) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: {
+      readonly filter?:
+        | Readonly<{ search?: string | undefined; status?: string | undefined }>
+        | undefined
+      readonly period: DeliveryPeriodQuery
+    }) => client.requestProofExport(input.period, input.filter),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
+    },
+  })
+}
+
+export function useRetryProofExport(client: PortalClient) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id: string) => client.retryProofExport(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
     },
   })
 }

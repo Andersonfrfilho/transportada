@@ -8,6 +8,7 @@
 import type { SQL } from 'bun'
 import { join } from 'node:path'
 
+import { rollbackContractorAssistantQuestionPurgeJobIfApplied } from './contractor-assistant-question-purge-job-rollback.assertion.js'
 import { migrationsDirectory, readMigrationNames } from './support.js'
 
 const MIGRATION_SUFFIX = '_pickup_request_notifications'
@@ -16,6 +17,7 @@ export async function rollbackPickupRequestNotificationsIfApplied(
   database: SQL,
   directories: readonly string[],
 ): Promise<void> {
+  await rollbackContractorAssistantQuestionPurgeJobIfApplied(database, directories)
   const directory = directories.find((name) => name.endsWith(MIGRATION_SUFFIX))
   if (directory === undefined) return
   if (!(await readMigrationNames(database)).includes(directory)) return

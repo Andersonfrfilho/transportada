@@ -23,18 +23,25 @@ import { z } from 'zod'
 import { defineRoute } from '../../http/router.service.js'
 import { parseBody, parseUuidPathIdentifier } from '../../http/request-parsing.service.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
-import { API_CLIENT_OCCURRENCES_PATH, JSON_CONTENT_TYPE } from '../../shared/api.constant.js'
+import {
+  API_CLIENT_OCCURRENCES_PATH,
+  HTTP_ERROR,
+  JSON_CONTENT_TYPE,
+} from '../../shared/api.constant.js'
+import { ApiError } from '../../shared/api.error.js'
 import { TRIP_OCCURRENCE_CASE_DECISION_KINDS } from '../../database/trip.schema.js'
 import type { TripOccurrenceCaseDecisionKind } from '../../database/trip.schema.js'
 import type { OccurrenceAttachmentView } from '../../trips/application/occurrence-attachment.service.js'
 import type {
   ContractorOccurrenceCaseTransition,
+  ContractorOccurrenceListFilter,
   DecideOccurrenceCaseUseCase,
 } from '../application/decide-occurrence-case.use-case.js'
 import type {
   ContractorOccurrenceItem,
   ContractorOccurrenceListItem,
 } from '../infrastructure/contractor-occurrence.query.js'
+import { parseContractorPeriod } from './contractor-delivery.routes.js'
 
 const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as const
 const DECIDE_POLICY = { permission: 'occurrences.decide', scope: 'company' } as const
@@ -42,6 +49,17 @@ const DECIDE_POLICY = { permission: 'occurrences.decide', scope: 'company' } as 
 const OCCURRENCE_DECISION_PATH = `${API_CLIENT_OCCURRENCES_PATH}/:id/decision`
 
 const MAX_NOTE_LENGTH = 2000
+const MAX_TYPE_NAME_LENGTH = 120
+
+/** `type` liga o recorte do resumo: o tipo e o período (`from`/`to`) que o bloco por tipo contou. */
+function parseOccurrenceListFilter(query: URLSearchParams): ContractorOccurrenceListFilter {
+  const typeName = query.get('type')?.trim() ?? ''
+  if (typeName === '') return {}
+  if (typeName.length > MAX_TYPE_NAME_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
+  const { from, until } = parseContractorPeriod(query)
+
+  return { period: { from, until }, typeName }
+}
 
 const OCCURRENCE_LIST_RATE_LIMIT = {
   maxRequests: 60,
@@ -87,9 +105,12 @@ export function createContractorOccurrenceRoutes(
   dependencies: ContractorOccurrenceRoutesDependencies,
 ): readonly ReturnType<typeof defineRoute>[] {
   return [
-    defineRoute<Record<string, never>>({
-      async handle({ context }): Promise<Response> {
-        const occurrences = await dependencies.decideOccurrenceCase.list({ context: context.scope })
+    defineRoute<{ readonly filter: ContractorOccurrenceListFilter }>({
+      async handle({ context, input }): Promise<Response> {
+        const occurrences = await dependencies.decideOccurrenceCase.list({
+          context: context.scope,
+          filter: input.filter,
+        })
         const refs = await dependencies.conversationRefs({
           context: context.scope,
           occurrenceIds: occurrences.map((occurrence) => occurrence.occurrenceId),
@@ -110,7 +131,9 @@ export function createContractorOccurrenceRoutes(
         return jsonResponse({ body: { data }, status: 200 })
       },
       method: 'GET',
-      parse: () => ({}) as Record<string, never>,
+      parse: ({ request }) => ({
+        filter: parseOccurrenceListFilter(new URL(request.url).searchParams),
+      }),
       pathname: API_CLIENT_OCCURRENCES_PATH,
       policy: TRACK_POLICY,
       rateLimit: OCCURRENCE_LIST_RATE_LIMIT,
@@ -161,6 +184,7 @@ async function serialize(
     caseStatus: occurrence.caseStatus,
     decidedAt: occurrence.decidedAt,
     decisionKind: occurrence.decisionKind,
+    firstResponseAt: occurrence.firstResponseAt,
     items: occurrence.items.map(serializeItem),
     nfe: {
       accessKey: occurrence.nfeAccessKey,
@@ -171,6 +195,7 @@ async function serialize(
     occurrenceId: occurrence.occurrenceId,
     occurrenceTypeName: occurrence.occurrenceTypeName,
     openedAt: occurrence.openedAt,
+    resolvedAt: occurrence.resolvedAt,
     stage: occurrence.stage,
   }
 }

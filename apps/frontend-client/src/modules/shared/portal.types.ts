@@ -10,6 +10,33 @@ export type DeliveryLastEvent = GeoPoint &
     occurredAt: string | null
   }>
 
+/** Só a categoria do veículo da viagem (ícone do mapa); nunca placa. Servidor antigo não manda. */
+export type DeliveryVehicleCategory =
+  | 'motorcycle'
+  | 'semitrailer'
+  | 'truck'
+  | 'unknown'
+  | 'utility'
+  | 'van'
+
+/**
+ * Spec 354 RF-B4: parada do próprio contratante numa viagem em rota. `order` é a ordem RELATIVA entre as paradas
+ * dele (1..n); a API nunca manda a posição real, id de parada nem a geometria da rota.
+ */
+export type DeliveryRouteStop = Readonly<{
+  accessKeys: readonly string[]
+  isNext: boolean
+  latitude: string
+  longitude: string
+  order: number
+  state: 'delivered' | 'open' | 'returned'
+}>
+
+export type DeliveryRoute = Readonly<{
+  stops: readonly DeliveryRouteStop[]
+  vehicleCategory: DeliveryVehicleCategory
+}>
+
 export type Delivery = Readonly<{
   accessKey: string
   deliveredAt: string | null
@@ -29,6 +56,7 @@ export type Delivery = Readonly<{
   separationStatus: string | null
   series: string
   tripStatus: string | null
+  vehicleCategory?: DeliveryVehicleCategory | undefined
 }>
 
 /** Spec 353: página da lista; `nextCursor` nulo é a última. */
@@ -83,6 +111,9 @@ export type DeliveryTimes = Readonly<{
 /** `from`/`to` no formato `AAAA-MM-DD`; ausentes valem o período padrão do servidor (30 dias). */
 export type DeliveryPeriodQuery = Readonly<{ from?: string; to?: string }>
 
+/** O tipo e o período escolhidos no resumo: a lista mostra as ocorrências que o bloco por tipo contou. */
+export type OccurrenceListFilter = Readonly<{ period: DeliveryPeriodQuery; typeName: string }>
+
 export type DeliveryLocation = Readonly<{
   latitude: string
   longitude: string
@@ -115,6 +146,22 @@ export type DeliveryProof = Readonly<{
 }>
 
 export type DeliveryProofImageSize = 'full' | 'thumbnail'
+
+export type ProofExportStatus = 'pending' | 'generating' | 'ready' | 'failed' | 'expired'
+
+/** Spec 354: o PDF de comprovantes é um pedido que o servidor gera em segundo plano. */
+export type ProofExport = Readonly<{
+  createdAt: string
+  expiresAt: string | null
+  failureCode: string | null
+  filter: Readonly<{ from: string | null; until: string | null }>
+  id: string
+  proofCount: number | null
+  readyAt: string | null
+  status: ProofExportStatus
+}>
+
+export type ProofExportLink = Readonly<{ expiresAt: string; url: string }>
 
 /** Spec 340 D4: marco da entrega (tipo e hora) e a coordenada da parada de destino — nunca de quem dirige. */
 export type DeliveryCrew = Readonly<{ driverName: string | null; vehiclePlate: string | null }>
@@ -243,9 +290,12 @@ export type Occurrence = Readonly<{
   conversationUnreadCount: number
   decidedAt: string | null
   decisionKind: OccurrenceDecisionKind | null
+  /** Spec 354 T6.7b: carimbos desta ocorrência; nulos enquanto a etapa não aconteceu. */
+  firstResponseAt: string | null
   occurrenceId: string
   occurrenceTypeName: string
   openedAt: string
+  resolvedAt: string | null
   stage: string
 }>
 

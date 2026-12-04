@@ -1504,3 +1504,48 @@ dias, teto 366, senão 400) e a lista, `cursor` opaco. Nota em andamento entra *
 entrega/devolução no período. Lista e resumo usam a mesma `buildPeriodCondition`; a situação em SQL
 (`contractor-delivery-stage.support.ts`) espelha `toDeliveryView` do portal. O recorte continua só de
 `resolveContractorScope`. Publicar a API antes do portal. Detalhe: `specs/353-*/`.
+
+## O assistente do portal responde por regras e guarda o que não sabe (spec 354, ADR-0118)
+
+`POST /client/me/assistant/questions` (`deliveries.track`) recebe `{ text }` (1–300) **ou** `{ suggestionId }`, corpo
+`.strict()` (recorte, documento ou empresa no corpo → 400), limite `contractor-assistant` de 30 por 300 s por empresa e
+usuário no Postgres (429 com `Retry-After`). Responde `{ outcome: 'answered', intent, cards, suggestions }` ou
+`{ outcome: 'unanswered', questionId, suggestions }`. O motor é puro (`contractor-portal/domain/assistant/`), o recorte
+sai só de `resolveScope` e a sugestão vira o intent dela sem passar pela fila. Sem resposta, a pergunta vai para
+`contractor_assistant_questions` (contratante só quando o recorte é de um; admin sem vínculo grava nulo); texto só de
+pontuação (`empty`) não grava. A mesma pergunta normalizada do mesmo usuário não duplica: pendente nunca, tratada dentro
+de 24 h (índice único parcial das pendentes + checagem no repositório). `GET /client/me/assistant/questions` lista as 50
+mais recentes **do próprio usuário** (situação `pending|answered|closed`; automática e descartada são `closed`) e
+`POST .../:id/read` marca a resposta lida (idempotente; pergunta de outro usuário ou empresa é 404). Recurso desligado
+(`assistant_enabled`) é 404 nas três rotas antes de qualquer consulta. **O texto nunca vai a log** (A8): o log
+`contractor_assistant_question` leva só `questionId`, intent/`hint`, `reason`, `outcome`, `deduplicated` e duração —
+contrato CA09 captura os logs e procura o texto. Detalhe: `specs/354-*/`.
+
+## A aba Coletas é uma chave por contratante (spec 354, RF-B6)
+
+`contractors.show_pickups_in_portal` (padrão `true`; a migration desligou quem nunca teve `pickup_requests`). Muda por
+`PUT /contractors/:id/portal-pickups` (`users.manage`, corpo `{ enabled }` estrito; não entra no PATCH do cadastro) e grava
+`audit_logs` `contractor.portal-pickups.changed` com antes/depois na mesma transação (mesmo valor não audita). As três rotas
+de coletas do portal (`GET`/`POST /client/me/pickup-requests`, `POST .../:id/cancel`) resolvem o recorte por
+`resolvePickupScope`: só os clientes da conta com a chave ligada; nenhum ligado → **403 `CONTRACTOR_PICKUPS_NOT_ENABLED`**
+antes de ler ou gravar (conta sem vínculo segue `CONTRACTOR_NOT_BOUND`; pedido de cliente desligado responde como
+inexistente). `GET /client/me/portal-features` ganha `pickupsEnabled` (algum cliente do recorte ligado; admin sem vínculo
+considera todos). A rota do escritório (`/pickup-requests`) e o pedido por chave de integração não dependem da chave.
+
+## O tempo por etapa da ocorrência (spec 354, RF-B1)
+
+`GET /client/me/delivery-breakdowns/occurrence-stages` (`deliveries.track`, só o período, `strictObject`): média, em minutos
+inteiros e por tipo, de aberta → primeira resposta do escritório (primeira mensagem `outbound` não `automatic` da conversa
+`contractor`; a do motorista é interna), → tratativa decidida (`decided_at`) e → resolvida (primeiro `resolved` por `seq`,
+nunca `created_at`). Etapa sem as duas pontas não entra na amostra, mas a resposta é `{ types }` com as três etapas sempre listadas por tipo (`averageMinutes: null`, `samples: 0` sem amostra), `hasCase` e as ocorrências em aberto (`openCount`, `openAverageAgeMinutes`, sem nenhum `resolved`; o portal mostra isso dentro de "Ocorrências por tipo"). Recorte pela
+fronteira da 164 (`buildScopeCondition`) + empresa + `created_at` no período; uma passada no banco (subselect por ocorrência,
+agrupamento por tipo). Consulta em `contractor-occurrence-stage.query.ts`.
+
+## O tempo no cliente (spec 354, RF-B2)
+
+`GET /client/me/delivery-breakdowns/recipient-dwell` (mesmo molde e schema estrito): permanência da chegada (`arrived`, da
+parada) à baixa (`delivered`, da nota) por destinatário, ambos no `deliveredMomentSql`. A chegada vale só se não passa da baixa
+(baixa antes da chegada, sem chegada ou sem baixa ficam fora). Par com `recorded_together` (ADR-0113) fica fora da conta e é
+contado em `recordedTogether`. Lista da maior mediana à menor (média, `percentile_cont(0.5)`, entregas, acima de 60 min), até 50
+linhas + `recipientTotal`; o documento do cliente nunca sai. Base única `withContractorScope`; consulta em
+`contractor-recipient-dwell.query.ts`; índice `trip_stop_events_company_stop_created_at_idx`.

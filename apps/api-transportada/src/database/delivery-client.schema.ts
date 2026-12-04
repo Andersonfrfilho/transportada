@@ -152,6 +152,11 @@ export const contractors = pgTable(
      * padrão: dar conversa é conceder acesso, e por isso só `users.manage` grava (rota própria).
      */
     portalConversationEnabled: boolean('portal_conversation_enabled').notNull().default(false),
+    /**
+     * Spec 354 RF-B6: a aba Coletas do portal é desta contratante. Ligada por padrão no cadastro novo; a migration
+     * desligou quem nunca pediu coleta. Desligada, a rota de coletas do portal recusa e a aba some.
+     */
+    showPickupsInPortal: boolean('show_pickups_in_portal').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

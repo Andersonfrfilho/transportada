@@ -19,7 +19,9 @@
     "driverReminders": "Driver reminders",
     "salespeople": "Salespeople",
     "expenseCategories": "Expense categories",
-    "expenseAllocation": "Expense allocation"
+    "expenseAllocation": "Expense allocation",
+    "proofExports": "Portal PDFs",
+    "contractorPortal": "Contractor portal"
   },
   "entryKinds": {
     "title": "Entry kinds",
@@ -1156,5 +1158,92 @@
       "loadFailed": "Could not load the allocation.",
       "saveFailed": "Could not save. Check what changed and try again."
     }
+  },
+  "proofExports": {
+    "title": "Portal PDFs",
+    "subtitle": "The proofs PDFs that contractors requested in the portal. Failed or expired ones can be generated again.",
+    "loading": "Loading the PDFs…",
+    "error": "The PDFs could not be loaded right now.",
+    "retryLoad": "Try again",
+    "empty": "No PDF requested with this filter.",
+    "total_one": "{{count}} PDF",
+    "total_other": "{{count}} PDFs",
+    "filter": {
+      "status": "Status",
+      "allStatuses": "All",
+      "from": "Requested from",
+      "to": "Requested until",
+      "search": "Search",
+      "searchPlaceholder": "Client or requester"
+    },
+    "datePicker": {
+      "chooseYear": "Choose the year",
+      "clear": "Clear the date",
+      "next": "Next month",
+      "previous": "Previous month",
+      "open": "Open the calendar",
+      "placeholder": "dd/mm/yyyy"
+    },
+    "statusValue": {
+      "pending": "Queued",
+      "generating": "Generating",
+      "ready": "Ready",
+      "failed": "Failed",
+      "expired": "Expired"
+    },
+    "table": {
+      "region": "Proofs PDFs",
+      "select": "Select",
+      "requestedAt": "Requested at",
+      "status": "Status",
+      "proofCount": "Proofs",
+      "reason": "Reason",
+      "contractor": "Client",
+      "requester": "Requested by"
+    },
+    "failure": {
+      "NO_PROOFS": "No proofs in the period.",
+      "PDF_TOO_LARGE": "The PDF exceeded the maximum size.",
+      "GENERATION_FAILED": "Generation failed after several attempts.",
+      "GENERATION_ABANDONED": "Generation was interrupted.",
+      "UNKNOWN": "Generation failed."
+    },
+    "retrySelected_one": "Generate again ({{count}} selected)",
+    "retrySelected_other": "Generate again ({{count}} selected)",
+    "retrySummary": "{{requeued}} queued again, {{notRetryable}} could not be redone, {{notFound}} not found.",
+    "retryError": "The generation could not be requested right now.",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageOf": "Page {{page}} of {{count}}",
+    "export": {
+      "format": "Format",
+      "csv": "CSV",
+      "excel": "Excel",
+      "all": "Export all of the filter",
+      "page": "Export this page",
+      "pending": "Exporting…",
+      "error": "The export could not be done right now.",
+      "sheetName": "Portal PDFs",
+      "all_truncated": "The sheet carries up to {{count}} rows; narrow the filter to see the rest."
+    }
+  },
+  "contractorPortal": {
+    "kicker": "Contractor portal",
+    "title": "Contractor portal",
+    "hint": "What the portal offers to this company's contractors. Everything starts off; a screen disappears from the portal while its feature is off.",
+    "features": {
+      "title": "Features",
+      "assistant": "Question assistant",
+      "recommendations": "Recommendations (served customers)",
+      "coverageCities": "Coverage cities",
+      "coverageHint": "Coverage cities show in the Recommendations tab with only the city and a frequency band, never another contractor's name or volume. They only apply while Recommendations is on."
+    },
+    "inactiveDays": {
+      "label": "Days without an order before a customer counts as inactive",
+      "hint": "From {{min}} to {{max}} days. Default: 30."
+    },
+    "save": "Save",
+    "saved": "Settings saved.",
+    "error": "Could not complete now (code {{code}})."
   }
 }

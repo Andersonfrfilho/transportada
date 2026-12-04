@@ -3,17 +3,26 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'bun:test'
 
+import { proofLabel } from '../../src/modules/deliveries/shared/deliveryProof.service'
 import {
-  proofLabel,
-  proofsPdfErrorMessage,
-  proofsPdfFileName,
-} from '../../src/modules/deliveries/shared/deliveryProof.service'
-import type { DeliveryProof } from '../../src/modules/shared/portal.types'
+  canDownloadProofExport,
+  canRetryProofExport,
+  hasProofExportInProgress,
+  proofExportErrorMessage,
+  proofExportFailureMessage,
+  proofExportPeriodLabel,
+} from '../../src/modules/deliveries/shared/proofExport.service'
+import type { DeliveryProof, ProofExport } from '../../src/modules/shared/portal.types'
 import {
   createPortalClient,
   PortalRequestError,
 } from '../../src/modules/shared/portalClient.service'
-import { toDeliveryProofs } from '../../src/modules/shared/portalResponse.validation'
+import {
+  toDeliveryProofs,
+  toProofExport,
+  toProofExportLink,
+  toProofExports,
+} from '../../src/modules/shared/portalResponse.validation'
 
 const ACCESS_KEY = `3526${'1'.repeat(40)}`
 
@@ -52,11 +61,10 @@ describe('comprovantes de entrega no portal', () => {
     expect(toDeliveryProofs(null)).toEqual([])
   })
 
-  test('lista, imagem e PDF vão pela chave de acesso e pelo período, sempre com o token', async () => {
+  test('lista e imagem vão pela chave de acesso, sempre com o token', async () => {
     const { calls, client } = recordingClient([
       Response.json({ data: [] }),
       new Response(new Blob([new Uint8Array([1])], { type: 'image/jpeg' })),
-      new Response(new Blob(['%PDF'], { type: 'application/pdf' })),
     ])
 
     await client.listDeliveryProofs(ACCESS_KEY)
@@ -65,39 +73,140 @@ describe('comprovantes de entrega no portal', () => {
       position: 2,
       size: 'thumbnail',
     })
-    const pdf = await client.downloadDeliveryProofsPdf({ from: '2026-11-01', to: '2026-11-30' })
 
     expect(calls.map((call) => call.url)).toEqual([
       `https://api.test/client/me/deliveries/${ACCESS_KEY}/proofs`,
       `https://api.test/client/me/deliveries/${ACCESS_KEY}/proofs/2?size=thumbnail`,
-      'https://api.test/client/me/delivery-proofs-pdf?from=2026-11-01&to=2026-11-30',
     ])
     expect(calls.every((call) => call.authorization === 'Bearer token')).toBe(true)
     expect(image.type).toBe('image/jpeg')
-    expect(pdf.type).toBe('application/pdf')
   })
 
-  test('o PDF de período vazio chega com o código, e a tela diz o que houve', async () => {
-    const { client } = recordingClient([
-      Response.json(
-        { error: { code: 'CONTRACTOR_DELIVERY_PROOFS_EMPTY', message: 'x' } },
-        { status: 404 },
-      ),
+  test('o pedido de PDF vai por POST com o período e o filtro; lista, link e retentativa pelo id', async () => {
+    const view = {
+      createdAt: '2026-12-03T10:00:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { from: '2026-11-01', until: '2026-11-30' },
+      id: 'exp-1',
+      proofCount: null,
+      readyAt: null,
+      status: 'pending',
+    }
+    const methods: string[] = []
+    const urls: string[] = []
+    const responses = [
+      Response.json({ data: view }, { status: 201 }),
+      Response.json({ data: [view] }),
+      Response.json({ data: { expiresAt: '2026-12-03T10:05:00Z', url: 'https://bucket.test/x' } }),
+      Response.json({ data: { ...view, id: 'exp-2' } }),
+    ]
+    const client = createPortalClient({
+      apiUrl: 'https://api.test',
+      fetch: (input, init) => {
+        methods.push(init?.method ?? 'GET')
+        urls.push(input instanceof Request ? input.url : input.toString())
+        return Promise.resolve(responses[urls.length - 1] ?? new Response(null, { status: 500 }))
+      },
+      getAccessToken: () => Promise.resolve('token'),
+    })
+
+    const created = await client.requestProofExport(
+      { from: '2026-11-01', to: '2026-11-30' },
+      { search: ' 123 ', status: 'delivered' },
+    )
+    const listed = await client.listProofExports()
+    const link = await client.readProofExportLink('exp-1')
+    const retried = await client.retryProofExport('exp-1')
+
+    expect(methods).toEqual(['POST', 'GET', 'GET', 'POST'])
+    expect(urls).toEqual([
+      'https://api.test/client/me/delivery-proof-exports?from=2026-11-01&to=2026-11-30&status=delivered&q=123',
+      'https://api.test/client/me/delivery-proof-exports',
+      'https://api.test/client/me/delivery-proof-exports/exp-1/link',
+      'https://api.test/client/me/delivery-proof-exports/exp-1/retry',
     ])
+    expect(created.id).toBe('exp-1')
+    expect(listed).toHaveLength(1)
+    expect(link.url).toBe('https://bucket.test/x')
+    expect(retried.id).toBe('exp-2')
+  })
 
-    const failure = await client.downloadDeliveryProofsPdf({}).catch((error: unknown) => error)
+  test('a leitura do pedido descarta estado desconhecido e resposta sem link', () => {
+    const base = { createdAt: '2026-12-03T10:00:00Z', filter: {}, id: 'a' }
+    expect(
+      toProofExports({
+        data: [
+          { ...base, status: 'ready' },
+          { ...base, status: 'weird' },
+          { ...base, id: '', status: 'ready' },
+        ],
+      }),
+    ).toHaveLength(1)
+    expect(
+      toProofExport({ data: { ...base, status: 'failed', failureCode: 'PDF_TOO_LARGE' } }),
+    ).toMatchObject({
+      failureCode: 'PDF_TOO_LARGE',
+      filter: { from: null, until: null },
+      status: 'failed',
+    })
+    expect(toProofExport(null)).toBeNull()
+    expect(toProofExportLink({ data: { url: '', expiresAt: 'x' } })).toBeNull()
+  })
 
-    expect(failure).toBeInstanceOf(PortalRequestError)
-    expect(proofsPdfErrorMessage(failure)).toBe('Nenhum comprovante de entrega neste período.')
-    expect(proofsPdfErrorMessage(new PortalRequestError('RATE_LIMITED', 429))).toContain(
+  test('a tela só atualiza sozinha com pedido em andamento e oferece a ação certa por estado', () => {
+    const item = (status: ProofExport['status']): ProofExport => ({
+      createdAt: '2026-12-03T10:00:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { from: '2026-11-01', until: '2026-11-30' },
+      id: status,
+      proofCount: null,
+      readyAt: null,
+      status,
+    })
+
+    expect(hasProofExportInProgress([item('ready'), item('failed')])).toBe(false)
+    expect(hasProofExportInProgress([item('ready'), item('generating')])).toBe(true)
+    expect(hasProofExportInProgress([item('pending')])).toBe(true)
+    expect(canDownloadProofExport(item('ready'))).toBe(true)
+    expect(canDownloadProofExport(item('expired'))).toBe(false)
+    expect(canRetryProofExport(item('failed'))).toBe(true)
+    expect(canRetryProofExport(item('expired'))).toBe(true)
+    expect(canRetryProofExport(item('ready'))).toBe(false)
+    expect(proofExportPeriodLabel(item('ready'))).toBe('01/11/2026 a 30/11/2026')
+    expect(proofExportPeriodLabel({ ...item('ready'), filter: { from: null, until: null } })).toBe(
+      'Todo o período',
+    )
+  })
+
+  test('as mensagens de falha dizem o que houve, por código', () => {
+    expect(proofExportFailureMessage('PDF_TOO_LARGE')).toContain('período menor')
+    expect(proofExportFailureMessage('NO_PROOFS')).toBe(
+      'Nenhum comprovante de entrega neste período.',
+    )
+    expect(proofExportFailureMessage('OUTRO')).toContain('Gere de novo')
+    expect(proofExportFailureMessage(null)).toContain('Gere de novo')
+    expect(
+      proofExportErrorMessage(new PortalRequestError('CONTRACTOR_PROOF_EXPORT_TOO_LARGE', 422)),
+    ).toContain('período menor')
+    expect(
+      proofExportErrorMessage(new PortalRequestError('CONTRACTOR_DELIVERY_PROOFS_EMPTY', 404)),
+    ).toBe('Nenhum comprovante de entrega neste período.')
+    expect(
+      proofExportErrorMessage(
+        new PortalRequestError('CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT', 429),
+      ),
+    ).toContain('3 PDFs sendo gerados')
+    expect(proofExportErrorMessage(new PortalRequestError('RATE_LIMITED', 429))).toContain(
       'alguns minutos',
     )
-    expect(proofsPdfErrorMessage(new Error('rede'))).toBe(
-      'Não foi possível gerar o PDF agora. Tente de novo.',
+    expect(proofExportErrorMessage(new Error('rede'))).toBe(
+      'Não foi possível pedir o PDF agora. Tente de novo.',
     )
   })
 
-  test('o rótulo numera só quando o tipo se repete, e o arquivo leva o período', () => {
+  test('o rótulo numera só quando o tipo se repete', () => {
     const proofs: readonly DeliveryProof[] = [
       { createdAt: '2026-12-01T12:00:00Z', hasThumbnail: true, kind: 'photo', position: 1 },
       { createdAt: '2026-12-01T12:01:00Z', hasThumbnail: true, kind: 'signature', position: 2 },
@@ -109,10 +218,6 @@ describe('comprovantes de entrega no portal', () => {
       'Assinatura',
       'Canhoto 2',
     ])
-    expect(proofsPdfFileName({ from: '2026-11-01', to: '2026-11-30' })).toBe(
-      'comprovantes-2026-11-01-a-2026-11-30.pdf',
-    )
-    expect(proofsPdfFileName({})).toBe('comprovantes.pdf')
   })
 
   /** A imagem é desenhada em canvas: uma URL `blob:` na imagem exigiria abrir a CSP. */

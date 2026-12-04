@@ -150,6 +150,7 @@ function resolveOpenGroups(
       'trip-occurrences',
       'cargo-receiving',
       'pickup-requests',
+      'portal-questions',
       'driver-trip',
     ].includes(workspace),
     registries: ['cte-profiles', 'fleet'].includes(workspace),
@@ -199,6 +200,7 @@ function resolveWorkspaceFromPath(): WorkspaceNavigationItem['key'] | undefined 
   if (window.location.pathname === '/freight') return 'freight'
   if (window.location.pathname === '/orcamento') return 'freight-quote'
   if (window.location.pathname === '/coletas') return 'pickup-requests'
+  if (window.location.pathname === '/perguntas-do-portal') return 'portal-questions'
   if (window.location.pathname === '/usuarios') return 'users'
   if (window.location.pathname === '/papeis') return 'access-profiles'
 
@@ -235,6 +237,7 @@ function resolveCurrentWorkspaceWithSource(): Readonly<{
     storedWorkspace === 'freight' ||
     storedWorkspace === 'freight-quote' ||
     storedWorkspace === 'pickup-requests' ||
+    storedWorkspace === 'portal-questions' ||
     storedWorkspace === 'trip' ||
     storedWorkspace === 'users' ||
     storedWorkspace === 'access-profiles'
@@ -311,6 +314,10 @@ const FinancialResultsWorkspacePage = lazy(async () => ({
 }))
 const FleetWorkspacePage = lazy(async () => ({
   default: (await import('@/modules/fleet/pages/FleetWorkspace.page')).FleetWorkspacePage,
+}))
+const PortalQuestionsPage = lazy(async () => ({
+  default: (await import('@/modules/portal-questions/pages/PortalQuestions.page'))
+    .PortalQuestionsPage,
 }))
 const PickupRequestsPage = lazy(async () => ({
   default: (await import('@/modules/pickup-requests/pages/PickupRequests.page')).PickupRequestsPage,
@@ -441,6 +448,8 @@ function resolvePage(
       return <FreightQuotePage />
     case 'pickup-requests':
       return <PickupRequestsPage />
+    case 'portal-questions':
+      return <PortalQuestionsPage />
     case 'users':
       return <UserAdministrationPage />
     case 'access-profiles':
@@ -679,247 +688,259 @@ function ApplicationShell(): ReactNode {
   if (permissions !== undefined && isFieldOnlyUser(permissions)) return null
 
   return (
-    <div
-      className={`application-shell${sidebarOpen ? ' application-shell-sidebar-open' : ' application-shell-sidebar-collapsed'}`}
-    >
-      <button
-        aria-label="Fechar menu"
-        className="sidebar-backdrop"
-        type="button"
-        onClick={() => setSidebarOpen(false)}
-      />
-      <aside className="application-sidebar" aria-label="Navegação principal">
-        <div className="sidebar-brand">
-          <Button
-            aria-label={sidebarOpen ? 'Recolher menu' : 'Expandir menu'}
-            className="sidebar-close-button"
-            size="sm"
-            title={sidebarOpen ? 'Recolher menu' : 'Expandir menu'}
-            variant="ghost"
-            onClick={() => {
-              setSidebarOpen((current) => !current)
-              setCollapsedGroup(null)
-              setOpenGroups(resolveOpenGroups(currentWorkspace))
-            }}
-          >
-            <span aria-hidden="true">{sidebarOpen ? '×' : '☰'}</span>
-          </Button>
-          <span className="sidebar-brand-identity">
-            <InstallationBrandMark brand={brand} logoClassName="sidebar-brand-logo" themed />
-          </span>
-        </div>
-        <nav className="sidebar-navigation" aria-label="Módulos">
-          {navigationMenu.kind === 'loading' ? (
-            <SkeletonGroup className="sidebar-group" label="Carregando menu">
-              {Array.from({ length: NAVIGATION_SKELETON_ROW_COUNT }, (_, rowIndex) => (
-                <Skeleton height="var(--touch-target)" key={rowIndex} width="100%" />
-              ))}
-            </SkeletonGroup>
-          ) : (
-            navigationMenu.groups.map((group) => (
-              <section className="sidebar-group" key={group.key}>
-                <button
-                  aria-expanded={sidebarOpen ? openGroups[group.key] : collapsedGroup === group.key}
-                  aria-label={group.label}
-                  className="sidebar-group-toggle"
-                  type="button"
-                  onClick={() => {
-                    if (!sidebarOpen) {
-                      setCollapsedGroup((current) => (current === group.key ? null : group.key))
-                      return
-                    }
-                    toggleGroup(group.key)
-                  }}
-                >
-                  <Icon
-                    className="workspace-nav-icon"
-                    name={`workspace-${group.items[0]?.key ?? 'nfe'}`}
-                  />
-                  <span>{group.label}</span>
-                  <span aria-hidden="true">{openGroups[group.key] ? '−' : '+'}</span>
-                </button>
-                {(sidebarOpen ? openGroups[group.key] : collapsedGroup === group.key) && (
-                  <div
-                    className={`sidebar-group-items${sidebarOpen ? '' : ' sidebar-group-items-flyout'}`}
-                  >
-                    {group.items.map((item) => (
-                      <a
-                        aria-label={item.label}
-                        className={
-                          item.key === currentWorkspace
-                            ? 'sidebar-link sidebar-link-active'
-                            : 'sidebar-link'
-                        }
-                        data-tooltip={item.label}
-                        href={item.href}
-                        key={item.key}
-                        title={item.label}
-                        onClick={(event) => {
-                          event.preventDefault()
-                          setCollapsedGroup(null)
-                          navigateTo(item)
-                        }}
-                      >
-                        <Icon className="workspace-nav-icon" name={`workspace-${item.key}`} />
-                        <span>{item.label}</span>
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </section>
-            ))
-          )}
-        </nav>
-      </aside>
-      <div className="application-main">
-        <EnvironmentBanner environment={deploymentEnvironment} />
-        <header className="application-header">
-          <Card className="application-header-card">
-            <CardHeader className="application-header-copy">
-              <Button
-                aria-label="Abrir navegação"
-                className="mobile-sidebar-trigger"
-                size="sm"
-                title="Abrir navegação"
-                variant="ghost"
-                onClick={() => setSidebarOpen(true)}
-              >
-                <span aria-hidden="true">☰</span>
-              </Button>
-            </CardHeader>
-            <CardContent className="application-header-context">
-              <span>{brand.name}</span>
-              {authMeQuery.isLoading ? <Skeleton height="0.7rem" width="var(--space-16)" /> : null}
-              {fiscalEnvironment === null ? null : (
-                <span
-                  className="application-fiscal-environment"
-                  data-environment={fiscalEnvironment}
-                >
-                  {FISCAL_ENVIRONMENT_LABELS[fiscalEnvironment]}
-                </span>
-              )}
-              <div className="application-user-area" aria-label="Sessão do usuário">
-                <Button
-                  aria-label={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-                  className="application-theme-toggle"
-                  onClick={colorTheme.toggleTheme}
-                  size="sm"
-                  title={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-                  type="button"
-                  variant="ghost"
-                >
-                  <Icon name={colorTheme.theme === 'dark' ? 'sun' : 'moon'} />
-                </Button>
-                <NotificationBellMenu
-                  onViewAll={() =>
-                    navigateTo({
-                      href: '/notificacoes',
-                      key: 'notification',
-                      label: 'Notificações',
-                    })
-                  }
-                />
-                <Tooltip label="WhatsApp">
-                  <Button
-                    aria-label="WhatsApp"
-                    className="application-whatsapp-phone-button"
-                    onClick={() => setIsWhatsAppPhoneDialogOpen(true)}
-                    size="sm"
-                    title="WhatsApp"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Icon name="message" />
-                  </Button>
-                </Tooltip>
-                <span className="application-user-avatar" aria-hidden="true">
-                  {headerPicture.objectUrl !== null ? (
-                    <img className="application-user-photo" src={headerPicture.objectUrl} alt="" />
-                  ) : (
-                    userProfile.initials
-                  )}
-                </span>
-                <span className="application-user-identity">
-                  <span className="application-user-name">
-                    {authMeQuery.isLoading ? 'Carregando' : userProfile.displayName}
-                  </span>
-                  {!authMeQuery.isLoading && userProfile.subtitle !== undefined ? (
-                    <span className="application-user-subtitle">
-                      <span className="application-user-email">{userProfile.subtitle}</span>
-                    </span>
-                  ) : null}
-                </span>
-                {/* Na fileira de controles, não sob o e-mail: ali ele crescia o cabeçalho em 18px
-                    justamente no celular, onde a tela é o recurso escasso. */}
-                {!authMeQuery.isLoading && userProfile.subtitle !== undefined ? (
-                  <Button
-                    aria-label="Copiar e-mail"
-                    className="application-user-copy-email"
-                    onClick={() => void copyEmail(userProfile.subtitle)}
-                    size="sm"
-                    title="Copiar e-mail"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Icon name={hasCopiedEmail ? 'check' : 'copy'} />
-                  </Button>
-                ) : null}
-                <Button
-                  aria-label="Sair"
-                  className="application-logout-button"
-                  size="sm"
-                  title="Sair"
-                  variant="ghost"
-                  onClick={() => {
-                    void getKeycloakAuthProvider().logout()
-                  }}
-                >
-                  <span aria-hidden="true">↪</span>
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </header>
-        <WhatsAppPhoneDialog
-          isOpen={isWhatsAppPhoneDialogOpen}
-          onClose={() => setIsWhatsAppPhoneDialogOpen(false)}
+    <>
+      <EnvironmentBanner environment={deploymentEnvironment} />
+      <div
+        className={`application-shell${sidebarOpen ? ' application-shell-sidebar-open' : ' application-shell-sidebar-collapsed'}`}
+      >
+        <button
+          aria-label="Fechar menu"
+          className="sidebar-backdrop"
+          type="button"
+          onClick={() => setSidebarOpen(false)}
         />
-        {sessionExpired ? (
-          <div className="application-session-banner" role="alert">
-            <span>Sua sessão expirou. Entre novamente para continuar de onde parou.</span>
+        <aside className="application-sidebar" aria-label="Navegação principal">
+          <div className="sidebar-brand">
             <Button
-              onClick={() => {
-                void getKeycloakAuthProvider().restartAuthentication()
-              }}
+              aria-label={sidebarOpen ? 'Recolher menu' : 'Expandir menu'}
+              className="sidebar-close-button"
               size="sm"
-              type="button"
+              title={sidebarOpen ? 'Recolher menu' : 'Expandir menu'}
+              variant="ghost"
+              onClick={() => {
+                setSidebarOpen((current) => !current)
+                setCollapsedGroup(null)
+                setOpenGroups(resolveOpenGroups(currentWorkspace))
+              }}
             >
-              <Icon name="shield" />
-              Entrar novamente
+              <span aria-hidden="true">{sidebarOpen ? '×' : '☰'}</span>
             </Button>
+            <span className="sidebar-brand-identity">
+              <InstallationBrandMark brand={brand} logoClassName="sidebar-brand-logo" themed />
+            </span>
           </div>
-        ) : null}
-        <div className="application-page-transition" aria-busy={pageTransitionPending}>
-          {/*
+          <nav className="sidebar-navigation" aria-label="Módulos">
+            {navigationMenu.kind === 'loading' ? (
+              <SkeletonGroup className="sidebar-group" label="Carregando menu">
+                {Array.from({ length: NAVIGATION_SKELETON_ROW_COUNT }, (_, rowIndex) => (
+                  <Skeleton height="var(--touch-target)" key={rowIndex} width="100%" />
+                ))}
+              </SkeletonGroup>
+            ) : (
+              navigationMenu.groups.map((group) => (
+                <section className="sidebar-group" key={group.key}>
+                  <button
+                    aria-expanded={
+                      sidebarOpen ? openGroups[group.key] : collapsedGroup === group.key
+                    }
+                    aria-label={group.label}
+                    className="sidebar-group-toggle"
+                    type="button"
+                    onClick={() => {
+                      if (!sidebarOpen) {
+                        setCollapsedGroup((current) => (current === group.key ? null : group.key))
+                        return
+                      }
+                      toggleGroup(group.key)
+                    }}
+                  >
+                    <Icon
+                      className="workspace-nav-icon"
+                      name={`workspace-${group.items[0]?.key ?? 'nfe'}`}
+                    />
+                    <span>{group.label}</span>
+                    <span aria-hidden="true">{openGroups[group.key] ? '−' : '+'}</span>
+                  </button>
+                  {(sidebarOpen ? openGroups[group.key] : collapsedGroup === group.key) && (
+                    <div
+                      className={`sidebar-group-items${sidebarOpen ? '' : ' sidebar-group-items-flyout'}`}
+                    >
+                      {group.items.map((item) => (
+                        <a
+                          aria-label={item.label}
+                          className={
+                            item.key === currentWorkspace
+                              ? 'sidebar-link sidebar-link-active'
+                              : 'sidebar-link'
+                          }
+                          data-tooltip={item.label}
+                          href={item.href}
+                          key={item.key}
+                          title={item.label}
+                          onClick={(event) => {
+                            event.preventDefault()
+                            setCollapsedGroup(null)
+                            navigateTo(item)
+                          }}
+                        >
+                          <Icon className="workspace-nav-icon" name={`workspace-${item.key}`} />
+                          <span>{item.label}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))
+            )}
+          </nav>
+        </aside>
+        <div className="application-main">
+          <header className="application-header">
+            <Card className="application-header-card">
+              <CardHeader className="application-header-copy">
+                <Button
+                  aria-label="Abrir navegação"
+                  className="mobile-sidebar-trigger"
+                  size="sm"
+                  title="Abrir navegação"
+                  variant="ghost"
+                  onClick={() => setSidebarOpen(true)}
+                >
+                  <span aria-hidden="true">☰</span>
+                </Button>
+              </CardHeader>
+              <CardContent className="application-header-context">
+                <span>{brand.name}</span>
+                {authMeQuery.isLoading ? (
+                  <Skeleton height="0.7rem" width="var(--space-16)" />
+                ) : null}
+                {fiscalEnvironment === null ? null : (
+                  <span
+                    className="application-fiscal-environment"
+                    data-environment={fiscalEnvironment}
+                  >
+                    {FISCAL_ENVIRONMENT_LABELS[fiscalEnvironment]}
+                  </span>
+                )}
+                <div className="application-user-area" aria-label="Sessão do usuário">
+                  <Button
+                    aria-label={
+                      colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'
+                    }
+                    className="application-theme-toggle"
+                    onClick={colorTheme.toggleTheme}
+                    size="sm"
+                    title={colorTheme.theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+                    type="button"
+                    variant="ghost"
+                  >
+                    <Icon name={colorTheme.theme === 'dark' ? 'sun' : 'moon'} />
+                  </Button>
+                  <NotificationBellMenu
+                    onViewAll={() =>
+                      navigateTo({
+                        href: '/notificacoes',
+                        key: 'notification',
+                        label: 'Notificações',
+                      })
+                    }
+                  />
+                  <Tooltip label="WhatsApp">
+                    <Button
+                      aria-label="WhatsApp"
+                      className="application-whatsapp-phone-button"
+                      onClick={() => setIsWhatsAppPhoneDialogOpen(true)}
+                      size="sm"
+                      title="WhatsApp"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <Icon name="message" />
+                    </Button>
+                  </Tooltip>
+                  <span className="application-user-avatar" aria-hidden="true">
+                    {headerPicture.objectUrl !== null ? (
+                      <img
+                        className="application-user-photo"
+                        src={headerPicture.objectUrl}
+                        alt=""
+                      />
+                    ) : (
+                      userProfile.initials
+                    )}
+                  </span>
+                  <span className="application-user-identity">
+                    <span className="application-user-name">
+                      {authMeQuery.isLoading ? 'Carregando' : userProfile.displayName}
+                    </span>
+                    {!authMeQuery.isLoading && userProfile.subtitle !== undefined ? (
+                      <span className="application-user-subtitle">
+                        <span className="application-user-email">{userProfile.subtitle}</span>
+                      </span>
+                    ) : null}
+                  </span>
+                  {/* Na fileira de controles, não sob o e-mail: ali ele crescia o cabeçalho em 18px
+                    justamente no celular, onde a tela é o recurso escasso. */}
+                  {!authMeQuery.isLoading && userProfile.subtitle !== undefined ? (
+                    <Button
+                      aria-label="Copiar e-mail"
+                      className="application-user-copy-email"
+                      onClick={() => void copyEmail(userProfile.subtitle)}
+                      size="sm"
+                      title="Copiar e-mail"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <Icon name={hasCopiedEmail ? 'check' : 'copy'} />
+                    </Button>
+                  ) : null}
+                  <Button
+                    aria-label="Sair"
+                    className="application-logout-button"
+                    size="sm"
+                    title="Sair"
+                    variant="ghost"
+                    onClick={() => {
+                      void getKeycloakAuthProvider().logout()
+                    }}
+                  >
+                    <span aria-hidden="true">↪</span>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </header>
+          <WhatsAppPhoneDialog
+            isOpen={isWhatsAppPhoneDialogOpen}
+            onClose={() => setIsWhatsAppPhoneDialogOpen(false)}
+          />
+          {sessionExpired ? (
+            <div className="application-session-banner" role="alert">
+              <span>Sua sessão expirou. Entre novamente para continuar de onde parou.</span>
+              <Button
+                onClick={() => {
+                  void getKeycloakAuthProvider().restartAuthentication()
+                }}
+                size="sm"
+                type="button"
+              >
+                <Icon name="shield" />
+                Entrar novamente
+              </Button>
+            </div>
+          ) : null}
+          <div className="application-page-transition" aria-busy={pageTransitionPending}>
+            {/*
             O mesmo esqueleto serve às duas esperas: a transição entre telas e o `import()` da tela
             que ainda não chegou. Texto solto ou `null` aqui produziria o piscar que
             `docs/frontend/loading.md` proíbe.
           */}
-          {pageTransitionPending ? (
-            <PageTransitionSkeleton />
-          ) : (
-            <Suspense fallback={<PageTransitionSkeleton />}>
-              {resolvePage({
-                path: currentPath,
-                search: currentSearch,
-                workspace: currentWorkspace,
-              })}
-            </Suspense>
-          )}
+            {pageTransitionPending ? (
+              <PageTransitionSkeleton />
+            ) : (
+              <Suspense fallback={<PageTransitionSkeleton />}>
+                {resolvePage({
+                  path: currentPath,
+                  search: currentSearch,
+                  workspace: currentWorkspace,
+                })}
+              </Suspense>
+            )}
+          </div>
+          <ApplicationFooter />
         </div>
-        <ApplicationFooter />
       </div>
-    </div>
+    </>
   )
 }
 

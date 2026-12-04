@@ -23,6 +23,11 @@ import { createOccurrenceConversationRoutes } from '../src/occurrence-conversati
 import { createOfficeSubjectConversationWriteRoutes } from '../src/occurrence-conversation/presentation/office-subject-conversation-write.routes'
 import { createContractorOccurrenceRoutes } from '../src/contractor-portal/presentation/contractor-occurrence.routes'
 import { createContractorDeliveryProofRoutes } from '../src/contractor-portal/presentation/contractor-delivery-proof.routes'
+import { createContractorAssistantRoutes } from '../src/contractor-portal/presentation/contractor-assistant.routes'
+import { createContractorDeliveryBreakdownRoutes } from '../src/contractor-portal/presentation/contractor-delivery-breakdown.routes'
+import { createContractorDeliveryRouteRoutes } from '../src/contractor-portal/presentation/contractor-delivery-route.routes'
+import { createContractorDeliveryTimingRoutes } from '../src/contractor-portal/presentation/contractor-delivery-timing.routes'
+import { createContractorPortalFeaturesRoutes } from '../src/contractor-portal/presentation/contractor-portal-features.routes'
 import { createLocationRetentionSettingsRoutes } from '../src/companies/presentation/location-retention-settings.routes'
 import { createLoginHintRoutes } from '../src/identity/presentation/login-hint.routes'
 import { createPasswordResetRoutes } from '../src/identity/presentation/password-reset.routes'
@@ -176,6 +181,42 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'DELETE /holiday-imports/provider-settings/token': bucket,
       'GET /holiday-imports/provider-settings': undefined,
       'PUT /holiday-imports/provider-settings': bucket,
+    })
+  })
+
+  /** Spec 354 T5.2 M1: toda rota de relatório do portal gasta o mesmo balde `contractor-report`. */
+  test('os relatorios do portal dividem o balde contractor-report no Postgres', () => {
+    const unused = unusedDependencies() as never
+    const routes = [
+      ...createContractorDeliveryBreakdownRoutes(unused),
+      ...createContractorDeliveryTimingRoutes(unused),
+      ...createContractorDeliveryRouteRoutes(unused),
+      ...createContractorPortalFeaturesRoutes(unused),
+      ...createContractorAssistantRoutes(unused),
+    ]
+
+    const limited = Object.fromEntries(
+      routes.map((route) => [
+        `${route.method} ${route.pathname}`,
+        route.rateLimit && 'scope' in route.rateLimit ? route.rateLimit.scope : undefined,
+      ]),
+    )
+
+    expect(limited).toEqual({
+      'GET /client/me/assistant/questions': 'contractor-report',
+      'GET /client/me/delivery-breakdowns': 'contractor-report',
+      'GET /client/me/delivery-breakdowns/occurrence-stages': 'contractor-report',
+      'GET /client/me/delivery-breakdowns/recipient-dwell': 'contractor-report',
+      'GET /client/me/delivery-routes': 'contractor-report',
+      'GET /client/me/portal-features': 'contractor-report',
+      'POST /client/me/assistant/questions': 'contractor-assistant',
+      'POST /client/me/assistant/questions/:id/read': 'contractor-report',
+    })
+    expect(routes[0]?.rateLimit).toEqual({
+      maxRequests: 120,
+      scope: 'contractor-report',
+      store: 'postgres',
+      windowSeconds: 300,
     })
   })
 
@@ -879,8 +920,11 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'cargo-receiving/presentation/contractor-preview-email.routes.ts',
       'companies/presentation/location-retention-settings.routes.ts',
       'contractor-mail/presentation/contractor-mail-settings.routes.ts',
+      'contractor-portal/presentation/contractor-assistant.routes.ts',
       'contractor-portal/presentation/contractor-delivery-proof.routes.ts',
       'contractor-portal/presentation/contractor-occurrence.routes.ts',
+      'contractor-portal/presentation/contractor-proof-export.routes.ts',
+      'contractor-portal/presentation/contractor-recommendation.routes.ts',
       'identity/presentation/login-hint.routes.ts',
       'identity/presentation/password-reset.routes.ts',
       'identity/presentation/user-activation.routes.ts',

@@ -34,6 +34,8 @@ export const SETTINGS_PANELS = [
   'salespeople',
   'expenseCategories',
   'expenseAllocation',
+  'portalProofExports',
+  'contractorPortalSettings',
 ] as const
 
 export type SettingsPanel = (typeof SETTINGS_PANELS)[number]
@@ -74,6 +76,8 @@ export type SettingsDataSource =
   | 'nfse'
   | 'occurrenceTypeCatalog'
   | 'occurrenceWatchers'
+  | 'portalProofExports'
+  | 'contractorPortalSettings'
   | 'quickReplies'
   | 'salespeople'
   | 'scheduledDistribution'
@@ -266,6 +270,18 @@ export const SETTINGS_PANEL_PLACEMENT: Readonly<Record<SettingsPanel, SettingsPa
     source: 'expenseAllocation',
     tab: 'expenseAllocation',
   },
+  /** Spec 354 T1.7: os PDFs de comprovantes pedidos no portal — painel autocontido, aba própria, `settings.manage`. */
+  portalProofExports: {
+    module: 'company-settings',
+    source: 'portalProofExports',
+    tab: 'proofExports',
+  },
+  /** Spec 354 T3.1: assistente, recomendações e cobertura do portal — painel autocontido, aba própria, `settings.manage`. */
+  contractorPortalSettings: {
+    module: 'company-settings',
+    source: 'contractorPortalSettings',
+    tab: 'contractorPortal',
+  },
 }
 
 export function settingsPanelsOf(
@@ -326,6 +342,8 @@ export function resolveSettingsDataScope(
     nfse: sources.has('nfse'),
     occurrenceTypeCatalog: sources.has('occurrenceTypeCatalog'),
     occurrenceWatchers: sources.has('occurrenceWatchers'),
+    portalProofExports: sources.has('portalProofExports'),
+    contractorPortalSettings: sources.has('contractorPortalSettings'),
     quickReplies: sources.has('quickReplies'),
     salespeople: sources.has('salespeople'),
     scheduledDistribution: sources.has('scheduledDistribution'),
@@ -353,6 +371,8 @@ export const COMPANY_SETTINGS_TAB_IDS = [
   'salespeople',
   'expenseCategories',
   'expenseAllocation',
+  'proofExports',
+  'contractorPortal',
 ] as const
 
 export type CompanySettingsTabId = (typeof COMPANY_SETTINGS_TAB_IDS)[number]

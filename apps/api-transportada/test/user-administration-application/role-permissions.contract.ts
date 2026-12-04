@@ -85,6 +85,14 @@ describe('matriz de papel e permissão', () => {
     expect(holders).toEqual(['company-admin'])
   })
 
+  test('oferece portal-questions.answer no catálogo e a mostra só no company-admin', () => {
+    expect(matrix.permissions).toContain('portal-questions.answer')
+    const holders = matrix.roles
+      .filter((entry) => entry.permissions.includes('portal-questions.answer'))
+      .map((entry) => entry.role)
+    expect(holders).toEqual(['company-admin'])
+  })
+
   test('não oferece permissão de serviço, e o papel automation segue mostrando todas', () => {
     for (const permission of SERVICE_ONLY_PERMISSIONS) {
       expect(matrix.permissions).not.toContain(permission)

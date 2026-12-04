@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { CountBadge } from '@/components/ui/count-badge'
@@ -12,17 +12,21 @@ import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
 import { DeliveryTable, deliveryRowId } from './DeliveryTable.component'
 import type { DeliveryColumn } from './DeliveryTable.component'
-import { useDeliveryPages, useDeliverySummary } from './queries/portal.query'
+import { DELIVERIES_KEY, useDeliveryPages, useDeliverySummary } from './queries/portal.query'
 import {
   completedShare,
   countDeliveries,
   overallProgress,
+  showsDeliveryPanels,
   toDeliveryCounters,
 } from './shared/deliveryList.service'
 import type { DeliveryStatusFilter } from './shared/deliveryList.service'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
+import { AutoRefreshBar } from '@/modules/shared/AutoRefreshBar.component'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
+import { ProofExports } from '@/modules/shared/ProofExports.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import type { Delivery } from '@/modules/shared/portal.types'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
@@ -63,15 +67,29 @@ function dedupeByAccessKey(deliveries: readonly Delivery[]): readonly Delivery[]
 
 type DeliveryListPageProps = Readonly<{
   client: PortalClient
+  /** Nota a abrir ao entrar na aba (pino do Resumo); consumida uma vez. */
+  initialAccessKey: string | null
+  /** Busca e situação com que a lista abre (cartão "ver todas" do assistente). */
+  initialSearch?: string
+  initialStatus?: DeliveryStatusFilter
   onPeriodChange: (period: DeliveryPeriod) => void
+  onTargetConsumed: () => void
   period: DeliveryPeriod
 }>
 
-export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryListPageProps) {
+export function DeliveryListPage({
+  client,
+  initialAccessKey,
+  initialSearch = '',
+  initialStatus = 'all',
+  onPeriodChange,
+  onTargetConsumed,
+  period,
+}: DeliveryListPageProps) {
   const periodQuery = toPeriodQuery(period, new Date())
-  const [status, setStatus] = useState<DeliveryStatusFilter>('all')
-  const [search, setSearch] = useState('')
-  const [appliedSearch, setAppliedSearch] = useState('')
+  const [status, setStatus] = useState<DeliveryStatusFilter>(initialStatus)
+  const [search, setSearch] = useState(initialSearch)
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch)
   useEffect(() => {
     const timer = setTimeout(() => setAppliedSearch(search.trim()), SEARCH_DELAY_MS)
     return () => clearTimeout(timer)
@@ -114,12 +132,21 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
   const isPageCountExact = !deliveries.hasNextPage || knownTotal !== null
 
   /** Alfinete do mapa: vai à página da nota, abre o detalhe dela e rola até a linha. */
-  function openFromMap(accessKey: string) {
-    const index = rows.findIndex((row) => row.accessKey === accessKey)
-    if (index >= 0) setPage(Math.floor(index / ROWS_PER_PAGE))
-    pendingScrollKeyRef.current = accessKey
-    setOpenKey(accessKey)
-  }
+  const openFromMap = useCallback(
+    (accessKey: string) => {
+      const index = rows.findIndex((row) => row.accessKey === accessKey)
+      if (index >= 0) setPage(Math.floor(index / ROWS_PER_PAGE))
+      pendingScrollKeyRef.current = accessKey
+      setOpenKey(accessKey)
+    },
+    [rows],
+  )
+
+  useEffect(() => {
+    if (initialAccessKey === null || deliveries.isLoading) return
+    openFromMap(initialAccessKey)
+    onTargetConsumed()
+  }, [initialAccessKey, deliveries.isLoading, openFromMap, onTargetConsumed])
 
   useEffect(() => {
     const key = pendingScrollKeyRef.current
@@ -167,15 +194,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
    * respeito sozinha, e "não foi possível carregar" a deixaria tentando de novo para sempre.
    */
   if (deliveries.error instanceof PortalRequestError && deliveries.error.code === NOT_BOUND_CODE) {
-    return (
-      <section className="page">
-        <h1 className="page__title">Minhas entregas</h1>
-        <p className="page__subtitle">
-          Sua conta ainda não está ligada a um CNPJ. Peça à transportadora para vincular o documento
-          da sua empresa ao seu acesso.
-        </p>
-      </section>
-    )
+    return <ContractorNotBound title="Minhas entregas" />
   }
 
   if (deliveries.error !== null) {
@@ -256,7 +275,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
         <div>
           <h1 className="page__title">Minhas entregas</h1>
           <p className="page__subtitle">
-            {all.length === 0
+            {all.length === 0 && activeFilters === 0
               ? 'Nenhuma nota sua neste período.'
               : 'Acompanhe as notas que estamos entregando para você. A posição se atualiza sozinha.'}
           </p>
@@ -272,9 +291,14 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             filter={{ search: appliedSearch, status: status === 'all' ? undefined : status }}
             period={periodQuery}
           />
+          <AutoRefreshBar
+            isPaused={openKey !== null || search.trim() !== appliedSearch}
+            queryKey={DELIVERIES_KEY}
+          />
         </div>
       </div>
-      {all.length > 0 && (
+      <ProofExports client={client} />
+      {showsDeliveryPanels({ activeFilters, rowCount: all.length }) && (
         <>
           <DeliverySummary
             counters={counters}
@@ -289,6 +313,7 @@ export function DeliveryListPage({ client, onPeriodChange, period }: DeliveryLis
             total={serverCounts?.total ?? inPeriod.length}
           />
           <DeliveriesMapSection
+            client={client}
             deliveries={status === 'all' && search === '' ? inPeriod : rows}
             filterLabel={
               status === 'all' && search === ''

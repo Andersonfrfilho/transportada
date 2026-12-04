@@ -146,19 +146,24 @@ describe('faixa de ambiente da app do motorista', () => {
     expect(main.match(/<EnvironmentBanner /g)?.length).toBe(1)
   })
 
-  test('pinta com os tokens de cobre, na largura do layout, e quebra linha no celular', async () => {
+  test('é faixa de largura total, grudada no topo e fora do contêiner, com os tokens de cobre', async () => {
     const stylesheet = await readApplicationFile('src/styles/index.css')
     const ruleStart = stylesheet.indexOf('.environment-banner {')
-    const rule = stylesheet.slice(ruleStart, stylesheet.indexOf('}', ruleStart))
+    const rule = stylesheet.slice(ruleStart, stylesheet.indexOf('\n}\n', ruleStart))
 
     expect(ruleStart).toBeGreaterThan(-1)
-    expect(rule).toContain('width: var(--layout-width)')
-    expect(rule).toContain(
-      'border: 1px solid color-mix(in srgb, var(--color-copper) 55%, transparent)',
-    )
-    expect(rule).toContain('background: color-mix(in srgb, var(--color-copper) 18%, transparent)')
+    expect(rule).toContain('position: sticky')
+    expect(rule).toContain('top: 0')
+    expect(rule).toContain('width: 100%')
+    expect(rule).toContain('margin: 0')
+    expect(rule).toContain('border-radius: 0')
+    expect(rule).not.toContain('width: var(--layout-width)')
+    expect(rule).toContain('calc((100% - var(--layout-width)) / 2)')
+    expect(rule).toContain('var(--color-copper) 55%')
+    expect(rule).toContain('var(--color-copper) 18%, var(--color-asphalt)')
     expect(rule).toContain('color: var(--color-fog)')
     expect(rule).toContain('flex-wrap: wrap')
+    expect(rule).toContain('overflow-wrap: anywhere')
     expect(rule).not.toMatch(/#[0-9a-f]{3,6}\b/i)
   })
 })

@@ -5,6 +5,7 @@ import { normalizeTaxId } from '../../shared/tax-id.service.js'
 import {
   ContractorConversationNotAuthorizedError,
   ContractorNotBoundError,
+  ContractorPickupsNotEnabledError,
 } from './contractor-portal.error.js'
 
 export type ContractorBinding = {
@@ -91,6 +92,44 @@ export function canContractorConverse(bindings: readonly ContractorBindingAccess
     return true
   } catch (error) {
     if (error instanceof ContractorConversationNotAuthorizedError) return false
+    throw error
+  }
+}
+
+/** Spec 354 RF-B6: o vínculo com a chave "Mostrar Coletas no portal" do cliente (`contractors.show_pickups_in_portal`). */
+export type ContractorBindingPickups = ContractorBinding & {
+  readonly pickupsEnabled: boolean
+}
+
+/**
+ * Spec 354 RF-B6: o recorte das **coletas** — o de consulta filtrado pelos clientes com a chave ligada. Conta sem
+ * vínculo é `ContractorNotBoundError`; com vínculo e nenhum cliente ligado, `ContractorPickupsNotEnabledError` (403).
+ * Com parte ligada, o pedido de cliente desligado fica fora do recorte e responde como inexistente.
+ */
+export function resolveContractorPickupScope(
+  bindings: readonly ContractorBindingPickups[],
+): ContractorScope {
+  resolveContractorScope(bindings)
+
+  const enabled = bindings.filter((binding) => binding.pickupsEnabled)
+  if (enabled.length === 0) throw new ContractorPickupsNotEnabledError()
+
+  try {
+    return resolveContractorScope(enabled)
+  } catch (error) {
+    if (error instanceof ContractorNotBoundError) throw new ContractorPickupsNotEnabledError()
+    throw error
+  }
+}
+
+/** Spec 354 RF-B6: a aba Coletas aparece? Admin com vários clientes vê se **algum** estiver ligado. */
+export function canContractorUsePickups(bindings: readonly ContractorBindingPickups[]): boolean {
+  try {
+    resolveContractorPickupScope(bindings)
+    return true
+  } catch (error) {
+    if (error instanceof ContractorPickupsNotEnabledError) return false
+    if (error instanceof ContractorNotBoundError) return false
     throw error
   }
 }

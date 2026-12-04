@@ -26,6 +26,7 @@ const CONTRACTOR: Contractor = {
   notes: '',
   portalConversationEnabled: false,
   reportEmail: 'contas@spani.test',
+  showPickupsInPortal: true,
   status: 'active',
   taxId: '30290856000160',
 }
@@ -34,6 +35,7 @@ function createFixture(permissions?: CompanyContext['permissions']) {
   const calls: Record<string, unknown[]> = {
     create: [],
     portalConversation: [],
+    portalPickups: [],
     update: [],
   }
 
@@ -52,6 +54,10 @@ function createFixture(permissions?: CompanyContext['permissions']) {
     setPortalConversation: record('portalConversation', {
       ...CONTRACTOR,
       portalConversationEnabled: true,
+    }),
+    setShowPickupsInPortal: record('portalPickups', {
+      ...CONTRACTOR,
+      showPickupsInPortal: false,
     }),
     updateContractor: record('update', CONTRACTOR),
   })
@@ -210,5 +216,65 @@ describe('a chave do cliente para conversa e ocorrência pelo portal (spec 348 T
       expect(response.status).toBe(400)
     }
     expect(fixture.calls.portalConversation).toEqual([])
+  })
+})
+
+describe('a chave "Mostrar Coletas no portal" do cliente (spec 354 RF-B6)', () => {
+  const PATH = `/contractors/${CONTRACTOR_ID}/portal-pickups`
+
+  test('a leitura do cliente publica showPickupsInPortal', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.handle(
+      jsonRequest({ method: 'GET', path: `/contractors/${CONTRACTOR_ID}` }),
+    )
+
+    expect(((await response.json()) as { data: Record<string, unknown> }).data).toMatchObject({
+      showPickupsInPortal: true,
+    })
+  })
+
+  test('PUT grava com users.manage, leva o correlationId para a auditoria e devolve a chave', async () => {
+    const fixture = createFixture(new Set(['users.manage'] as const))
+
+    const response = await fixture.handle(
+      jsonRequest({ body: { enabled: false }, method: 'PUT', path: PATH }),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: { contractorId: CONTRACTOR_ID, enabled: false } })
+    expect(fixture.calls.portalPickups).toMatchObject([
+      { correlationId: CORRELATION_ID, enabled: false, id: CONTRACTOR_ID },
+    ])
+  })
+
+  test('settings.manage não basta, nem pela rota própria nem pelo PATCH do cadastro', async () => {
+    const fixture = createFixture(new Set(['settings.manage'] as const))
+
+    const put = await fixture.handle(
+      jsonRequest({ body: { enabled: false }, method: 'PUT', path: PATH }),
+    )
+    expect(put.status).toBe(403)
+
+    const patch = await fixture.handle(
+      jsonRequest({
+        body: { showPickupsInPortal: false },
+        method: 'PATCH',
+        path: `/contractors/${CONTRACTOR_ID}`,
+      }),
+    )
+    expect(patch.status).toBe(400)
+    expect(fixture.calls.portalPickups).toEqual([])
+    expect(fixture.calls.update).toEqual([])
+  })
+
+  test('PUT recusa corpo sem booleano ou com campo a mais', async () => {
+    const fixture = createFixture(new Set(['users.manage'] as const))
+
+    for (const body of [{}, { enabled: 'false' }, { enabled: false, extra: 1 }]) {
+      const response = await fixture.handle(jsonRequest({ body, method: 'PUT', path: PATH }))
+      expect(response.status).toBe(400)
+    }
+    expect(fixture.calls.portalPickups).toEqual([])
   })
 })

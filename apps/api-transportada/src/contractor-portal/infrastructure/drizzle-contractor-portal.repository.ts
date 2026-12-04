@@ -7,6 +7,16 @@ import { eq } from 'drizzle-orm'
 import { contractors } from '../../database/delivery-client.schema.js'
 
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
+import type { ContractorDeliveryBreakdowns } from '../application/contractor-delivery-breakdown.types.js'
+import type {
+  ContractorOccurrenceStages,
+  ContractorRecipientDwell,
+} from '../application/contractor-delivery-timing.types.js'
+import type { ContractorDeliveryRoute } from '../domain/contractor-delivery-route.policy.js'
+import type {
+  ContractorCoverageCity,
+  ContractorServedRecipients,
+} from '../application/contractor-recommendation.types.js'
 import type {
   ContractorDelivery,
   ContractorDeliveryEvents,
@@ -17,8 +27,11 @@ import type {
 } from '../application/contractor-portal.types.js'
 import {
   canContractorConverse,
+  canContractorUsePickups,
   resolveContractorConversationScope,
+  resolveContractorPickupScope,
   resolveContractorScope,
+  type ContractorBindingPickups,
   type ContractorScope,
 } from '../domain/contractor-scope.policy.js'
 import {
@@ -33,6 +46,23 @@ import {
   listContractorDeliveries,
   listContractorDeliveryPage,
 } from './contractor-delivery.query.js'
+import {
+  listStoppedRecipients,
+  listTopRecipients,
+  previousPeriodOf,
+  summarizeDeliveredValueByMonth,
+  summarizeDeliveredValueByWeek,
+  summarizeDeliveryHoursByCity,
+  summarizeOnTimeByCity,
+  summarizeOnTimeByRecipient,
+  summarizeReturnsByReason,
+  summarizeReturnsByRecipient,
+} from './contractor-delivery-breakdown.query.js'
+import { summarizeContractorOccurrenceStages } from './contractor-occurrence-stage.query.js'
+import { summarizeContractorRecipientDwell } from './contractor-recipient-dwell.query.js'
+import { listContractorDeliveryRoutes } from './contractor-delivery-route.query.js'
+import { listCoverageCities } from './contractor-coverage-city.query.js'
+import { listServedRecipients } from './contractor-recommendation.query.js'
 import {
   summarizeContractorDeliveries,
   summarizeContractorDeliveryTimes,
@@ -131,6 +161,105 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
     })
   }
 
+  public async listCoverageCities(
+    input: Parameters<ContractorPortalRepositoryPort['listCoverageCities']>[0],
+  ): Promise<readonly ContractorCoverageCity[]> {
+    return listCoverageCities(this.database, {
+      companyId: input.context.companyId,
+      now: input.now,
+      scope: input.scope,
+    })
+  }
+
+  public async listServedRecipients(
+    input: Parameters<ContractorPortalRepositoryPort['listServedRecipients']>[0],
+  ): Promise<ContractorServedRecipients> {
+    return listServedRecipients(this.database, {
+      companyId: input.context.companyId,
+      filter: input.filter,
+      inactiveDays: input.inactiveDays,
+      now: input.now,
+      period: input.period,
+      scope: input.scope,
+    })
+  }
+
+  public async listDeliveryRoutes(
+    input: Parameters<ContractorPortalRepositoryPort['listDeliveryRoutes']>[0],
+  ): Promise<readonly ContractorDeliveryRoute[]> {
+    return listContractorDeliveryRoutes(this.database, {
+      companyId: input.context.companyId,
+      scope: input.scope,
+    })
+  }
+
+  public async summarizeBreakdowns(
+    input: Parameters<ContractorPortalRepositoryPort['summarizeBreakdowns']>[0],
+  ): Promise<ContractorDeliveryBreakdowns> {
+    const scoped = { companyId: input.context.companyId, period: input.period, scope: input.scope }
+    const [
+      onTimeByCity,
+      onTimeByRecipient,
+      returnsByReason,
+      returnsByRecipient,
+      valueByWeek,
+      valueByMonth,
+      topRecipients,
+      deliveryHoursByCity,
+      stoppedRecipients,
+    ] = await Promise.all([
+      summarizeOnTimeByCity(this.database, scoped),
+      summarizeOnTimeByRecipient(this.database, scoped),
+      summarizeReturnsByReason(this.database, scoped),
+      summarizeReturnsByRecipient(this.database, scoped),
+      summarizeDeliveredValueByWeek(this.database, scoped),
+      summarizeDeliveredValueByMonth(this.database, scoped),
+      listTopRecipients(this.database, scoped),
+      summarizeDeliveryHoursByCity(this.database, scoped),
+      listStoppedRecipients(this.database, {
+        ...scoped,
+        inactiveDays: input.inactiveDays,
+        now: input.now,
+        period: undefined,
+      }),
+    ])
+    const previous = previousPeriodOf(input.period)
+
+    return {
+      deliveryHoursByCity,
+      onTimeByCity,
+      onTimeByRecipient,
+      period: { from: input.period.from.toISOString(), until: input.period.until.toISOString() },
+      previousPeriod: { from: previous.from.toISOString(), until: previous.until.toISOString() },
+      returnsByReason,
+      returnsByRecipient,
+      stoppedRecipients,
+      topRecipients,
+      valueByMonth,
+      valueByWeek,
+    }
+  }
+
+  public async summarizeOccurrenceStages(
+    input: Parameters<ContractorPortalRepositoryPort['summarizeOccurrenceStages']>[0],
+  ): Promise<ContractorOccurrenceStages> {
+    return summarizeContractorOccurrenceStages(this.database, {
+      companyId: input.context.companyId,
+      period: input.period,
+      scope: input.scope,
+    })
+  }
+
+  public async summarizeRecipientDwell(
+    input: Parameters<ContractorPortalRepositoryPort['summarizeRecipientDwell']>[0],
+  ): Promise<ContractorRecipientDwell> {
+    return summarizeContractorRecipientDwell(this.database, {
+      companyId: input.context.companyId,
+      period: input.period,
+      scope: input.scope,
+    })
+  }
+
   public async summarizeDeliveries(input: {
     readonly context: CompanyContext
     readonly now: Date
@@ -148,7 +277,12 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
         scope: input.scope,
         until: input.period.until,
       }),
-      countContractorOpenOccurrences(this.database, { companyId, scope: input.scope }),
+      countContractorOpenOccurrences(this.database, {
+        companyId,
+        from: input.period.from,
+        scope: input.scope,
+        until: input.period.until,
+      }),
     ])
 
     return {
@@ -184,9 +318,13 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
 
   private async listAllContractorBindings(
     companyId: string,
-  ): Promise<readonly { readonly contractorId: string; readonly taxId: string }[]> {
+  ): Promise<readonly ContractorBindingPickups[]> {
     const rows = await this.database
-      .select({ contractorId: contractors.id, taxId: contractors.taxId })
+      .select({
+        contractorId: contractors.id,
+        pickupsEnabled: contractors.showPickupsInPortal,
+        taxId: contractors.taxId,
+      })
       .from(contractors)
       .where(eq(contractors.companyId, companyId))
     return rows
@@ -214,5 +352,32 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
     })
 
     return { occurrenceConversation: canContractorConverse(bindings) }
+  }
+
+  /** Spec 354 RF-B6: o recorte das coletas — 403 `CONTRACTOR_PICKUPS_NOT_ENABLED` sem cliente com a chave ligada. */
+  public async resolvePickupScope(input: {
+    readonly context: CompanyContext
+  }): Promise<ContractorScope> {
+    return resolveContractorPickupScope(await this.listPickupBindings(input.context))
+  }
+
+  /** Spec 354 RF-B6: a aba Coletas aparece? Para `portal-features`; nunca lança por falta de vínculo. */
+  public async readPickupsEnabled(input: { readonly context: CompanyContext }): Promise<boolean> {
+    return canContractorUsePickups(await this.listPickupBindings(input.context))
+  }
+
+  private async listPickupBindings(
+    context: CompanyContext,
+  ): Promise<readonly ContractorBindingPickups[]> {
+    const bindings = await listContractorBindings(this.database, {
+      companyId: context.companyId,
+      membershipId: context.membershipId,
+    })
+
+    // Mesma regra do recorte de consulta: o admin da transportadora sem vínculo enxerga todos os clientes.
+    if (bindings.length === 0 && context.roles.includes('company-admin')) {
+      return this.listAllContractorBindings(context.companyId)
+    }
+    return bindings
   }
 }

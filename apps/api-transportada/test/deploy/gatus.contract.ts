@@ -27,6 +27,10 @@ const HEARTBEATS_BY_ENVIRONMENT = {
   production: ['backup', 'restore'],
 } as const satisfies Record<(typeof ENVIRONMENTS)[number], readonly string[]>
 const ENVIRONMENTS_WITH_BACKUP = ['production'] as const
+/** Segundo produto no mesmo Gatus: o grupo `reservada-<ambiente>` o separa dos monitores do TransportAdA. */
+const RESERVADA_GROUPS = ['reservada-staging', 'reservada-production'] as const
+const RESERVADA_HTTP_MONITORS = ['api', 'site', 'painel'] as const
+const RESERVADA_HEARTBEATS = ['backup', 'restore'] as const
 /** `0 6 * * *` no `deploy/backup/railway.json`: a janela real é 24h, e a folga é o que sobra. */
 const BACKUP_SCHEDULE_HOURS = 24
 /** `0 7 5 * *` do `restore-test` no `.railway/railway.ts`: entre 5/jan e 5/fev cabem 31 dias. */
@@ -217,7 +221,7 @@ describe('contrato do serviço gatus', () => {
       ...(configuration.endpoints ?? []),
     ]
 
-    const knownGroups: readonly string[] = ENVIRONMENTS
+    const knownGroups: readonly string[] = [...ENVIRONMENTS, ...RESERVADA_GROUPS]
     for (const monitor of monitors) {
       expect(knownGroups).toContain(monitor.group ?? '')
     }
@@ -226,6 +230,34 @@ describe('contrato do serviço gatus', () => {
         HTTP_MONITORS.length + HEARTBEATS_BY_ENVIRONMENT[environment].length,
       )
     }
+  })
+
+  /** A Reservada entra sem tocar nos monitores do TransportAdA: grupos próprios, tudo por variável. */
+  test('a Reservada é vigiada nos dois ambientes, com heartbeats só em production', async () => {
+    const configuration = await readConfiguration()
+
+    for (const group of RESERVADA_GROUPS) {
+      for (const name of RESERVADA_HTTP_MONITORS) {
+        const endpoint = httpEndpoint(configuration, name, group)
+        expect(endpoint.url ?? '').toMatch(/^\$\{GATUS_RESERVADA_[A-Z_]+_URL\}/)
+      }
+    }
+    expect(httpEndpoint(configuration, 'api', 'reservada-production').url ?? '').toEndWith(
+      '/v1/health',
+    )
+    expect(httpEndpoint(configuration, 'painel', 'reservada-staging').url ?? '').toEndWith(
+      '/painel/login',
+    )
+
+    const heartbeats = RESERVADA_HEARTBEATS.map((name) =>
+      externalEndpoint(configuration, name, 'reservada-production'),
+    )
+    expect(new Set(heartbeats.map((entry) => entry.token)).size).toBe(RESERVADA_HEARTBEATS.length)
+    expect(
+      (configuration['external-endpoints'] ?? []).filter(
+        (entry) => entry.group === 'reservada-staging',
+      ),
+    ).toBeEmpty()
   })
 
   /**

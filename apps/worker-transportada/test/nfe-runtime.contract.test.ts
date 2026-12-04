@@ -156,6 +156,11 @@ describe('NF-e worker runtime contract', () => {
             calls.push('cargoPreview.cancel')
           },
         }),
+        startContractorProofExportConsumer: async () => ({
+          cancel: async () => {
+            calls.push('contractorProofExport.cancel')
+          },
+        }),
         startDeliveryProofProcessingConsumer: async () => ({
           cancel: async () => {
             calls.push('deliveryProofProcessing.cancel')
@@ -223,6 +228,7 @@ describe('NF-e worker runtime contract', () => {
       'passwordResetDelivery.cancel',
       'aggregateAttachment.cancel',
       'cargoPreview.cancel',
+      'contractorProofExport.cancel',
       'deliveryProofProcessing.cancel',
       'contractorMailOutbound.cancel',
       'contractorMailInbound.cancel',
@@ -248,6 +254,8 @@ describe('NF-e worker runtime contract', () => {
       // Spec 237 Fase 4a: o trilho da prévia, com o mesmo cuidado do anexo — fecha junto, ou o
       // processo não sai no SIGTERM.
       'provider.close:transportada.runtime.contract.cargo-preview.v1.main.queue',
+      // Spec 354 D1: o trilho do PDF de comprovantes do portal fecha junto, ou o processo não sai no SIGTERM.
+      'provider.close:transportada.runtime.contract.contractor-proof-export.v1.main.queue',
       // Spec 265: o trilho do comprovante fecha junto, ou o processo não sai no SIGTERM.
       'provider.close:transportada.runtime.contract.delivery-proof-processing.v1.main.queue',
       'provider.close:transportada.runtime.contract.contractor-mail-outbound.v1.main.queue',
@@ -317,6 +325,7 @@ describe('NF-e worker runtime contract', () => {
         startAggregateAttachmentConsumer: async () => undefined,
         startAccessKeyLookupConsumer: async () => undefined,
         startCargoPreviewConsumer: async () => undefined,
+        startContractorProofExportConsumer: async () => undefined,
         startDeliveryProofProcessingConsumer: async () => undefined,
         startContractorMailOutboundConsumer: async () => undefined,
         startContractorMailInboundConsumer: async () => undefined,

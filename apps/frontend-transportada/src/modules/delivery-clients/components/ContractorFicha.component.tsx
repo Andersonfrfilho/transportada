@@ -90,6 +90,7 @@ export function ContractorFicha({
         <ContractorPortalAccessPanel
           contractorId={contractor.id}
           conversationEnabled={contractor.portalConversationEnabled === true}
+          pickupsEnabled={contractor.showPickupsInPortal !== false}
         />
       ) : null}
     </section>

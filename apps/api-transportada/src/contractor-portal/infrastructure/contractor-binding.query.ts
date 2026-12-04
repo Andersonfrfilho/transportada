@@ -6,7 +6,10 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 
 import { contractorPortalBindings } from '../../database/client-portal.schema.js'
 import { contractors, extraChargeBatches } from '../../database/delivery-client.schema.js'
-import type { ContractorBindingAccess } from '../domain/contractor-scope.policy.js'
+import type {
+  ContractorBindingAccess,
+  ContractorBindingPickups,
+} from '../domain/contractor-scope.policy.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 
@@ -18,12 +21,13 @@ type Database = ReturnType<typeof createDrizzleProvider>['db']
 export async function listContractorBindings(
   database: Database,
   input: { readonly companyId: string; readonly membershipId: string },
-): Promise<readonly ContractorBindingAccess[]> {
+): Promise<readonly (ContractorBindingAccess & ContractorBindingPickups)[]> {
   return database
     .select({
       contractorId: contractors.id,
       /** Spec 348 D21: efetivo = cliente ligado **e** vínculo ligado, decidido aqui e só aqui. */
       conversationEnabled: sql<boolean>`(${contractors.portalConversationEnabled} and ${contractorPortalBindings.conversationEnabled})`,
+      pickupsEnabled: contractors.showPickupsInPortal,
       taxId: contractors.taxId,
     })
     .from(contractorPortalBindings)

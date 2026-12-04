@@ -5,6 +5,26 @@ some — muda para "Fechado" com a data e o que passou a valer.
 
 ## Abertos
 
+### 2026-12-03 — spec 354 T5.2 — o roteador não tem teto global por usuário
+
+**Onde:** `apps/api-transportada/src/http/router.service.ts`; rotas do portal em `apps/api-transportada/src/contractor-portal/presentation/`.
+
+**O achado:** o teto é declarado rota a rota (`rateLimit`); uma rota nova sem a declaração fica sem limite, e o contrato
+`rate-limited-routes.contract.test.ts` só cobre as rotas que ele lista. Na revisão da 354, cinco rotas de relatório do portal
+(quebras, rota, etapas da ocorrência, tempo no cliente, funcionalidades) e a leitura/marcação do assistente estavam sem teto.
+
+**O que passou a valer:** essas rotas dividem o balde `contractor-report` (120 por 5 min por empresa e usuário, Postgres).
+**Aberto:** um teto global por usuário autenticado no roteador (todas as rotas, com limite mais duro nas pesadas), como pede
+`security.md` §3. Não implementado agora; sem ele, rota nova esquecida continua sem limite. **Desfecho:** aberto.
+
+### 2026-12-03 — spec 354 T5.2 — `zod` 4.4.3 abaixo da versão corrigida (GHSA-mrhx-c7xc-m3w5)
+
+**Onde:** dependência `zod` do monorepo (4.4.3; corrigida em 4.6.6).
+
+**O achado:** a auditoria de dependências da revisão da 354 aponta o advisory GHSA-mrhx-c7xc-m3w5 contra `zod` < 4.6.6.
+Fora do escopo da T5.2 (atualização de dependência exige rodar todas as suítes das apps). **Desfecho:** aberto; atualizar
+numa task própria, com `bun audit` e `make check`.
+
 ### 2026-11-05 — spec 294 S4 — a sugestão de endereço guarda o ponto do motorista e quem a criou
 
 **Onde:** `address_correction_suggestions` (API, spec 294 RF14/RF15); expurgo no `trip.location.purge` do worker.

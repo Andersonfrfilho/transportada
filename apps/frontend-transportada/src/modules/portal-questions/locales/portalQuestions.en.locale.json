@@ -1,0 +1,111 @@
+{
+  "title": "Portal questions",
+  "subtitle": "Questions the contractor portal assistant could not answer. The answer shows up for the asker under My questions; the e-mail only gives notice.",
+  "forbidden": "You do not have permission to see the portal questions.",
+  "loading": "Loading the questions",
+  "error": "The questions could not be loaded.",
+  "retryLoad": "Try again",
+  "empty": "No questions match these filters.",
+  "total_one": "{{count}} question",
+  "total_other": "{{count}} questions",
+  "previousPage": "Previous",
+  "nextPage": "Next",
+  "pageOf": "Page {{page}} of {{count}}",
+  "filter": {
+    "search": "Search",
+    "searchPlaceholder": "Question text, contractor or asker",
+    "status": "Status",
+    "allStatuses": "All",
+    "from": "From",
+    "to": "To",
+    "view": "View"
+  },
+  "view": { "questions": "All questions", "groups": "Grouped by topic" },
+  "statusValue": {
+    "pending": "Pending",
+    "answered": "Answered",
+    "automated": "Became automation",
+    "dismissed": "Dismissed"
+  },
+  "datePicker": {
+    "chooseYear": "Choose the year",
+    "clear": "Clear",
+    "next": "Next month",
+    "open": "Open the calendar",
+    "placeholder": "dd/mm/yyyy",
+    "previous": "Previous month"
+  },
+  "table": {
+    "region": "Portal questions",
+    "select": "Select",
+    "askedAt": "Asked on",
+    "contractor": "Contractor",
+    "asker": "Asked by",
+    "text": "Question",
+    "status": "Status",
+    "actions": "Actions",
+    "answer": "Answer"
+  },
+  "groups": {
+    "region": "Questions grouped by topic",
+    "sampleText": "Sample question",
+    "count": "Questions",
+    "pendingCount": "Pending",
+    "firstAskedAt": "First on",
+    "lastAskedAt": "Last on",
+    "answer_one": "Answer {{count}} pending",
+    "answer_other": "Answer {{count}} pending"
+  },
+  "bulk": {
+    "answer_one": "Answer the selected one",
+    "answer_other": "Answer the {{count}} selected",
+    "automate_one": "Mark as automation",
+    "automate_other": "Mark {{count}} as automation",
+    "dismiss_one": "Dismiss the selected one",
+    "dismiss_other": "Dismiss the {{count}} selected",
+    "error": "The bulk action could not be completed. Try again.",
+    "summary": "{{done}} handled, {{alreadyHandled}} already handled by someone else, {{notFound}} not found, {{failed}} failed."
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "sending": "Sending",
+    "counter": "{{current}} of {{max}} characters",
+    "answer": {
+      "title_one": "Answer the question",
+      "title_other": "Answer {{count}} questions",
+      "label": "Team answer",
+      "confirm": "Send answer"
+    },
+    "automate": {
+      "title_one": "Mark as automation",
+      "title_other": "Mark {{count}} questions as automation",
+      "label": "Note for the development team",
+      "confirm": "Mark as automation"
+    }
+  },
+  "export": {
+    "format": "Format",
+    "csv": "CSV",
+    "excel": "Excel",
+    "all": "Export all of the filter",
+    "page": "Export this page only",
+    "pending": "Exporting",
+    "error": "The export failed.",
+    "truncated": "Exporting all of the filter goes up to {{count}} rows.",
+    "sheetName": "Questions",
+    "column": {
+      "askedAt": "Asked on",
+      "contractor": "Contractor",
+      "asker": "Asked by",
+      "text": "Question",
+      "status": "Status",
+      "answer": "Answer or note",
+      "handledAt": "Handled on",
+      "sampleText": "Sample question",
+      "count": "Questions",
+      "pendingCount": "Pending",
+      "firstAskedAt": "First on",
+      "lastAskedAt": "Last on"
+    }
+  }
+}

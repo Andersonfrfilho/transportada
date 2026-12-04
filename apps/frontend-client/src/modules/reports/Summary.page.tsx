@@ -4,12 +4,22 @@ import { useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DeliveriesMapSection } from '@/modules/deliveries/DeliveriesMapSection.component'
-import { useDeliveryPages, useDeliverySummary } from '@/modules/deliveries/queries/portal.query'
+import {
+  DELIVERIES_KEY,
+  useDeliveryPages,
+  useDeliverySummary,
+  useOccurrenceStages,
+} from '@/modules/deliveries/queries/portal.query'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
+import { AutoRefreshBar } from '@/modules/shared/AutoRefreshBar.component'
 import { PeriodSelector } from '@/modules/shared/PeriodSelector.component'
+import { ContractorNotBound } from '@/modules/shared/ContractorNotBound.component'
+import { ProofExports } from '@/modules/shared/ProofExports.component'
 import { ProofsPdfButton } from '@/modules/shared/ProofsPdfButton.component'
 import { formatMoney } from '@/modules/shared/reportFormat.service'
+import { BreakdownsSection } from './Breakdowns.section'
+import { TimingSection } from './Timing.section'
 import { CsvExportButton } from './CsvExportButton.component'
 import {
   ReportDailyChart,
@@ -18,14 +28,18 @@ import {
   ReportStageTimes,
 } from './ReportSections.component'
 import type { DeliverySummaryCounts } from '@/modules/shared/portal.types'
+import type { PortalTarget } from '@/components/PortalHeader.component'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
+import { PortalRequestError } from '@/modules/shared/portalClient.service'
 
 type SummaryPageProps = Readonly<{
   client: PortalClient
-  onOpen: (tab: 'deliveries' | 'occurrences') => void
+  onOpen: (target: PortalTarget) => void
   onPeriodChange: (period: DeliveryPeriod) => void
   period: DeliveryPeriod
 }>
+
+const NOT_BOUND_CODE = 'CONTRACTOR_NOT_BOUND'
 
 type Tone = 'alert' | 'copper' | 'ready' | 'slate'
 
@@ -63,7 +77,7 @@ function buildKpis(counts: DeliverySummaryCounts): readonly Kpi[] {
       value: counts.late,
     },
     {
-      hint: 'aguardando tratativa',
+      hint: 'ainda sem resolução',
       label: 'Ocorrências em aberto',
       target: 'occurrences',
       tone: 'alert',
@@ -124,6 +138,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
   const periodQuery = toPeriodQuery(period, new Date())
   const summary = useDeliverySummary(client, periodQuery)
   const pages = useDeliveryPages(client, periodQuery)
+  const occurrenceStages = useOccurrenceStages(client, periodQuery)
   const loaded = useMemo(
     () => pages.data?.pages.flatMap((page) => page.deliveries) ?? [],
     [pages.data],
@@ -133,6 +148,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
       <PeriodSelector isValid={periodQuery !== null} onChange={onPeriodChange} period={period} />
       <CsvExportButton client={client} period={periodQuery} />
       <ProofsPdfButton client={client} period={periodQuery} />
+      <AutoRefreshBar isPaused={false} queryKey={DELIVERIES_KEY} />
     </>
   )
 
@@ -142,6 +158,9 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
         <SummaryHeader actions={selector} subtitle="Escolha um período válido de até um ano." />
       </section>
     )
+  }
+  if (summary.error instanceof PortalRequestError && summary.error.code === NOT_BOUND_CODE) {
+    return <ContractorNotBound title="Resumo" />
   }
   if (summary.error !== null) {
     return (
@@ -171,12 +190,13 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
         actions={selector}
         subtitle={`${NUMBER.format(counts.total)} notas no período${counts.times === null ? '' : `, ${formatMoney(counts.times.value.total)} em mercadoria`}. As que ainda estão na estrada entram sempre.`}
       />
+      <ProofExports client={client} />
       <div className="kpi-grid">
         {buildKpis(counts).map((kpi) => (
           <button
             className={`kpi kpi--${kpi.tone}`}
             key={kpi.label}
-            onClick={() => onOpen(kpi.target)}
+            onClick={() => onOpen({ tab: kpi.target })}
             type="button"
           >
             <span className="kpi__label">{kpi.label}</span>
@@ -218,10 +238,17 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
           </div>
         </>
       )}
-      <ReportOccurrenceTypes types={counts.occurrencesByType} />
+      <ReportOccurrenceTypes
+        onSelectType={(occurrenceType) => onOpen({ occurrenceType, tab: 'occurrences' })}
+        stages={occurrenceStages.data}
+        types={counts.occurrencesByType}
+      />
+      <BreakdownsSection client={client} period={periodQuery} />
+      <TimingSection client={client} period={periodQuery} />
       <DeliveriesMapSection
+        client={client}
         deliveries={loaded}
-        onSelect={() => onOpen('deliveries')}
+        onSelect={(accessKey) => onOpen({ accessKey, tab: 'deliveries' })}
         selectedKey={null}
       />
     </section>

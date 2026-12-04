@@ -1,13 +1,35 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import type { DeliveryStatusFilter } from '@/modules/deliveries/shared/deliveryList.service'
 import { resolveThemedLogoUrl } from '@/modules/shared/colorTheme.service'
 import { useEffectiveColorTheme } from '@/modules/shared/useEffectiveColorTheme.hook'
 import { useInstallationBrand } from '@/modules/shared/useInstallationBrand.hook'
 
-export type PortalTab = 'charges' | 'deliveries' | 'occurrences' | 'pickups' | 'profile' | 'summary'
+export type PortalTab =
+  | 'charges'
+  | 'deliveries'
+  | 'occurrences'
+  | 'pickups'
+  | 'profile'
+  | 'recommendations'
+  | 'summary'
+
+/**
+ * Destino de uma navegação entre abas; `accessKey` abre o detalhe daquela nota na aba Entregas e
+ * `status`/`search` abrem a lista já filtrada (cartão "ver todas" do assistente).
+ */
+export type PortalTarget = Readonly<{
+  accessKey?: string
+  /** Abre a aba Ocorrências só com este tipo (clique no tipo, no resumo). */
+  occurrenceType?: string
+  search?: string
+  status?: DeliveryStatusFilter
+  tab: PortalTab
+}>
 
 const TABS: readonly { id: PortalTab; label: string }[] = [
   { id: 'summary', label: 'Resumo' },
@@ -15,9 +37,12 @@ const TABS: readonly { id: PortalTab; label: string }[] = [
   { id: 'occurrences', label: 'Ocorrências' },
   { id: 'charges', label: 'Repasses' },
   { id: 'pickups', label: 'Coletas' },
+  { id: 'recommendations', label: 'Recomendações' },
 ]
 
 type PortalHeaderProps = Readonly<{
+  /** Ações extras da conta (assistente), à esquerda das fixas; ausente quando a empresa não ligou. */
+  accountExtras?: ReactNode
   /** Abas sem conteúdo para este cliente (sem repasse, sem coleta): não aparecem. */
   hiddenTabs: ReadonlySet<PortalTab>
   isDark: boolean
@@ -29,6 +54,7 @@ type PortalHeaderProps = Readonly<{
 
 /** Topo do portal: marca da transportadora, abas em linha e as ações da conta à direita. */
 export function PortalHeader({
+  accountExtras,
   hiddenTabs,
   isDark,
   onLogout,
@@ -57,6 +83,7 @@ export function PortalHeader({
           <span className="portal-header__name">{brand?.name ?? 'TransportAdA'}</span>
         </div>
         <div className="portal-header__account">
+          {accountExtras}
           <Button
             aria-label={themeLabel}
             onClick={onToggleTheme}

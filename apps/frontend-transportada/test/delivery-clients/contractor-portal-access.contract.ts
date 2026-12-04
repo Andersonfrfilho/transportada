@@ -1,4 +1,6 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, test } from 'bun:test'
 
 import { createContractorPortalAccessClient } from '../../src/modules/delivery-clients/shared/contractorPortalAccessClient.service'
@@ -146,5 +148,72 @@ describe('acesso ao portal da contratante (spec 348 T9)', () => {
         (error: unknown) => (error instanceof Error ? error.message : undefined),
       )
     expect(failure).toBe('COMPANY_USER_CONTACT_TAKEN')
+  })
+})
+
+describe('"Mostrar Coletas no portal" na ficha da contratante (spec 354 RF-B6)', () => {
+  test('o cliente grava a chave por PUT portal-pickups com o corpo estrito e lê a resposta', async () => {
+    const recorder = recordingFetch({ data: { contractorId: CONTRACTOR_ID, enabled: false } })
+    const client = createContractorPortalAccessClient({
+      apiUrl: 'http://api.test',
+      fetch: recorder.fetch,
+      getAccessToken: () => Promise.resolve('token'),
+    })
+
+    expect(await client.setContractorPickups({ contractorId: CONTRACTOR_ID, enabled: false })).toBe(
+      false,
+    )
+    expect(recorder.requests).toHaveLength(1)
+    expect(recorder.requests[0]?.method).toBe('PUT')
+    expect(recorder.requests[0]?.url).toBe(
+      `http://api.test/contractors/${CONTRACTOR_ID}/portal-pickups`,
+    )
+    expect(JSON.parse(recorder.requests[0]?.body ?? '{}')).toEqual({ enabled: false })
+  })
+
+  test('resposta sem o booleano é inválida, e a recusa da API sobe como erro', async () => {
+    const malformed = recordingFetch({ data: { enabled: 'sim' } })
+    const client = createContractorPortalAccessClient({
+      apiUrl: 'http://api.test',
+      fetch: malformed.fetch,
+      getAccessToken: () => Promise.resolve('token'),
+    })
+    const invalid = await client
+      .setContractorPickups({ contractorId: CONTRACTOR_ID, enabled: true })
+      .catch((error: unknown) => error)
+    expect(invalid).toBeInstanceOf(Error)
+    expect((invalid as Error).message).toContain('RESPONSE_INVALID')
+
+    const forbidden = recordingFetch({ error: { code: 'FORBIDDEN' } }, 403)
+    const refused = createContractorPortalAccessClient({
+      apiUrl: 'http://api.test',
+      fetch: forbidden.fetch,
+      getAccessToken: () => Promise.resolve('token'),
+    })
+    const denied = await refused
+      .setContractorPickups({ contractorId: CONTRACTOR_ID, enabled: true })
+      .catch((error: unknown) => error)
+    expect(denied).toBeInstanceOf(Error)
+  })
+
+  test('a ficha mostra a chave só na seção Acesso ao portal e a lista aceita o campo novo', () => {
+    const panel = readFileSync(
+      new URL(
+        '../../src/modules/delivery-clients/components/ContractorPortalAccessPanel.component.tsx',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+    const ficha = readFileSync(
+      new URL(
+        '../../src/modules/delivery-clients/components/ContractorFicha.component.tsx',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+
+    expect(panel).toContain("t('portalAccess.contractorPickupsLabel')")
+    expect(panel).toContain('contractorPickupsMutation.mutate(checked)')
+    expect(ficha).toContain('pickupsEnabled={contractor.showPickupsInPortal !== false}')
   })
 })

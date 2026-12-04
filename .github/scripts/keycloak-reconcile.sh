@@ -30,6 +30,23 @@ if [ -z "$base_url" ] || [ -z "$client_secret" ]; then
   exit 1
 fi
 
+# Placeholder do realm.json sem variável no serviço chega à instalação nova como texto literal na origem
+# de login (`${KEYCLOAK_CLIENT_ORIGIN}/auth/callback`), e o login recusa a origem sem erro nenhum. Realm
+# que já existe não lê nada disto, então o serviço no ar não cai; o que reprova é o release.
+missing_origins=""
+for placeholder in $(grep -o '\${KEYCLOAK_[A-Z_]*ORIGIN}' "$REALM_FILE" | sort -u); do
+  name="${placeholder#\$\{}"
+  name="${name%\}}"
+  if [ -z "$(printf '%s' "$variables" | jq -r --arg name "$name" '.[$name] // empty')" ]; then
+    missing_origins="$missing_origins $name"
+  fi
+done
+
+if [ -n "$missing_origins" ]; then
+  echo "::error::keycloak do ambiente $TARGET_ENVIRONMENT sem a variável de origem do realm.json:$missing_origins"
+  exit 1
+fi
+
 # O deploy da identidade volta quando o Railway marca o serviço como `SUCCESS`, e isso acontece antes de o
 # Keycloak terminar de subir (28/10/2026: duas execuções seguidas receberam 502 no token, com o Keycloak ainda
 # no `Starting Container`). Sem esta espera, um deploy de identidade que dá certo reprova a API inteira, e

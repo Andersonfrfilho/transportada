@@ -9,12 +9,15 @@ import type {
   DeliveryEvents,
   DeliveryLocation,
   DeliveryPage,
+  DeliveryRoute,
   DeliveryPeriodQuery,
   DeliveryProof,
   DeliveryProofImageSize,
   DeliverySchedule,
   DeliverySummaryCounts,
+  GeoPoint,
   Occurrence,
+  OccurrenceListFilter,
   OccurrenceDecisionInput,
   OccurrenceDecisionResult,
   PickupRequest,
@@ -23,11 +26,35 @@ import type {
   PortalConversation,
   PortalConversationMessageInput,
   PortalSupport,
+  ProofExport,
+  ProofExportLink,
   ScheduleInput,
   WhatsAppPhoneState,
   WhatsAppVerification,
 } from './portal.types'
 import { periodQueryString } from './deliveryPeriod.service'
+import type { DeliveryBreakdowns } from './deliveryBreakdowns.types'
+import type { OccurrenceStages, RecipientDwell } from './deliveryTiming.types'
+import { toAssistantReply, toMyAssistantQuestions } from '@/modules/assistant/assistant.validation'
+import type {
+  AssistantQuestionInput,
+  AssistantReply,
+  MyAssistantQuestion,
+} from '@/modules/assistant/assistant.types'
+import { toDeliveryBreakdowns } from '@/modules/reports/deliveryBreakdowns.validation'
+import { toOccurrenceStages, toRecipientDwell } from '@/modules/reports/deliveryTiming.validation'
+import { toDeliveryRoutes } from '@/modules/deliveries/shared/deliveryRoutes.validation'
+import {
+  toCoverageCities,
+  toPortalFeatures,
+  toServedRecipients,
+} from '@/modules/recommendations/recommendation.validation'
+import type {
+  CoverageCity,
+  PortalFeatures,
+  ServedRecipients,
+  ServedRecipientsQuery,
+} from './recommendation.types'
 import {
   toPortalProfile,
   toWhatsAppPhoneState,
@@ -43,9 +70,13 @@ import {
   toDeliveryProofs,
   toDeliveryLocation,
   toDeliverySchedule,
+  toDepotPoint,
   toOccurrenceDecisionResult,
   toOccurrences,
   toPickupRequests,
+  toProofExport,
+  toProofExportLink,
+  toProofExports,
   toSinglePickupRequest,
   toSupport,
   toSingleChargeBatch,
@@ -53,7 +84,15 @@ import {
 
 const DELIVERIES_PATH = '/client/me/deliveries'
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
-const DELIVERY_PROOFS_PDF_PATH = '/client/me/delivery-proofs-pdf'
+const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
+const OCCURRENCE_STAGES_PATH = `${DELIVERY_BREAKDOWNS_PATH}/occurrence-stages`
+const RECIPIENT_DWELL_PATH = `${DELIVERY_BREAKDOWNS_PATH}/recipient-dwell`
+const DEPOT_POINT_PATH = '/client/me/depot-point'
+const DELIVERY_ROUTES_PATH = '/client/me/delivery-routes'
+const PORTAL_FEATURES_PATH = '/client/me/portal-features'
+const RECOMMENDATIONS_PATH = '/client/me/recommendations'
+const ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
+const PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
@@ -98,8 +137,30 @@ export type PortalClient = Readonly<{
     readonly search?: string
     readonly status?: string
   }) => Promise<DeliveryPage>
+  readDeliveryBreakdowns: (period: DeliveryPeriodQuery) => Promise<DeliveryBreakdowns>
+  /** Spec 354 T6.7: tempo médio por etapa da ocorrência, por tipo. */
+  readOccurrenceStages: (period: DeliveryPeriodQuery) => Promise<OccurrenceStages>
+  /** Spec 354 T6.8: permanência da chegada à baixa, por cliente destinatário. */
+  readRecipientDwell: (period: DeliveryPeriodQuery) => Promise<RecipientDwell>
+  /** Spec 354 RF-B4: a rota numerada (ordem relativa) das viagens em rota do contratante. */
+  readDeliveryRoutes: () => Promise<readonly DeliveryRoute[]>
+  /** Spec 354 T6.11: onde a nota fica antes de sair (barracão geocodificado); `null` sem coordenada. */
+  readDepotPoint: () => Promise<GeoPoint | null>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
-  listOccurrences: () => Promise<readonly Occurrence[]>
+  /** Spec 354 T4.6: pergunta ao assistente (texto livre ou sugestão); corpo ilegível vira `RESPONSE_INVALID`. */
+  askAssistant: (input: AssistantQuestionInput) => Promise<AssistantReply>
+  listAssistantQuestions: () => Promise<readonly MyAssistantQuestion[]>
+  markAssistantAnswerRead: (questionId: string) => Promise<void>
+  /** Spec 354 B4: o que a empresa ligou para este portal. */
+  readPortalFeatures: () => Promise<PortalFeatures>
+  /** Spec 354 B1: clientes atendidos no período, com página, busca e ordenação feitas no servidor. */
+  listServedRecipients: (input: {
+    readonly period: DeliveryPeriodQuery
+    readonly query: ServedRecipientsQuery
+  }) => Promise<ServedRecipients>
+  /** Spec 354 B2: cidades atendidas pela transportadora onde o contratante ainda não tem cliente. */
+  listCoverageCities: () => Promise<readonly CoverageCity[]>
+  listOccurrences: (filter?: OccurrenceListFilter) => Promise<readonly Occurrence[]>
   markConversationRead: (ref: string) => Promise<void>
   /** Spec 183 T702b: o PUT direto ao bucket, sem o token — a URL assinada já é a autorização. */
   putConversationUpload: (input: { readonly file: File; readonly url: string }) => Promise<void>
@@ -115,12 +176,15 @@ export type PortalClient = Readonly<{
     readonly position: number
     readonly size: DeliveryProofImageSize
   }) => Promise<Blob>
-  /** Todos os comprovantes do período num PDF; período sem comprovante é erro com código. */
-  /** Mesmo filtro da lista de notas (situação e busca); sem ele, todas as notas do período. */
-  downloadDeliveryProofsPdf: (
+  /** Spec 354: pede o PDF de comprovantes do período; a API gera em segundo plano e devolve o pedido. */
+  requestProofExport: (
     period: DeliveryPeriodQuery,
     filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>,
-  ) => Promise<Blob>
+  ) => Promise<ProofExport>
+  listProofExports: () => Promise<readonly ProofExport[]>
+  /** Link assinado de vida curta do PDF pronto. */
+  readProofExportLink: (id: string) => Promise<ProofExportLink>
+  retryProofExport: (id: string) => Promise<ProofExport>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
   /** Spec 348 T5: o número de WhatsApp da empresa, ou `null` quando não há. */
   readSupport: () => Promise<PortalSupport>
@@ -285,6 +349,84 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
         }),
       )
     },
+    async readDepotPoint() {
+      return toDepotPoint(await request({ method: 'GET', path: DEPOT_POINT_PATH }))
+    },
+    async readDeliveryRoutes() {
+      return toDeliveryRoutes(await request({ method: 'GET', path: DELIVERY_ROUTES_PATH }))
+    },
+    async readDeliveryBreakdowns(period) {
+      const query = periodQueryString(period)
+
+      return toDeliveryBreakdowns(
+        await request({
+          method: 'GET',
+          path: query === '' ? DELIVERY_BREAKDOWNS_PATH : `${DELIVERY_BREAKDOWNS_PATH}?${query}`,
+        }),
+      )
+    },
+    async readOccurrenceStages(period) {
+      const query = periodQueryString(period)
+
+      return toOccurrenceStages(
+        await request({
+          method: 'GET',
+          path: query === '' ? OCCURRENCE_STAGES_PATH : `${OCCURRENCE_STAGES_PATH}?${query}`,
+        }),
+      )
+    },
+    async readRecipientDwell(period) {
+      const query = periodQueryString(period)
+
+      return toRecipientDwell(
+        await request({
+          method: 'GET',
+          path: query === '' ? RECIPIENT_DWELL_PATH : `${RECIPIENT_DWELL_PATH}?${query}`,
+        }),
+      )
+    },
+    async askAssistant(input) {
+      const reply = toAssistantReply(
+        await request({ body: input, method: 'POST', path: ASSISTANT_QUESTIONS_PATH }),
+      )
+      if (reply === null) throw new PortalRequestError('RESPONSE_INVALID', 200)
+      return reply
+    },
+    async listAssistantQuestions() {
+      return toMyAssistantQuestions(
+        await request({ method: 'GET', path: ASSISTANT_QUESTIONS_PATH }),
+      )
+    },
+    async markAssistantAnswerRead(questionId) {
+      await request({
+        method: 'POST',
+        path: `${ASSISTANT_QUESTIONS_PATH}/${encodeURIComponent(questionId)}/read`,
+      })
+    },
+    async readPortalFeatures() {
+      return toPortalFeatures(await request({ method: 'GET', path: PORTAL_FEATURES_PATH }))
+    },
+    async listServedRecipients({ period, query }) {
+      const parameters = new URLSearchParams(periodQueryString(period))
+      parameters.set('page', String(query.page))
+      parameters.set('perPage', String(query.perPage))
+      parameters.set('sort', query.sort)
+      parameters.set('direction', query.direction)
+      if (query.onlyInactive) parameters.set('inactive', 'true')
+      if (query.search.trim() !== '') parameters.set('q', query.search.trim())
+
+      return toServedRecipients(
+        await request({
+          method: 'GET',
+          path: `${RECOMMENDATIONS_PATH}/recipients?${parameters.toString()}`,
+        }),
+      )
+    },
+    async listCoverageCities() {
+      return toCoverageCities(
+        await request({ method: 'GET', path: `${RECOMMENDATIONS_PATH}/coverage-cities` }),
+      )
+    },
     async readDeliverySummary(period) {
       const query = periodQueryString(period)
 
@@ -295,8 +437,19 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
         }),
       )
     },
-    async listOccurrences() {
-      return toOccurrences(await request({ method: 'GET', path: OCCURRENCES_PATH }))
+    async listOccurrences(filter) {
+      const parameters = new URLSearchParams(
+        filter === undefined ? '' : periodQueryString(filter.period),
+      )
+      if (filter !== undefined) parameters.set('type', filter.typeName)
+      const query = parameters.toString()
+
+      return toOccurrences(
+        await request({
+          method: 'GET',
+          path: query === '' ? OCCURRENCES_PATH : `${OCCURRENCES_PATH}?${query}`,
+        }),
+      )
     },
     async markConversationRead(ref) {
       await request({
@@ -333,18 +486,43 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
       if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
       return response.blob()
     },
-    async downloadDeliveryProofsPdf(period, filter) {
+    async requestProofExport(period, filter) {
       const parameters = new URLSearchParams(periodQueryString(period))
       if (filter?.status !== undefined) parameters.set('status', filter.status)
       const search = filter?.search?.trim() ?? ''
       if (search !== '') parameters.set('q', search)
       const query = parameters.toString()
-      const response = await rawRequest({
-        method: 'GET',
-        path: query === '' ? DELIVERY_PROOFS_PDF_PATH : `${DELIVERY_PROOFS_PDF_PATH}?${query}`,
-      })
-      if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
-      return response.blob()
+      const view = toProofExport(
+        await request({
+          method: 'POST',
+          path: query === '' ? PROOF_EXPORTS_PATH : `${PROOF_EXPORTS_PATH}?${query}`,
+        }),
+      )
+      if (view === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return view
+    },
+    async listProofExports() {
+      return toProofExports(await request({ method: 'GET', path: PROOF_EXPORTS_PATH }))
+    },
+    async readProofExportLink(id) {
+      const link = toProofExportLink(
+        await request({
+          method: 'GET',
+          path: `${PROOF_EXPORTS_PATH}/${encodeURIComponent(id)}/link`,
+        }),
+      )
+      if (link === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return link
+    },
+    async retryProofExport(id) {
+      const view = toProofExport(
+        await request({
+          method: 'POST',
+          path: `${PROOF_EXPORTS_PATH}/${encodeURIComponent(id)}/retry`,
+        }),
+      )
+      if (view === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return view
     },
     async readAddressChange(accessKey) {
       return toAddressChangeState(

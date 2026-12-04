@@ -1,0 +1,57 @@
+{
+  "cases": [
+    {
+      "name": "single photo, delivered, with recipient",
+      "index": 1,
+      "total": 1,
+      "kind": "photo",
+      "createdAt": "2026-12-01T15:30:00.000Z",
+      "note": {
+        "number": "1234",
+        "series": "1",
+        "recipientName": "Mercado Central Ltda",
+        "deliveredAt": "2026-12-01T14:05:00.000Z",
+        "returnedAt": null
+      },
+      "lines": [
+        "NF-e 1234 · Série 1 · Canhoto",
+        "Mercado Central Ltda",
+        "Anexado em 01/12/2026 12:30 · Entregue em 01/12/2026 11:05"
+      ]
+    },
+    {
+      "name": "second of three cargo photos, no recipient, returned",
+      "index": 2,
+      "total": 3,
+      "kind": "cargo",
+      "createdAt": "2026-12-02T02:59:00.000Z",
+      "note": {
+        "number": "987",
+        "series": "2",
+        "recipientName": null,
+        "deliveredAt": null,
+        "returnedAt": "2026-12-02T13:00:00.000Z"
+      },
+      "lines": [
+        "NF-e 987 · Série 2 · Foto da carga 2 de 3",
+        "",
+        "Anexado em 01/12/2026 23:59 · Devolvida em 02/12/2026 10:00"
+      ]
+    },
+    {
+      "name": "signature, still in transit",
+      "index": 1,
+      "total": 1,
+      "kind": "signature",
+      "createdAt": "2026-12-03T00:00:00.000Z",
+      "note": {
+        "number": "55",
+        "series": "10",
+        "recipientName": "Ana",
+        "deliveredAt": null,
+        "returnedAt": null
+      },
+      "lines": ["NF-e 55 · Série 10 · Assinatura", "Ana", "Anexado em 02/12/2026 21:00"]
+    }
+  ]
+}

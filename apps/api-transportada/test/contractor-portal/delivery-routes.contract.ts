@@ -32,6 +32,7 @@ const DELIVERY: ContractorDelivery = {
   separationStatus: 'loaded',
   series: '1',
   tripStatus: 'dispatched',
+  vehicleCategory: 'van',
   destinationPoint: null,
   lastEvent: null,
   loadedAt: null,
@@ -79,7 +80,10 @@ const SCHEDULE: TripStopSchedule = {
   stopId: '00000000-0000-4000-8000-000000000903',
 }
 
-function createFixture(permissions?: CompanyContext['permissions']) {
+function createFixture(
+  permissions?: CompanyContext['permissions'],
+  depotPoint: { latitude: number; longitude: number } | null = null,
+) {
   const calls: unknown[] = []
   const summaryCalls: unknown[] = []
   const locationCalls: unknown[] = []
@@ -93,6 +97,7 @@ function createFixture(permissions?: CompanyContext['permissions']) {
     router: createTestRouter({
       context: authenticatedContext(permissions ?? TRACK_PERMISSIONS),
       routes: createContractorDeliveryRoutes({
+        readDepotPoint: { execute: async () => depotPoint },
         listDeliveries: {
           async execute(input) {
             calls.push(structuredClone(input))
@@ -166,6 +171,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       'series',
       'totalValue',
       'tripStatus',
+      'vehicleCategory',
     ])
   })
 
@@ -255,6 +261,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
   /** A rota é anônima em nada: sem sessão não há conta, e sem conta não há recorte. */
   test('não é rota anônima', async () => {
     const routes = createContractorDeliveryRoutes({
+      readDepotPoint: { execute: async () => null },
       listDeliveries: {
         async execute() {
           return { deliveries: [], nextCursor: null }
@@ -385,6 +392,7 @@ describe('a rota de entregas do contratante (spec 063 T005)', () => {
       router: createTestRouter({
         context: authenticatedContext(TRACK_PERMISSIONS),
         routes: createContractorDeliveryRoutes({
+          readDepotPoint: { execute: async () => null },
           listDeliveries: {
             async execute() {
               return { deliveries: [], nextCursor: null }
@@ -509,5 +517,25 @@ describe('período, cursor e resumo do portal (spec 353)', () => {
       (await denied.handle(jsonRequest({ method: 'GET', path: '/client/me/delivery-summary' })))
         .status,
     ).toBe(403)
+  })
+
+  test('o barracão sai como ponto, ou nulo quando a empresa não tem coordenada (spec 354 T6.11)', async () => {
+    const point = { latitude: -20.5386, longitude: -47.4008 }
+    const present = await createFixture(undefined, point).handle(
+      jsonRequest({ method: 'GET', path: '/client/me/depot-point' }),
+    )
+    const absent = await createFixture().handle(
+      jsonRequest({ method: 'GET', path: '/client/me/depot-point' }),
+    )
+    const denied = await createFixture(new Set(['invoices.read'] as const)).handle(
+      jsonRequest({ method: 'GET', path: '/client/me/depot-point' }),
+    )
+
+    expect(present.status).toBe(200)
+    expect(await present.json()).toEqual({
+      data: { point: { latitude: '-20.5386', longitude: '-47.4008' } },
+    })
+    expect(await absent.json()).toEqual({ data: { point: null } })
+    expect(denied.status).toBe(403)
   })
 })

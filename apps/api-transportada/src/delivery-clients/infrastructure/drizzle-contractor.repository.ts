@@ -5,6 +5,7 @@ import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { and, asc, eq, gt, ilike } from 'drizzle-orm'
 
 import { contractors } from '../../database/delivery-client.schema.js'
+import { auditLogs } from '../../database/fiscal-operation.schema.js'
 import type {
   Contractor,
   ContractorListFilters,
@@ -16,6 +17,9 @@ import type {
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
 type ContractorRow = typeof contractors.$inferSelect
+
+const PORTAL_PICKUPS_AUDIT_ACTION = 'contractor.portal-pickups.changed'
+const PORTAL_PICKUPS_AUDIT_PERMISSION = 'users.manage'
 
 export class DrizzleContractorRepository implements ContractorRepositoryPort {
   public constructor(private readonly database: Database) {}
@@ -88,6 +92,46 @@ export class DrizzleContractorRepository implements ContractorRepositoryPort {
     }
   }
 
+  public async setShowPickupsInPortal(input: {
+    readonly actorUserId: string
+    readonly companyId: string
+    readonly correlationId: string
+    readonly enabled: boolean
+    readonly id: string
+  }): Promise<Contractor | null> {
+    return this.database.transaction(async (transaction) => {
+      const where = and(eq(contractors.companyId, input.companyId), eq(contractors.id, input.id))
+      const [current] = await transaction
+        .select()
+        .from(contractors)
+        .where(where)
+        .for('update')
+        .limit(1)
+      if (current === undefined) return null
+      if (current.showPickupsInPortal === input.enabled) return toContractor(current)
+
+      const [updated] = await transaction
+        .update(contractors)
+        .set({ showPickupsInPortal: input.enabled, updatedAt: new Date() })
+        .where(where)
+        .returning()
+      await transaction.insert(auditLogs).values({
+        action: PORTAL_PICKUPS_AUDIT_ACTION,
+        actorUserId: input.actorUserId,
+        afterSnapshot: { showPickupsInPortal: input.enabled },
+        beforeSnapshot: { showPickupsInPortal: current.showPickupsInPortal },
+        companyId: input.companyId,
+        correlationId: input.correlationId,
+        entityId: input.id,
+        entityType: 'contractor',
+        permission: PORTAL_PICKUPS_AUDIT_PERMISSION,
+        targetId: input.id,
+        targetType: 'contractor',
+      })
+      return toContractor(updated as ContractorRow)
+    })
+  }
+
   public async update(input: {
     readonly companyId: string
     readonly id: string
@@ -111,6 +155,7 @@ function toContractor(row: ContractorRow): Contractor {
     notes: row.notes,
     portalConversationEnabled: row.portalConversationEnabled,
     reportEmail: row.reportEmail,
+    showPickupsInPortal: row.showPickupsInPortal,
     status: row.status,
     taxId: row.taxId,
   }

@@ -133,6 +133,11 @@ const MODAL_DIALOG_SHAPES: readonly DialogShape[] = [
   },
   {
     dialog: '.dialog',
+    filePath: 'src/modules/portal-questions/styles/portalQuestions.module.css',
+    overlay: '.overlay',
+  },
+  {
+    dialog: '.dialog',
     filePath: 'src/modules/trip/styles/fieldDeliveryWizard.module.css',
     overlay: '.overlay',
   },

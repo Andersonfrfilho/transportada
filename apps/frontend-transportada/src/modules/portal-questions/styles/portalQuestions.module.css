@@ -1,0 +1,282 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+
+/* Spec 354 T4.6: a fila de perguntas do portal. Mobile-first; a tabela vira cartões abaixo de 40rem. */
+.shell {
+  display: grid;
+  gap: var(--space-4);
+  width: var(--layout-width);
+  min-width: 0;
+  margin: 0 auto;
+  padding-block: var(--space-6);
+}
+
+.header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.header h1 {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-slate-ink);
+  font-size: 0.9rem;
+}
+
+.block {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.resultCount {
+  margin: 0;
+  color: var(--color-slate-ink);
+  font-size: 0.85rem;
+}
+
+.filters {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldLabel {
+  color: var(--color-slate-ink);
+  font-size: 0.85rem;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  min-width: 0;
+  padding: var(--field-padding);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 32%, transparent);
+  border-radius: 0;
+  color: var(--color-fog);
+  font: inherit;
+  font-size: var(--field-font-size);
+  background: color-mix(in srgb, var(--color-asphalt) 84%, transparent);
+}
+
+.input {
+  min-height: var(--field-height);
+}
+
+.textarea {
+  resize: vertical;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.quote {
+  margin: 0;
+  padding: var(--space-3);
+  border-left: 3px solid var(--color-copper);
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--color-copper) 8%, var(--color-asphalt) 92%);
+}
+
+/* A tabela rola no próprio quadro: a página não rola de lado (`docs/frontend/responsive.md`). */
+.tableScroll {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.table th,
+.table td {
+  border-bottom: 1px solid var(--color-graphite);
+  padding: var(--space-2);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table tbody tr:nth-child(even) {
+  background: var(--color-graphite);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.pagination p {
+  margin: 0;
+  color: var(--color-slate-ink);
+  font-size: 0.85rem;
+}
+
+/*
+ * Abaixo de 40rem cada linha vira um cartão com o rótulo da coluna (`data-label`) ao lado do valor: a tabela larga
+ * escondia as ações atrás da rolagem. A partir de 40rem volta a ser tabela (mesmo molde de `cargo-receiving`).
+ */
+.table.stacked thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.table.stacked,
+.table.stacked tbody,
+.table.stacked tr,
+.table.stacked td {
+  display: block;
+}
+
+.table.stacked tr {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-graphite);
+}
+
+.table.stacked td {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+
+.table.stacked td::before {
+  content: attr(data-label);
+  color: var(--color-slate-ink);
+  font-family: var(--font-utility);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.overlay {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: color-mix(in srgb, var(--color-asphalt) 78%, transparent);
+}
+
+.dialog {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  max-height: 100vh;
+  padding: var(--space-5);
+  overflow-y: auto;
+  color: var(--color-fog);
+  background: var(--color-graphite);
+  box-shadow: 0 1.5rem 3rem color-mix(in srgb, var(--color-asphalt) 55%, transparent);
+}
+
+.dialog h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.dialog p {
+  margin: 0;
+}
+
+.dialogHeader {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dialogFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+@media (min-width: 40rem) {
+  .filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .table.stacked {
+    display: table;
+  }
+
+  .table.stacked thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .table.stacked tbody {
+    display: table-row-group;
+  }
+
+  .table.stacked tr {
+    display: table-row;
+    padding: 0;
+  }
+
+  .table.stacked td {
+    display: table-cell;
+    padding: var(--space-2);
+    border-bottom: 1px solid var(--color-graphite);
+  }
+
+  .table.stacked td::before {
+    content: none;
+  }
+
+  .dialog {
+    width: min(100% - var(--layout-gutter), 32rem);
+    height: auto;
+    max-height: 90vh;
+  }
+}
+
+@media (min-width: 64rem) {
+  .filters {
+    grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
+  }
+}

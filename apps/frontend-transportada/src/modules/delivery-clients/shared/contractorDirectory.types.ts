@@ -14,6 +14,8 @@ export type Contractor = Readonly<{
   notes: string
   /** Spec 348 D21: conversa e ocorrência pelo portal; gravada só por `PUT .../portal-conversation`. */
   portalConversationEnabled?: boolean
+  /** Spec 354 RF-B6: aba Coletas do portal; gravada só por `PUT .../portal-pickups` (`users.manage`). */
+  showPickupsInPortal?: boolean
   /** Vazio é lote que se exporta à mão — e é o padrão, não erro. */
   reportEmail: string
   status: ContractorStatus

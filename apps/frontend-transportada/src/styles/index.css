@@ -319,7 +319,7 @@ a {
 .application-sidebar {
   position: fixed;
   z-index: 30;
-  top: 0;
+  top: var(--environment-banner-height, 0px);
   bottom: 0;
   left: 0;
   display: grid;
@@ -637,16 +637,24 @@ a {
 }
 
 .application-environment-banner {
-  width: var(--layout-width);
-  margin: 0 auto var(--space-4);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--color-copper) 55%, transparent);
-  background: color-mix(in srgb, var(--color-copper) 18%, transparent);
+  /* O texto segue alinhado ao contêiner da página; o fundo vai de ponta a ponta da janela. */
+  padding: var(--space-2) max(var(--space-4), calc((100% - var(--layout-width)) / 2));
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-copper) 55%, transparent);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--color-copper) 18%, var(--color-asphalt));
   color: var(--color-fog);
+  overflow-wrap: anywhere;
 }
 
 .public-route-frame {
@@ -657,7 +665,6 @@ a {
 
 .public-route-frame > .application-environment-banner {
   flex: none;
-  margin-block: var(--space-4) 0;
 }
 
 /* A tela pública já ocupa a viewport sozinha; com a faixa acima, fica só com a altura que sobra. */
@@ -1420,9 +1427,9 @@ h2 {
      e ganhava scroll interno; em tela longa o menu subia para fora da vista. */
   .application-sidebar {
     position: sticky;
-    top: 0;
+    top: var(--environment-banner-height, 0px);
     align-self: start;
-    height: 100dvh;
+    height: calc(100dvh - var(--environment-banner-height, 0px));
     flex: 0 0 16rem;
     width: auto;
     transform: none;

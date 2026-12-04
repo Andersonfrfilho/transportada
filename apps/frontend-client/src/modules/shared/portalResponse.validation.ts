@@ -10,12 +10,16 @@ import type {
   DeliveryEventKind,
   DeliveryLastEvent,
   DeliveryTimes,
+  DeliveryVehicleCategory,
   GeoPoint,
   StageDuration,
   DeliveryCrew,
   DeliveryEvents,
   DeliveryProof,
   DeliveryProofKind,
+  ProofExport,
+  ProofExportLink,
+  ProofExportStatus,
   DeliveryLocation,
   DeliveryPage,
   DeliverySchedule,
@@ -58,12 +62,33 @@ function readNullableString(record: Record<string, unknown>, key: string): strin
 
 const DECIMAL = /^-?\d+(\.\d+)?$/u
 
+const VEHICLE_CATEGORIES: ReadonlySet<unknown> = new Set([
+  'motorcycle',
+  'semitrailer',
+  'truck',
+  'unknown',
+  'utility',
+  'van',
+])
+
+/** Categoria fora da lista (servidor novo ou antigo) vira `unknown`: o portal desenha o caminhão. */
+function readVehicleCategory(value: unknown): DeliveryVehicleCategory {
+  return VEHICLE_CATEGORIES.has(value) ? (value as DeliveryVehicleCategory) : 'unknown'
+}
+
 function readPoint(value: unknown): GeoPoint | null {
   if (!isRecord(value)) return null
   const latitude = readString(value, 'latitude')
   const longitude = readString(value, 'longitude')
 
   return DECIMAL.test(latitude) && DECIMAL.test(longitude) ? { latitude, longitude } : null
+}
+
+/** Barracão da empresa (spec 354 T6.11); sem coordenada confiável é ausência, nunca ponto inventado. */
+export function toDepotPoint(payload: unknown): GeoPoint | null {
+  if (!isRecord(payload) || !isRecord(payload.data)) return null
+
+  return readPoint(payload.data.point)
 }
 
 function readLastEvent(value: unknown): DeliveryLastEvent | null {
@@ -146,6 +171,7 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
     separationStatus: readNullableString(row, 'separationStatus'),
     series: readString(row, 'series'),
     tripStatus: readNullableString(row, 'tripStatus'),
+    vehicleCategory: readVehicleCategory(row.vehicleCategory),
   }))
 }
 
@@ -234,6 +260,58 @@ export function toDeliveryProofs(payload: unknown): readonly DeliveryProof[] {
     if (typeof position !== 'number' || !Number.isInteger(position) || position < 1) return []
     return [{ createdAt, hasThumbnail: item.hasThumbnail === true, kind, position }]
   })
+}
+
+const PROOF_EXPORT_STATUSES: readonly ProofExportStatus[] = [
+  'pending',
+  'generating',
+  'ready',
+  'failed',
+  'expired',
+]
+
+function toProofExportItem(item: unknown): ProofExport | null {
+  if (!isRecord(item)) return null
+  const status = PROOF_EXPORT_STATUSES.find((candidate) => candidate === item.status)
+  const id = readString(item, 'id')
+  const createdAt = readString(item, 'createdAt')
+  if (status === undefined || id === '' || createdAt === '') return null
+  const filter = isRecord(item.filter) ? item.filter : {}
+
+  return {
+    createdAt,
+    expiresAt: readNullableString(item, 'expiresAt'),
+    failureCode: readNullableString(item, 'failureCode'),
+    filter: {
+      from: readNullableString(filter, 'from'),
+      until: readNullableString(filter, 'until'),
+    },
+    id,
+    proofCount: typeof item.proofCount === 'number' ? item.proofCount : null,
+    readyAt: readNullableString(item, 'readyAt'),
+    status,
+  }
+}
+
+/** Pedido que não se lê sai da lista: estado desconhecido não vira linha sem rótulo. */
+export function toProofExports(payload: unknown): readonly ProofExport[] {
+  if (!isRecord(payload) || !Array.isArray(payload.data)) return []
+  return payload.data.flatMap((item: unknown) => {
+    const view = toProofExportItem(item)
+    return view === null ? [] : [view]
+  })
+}
+
+export function toProofExport(payload: unknown): ProofExport | null {
+  return isRecord(payload) ? toProofExportItem(payload.data) : null
+}
+
+export function toProofExportLink(payload: unknown): ProofExportLink | null {
+  if (!isRecord(payload) || !isRecord(payload.data)) return null
+  const url = readString(payload.data, 'url')
+  const expiresAt = readString(payload.data, 'expiresAt')
+
+  return url === '' || expiresAt === '' ? null : { expiresAt, url }
 }
 
 function readNonEmptyString(record: Record<string, unknown>, key: string): string | null {
@@ -423,9 +501,11 @@ function toOccurrence(row: Record<string, unknown>): Occurrence {
     conversationUnreadCount: readNumber(row, 'conversationUnreadCount'),
     decidedAt: readNullableString(row, 'decidedAt'),
     decisionKind: toOccurrenceDecisionKind(row.decisionKind),
+    firstResponseAt: readNullableString(row, 'firstResponseAt'),
     occurrenceId: readString(row, 'occurrenceId'),
     occurrenceTypeName: readString(row, 'occurrenceTypeName'),
     openedAt: readString(row, 'openedAt'),
+    resolvedAt: readNullableString(row, 'resolvedAt'),
     stage: readString(row, 'stage'),
   }
 }

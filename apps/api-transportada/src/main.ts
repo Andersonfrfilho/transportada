@@ -947,6 +947,7 @@ import { createMarkMySubjectReadUseCase } from './occurrence-conversation/applic
 import { createOpenMySubjectConversationUseCase } from './occurrence-conversation/application/open-my-subject-conversation.use-case.js'
 import { createDrizzleDriverSubjectUnitOfWork } from './occurrence-conversation/infrastructure/drizzle-driver-conversation-subject.repository.js'
 import { createSendContractorPortalMessageUseCase } from './occurrence-conversation/application/contractor-portal-message.use-case.js'
+import { createContractorAssistantAnsweredNotifier } from './contractor-portal/infrastructure/contractor-assistant-answered-notifier.gateway.js'
 import { createContractorPortalNotifier } from './occurrence-conversation/infrastructure/contractor-portal-notifier.gateway.js'
 import {
   createDrizzleContractorPortalChatAudienceReader,
@@ -1239,6 +1240,41 @@ import { createContractorProfileRoutes } from './contractor-portal/presentation/
 import { createReadContractorProfileUseCase } from './contractor-portal/application/read-contractor-profile.use-case.js'
 import { createReadContractorSupportUseCase } from './contractor-portal/application/read-contractor-support.use-case.js'
 import { createContractorSupportRoutes } from './contractor-portal/presentation/contractor-support.routes.js'
+import { createContractorRecommendationRoutes } from './contractor-portal/presentation/contractor-recommendation.routes.js'
+import {
+  createReadContractorCoverageCitiesUseCase,
+  createReadContractorServedRecipientsUseCase,
+} from './contractor-portal/application/read-contractor-recommendations.use-case.js'
+import { createContractorPortalFeaturesRoutes } from './contractor-portal/presentation/contractor-portal-features.routes.js'
+import { createReadContractorPortalFeaturesUseCase } from './contractor-portal/application/read-contractor-portal-features.use-case.js'
+import {
+  createAskContractorAssistantUseCase,
+  createListMyContractorAssistantQuestionsUseCase,
+  createMarkContractorAssistantAnswerReadUseCase,
+} from './contractor-portal/application/ask-contractor-assistant.use-case.js'
+import { createAskContractorAssistant } from './contractor-portal/application/assistant/contractor-assistant.service.js'
+import { createContractorAssistantCityCache } from './contractor-portal/application/assistant/contractor-assistant-city-cache.service.js'
+import { createContractorAssistantResponder } from './contractor-portal/application/assistant/contractor-assistant-responder.service.js'
+import { DrizzleContractorAssistantQuestionRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant-question.repository.js'
+import { DrizzleContractorAssistantRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant.repository.js'
+import { createContractorAssistantRoutes } from './contractor-portal/presentation/contractor-assistant.routes.js'
+import {
+  createAnswerContractorAssistantQuestionUseCase,
+  createCloseContractorAssistantQuestionsUseCase,
+  createListContractorAssistantQuestionsForCompanyUseCase,
+} from './contractor-portal/application/assistant/contractor-assistant-question-admin.use-case.js'
+import { DrizzleContractorAssistantQuestionAdminRepository } from './contractor-portal/infrastructure/drizzle-contractor-assistant-question-admin.repository.js'
+import { createContractorAssistantQuestionAdminRoutes } from './contractor-portal/presentation/contractor-assistant-question-admin.routes.js'
+import {
+  createGetContractorPortalSettingsUseCase,
+  createSaveContractorPortalSettingsUseCase,
+} from './companies/application/contractor-portal-settings.use-case.js'
+import { DrizzleContractorPortalSettingsRepository } from './companies/infrastructure/drizzle-contractor-portal-settings.repository.js'
+import { createContractorPortalSettingsRoutes } from './companies/presentation/contractor-portal-settings.routes.js'
+import { createContractorDeliveryBreakdownRoutes } from './contractor-portal/presentation/contractor-delivery-breakdown.routes.js'
+import { createContractorDeliveryTimingRoutes } from './contractor-portal/presentation/contractor-delivery-timing.routes.js'
+import { createContractorDeliveryRouteRoutes } from './contractor-portal/presentation/contractor-delivery-route.routes.js'
+import { createReadContractorDeliveryRoutesUseCase } from './contractor-portal/application/read-contractor-delivery-routes.use-case.js'
 import { createContractorDeliveryRoutes } from './contractor-portal/presentation/contractor-delivery.routes.js'
 import {
   createContractorAddressChangeOfficeRoutes,
@@ -1255,6 +1291,19 @@ import {
 import { createExportContractorProofPdfUseCase } from './contractor-portal/application/export-contractor-proof-pdf.use-case.js'
 import { DrizzleContractorDeliveryProofRepository } from './contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.js'
 import { createContractorDeliveryProofRoutes } from './contractor-portal/presentation/contractor-delivery-proof.routes.js'
+import {
+  createListContractorProofExportsForCompanyUseCase,
+  createRetryContractorProofExportsUseCase,
+} from './contractor-portal/application/contractor-proof-export-admin.use-case.js'
+import { createListContractorProofExportsUseCase } from './contractor-portal/application/list-contractor-proof-exports.use-case.js'
+import { createReadContractorProofExportLinkUseCase } from './contractor-portal/application/read-contractor-proof-export-link.use-case.js'
+import { createRequestContractorProofExportUseCase } from './contractor-portal/application/request-contractor-proof-export.use-case.js'
+import { createRetryContractorProofExportUseCase } from './contractor-portal/application/retry-contractor-proof-export.use-case.js'
+import { DrizzleContractorProofExportRepository } from './contractor-portal/infrastructure/drizzle-contractor-proof-export.repository.js'
+import {
+  createContractorProofExportAdminRoutes,
+  createContractorProofExportRoutes,
+} from './contractor-portal/presentation/contractor-proof-export.routes.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createMeClientDiagnosticsRoutes } from './trips/presentation/me-client-diagnostics.routes.js'
 import { createMeLocationRoutes } from './trips/presentation/me-location.routes.js'
@@ -1267,6 +1316,11 @@ import { createScheduleContractorDeliveryUseCase } from './contractor-portal/app
 import { createContractorExtraChargesUseCase } from './contractor-portal/application/contractor-extra-charges.use-case.js'
 import { createContractorExtraChargeRoutes } from './contractor-portal/presentation/contractor-extra-charge.routes.js'
 import { createReadContractorDeliveryPageUseCase } from './contractor-portal/application/read-contractor-delivery-page.use-case.js'
+import { createReadContractorDeliveryBreakdownsUseCase } from './contractor-portal/application/read-contractor-delivery-breakdowns.use-case.js'
+import {
+  createReadContractorOccurrenceStagesUseCase,
+  createReadContractorRecipientDwellUseCase,
+} from './contractor-portal/application/read-contractor-delivery-timing.use-case.js'
 import { createReadContractorDeliverySummaryUseCase } from './contractor-portal/application/read-contractor-delivery-summary.use-case.js'
 import { createReadContractorDeliveriesUseCase } from './contractor-portal/application/read-contractor-deliveries.use-case.js'
 import { DrizzleContractorPortalRepository } from './contractor-portal/infrastructure/drizzle-contractor-portal.repository.js'
@@ -2841,6 +2895,7 @@ export function bootstrap(): Bun.Server<undefined> {
       ...createApplicationRoutes({
         apiPublicUrl: config.apiPublicUrl,
         appBaseUrl: config.appBaseUrl,
+        contractorPortalUrl: config.contractorPortalUrl,
         automaticOccurrenceMail,
         driverOccurrenceNotifier,
         sendAutomaticOccurrenceMail,
@@ -3845,6 +3900,8 @@ type CreateApplicationRoutesParams = {
   readonly apiPublicUrl: string | undefined
   /** Spec 272 (D5): a origem do painel, para as marcas do rodapé do e-mail da ocorrência; ausente, só o texto. */
   readonly appBaseUrl: ApiEnvironment['appBaseUrl']
+  /** Spec 354: o endereço do portal, no e-mail "pergunta respondida". */
+  readonly contractorPortalUrl: ApiEnvironment['contractorPortalUrl']
   /** Ausente é instalação sem notificação: a emissão automática recusa igual, e só não avisa. */
   readonly automaticManifestNotifier: AutomaticManifestNotifierPort | undefined
   /** Spec 145 D14: a API reabre planta parada pelo mesmo lease que o worker deriva deste número. */
@@ -3931,6 +3988,7 @@ function createApplicationRoutes({
   whatsappTripCloseBridge,
   apiPublicUrl,
   appBaseUrl,
+  contractorPortalUrl,
   automaticOccurrenceMail,
   driverOccurrenceNotifier,
   sendAutomaticOccurrenceMail,
@@ -3989,8 +4047,9 @@ function createApplicationRoutes({
   const integrationKeyAdminRepository = new DrizzleIntegrationKeyRepository(database)
   const pickupRequestDependencies = {
     repository: pickupRequestRepository,
-    resolveScope: (input: Parameters<typeof contractorPortalRepository.resolveScope>[0]) =>
-      contractorPortalRepository.resolveScope(input),
+    // Spec 354 RF-B6: coletas só no recorte dos clientes com "Mostrar Coletas no portal" ligado.
+    resolveScope: (input: Parameters<typeof contractorPortalRepository.resolvePickupScope>[0]) =>
+      contractorPortalRepository.resolvePickupScope(input),
   }
   const readContractorProfile = createReadContractorProfileUseCase({
     repository: contractorPortalRepository,
@@ -4071,6 +4130,59 @@ function createApplicationRoutes({
     clock: () => new Date(),
     repository: contractorPortalRepository,
   })
+  const contractorPortalSettings = new DrizzleContractorPortalSettingsRepository(database)
+  const readContractorDeliveryBreakdowns = createReadContractorDeliveryBreakdownsUseCase({
+    clock: () => new Date(),
+    repository: contractorPortalRepository,
+    settings: contractorPortalSettings,
+  })
+  const readContractorOccurrenceStages = createReadContractorOccurrenceStagesUseCase({
+    repository: contractorPortalRepository,
+  })
+  const readContractorRecipientDwell = createReadContractorRecipientDwellUseCase({
+    repository: contractorPortalRepository,
+  })
+  const readContractorDeliveryRoutes = createReadContractorDeliveryRoutesUseCase({
+    repository: contractorPortalRepository,
+  })
+  const readContractorServedRecipients = createReadContractorServedRecipientsUseCase({
+    clock: () => new Date(),
+    repository: contractorPortalRepository,
+    settings: contractorPortalSettings,
+  })
+  const readContractorCoverageCities = createReadContractorCoverageCitiesUseCase({
+    clock: () => new Date(),
+    repository: contractorPortalRepository,
+    settings: contractorPortalSettings,
+  })
+  const readContractorPortalFeatures = createReadContractorPortalFeaturesUseCase({
+    readPickupsEnabled: (input) => contractorPortalRepository.readPickupsEnabled(input),
+    settings: contractorPortalSettings,
+  })
+  // Spec 354 T4.3: o assistente do portal — motor por regras, respondedores sobre o recorte e a fila sem resposta.
+  const contractorAssistantData = new DrizzleContractorAssistantRepository(database)
+  const contractorAssistantQuestions = new DrizzleContractorAssistantQuestionRepository(database)
+  const contractorAssistantQuestionAdmin = new DrizzleContractorAssistantQuestionAdminRepository(
+    database,
+  )
+  const contractorAssistantResponder = createContractorAssistantResponder({
+    data: contractorAssistantData,
+  })
+  const askContractorAssistant = createAskContractorAssistantUseCase({
+    ask: createAskContractorAssistant({
+      cities: createContractorAssistantCityCache({
+        source: contractorAssistantData.listScopeCities,
+      }),
+      responder: contractorAssistantResponder,
+    }),
+    clock: () => new Date(),
+    logger,
+    newId: () => Bun.randomUUIDv7(),
+    portal: contractorPortalRepository,
+    questions: contractorAssistantQuestions,
+    responder: contractorAssistantResponder,
+    settings: contractorPortalSettings,
+  })
   const readContractorDeliveryEvents = createReadContractorDeliveryEventsUseCase({
     repository: contractorPortalRepository,
   })
@@ -4105,6 +4217,13 @@ function createApplicationRoutes({
     report: new DrizzleTripProofReportRepository(database),
     repository: contractorPortalRepository,
     storage: contractorProofStorage,
+  })
+  const contractorProofExportRepository = new DrizzleContractorProofExportRepository(database)
+  const requestContractorProofExport = createRequestContractorProofExportUseCase({
+    clock: () => new Date(),
+    portal: contractorPortalRepository,
+    proofs: contractorProofs,
+    repository: contractorProofExportRepository,
   })
   /** O ciclo do lançamento é o da 060 — o portal acrescenta o recorte, não uma segunda máquina. */
   const contractorExtraCharges = createContractorExtraChargesUseCase({
@@ -6374,6 +6493,9 @@ function createApplicationRoutes({
       setPortalConversation: {
         execute: (input) => contractorRegistry.setPortalConversation(input),
       },
+      setShowPickupsInPortal: {
+        execute: (input) => contractorRegistry.setShowPickupsInPortal(input),
+      },
       updateContractor: { execute: (input) => contractorRegistry.update(input) },
     }),
     ...createContractorReceivingProfileRoutes({
@@ -6443,16 +6565,106 @@ function createApplicationRoutes({
     }),
     ...createOccurrenceWatchersRoutes({ useCase: occurrenceWatchers }),
     ...createContractorDeliveryRoutes({
+      readDepotPoint: {
+        execute: async ({ context }) => {
+          const depot = await createRouteDepotQuery(database).readDepot({
+            companyId: context.companyId,
+          })
+          return depot.status === 'resolved' ? depot.origin : null
+        },
+      },
       listDeliveries: { execute: (input) => readContractorDeliveryPage(input) },
       readDeliverySummary: { execute: (input) => readContractorDeliverySummary(input) },
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },
       readDeliveryLocation: { execute: (input) => readContractorDeliveryLocation(input) },
       scheduleDelivery: { execute: (input) => scheduleContractorDelivery(input) },
     }),
+    ...createContractorRecommendationRoutes({
+      readCoverageCities: { execute: (input) => readContractorCoverageCities(input) },
+      readServedRecipients: { execute: (input) => readContractorServedRecipients(input) },
+    }),
+    ...createContractorPortalFeaturesRoutes({ readPortalFeatures: readContractorPortalFeatures }),
+    ...createContractorAssistantRoutes({
+      ask: askContractorAssistant,
+      listMine: createListMyContractorAssistantQuestionsUseCase({
+        portal: contractorPortalRepository,
+        questions: contractorAssistantQuestions,
+        settings: contractorPortalSettings,
+      }),
+      markRead: createMarkContractorAssistantAnswerReadUseCase({
+        clock: () => new Date(),
+        portal: contractorPortalRepository,
+        questions: contractorAssistantQuestions,
+        settings: contractorPortalSettings,
+      }),
+    }),
+    ...createContractorAssistantQuestionAdminRoutes({
+      answer: createAnswerContractorAssistantQuestionUseCase({
+        clock: () => new Date(),
+        notifyAnswered: createContractorAssistantAnsweredNotifier({
+          logger,
+          portalUrl: contractorPortalUrl,
+          send: (params) =>
+            notifications.useCases.sendNotification.execute({
+              ...params,
+              locale: NOTIFICATION_DEFAULT_LOCALE,
+            } as never),
+        }),
+        questions: contractorAssistantQuestionAdmin,
+      }),
+      close: createCloseContractorAssistantQuestionsUseCase({
+        clock: () => new Date(),
+        questions: contractorAssistantQuestionAdmin,
+      }),
+      list: createListContractorAssistantQuestionsForCompanyUseCase({
+        questions: contractorAssistantQuestionAdmin,
+      }),
+    }),
+    ...createContractorPortalSettingsRoutes({
+      get: createGetContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
+      resolveClientIp,
+      save: createSaveContractorPortalSettingsUseCase({ settings: contractorPortalSettings }),
+    }),
+    ...createContractorDeliveryRouteRoutes({
+      readDeliveryRoutes: { execute: (input) => readContractorDeliveryRoutes(input) },
+    }),
+    ...createContractorDeliveryBreakdownRoutes({
+      readDeliveryBreakdowns: { execute: (input) => readContractorDeliveryBreakdowns(input) },
+    }),
+    ...createContractorDeliveryTimingRoutes({
+      readOccurrenceStages: { execute: (input) => readContractorOccurrenceStages(input) },
+      readRecipientDwell: { execute: (input) => readContractorRecipientDwell(input) },
+    }),
     ...createContractorDeliveryProofRoutes({
       exportProofPdf: exportContractorProofPdf,
       listProofs: listContractorDeliveryProofs,
       readProofImage: readContractorDeliveryProofImage,
+    }),
+    ...createContractorProofExportRoutes({
+      link: createReadContractorProofExportLinkUseCase({
+        bucket: storageBucket,
+        clock: () => new Date(),
+        portal: contractorPortalRepository,
+        repository: contractorProofExportRepository,
+        storage: storageGateway,
+      }),
+      list: createListContractorProofExportsUseCase({
+        repository: contractorProofExportRepository,
+      }),
+      request: requestContractorProofExport,
+      retry: createRetryContractorProofExportUseCase({
+        repository: contractorProofExportRepository,
+        requestExport: requestContractorProofExport,
+      }),
+    }),
+    ...createContractorProofExportAdminRoutes({
+      list: createListContractorProofExportsForCompanyUseCase({
+        repository: contractorProofExportRepository,
+      }),
+      retryMany: createRetryContractorProofExportsUseCase({
+        clock: () => new Date(),
+        repository: contractorProofExportRepository,
+      }),
     }),
     ...createContractorProfileRoutes({
       readProfile: { execute: (input) => readContractorProfile(input) },

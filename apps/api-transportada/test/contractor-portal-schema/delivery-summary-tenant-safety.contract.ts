@@ -16,16 +16,39 @@ function read(path: string): string {
 const SUMMARY = read(
   '../../src/contractor-portal/infrastructure/contractor-delivery-summary.query.ts',
 )
+const SCOPE = read(
+  '../../src/contractor-portal/infrastructure/contractor-delivery-scope.support.ts',
+)
+const BREAKDOWN = read(
+  '../../src/contractor-portal/infrastructure/contractor-delivery-breakdown.query.ts',
+)
+const OCCURRENCE_STAGE = read(
+  '../../src/contractor-portal/infrastructure/contractor-occurrence-stage.query.ts',
+)
+const RECIPIENT_DWELL = read(
+  '../../src/contractor-portal/infrastructure/contractor-recipient-dwell.query.ts',
+)
+const TIMING_ROUTES = read(
+  '../../src/contractor-portal/presentation/contractor-delivery-timing.routes.ts',
+)
 const DELIVERY = read('../../src/contractor-portal/infrastructure/contractor-delivery.query.ts')
+const ROUTE_QUERY = read(
+  '../../src/contractor-portal/infrastructure/contractor-delivery-route.query.ts',
+)
 const OCCURRENCE = read('../../src/contractor-portal/infrastructure/contractor-occurrence.query.ts')
 const REPOSITORY = read(
   '../../src/contractor-portal/infrastructure/drizzle-contractor-portal.repository.ts',
 )
 const USE_CASES = [
   read('../../src/contractor-portal/application/read-contractor-delivery-summary.use-case.ts'),
+  read('../../src/contractor-portal/application/read-contractor-delivery-breakdowns.use-case.ts'),
   read('../../src/contractor-portal/application/read-contractor-delivery-page.use-case.ts'),
+  read('../../src/contractor-portal/application/read-contractor-delivery-timing.use-case.ts'),
 ]
 const ROUTES = read('../../src/contractor-portal/presentation/contractor-delivery.routes.ts')
+const BREAKDOWN_ROUTES = read(
+  '../../src/contractor-portal/presentation/contractor-delivery-breakdown.routes.ts',
+)
 const PROOFS = read(
   '../../src/contractor-portal/infrastructure/drizzle-contractor-delivery-proof.repository.ts',
 )
@@ -45,15 +68,36 @@ function joinsOf(source: string): readonly string[] {
 
 describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () => {
   test('toda junção leva o companyId, e o resumo filtra pela empresa e pelo recorte', () => {
-    for (const join of [...joinsOf(SUMMARY), ...joinsOf(DELIVERY)]) {
+    for (const join of [
+      ...joinsOf(SUMMARY),
+      ...joinsOf(SCOPE),
+      ...joinsOf(BREAKDOWN),
+      ...joinsOf(DELIVERY),
+      ...joinsOf(ROUTE_QUERY),
+      ...joinsOf(OCCURRENCE_STAGE),
+      ...joinsOf(RECIPIENT_DWELL),
+    ]) {
       // `geocoded_addresses` não tem empresa de propósito (a coordenada de um endereço não é de ninguém).
       if (join.startsWith('geocodedAddresses,')) continue
       expect(join).toInclude('ompanyId')
     }
-    expect(SUMMARY).toInclude('eq(nfeDocuments.companyId, input.companyId)')
-    expect(SUMMARY).toInclude('input.scope.taxIds')
-    expect(SUMMARY).toInclude('buildPeriodCondition(input.period)')
+    // O recorte mora num lugar só (a base do resumo e dos recortes do relatório); as consultas passam por ele.
+    expect(SCOPE).toInclude('eq(nfeDocuments.companyId, input.companyId)')
+    expect(SCOPE).toInclude('input.scope.taxIds')
+    expect(SCOPE).toInclude('buildPeriodCondition(input.period)')
+    expect(SUMMARY).toInclude('withContractorScope(')
+    expect(SUMMARY).not.toInclude('.where(')
+    expect(BREAKDOWN).not.toInclude('.where(')
+    expect(BREAKDOWN).not.toInclude('exists(')
     expect(DELIVERY).toInclude('buildPeriodCondition(input.period)')
+    // Os tempos (spec 354 T6.7/T6.8): o dwell passa pela base única e a etapa da ocorrência filtra empresa, período e escopo.
+    expect(RECIPIENT_DWELL).toInclude('withContractorScope(')
+    expect(RECIPIENT_DWELL).not.toInclude('.where(sql')
+    expect(OCCURRENCE_STAGE).toInclude('eq(tripDocumentOccurrences.companyId, input.companyId)')
+    expect(OCCURRENCE_STAGE).toInclude(
+      'buildScopeCondition(database, input.scope, OCCURRENCE_DOCUMENT)',
+    )
+    expect(OCCURRENCE_STAGE).toInclude('lt(OCCURRENCE_OPENED_AT, input.period.until)')
   })
 
   test('a contagem de ocorrência abertas usa a fronteira de visibilidade da 164', () => {
@@ -75,6 +119,11 @@ describe('resumo e lista paginada do portal: tenant e recorte (spec 353)', () =>
     }
     expect(REPOSITORY).not.toMatch(/summarizeDeliveries\(input: \{[^}]*taxId/u)
     expect(ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
+    expect(BREAKDOWN_ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
+    expect(BREAKDOWN_ROUTES).toInclude('parseContractorPeriod(')
+    expect(TIMING_ROUTES).toInclude('parseContractorPeriod(')
+    expect(TIMING_ROUTES).not.toMatch(/searchParams\.get\('(taxId|contractorId|document)'\)/u)
+    expect(REPOSITORY).not.toMatch(/summarizeBreakdowns\([\s\S]{0,200}taxId/u)
     expect(ROUTES).toInclude("query.get('cursor')")
   })
 

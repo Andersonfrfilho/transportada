@@ -95,6 +95,7 @@ export type IconName =
   | 'workspace-freight'
   | 'workspace-freight-quote'
   | 'workspace-pickup-requests'
+  | 'workspace-portal-questions'
   | 'workspace-mdfe-manifest'
   | 'workspace-nfe'
   | 'workspace-nfse-invoice'
@@ -392,6 +393,12 @@ export const ICON_PATHS: Readonly<Record<IconName, readonly string[]>> = {
     'M9 9V5h6v4',
     'M12 17v-5',
     'M9.5 14.5 12 12l2.5 2.5',
+  ],
+  /* Balão de fala com interrogação: a pergunta do portal que espera resposta da equipe. */
+  'workspace-portal-questions': [
+    'M4 5h16v11H9l-5 4z',
+    'M10 9.5a2 2 0 1 1 3 1.7c-.7.4-1 .8-1 1.6',
+    'M12 14.5v.01',
   ],
   /* Prancheta com cifrão: o orçamento é o preço antes de haver viagem, não o veículo do frete. */
   'workspace-freight-quote': [

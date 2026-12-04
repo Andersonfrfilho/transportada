@@ -45,7 +45,7 @@ export function ScheduleForm({ accessKey, client }: ScheduleFormProps) {
   }
 
   return (
-    <div>
+    <div className="schedule-form">
       <p className="panel__label">Agendar recebimento</p>
       <label>
         <span className="panel__label">Data e hora</span>
@@ -63,7 +63,7 @@ export function ScheduleForm({ accessKey, client }: ScheduleFormProps) {
         <span className="panel__label">Observação (opcional)</span>
         <Input onChange={(event) => setNotes(event.target.value)} value={notes} />
       </label>
-      <div className="nav">
+      <div className="schedule-form__actions">
         <Button disabled={scheduledAt === '' || schedule.isPending} onClick={confirm} type="button">
           Confirmar
         </Button>

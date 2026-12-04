@@ -111,6 +111,7 @@ export default defineConfig({
     maplibreWorkerAssetsPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       devOptions: { enabled: true },
       includeAssets: ['icons/icon.svg', 'icons/icon-work-in-progress.svg', 'offline.html'],
       manifest: {
@@ -127,6 +128,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        /** Medido: o build com `autoUpdate` não os emite sozinho, e sem eles a versão nova espera todas as abas fecharem. */
+        skipWaiting: true,
+        clientsClaim: true,
         // O DSN do Sentry vem do servidor em tempo de execução: no precache ele congelaria o valor.
         // O mapa de ruas (~1 MB, chunk preguiçoso) não serve offline: sem telha ele cai na grade.
         globIgnores: [

@@ -1,8 +1,9 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type { ReactNode } from 'react'
-import { StrictMode, useState } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { registerSW } from 'virtual:pwa-register'
 
 import { EnvironmentBanner } from '@/components/EnvironmentBanner.component'
 import { ChargeBatchListPage } from '@/modules/charges/ChargeBatchList.page'
@@ -11,7 +12,7 @@ import { DEFAULT_PERIOD } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
 import { SummaryPage } from '@/modules/reports/Summary.page'
 import { PortalHeader } from '@/components/PortalHeader.component'
-import type { PortalTab } from '@/components/PortalHeader.component'
+import type { PortalTab, PortalTarget } from '@/components/PortalHeader.component'
 import { PickupRequestListPage } from '@/modules/pickup-requests/PickupRequestList.page'
 import { ProfilePage } from '@/modules/profile/Profile.page'
 import { OccurrenceListPage } from '@/modules/occurrences/OccurrenceList.page'
@@ -27,8 +28,13 @@ import { LoginIdentifierPage } from '@/modules/shared/LoginIdentifier.page'
 import { createPortalClient } from '@/modules/shared/portalClient.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { useChargeBatches } from '@/modules/deliveries/queries/portal.query'
-import { usePickupRequests } from '@/modules/pickup-requests/queries/pickupRequest.query'
+import { AssistantLauncher } from '@/modules/assistant/AssistantLauncher.component'
+import { RecommendationsPage } from '@/modules/recommendations/Recommendations.page'
+import { usePortalFeatures } from '@/modules/recommendations/queries/recommendation.query'
+import { computeHiddenPortalTabs } from '@/modules/shared/hiddenPortalTabs.policy'
+import { scheduleUpdateChecks } from '@/modules/shared/appUpdate.service'
 import { initErrorTracking } from '@/modules/shared/errorTracking.service'
+import { readPortalSession, writePortalSession } from '@/modules/shared/portalSession.service'
 import '@/styles/index.css'
 
 void initErrorTracking()
@@ -45,6 +51,20 @@ const deploymentEnvironment = getDeploymentEnvironment()
 
 applyEnvironmentBadge({ document, environment: deploymentEnvironment })
 
+/** `autoUpdate`: a versão nova assume sozinha e o módulo do plugin recarrega a aba uma vez; aqui a aba só pergunta. */
+registerSW({
+  immediate: true,
+  onRegisteredSW: (_url, registration) => {
+    if (registration === undefined) return
+    scheduleUpdateChecks(registration, {
+      addVisibilityListener: (listener) => document.addEventListener('visibilitychange', listener),
+      isOnline: () => navigator.onLine,
+      isVisible: () => document.visibilityState === 'visible',
+      setInterval: (handler, milliseconds) => window.setInterval(handler, milliseconds),
+    })
+  },
+})
+
 type Tab = PortalTab
 
 type PageFrameProps = Readonly<{ children: ReactNode }>
@@ -59,44 +79,84 @@ function PageFrame({ children }: PageFrameProps): ReactNode {
   )
 }
 
-/** Repasses e coletas só aparecem para quem tem algum: a aba vazia é ruído para o cliente. */
+/** Repasses só aparecem para quem tem algum; Recomendações e Coletas, só com a chave ligada pela transportadora. */
 function useHiddenTabs(client: PortalClient): ReadonlySet<Tab> {
   const charges = useChargeBatches(client)
-  const pickups = usePickupRequests(client)
-  const hidden = new Set<Tab>()
-  if (charges.data?.length === 0) hidden.add('charges')
-  if (pickups.data?.length === 0) hidden.add('pickups')
+  const features = usePortalFeatures(client)
 
-  return hidden
+  return computeHiddenPortalTabs({
+    chargeBatchCount: charges.data?.length,
+    features: features.data,
+  })
 }
 
 function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
-  const [selectedTab, setTab] = useState<Tab>('summary')
-  const [period, setPeriod] = useState<DeliveryPeriod>(DEFAULT_PERIOD)
+  const [storedSession] = useState(() => readPortalSession(window.sessionStorage))
+  const [target, setTarget] = useState<PortalTarget>({ tab: storedSession?.tab ?? 'summary' })
+  const [period, setPeriod] = useState<DeliveryPeriod>(storedSession?.period ?? DEFAULT_PERIOD)
   const colorTheme = useColorTheme()
   const hiddenTabs = useHiddenTabs(client)
-  const tab = hiddenTabs.has(selectedTab) ? 'summary' : selectedTab
+  const features = usePortalFeatures(client)
+  const tab = hiddenTabs.has(target.tab) ? 'summary' : target.tab
+
+  useEffect(() => {
+    writePortalSession(window.sessionStorage, { period, tab: target.tab })
+  }, [period, target.tab])
 
   return (
     <PageFrame>
       <main>
         <PortalHeader
+          accountExtras={
+            features.data?.assistantEnabled === true ? (
+              <AssistantLauncher client={client} onOpen={setTarget} />
+            ) : undefined
+          }
           hiddenTabs={hiddenTabs}
           isDark={colorTheme.theme === 'dark'}
           onLogout={() => void getKeycloakAuthProvider().logout()}
-          onSelect={setTab}
+          onSelect={(selected) => setTarget({ tab: selected })}
           onToggleTheme={colorTheme.toggleTheme}
           tab={tab}
         />
         {tab === 'summary' && (
-          <SummaryPage client={client} onOpen={setTab} onPeriodChange={setPeriod} period={period} />
+          <SummaryPage
+            client={client}
+            onOpen={setTarget}
+            onPeriodChange={setPeriod}
+            period={period}
+          />
         )}
         {tab === 'profile' && <ProfilePage client={client} />}
         {tab === 'deliveries' && (
-          <DeliveryListPage client={client} onPeriodChange={setPeriod} period={period} />
+          <DeliveryListPage
+            client={client}
+            initialAccessKey={target.accessKey ?? null}
+            initialSearch={target.search ?? ''}
+            initialStatus={target.status ?? 'all'}
+            key={`${target.status ?? ''}|${target.search ?? ''}`}
+            onPeriodChange={setPeriod}
+            onTargetConsumed={() => setTarget({ tab: 'deliveries' })}
+            period={period}
+          />
         )}
         {tab === 'charges' && <ChargeBatchListPage client={client} />}
-        {tab === 'occurrences' && <OccurrenceListPage client={client} />}
+        {tab === 'occurrences' && (
+          <OccurrenceListPage
+            client={client}
+            onClearTypeFilter={() => setTarget({ tab: 'occurrences' })}
+            period={period}
+            typeFilter={target.occurrenceType ?? null}
+          />
+        )}
+        {tab === 'recommendations' && features.data !== undefined && (
+          <RecommendationsPage
+            client={client}
+            features={features.data}
+            onPeriodChange={setPeriod}
+            period={period}
+          />
+        )}
         {tab === 'pickups' && (
           <PickupRequestListPage
             client={client}

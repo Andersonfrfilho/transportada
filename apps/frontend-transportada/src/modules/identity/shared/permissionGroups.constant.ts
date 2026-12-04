@@ -54,6 +54,7 @@ export const PERMISSION_GROUPS = [
   },
   { key: 'pickup', permissions: ['pickup.manage'] },
   { key: 'whatsapp', permissions: ['whatsapp.connect'] },
+  { key: 'portalQuestions', permissions: ['portal-questions.answer'] },
 ] as const
 
 export const OTHER_PERMISSION_GROUP = 'other'

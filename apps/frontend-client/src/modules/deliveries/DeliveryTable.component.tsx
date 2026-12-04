@@ -110,7 +110,7 @@ export function DeliveryTable({
 
   return (
     <div className="ui-table-scroll">
-      <table className="ui-table data-table">
+      <table className="ui-table ui-table--cards data-table">
         <thead>
           <tr>
             <th scope="col">Nota</th>
@@ -152,10 +152,10 @@ export function DeliveryTable({
                   id={deliveryRowId(delivery.accessKey)}
                   style={{ '--i': Math.min(index, 12) } as CSSProperties}
                 >
-                  <td className="panel__value">
+                  <td className="panel__value" data-label="Nota">
                     {delivery.number}/{delivery.series}
                   </td>
-                  <td>
+                  <td data-label="Destino">
                     <span className="cell-main">{place === '' ? '—' : place}</span>
                     <span className="cell-mobile">
                       {recipient !== '' && <span className="cell-client">{recipient}</span>}
@@ -163,28 +163,30 @@ export function DeliveryTable({
                       <Progress delivery={delivery} />
                     </span>
                   </td>
-                  <td className="col-wide">
+                  <td className="col-wide" data-label="Cliente">
                     <span className="cell-client" title={recipient}>
                       {recipient === '' ? '—' : recipient}
                     </span>
                   </td>
-                  <td className="cell-number">{formatMoney(delivery.totalValue)}</td>
+                  <td className="cell-number" data-label="Valor">
+                    {formatMoney(delivery.totalValue)}
+                  </td>
                   {!hidden.has('status') && (
-                    <td className="col-wide">
+                    <td className="col-wide" data-label="Situação">
                       <StatusBadge delivery={delivery} now={now} />
                     </td>
                   )}
                   {!hidden.has('progress') && (
-                    <td className="col-wide">
+                    <td className="col-wide" data-label="Andamento">
                       <Progress delivery={delivery} />
                     </td>
                   )}
                   {!hidden.has('eta') && (
-                    <td className="col-wide">
+                    <td className="col-wide" data-label="Previsão de conclusão">
                       <ForecastCell delivery={delivery} times={times} />
                     </td>
                   )}
-                  <td>
+                  <td className="data-table__actions">
                     <Button
                       aria-expanded={isOpen}
                       aria-label={`${isOpen ? 'Fechar' : 'Ver'} a nota ${delivery.number}`}
@@ -192,7 +194,7 @@ export function DeliveryTable({
                       type="button"
                       variant="secondary"
                     >
-                      <Icon name="map-pin" size="sm" />
+                      <Icon name={isOpen ? 'close' : 'map-pin'} size="sm" />
                       <span className="col-wide-inline">{isOpen ? 'Fechar' : 'Ver'}</span>
                     </Button>
                   </td>
