@@ -294,7 +294,7 @@ async function sendMessage(input: {
       throw new Error('database')
     })()
   await db.insert(occurrenceConversationMessages).values({
-    authorUserId: input.automatic || input.direction === 'inbound' ? null : world.context.userId,
+    authorUserId: input.automatic ? null : world.context.userId,
     automatic: input.automatic,
     bodyText: 'resposta',
     channel: 'portal',
