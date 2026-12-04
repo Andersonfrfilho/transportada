@@ -309,10 +309,7 @@ export class DrizzleContractorPortalRepository implements ContractorPortalReposi
       .select({ displayName: contractors.displayName, taxId: contractors.taxId })
       .from(contractors)
       .where(
-        and(
-          eq(contractors.companyId, input.context.companyId),
-          eq(contractors.status, 'active'),
-        ),
+        and(eq(contractors.companyId, input.context.companyId), eq(contractors.status, 'active')),
       )
       .orderBy(contractors.displayName)
   }
