@@ -2082,6 +2082,21 @@ serviços `evolution-*-production`. É drift anterior, não desta mudança: decl
 production` para conferir, gravar, redeployar e conferir; o `*.up.railway.app` só sai do `FRONTEND_ORIGIN` depois do
 login. O worker (`KEYCLOAK_TOKEN_URL`) e o `staging-refresh` não estão no arquivo como literal: conferir à mão.
 
+## 5.76 Gerar fatura com vencimento de hoje: `BILLING_INVOICE_INVALID_STATE` (04/12/2026)
+
+**Sintoma:** o diálogo "Gerar fatura" mostra 100% e "10 de 10 CT-e(s) faturado(s)", mas "0 fatura(s) gerada(s) · 1 com erro" e
+`falhou (BILLING_INVOICE_INVALID_STATE)`. Visto com a INTER ATACADISTA LTDA, vencimento 04/12/2026 (o próprio dia).
+
+**Causa:** `assertValidDates` (`billing.use-case.ts`) comparava a emissão (instante, `clock.now()`) com o vencimento (`YYYY-MM-DD`,
+meia-noite UTC). Vencimento "hoje" ficava sempre antes de "agora" e era recusado. A recusa vem antes da transação: pelo código nada é
+gravado. A barra mentia porque contava como "faturado" o CT-e de um grupo que falhou.
+
+**Estado gravado:** ainda não conferido no banco de produção. A conferência é só leitura (`billing_invoice_items` sem linha ativa
+para os CT-es).
+
+**Correção:** compara o dia (emissão no fuso de Brasília contra o vencimento); o progresso conta como faturado só o que virou fatura
+e a barra mede os processados. Até a correção chegar à `main`, contornar gerando com vencimento de amanhã em diante.
+
 ## 5.75 Telefone do perfil do portal (04/12/2026)
 
 O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhone`: `identity_user_profiles.phone` e,
