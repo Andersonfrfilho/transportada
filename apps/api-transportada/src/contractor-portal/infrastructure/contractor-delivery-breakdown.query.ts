@@ -50,6 +50,7 @@ import {
   WITH_ESTIMATE_CONDITION,
   countWhere,
   stageCondition,
+  strictStageCondition,
   sumValueWhere,
   withContractorScope,
   type ContractorScopeDatabase as Database,
@@ -450,8 +451,8 @@ const HOURS_MEASURES: Measures = {
   issuedSamples: countWhere(stageCondition(ISSUED, DELIVERED)),
   loadedHours: hoursSumWhere(LOADED, DELIVERED),
   loadedSamples: countWhere(stageCondition(LOADED, DELIVERED)),
-  toArrivalHours: hoursSumWhere(LOADED, ARRIVED),
-  toArrivalSamples: countWhere(stageCondition(LOADED, ARRIVED)),
+  toArrivalHours: hoursSumWhere(LOADED, ARRIVED, strictStageCondition),
+  toArrivalSamples: countWhere(strictStageCondition(LOADED, ARRIVED)),
 }
 
 function averageOf(hours: unknown, samples: number): number | null {
