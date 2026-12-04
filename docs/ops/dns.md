@@ -168,6 +168,16 @@ Os nove hosts respondem e os nove `_railway-verify` estão publicados (01/10/202
 Pendente nos dois: as seis variáveis do Gatus (`GATUS_{STAGING,PRODUCTION}_{API,KEYCLOAK,FRONTEND}_URL`),
 que vivem no serviço `gatus` do projeto **`transportada-ops`**, não no `transportada`.
 
+O mesmo serviço `gatus` também vigia a **Reservada** (grupos `reservada-staging` e `reservada-production`).
+Variáveis novas, só nomes (os valores vivem no Railway):
+
+| Variável                                                                              | Uso                                             |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `GATUS_RESERVADA_STAGING_API_URL`, `GATUS_RESERVADA_PRODUCTION_API_URL`               | base da API; o monitor chama `/v1/health`       |
+| `GATUS_RESERVADA_STAGING_SITE_URL`, `GATUS_RESERVADA_PRODUCTION_SITE_URL`             | home do site                                    |
+| `GATUS_RESERVADA_STAGING_PANEL_URL`, `GATUS_RESERVADA_PRODUCTION_PANEL_URL`           | base do painel; o monitor chama `/painel/login` |
+| `GATUS_RESERVADA_BACKUP_PRODUCTION_TOKEN`, `GATUS_RESERVADA_RESTORE_PRODUCTION_TOKEN` | token Bearer de cada heartbeat (só production)  |
+
 A zona **não tem `CAA`**. Ganhou `DMARC`, mas em `p=none;` — que só observa, não rejeita nada; o
 domínio segue utilizável para spoofing até a política endurecer.
 

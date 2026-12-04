@@ -72,6 +72,32 @@ external-endpoints:
         success-threshold: 1
         send-on-resolved: true
 
+  # Segundo produto vigiado pelo mesmo Gatus: Reservada. Grupo próprio (`reservada-production`) para
+  # o `backup` dela não se confundir com o do TransportAdA; mesma regra de limiares e de só production.
+  - name: backup
+    group: reservada-production
+    token: ${GATUS_RESERVADA_BACKUP_PRODUCTION_TOKEN}
+    heartbeat:
+      interval: 26h
+    alerts:
+      - type: ntfy
+        description: o backup de production da Reservada ficou um dia sem ciclo verde
+        failure-threshold: 1
+        success-threshold: 1
+        send-on-resolved: true
+
+  - name: restore
+    group: reservada-production
+    token: ${GATUS_RESERVADA_RESTORE_PRODUCTION_TOKEN}
+    heartbeat:
+      interval: 768h
+    alerts:
+      - type: ntfy
+        description: o teste mensal de restore de production da Reservada não fechou
+        failure-threshold: 1
+        success-threshold: 1
+        send-on-resolved: true
+
 # Vigiado de fora, pelo domínio público: o projeto de ops é outro projeto Railway justamente para
 # não morrer junto com o que ele observa.
 endpoints:
@@ -148,4 +174,71 @@ endpoints:
     alerts:
       - type: ntfy
         description: o frontend de production parou de responder
+        send-on-resolved: true
+
+  # Reservada: três portas públicas por ambiente, vigiadas pelo domínio de cada uma.
+  - name: api
+    group: reservada-staging
+    url: ${GATUS_RESERVADA_STAGING_API_URL}/v1/health
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: a API da Reservada em staging parou de responder
+        send-on-resolved: true
+
+  - name: site
+    group: reservada-staging
+    url: ${GATUS_RESERVADA_STAGING_SITE_URL}
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: o site da Reservada em staging parou de responder
+        send-on-resolved: true
+
+  - name: painel
+    group: reservada-staging
+    url: ${GATUS_RESERVADA_STAGING_PANEL_URL}/painel/login
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: o painel da Reservada em staging parou de responder
+        send-on-resolved: true
+
+  - name: api
+    group: reservada-production
+    url: ${GATUS_RESERVADA_PRODUCTION_API_URL}/v1/health
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: a API da Reservada em production parou de responder
+        send-on-resolved: true
+
+  - name: site
+    group: reservada-production
+    url: ${GATUS_RESERVADA_PRODUCTION_SITE_URL}
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: o site da Reservada em production parou de responder
+        send-on-resolved: true
+
+  - name: painel
+    group: reservada-production
+    url: ${GATUS_RESERVADA_PRODUCTION_PANEL_URL}/painel/login
+    interval: 2m
+    conditions:
+      - '[STATUS] == 200'
+    alerts:
+      - type: ntfy
+        description: o painel da Reservada em production parou de responder
         send-on-resolved: true
