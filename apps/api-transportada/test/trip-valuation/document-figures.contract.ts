@@ -484,6 +484,7 @@ describe('no portal da contratante, nunca (spec 232 D7, CA07)', () => {
       caseStatus: 'awaiting_contractor' as const,
       decidedAt: null,
       decisionKind: null,
+      deliveredToDriverAt: null,
       firstResponseAt: null,
       items: [],
       nfeAccessKey: '35260911222333000181550010000045121000045128',

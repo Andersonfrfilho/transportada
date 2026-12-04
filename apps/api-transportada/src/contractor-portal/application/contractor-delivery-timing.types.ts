@@ -5,7 +5,12 @@
  * (média arredondada); `label: null` é "sem informação"; documento de cliente (CNPJ) nunca sai, só o nome.
  */
 
-export const OCCURRENCE_STAGES = ['firstResponse', 'decision', 'resolution'] as const
+export const OCCURRENCE_STAGES = [
+  'firstResponse',
+  'deliveredToDriver',
+  'decision',
+  'resolution',
+] as const
 export type OccurrenceStage = (typeof OCCURRENCE_STAGES)[number]
 
 export type ContractorOccurrenceStageTiming = {
@@ -15,7 +20,7 @@ export type ContractorOccurrenceStageTiming = {
   readonly stage: OccurrenceStage
 }
 
-/** As três etapas sempre listadas (na ordem de `OCCURRENCE_STAGES`) e as ocorrências ainda abertas. */
+/** As etapas sempre listadas (na ordem de `OCCURRENCE_STAGES`) e as ocorrências ainda abertas. */
 export type ContractorOccurrenceTimingSummary = {
   /** Idade média, em minutos, das ocorrências sem nenhum evento `resolved`; nulo sem nenhuma aberta. */
   readonly openAverageAgeMinutes: number | null

@@ -16,6 +16,7 @@ function occurrence(overrides: Partial<Occurrence> = {}): Occurrence {
     conversationUnreadCount: 0,
     decidedAt: null,
     decisionKind: null,
+    deliveredToDriverAt: null,
     firstResponseAt: null,
     occurrenceId: '11111111-1111-1111-1111-111111111111',
     occurrenceTypeName: 'Avaria',
@@ -34,6 +35,21 @@ describe('o vocabulário do portal para a tratativa (spec 164 T25)', () => {
     expect(toOccurrenceView(occurrence({ caseStatus: 'closed' })).label).toBe('Encerrada')
     expect(toOccurrenceView(occurrence({ caseStatus: 'none' })).label).toBe('Registrada')
     expect(isDecidable(occurrence({ caseStatus: 'none' }))).toBe(false)
+  })
+
+  test('sem tratativa, o selo segue o fluxo real e nunca mostra a chave em inglês da etapa', () => {
+    const none = { caseStatus: 'none' }
+    const at = '2026-12-01T10:30:00.000Z'
+
+    expect(toOccurrenceView(occurrence({ ...none, firstResponseAt: at })).label).toBe(
+      'Contratante respondeu',
+    )
+    expect(
+      toOccurrenceView(occurrence({ ...none, deliveredToDriverAt: at, firstResponseAt: at })).label,
+    ).toBe('Resposta entregue ao motorista')
+    expect(toOccurrenceView(occurrence({ ...none, resolvedAt: at })).badge).toBe('done')
+    expect(toOccurrenceView(occurrence({ ...none, resolvedAt: at })).label).toBe('Resolvida')
+    expect(stageLabel('receiving')).toBe('Na doca')
   })
 
   test('só oferece o formulário de decisão em awaiting_contractor', () => {

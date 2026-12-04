@@ -24,6 +24,7 @@ const STAGES_PAYLOAD = {
       openCount: 2,
       stages: [
         { averageMinutes: 12, samples: 6, stage: 'firstResponse' },
+        { averageMinutes: 25, samples: 5, stage: 'deliveredToDriver' },
         { averageMinutes: 180, samples: 1, stage: 'decision' },
         { averageMinutes: 2700, samples: 2, stage: 'resolution' },
       ],
@@ -35,6 +36,7 @@ const STAGES_PAYLOAD = {
         openCount: 2,
         stages: [
           { averageMinutes: 3, samples: 4, stage: 'firstResponse' },
+          { averageMinutes: 7, samples: 3, stage: 'deliveredToDriver' },
           { averageMinutes: null, samples: 0, stage: 'decision' },
           { averageMinutes: 2700, samples: 2, stage: 'resolution' },
         ],
@@ -46,6 +48,7 @@ const STAGES_PAYLOAD = {
         openCount: 0,
         stages: [
           { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+          { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
           { averageMinutes: null, samples: 0, stage: 'decision' },
           { averageMinutes: null, samples: 0, stage: 'resolution' },
         ],
@@ -76,21 +79,24 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
     const table = buildOccurrenceStageTable(toOccurrenceStages(STAGES_PAYLOAD))
 
     expect(table.rows).toEqual([
-      ['=Avaria', 'Registrada → 1ª resposta da transportadora', '4', '3 min'],
+      ['=Avaria', 'Registrada → contratante respondeu', '4', '3 min'],
+      ['=Avaria', 'Registrada → resposta entregue ao motorista', '3', '7 min'],
       ['=Avaria', 'Registrada → tratativa decidida', '0', 'sem registro ainda'],
       ['=Avaria', 'Registrada → resolvida', '2', '1 d 21 h'],
-      ['Falta', 'Registrada → 1ª resposta da transportadora', '0', 'sem registro ainda'],
+      ['Falta', 'Registrada → contratante respondeu', '0', 'sem registro ainda'],
+      ['Falta', 'Registrada → resposta entregue ao motorista', '0', 'sem registro ainda'],
       ['Falta', 'Registrada → resolvida', '0', 'sem registro ainda'],
     ])
   })
 
-  test('payload ausente ou torto: sem tipo inventado; tipo vindo sem etapas ganha as três vazias', () => {
+  test('payload ausente ou torto: sem tipo inventado; tipo vindo sem etapas ganha as quatro vazias', () => {
     expect(buildOccurrenceStageTable(toOccurrenceStages({ data: { types: [] } })).rows).toEqual([])
     expect(buildOccurrenceStageTable(toOccurrenceStages(null)).rows).toEqual([])
     const [type] = toOccurrenceStages({ data: { types: [{ typeName: 'x' }, 7] } }).types
 
     expect(type?.stages.map((stage) => [stage.stage, stage.averageMinutes])).toEqual([
       ['firstResponse', null],
+      ['deliveredToDriver', null],
       ['decision', null],
       ['resolution', null],
     ])
@@ -102,8 +108,20 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
         onSelectType: () => undefined,
         stages: toOccurrenceStages(STAGES_PAYLOAD),
         types: [
-          { averageResolutionHours: null, resolved: 0, total: 3, typeName: '=Avaria' },
-          { averageResolutionHours: null, resolved: 0, total: 1, typeName: 'Falta' },
+          {
+            averageResolutionHours: null,
+            resolved: 0,
+            total: 3,
+            totalValue: '1500.5',
+            typeName: '=Avaria',
+          },
+          {
+            averageResolutionHours: null,
+            resolved: 0,
+            total: 1,
+            totalValue: null,
+            typeName: 'Falta',
+          },
         ],
       }),
     )
@@ -119,11 +137,14 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
     expect(html).toContain('<strong>2</strong> em aberto · há <strong>1 h 30 min</strong> em média')
     expect(html).toContain('Ver as ocorrências deste tipo')
     expect(html).toContain('Exportar planilha')
+    expect(html).toContain('em notas')
+    expect(html.match(/em notas/g)).toHaveLength(1)
   })
 
   test('os carimbos de uma ocorrência viram as mesmas etapas, ignorando carimbo anterior ao registro', () => {
     const stages = buildOccurrenceStageTimings({
       decidedAt: '2026-12-01T13:00:00.000Z',
+      deliveredToDriverAt: '2026-12-01T10:15:00.000Z',
       firstResponseAt: '2026-12-01T10:12:00.000Z',
       openedAt: '2026-12-01T10:00:00.000Z',
       resolvedAt: '2026-11-30T10:00:00.000Z',
@@ -131,6 +152,7 @@ describe('tempo por etapa da ocorrência e tempo no cliente no portal (spec 354 
 
     expect(stages.map((stage) => [stage.stage, stage.averageMinutes])).toEqual([
       ['firstResponse', 12],
+      ['deliveredToDriver', 15],
       ['decision', 180],
       ['resolution', null],
     ])
