@@ -28,8 +28,10 @@ export function formatDuration(hours: number | null): string {
       ? `${Math.floor(minutes / 60)} h`
       : `${Math.floor(minutes / 60)} h ${rest} min`
   }
-  const days = Math.floor(minutes / (24 * 60))
-  const restHours = Math.round((minutes - days * 24 * 60) / 60)
+  // Arredonda em horas inteiras antes de separar os dias: 47 h 40 min é "2 d", nunca "1 d 24 h".
+  const totalHours = Math.round(minutes / 60)
+  const days = Math.floor(totalHours / 24)
+  const restHours = totalHours % 24
 
   return restHours === 0 ? `${days} d` : `${days} d ${restHours} h`
 }
@@ -40,4 +42,28 @@ export function formatShortDateTime(value: string): string {
   if (Number.isNaN(date.getTime())) return '—'
 
   return `${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${date.toLocaleTimeString('pt-BR', { hour: '2-digit', hour12: false, minute: '2-digit' })}`
+}
+
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  apos: "'",
+  gt: '>',
+  lt: '<',
+  quot: '"',
+}
+
+/** Nome vindo da NF-e com entidade de XML ("VICENTE &amp; REGATIERI") volta ao texto de verdade. */
+export function cleanName(value: string): string {
+  return value.replace(/&(#\d+|#x[\da-f]+|[a-z]+);/giu, (whole, entity: string) => {
+    if (entity.startsWith('#')) {
+      const code = entity.toLowerCase().startsWith('#x')
+        ? Number.parseInt(entity.slice(2), 16)
+        : Number.parseInt(entity.slice(1), 10)
+      return Number.isFinite(code) && code > 0 && code < 0x110000
+        ? String.fromCodePoint(code)
+        : whole
+    }
+
+    return NAMED_ENTITIES[entity.toLowerCase()] ?? whole
+  })
 }

@@ -23,7 +23,7 @@ import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-per
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import {
   CITY_TEXT,
-  RECIPIENT,
+  RECIPIENT_GROUP,
   recipient,
   toNumber,
   withRecipient,
@@ -89,7 +89,7 @@ function buildPerNoteQuery(
     readonly period: ContractorDeliveryPeriod
     readonly scope: ContractorScope
   },
-  groupKey: SQL<string> = RECIPIENT.key,
+  groupKey: SQL<string> = RECIPIENT_GROUP.key,
 ) {
   const source = buildDwellSource(database)
   const hasBoth = sql`(${source.deliveredEvent.moment} is not null and ${source.arrivedEvent.moment} is not null)`
