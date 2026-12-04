@@ -77,6 +77,8 @@ export type DeliverySummaryCounts = Readonly<{
     averageResolutionHours: number | null
     resolved: number
     total: number
+    /** Valor das notas das ocorrências do tipo (decimal em texto); `null` com servidor antigo. */
+    totalValue: string | null
     typeName: string
   }>[]
   /** `null` com servidor antigo, que ainda não manda os tempos. */
@@ -292,7 +294,9 @@ export type Occurrence = Readonly<{
   conversationUnreadCount: number
   decidedAt: string | null
   decisionKind: OccurrenceDecisionKind | null
-  /** Spec 354 T6.7b: carimbos desta ocorrência; nulos enquanto a etapa não aconteceu. */
+  /** O retorno da contratante chegou ao motorista (o primeiro `resolved` causado por ele). */
+  deliveredToDriverAt: string | null
+  /** Spec 354 T6.7b: carimbos desta ocorrência; nulos enquanto a etapa não aconteceu. `firstResponseAt` = primeira resposta da contratante. */
   firstResponseAt: string | null
   occurrenceId: string
   occurrenceTypeName: string

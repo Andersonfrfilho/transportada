@@ -8,7 +8,11 @@ import type {
   StageDuration,
 } from '@/modules/shared/portal.types'
 import { Tooltip } from '@/components/ui/tooltip'
-import { formatDuration, formatShortDateTime } from '@/modules/shared/reportFormat.service'
+import {
+  formatDuration,
+  formatMoney,
+  formatShortDateTime,
+} from '@/modules/shared/reportFormat.service'
 import { BreakdownTable, downloadBreakdownCsv } from './BreakdownTable.component'
 import type { BreakdownTableData } from './breakdownTables.service'
 import { minutesText } from '@/modules/shared/occurrenceStages.service'
@@ -246,7 +250,12 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
       {stages !== undefined && types.length > 0 && (
         <div className="occurrence-overall">
           <p className="panel__label">Tempo médio de todas as ocorrências do período</p>
-          <OccurrenceStageTimeline isOverall stages={stages.overall.stages} />
+          <OccurrenceStageTimeline
+            hasCase={stages.types.some((timing) => timing.hasCase)}
+            isOverall
+            registeredCount={total}
+            stages={stages.overall.stages}
+          />
           <OpenPill
             count={stages.overall.openCount}
             minutes={stages.overall.openAverageAgeMinutes}
@@ -283,6 +292,12 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
                 <span className="occurrence-type__count">
                   <strong>{NUMBER.format(type.total)}</strong> · {NUMBER.format(type.resolved)}{' '}
                   {type.resolved === 1 ? 'resolvida' : 'resolvidas'}
+                  {type.totalValue === null ? null : (
+                    <>
+                      {' · '}
+                      <strong>{formatMoney(type.totalValue)}</strong> em notas
+                    </>
+                  )}
                   {type.averageResolutionHours === null ? null : (
                     <>
                       {' · resolvida em média em '}
@@ -292,7 +307,11 @@ export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOcc
                 </span>
                 {timing !== undefined && (
                   <div className="occurrence-type__details">
-                    <OccurrenceStageTimeline hasCase={timing.hasCase} stages={timing.stages} />
+                    <OccurrenceStageTimeline
+                      hasCase={timing.hasCase}
+                      registeredCount={type.total}
+                      stages={timing.stages}
+                    />
                     <OpenPill count={timing.openCount} minutes={timing.openAverageAgeMinutes} />
                   </div>
                 )}

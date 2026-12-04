@@ -11,7 +11,12 @@ import type {
 
 type UnknownRecord = Record<string, unknown>
 
-const STAGE_KEYS: readonly OccurrenceStageKey[] = ['firstResponse', 'decision', 'resolution']
+const STAGE_KEYS: readonly OccurrenceStageKey[] = [
+  'firstResponse',
+  'deliveredToDriver',
+  'decision',
+  'resolution',
+]
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

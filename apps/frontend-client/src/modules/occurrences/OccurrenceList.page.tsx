@@ -143,6 +143,7 @@ function OccurrenceCard({ client, occurrence, onRefreshPhotos }: OccurrenceCardP
       <div className="occurrence-card__times">
         <p className="panel__label">Quanto tempo levou em cada etapa</p>
         <OccurrenceStageTimeline
+          hasCase={occurrence.caseStatus !== 'none'}
           hasSampleCount={false}
           stages={buildOccurrenceStageTimings(occurrence)}
         />

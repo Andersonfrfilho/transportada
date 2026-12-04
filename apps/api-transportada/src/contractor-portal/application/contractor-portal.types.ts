@@ -154,6 +154,7 @@ export type ContractorDeliverySummary = ContractorDeliverySummaryCounts & {
     readonly averageResolutionHours: number | null
     readonly resolved: number
     readonly total: number
+    readonly totalValue: string
     readonly typeName: string
   }[]
   readonly openOccurrences: number

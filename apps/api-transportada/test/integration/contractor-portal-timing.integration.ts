@@ -282,10 +282,11 @@ async function findContractorId(): Promise<string> {
   return row.id
 }
 
-async function sendOutbound(input: {
+async function sendMessage(input: {
   readonly automatic: boolean
   readonly conversationId: string
   readonly createdAt: Date
+  readonly direction: 'inbound' | 'outbound'
 }): Promise<void> {
   const { db } =
     shared?.database ??
@@ -300,8 +301,8 @@ async function sendOutbound(input: {
     companyId: world.companyId,
     conversationId: input.conversationId,
     createdAt: input.createdAt,
-    direction: 'outbound',
-    status: 'delivered',
+    direction: input.direction,
+    status: input.direction === 'outbound' ? 'delivered' : null,
   })
 }
 
@@ -330,21 +331,25 @@ async function seedOccurrences(): Promise<void> {
 
   const first = await seedOccurrence({ index: 8, typeId: typeIds.damage })
   const contractorChat = await seedConversation(first, 'contractor')
-  // O aviso automático (1 min) e a resposta tardia (5 h) não valem: a primeira humana é a de 2 h.
-  await sendOutbound({
+  // O aviso automático à contratante (saída, 1 min) não é resposta; a resposta dela é a primeira ENTRADA (2 h), e a
+  // segunda (5 h) não vale.
+  await sendMessage({
     automatic: true,
     conversationId: contractorChat,
     createdAt: at(OCCURRENCE_CREATED_AT, MINUTE_MS),
+    direction: 'outbound',
   })
-  await sendOutbound({
+  await sendMessage({
     automatic: false,
     conversationId: contractorChat,
     createdAt: at(OCCURRENCE_CREATED_AT, 2 * HOUR_MS),
+    direction: 'inbound',
   })
-  await sendOutbound({
+  await sendMessage({
     automatic: false,
     conversationId: contractorChat,
     createdAt: at(OCCURRENCE_CREATED_AT, 5 * HOUR_MS),
+    direction: 'inbound',
   })
   await decide(first, new Date(created.getTime() + 24 * HOUR_MS))
   // Duas resoluções: vale a primeira gravada (menor seq), mesmo com `created_at` mais tarde.
@@ -353,12 +358,13 @@ async function seedOccurrences(): Promise<void> {
 
   const second = await seedOccurrence({ index: 9, typeId: typeIds.damage })
   await resolve(second, new Date(created.getTime() + 30 * MINUTE_MS))
-  // Resposta na conversa do motorista é interna: não conta como resposta ao contratante.
+  // Mensagem na conversa do motorista é interna: não conta como resposta da contratante.
   const driverChat = await seedConversation(second, 'driver')
-  await sendOutbound({
+  await sendMessage({
     automatic: false,
     conversationId: driverChat,
     createdAt: at(OCCURRENCE_CREATED_AT, MINUTE_MS),
+    direction: 'inbound',
   })
 
   await seedOccurrence({ index: 10, typeId: typeIds.shortage })
@@ -372,10 +378,11 @@ async function seedOccurrences(): Promise<void> {
   // Do contratante vizinho: o mesmo tipo, mil minutos; não pode puxar a média.
   const neighbor = await seedOccurrence({ index: 11, typeId: typeIds.damage })
   const neighborChat = await seedConversation(neighbor, 'driver')
-  await sendOutbound({
+  await sendMessage({
     automatic: false,
     conversationId: neighborChat,
     createdAt: at(OCCURRENCE_CREATED_AT, 1000 * MINUTE_MS),
+    direction: 'inbound',
   })
   await decide(neighbor, new Date(created.getTime() + 1000 * MINUTE_MS))
   await resolve(neighbor, new Date(created.getTime() + 1000 * MINUTE_MS))
@@ -411,6 +418,8 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
 
       expect(result.types.find((type) => type.typeName === 'Avaria')?.stages).toEqual([
         { averageMinutes: 120, samples: 1, stage: 'firstResponse' },
+        // Sem retorno da contratante entregue ao motorista (o `resolved` do escritório não é "entregue").
+        { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
         { averageMinutes: 1440, samples: 1, stage: 'decision' },
         // (72 h da primeira gravada + 30 min) / 2: a primeira por seq vale, não a de menor created_at.
         { averageMinutes: 2175, samples: 2, stage: 'resolution' },
@@ -419,7 +428,7 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
   )
 
   testWithPostgres(
-    'etapa da ocorrência: tipo sem amostra lista as três etapas nulas, e o vizinho nunca entra',
+    'etapa da ocorrência: tipo sem amostra lista as quatro etapas nulas, e o vizinho nunca entra',
     async () => {
       const result = await summarizeContractorOccurrenceStages(
         shared?.database.db as never,
@@ -428,12 +437,13 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
 
       expect(result.types.find((type) => type.typeName === 'Falta')?.stages).toEqual([
         { averageMinutes: null, samples: 0, stage: 'firstResponse' },
+        { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
         { averageMinutes: null, samples: 0, stage: 'decision' },
         { averageMinutes: null, samples: 0, stage: 'resolution' },
       ])
       expect(JSON.stringify(result)).not.toContain('16.')
       // Se o vizinho (1000 min) entrasse, a decisão deixaria de ser 1440 exato.
-      expect(result.types.find((type) => type.typeName === 'Avaria')?.stages[1]?.samples).toBe(1)
+      expect(result.types.find((type) => type.typeName === 'Avaria')?.stages[2]?.samples).toBe(1)
     },
   )
 
@@ -465,6 +475,8 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
       // Resolução: só Avaria tem amostra (2); a Falta aberta não puxa a média nem entra na contagem.
       expect(result.overall.stages).toEqual([
         { averageMinutes: 120, samples: 1, stage: 'firstResponse' },
+        // Sem retorno da contratante entregue ao motorista (o `resolved` do escritório não é "entregue").
+        { averageMinutes: null, samples: 0, stage: 'deliveredToDriver' },
         { averageMinutes: 1440, samples: 1, stage: 'decision' },
         { averageMinutes: 2175, samples: 2, stage: 'resolution' },
       ])
@@ -482,7 +494,7 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
       })
       const withReply = list.filter((item) => item.firstResponseAt !== null)
 
-      // Só a primeira humana (2 h) vale, em ISO UTC; a do motorista e a automática não viram carimbo.
+      // Só a primeira resposta da contratante (entrada, 2 h) vale, em ISO UTC; a do motorista e o aviso automático não viram carimbo.
       expect(withReply.map((item) => item.firstResponseAt)).toEqual([
         at(OCCURRENCE_CREATED_AT, 2 * HOUR_MS).toISOString(),
       ])
@@ -498,7 +510,7 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
   )
 
   testWithPostgres(
-    'primeira resposta: só mensagem de saída não automática da conversa da contratante',
+    'primeira resposta: só a primeira mensagem de ENTRADA da conversa da contratante',
     async () => {
       const result = await summarizeContractorOccurrenceStages(
         shared?.database.db as never,
@@ -506,7 +518,7 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
       )
       const damage = result.types.find((type) => type.typeName === 'Avaria')
 
-      // Automática (1 min) e a do motorista (1 min) ficam de fora: a amostra é a humana de 2 h, uma só.
+      // O aviso automático (saída, 1 min) e a mensagem do motorista (1 min) ficam de fora: a amostra é a resposta de 2 h, uma só.
       expect(damage?.stages[0]).toEqual({ averageMinutes: 120, samples: 1, stage: 'firstResponse' })
     },
   )

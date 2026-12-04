@@ -633,6 +633,7 @@ describe('a listagem da 164 ganha a conversationRef e as não lidas (spec 183 T6
       caseStatus: 'awaiting_contractor' as const,
       decidedAt: null,
       decisionKind: null,
+      deliveredToDriverAt: null,
       firstResponseAt: null,
       items: [],
       nfeAccessKey: '35260911222333000181550010000045121000045128',
