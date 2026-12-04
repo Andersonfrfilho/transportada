@@ -13,6 +13,7 @@ const minutes = z.number().int().nonnegative()
 const MAX_ROWS = 50
 
 const timingSummaryShape = {
+  contractorSentCount: count,
   openAverageAgeMinutes: minutes.nullable(),
   openCount: count,
   stages: z

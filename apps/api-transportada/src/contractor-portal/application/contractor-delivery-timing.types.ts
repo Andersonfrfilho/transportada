@@ -22,6 +22,8 @@ export type ContractorOccurrenceStageTiming = {
 
 /** As etapas sempre listadas (na ordem de `OCCURRENCE_STAGES`) e as ocorrências ainda abertas. */
 export type ContractorOccurrenceTimingSummary = {
+  /** Quantas ocorrências do recorte foram enviadas à contratante (há mensagem de saída na conversa com ela); zero = o tipo não passa por ela. */
+  readonly contractorSentCount: number
   /** Idade média, em minutos, das ocorrências sem nenhum evento `resolved`; nulo sem nenhuma aberta. */
   readonly openAverageAgeMinutes: number | null
   readonly openCount: number

@@ -461,6 +461,9 @@ describe('tempo por etapa e tempo no cliente contra Postgres (spec 354 T6.7/T6.8
       const shortage = result.types.find((type) => type.typeName === 'Falta')
       expect([damage?.openCount, damage?.openAverageAgeMinutes]).toEqual([0, null])
       expect([shortage?.openCount, shortage?.openAverageAgeMinutes]).toEqual([1, expectedAge])
+      // Só a Avaria teve aviso de saída na conversa da contratante; a Falta nunca passou por ela.
+      expect([damage?.contractorSentCount, shortage?.contractorSentCount]).toEqual([1, 0])
+      expect(result.overall.contractorSentCount).toBe(1)
     },
   )
 

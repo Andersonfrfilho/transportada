@@ -38,6 +38,7 @@ import {
   FIRST_CONTRACTOR_REPLY_AT,
   FIRST_RESOLVED_AT,
   IS_OCCURRENCE_RESOLVED,
+  WAS_SENT_TO_CONTRACTOR,
 } from './contractor-occurrence-stamps.support.js'
 
 const OCCURRENCE_OPENED_AT = tripDocumentOccurrences.createdAt
@@ -70,6 +71,7 @@ export async function summarizeContractorOccurrenceStages(
       decision: minutesBetween(sql`${tripOccurrenceCases.decidedAt}`).as('decision_minutes'),
       deliveredToDriver: minutesBetween(DELIVERED_TO_DRIVER_AT).as('delivered_to_driver_minutes'),
       firstResponse: minutesBetween(FIRST_CONTRACTOR_REPLY_AT).as('first_response_minutes'),
+      sentToContractor: sql<boolean>`${WAS_SENT_TO_CONTRACTOR}`.as('sent_to_contractor'),
       hasCase: sql<boolean>`(${tripOccurrenceCases.occurrenceId} is not null)`.as('has_case'),
       openAge: openAgeMinutes(input.now ?? new Date()).as('open_age_minutes'),
       resolution: minutesBetween(FIRST_RESOLVED_AT).as('resolution_minutes'),
@@ -118,6 +120,8 @@ export async function summarizeContractorOccurrenceStages(
     .as('occurrence_stage_minutes')
 
   const aggregates = {
+    contractorSentCount:
+      sql<number>`count(*) filter (where ${perOccurrence.sentToContractor})`.mapWith(Number),
     decisionAverage: sql<string | null>`avg(${perOccurrence.decision})`,
     decisionSamples: sql<number>`count(${perOccurrence.decision})`.mapWith(Number),
     deliveredToDriverAverage: sql<string | null>`avg(${perOccurrence.deliveredToDriver})`,
@@ -148,6 +152,7 @@ export async function summarizeContractorOccurrenceStages(
 }
 
 type AggregatedRow = Readonly<Record<string, unknown>> & {
+  readonly contractorSentCount: number
   readonly hasCase: boolean
   readonly openAverageAge: string | null
   readonly openCount: number
@@ -156,6 +161,7 @@ type AggregatedRow = Readonly<Record<string, unknown>> & {
 
 function toTimingSummary(row: AggregatedRow): ContractorOccurrenceTimingSummary {
   return {
+    contractorSentCount: row.contractorSentCount,
     openAverageAgeMinutes: roundedOrNull(row.openAverageAge),
     openCount: row.openCount,
     stages: OCCURRENCE_STAGES.map((stage) => toStageTiming(row, stage)),

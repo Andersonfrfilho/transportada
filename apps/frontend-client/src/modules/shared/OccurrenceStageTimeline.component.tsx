@@ -10,6 +10,8 @@ type OccurrenceStageTimelineProps = Readonly<{
   hasSampleCount?: boolean
   /** Sem tratativa a etapa "tratativa decidida" não existe: o marco some em vez de aparecer vazio. */
   hasCase?: boolean
+  /** Nenhuma ocorrência foi enviada à contratante: as etapas dela dizem que o tipo não passa por ela, em vez de "—". */
+  isOutsideContractor?: boolean
   isOverall?: boolean
   /** Quantas ocorrências foram registradas (o marco inicial mostra o número, como os demais). */
   registeredCount?: number
@@ -17,10 +19,12 @@ type OccurrenceStageTimelineProps = Readonly<{
 }>
 
 const NUMBER = new Intl.NumberFormat('pt-BR')
+const CONTRACTOR_STAGES: ReadonlySet<string> = new Set(['firstResponse', 'deliveredToDriver'])
 
 /** Faixa de marcos: partindo do registro, o tempo médio até cada etapa; "—" apagado quando não há dado. */
 export function OccurrenceStageTimeline({
   hasCase = true,
+  isOutsideContractor = false,
   hasSampleCount = true,
   isOverall = false,
   registeredCount,
@@ -50,7 +54,11 @@ export function OccurrenceStageTimeline({
               <Tooltip className={styles.hit} content={STAGE_HELP[stage.stage]}>
                 <span className={styles.label}>{STAGE_SHORT_LABELS[stage.stage]}</span>
               </Tooltip>
-              {stage.averageMinutes === null ? (
+              {stage.averageMinutes === null &&
+              isOutsideContractor &&
+              CONTRACTOR_STAGES.has(stage.stage) ? (
+                <span className={styles.outside}>não passa pela contratante</span>
+              ) : stage.averageMinutes === null ? (
                 <span aria-label="sem registro" className={styles.empty} role="img">
                   —
                 </span>
