@@ -6,6 +6,7 @@ import { and, desc, eq, isNotNull, isNull, lt, ne, sql, type SQL } from 'drizzle
 
 import {
   auditLogs,
+  contractorContacts,
   identityUserProfiles,
   userWhatsAppPhones,
   whatsAppPhoneVerificationRequests,
@@ -204,14 +205,42 @@ export class DrizzleWhatsAppPhoneRepository implements WhatsAppPhoneRepositoryPo
     return row !== undefined
   }
 
-  public async findRegisteredPhone(input: { readonly userId: string }): Promise<string | undefined> {
-    const [row] = await this.database
-      .select({ phone: identityUserProfiles.phone })
+  /**
+   * Telefone do cadastro: a ficha de identidade e, sem ele, o do contato do contratante com o mesmo
+   * e-mail (quem entra no portal costuma ter o número só na ficha do contato).
+   */
+  public async findRegisteredPhone(input: {
+    readonly companyId: string
+    readonly userId: string
+  }): Promise<string | undefined> {
+    const [profile] = await this.database
+      .select({
+        contactAddress: identityUserProfiles.contactAddress,
+        email: identityUserProfiles.email,
+        phone: identityUserProfiles.phone,
+      })
       .from(identityUserProfiles)
       .where(eq(identityUserProfiles.userId, input.userId))
       .limit(1)
-    const phone = row?.phone.trim() ?? ''
-    return phone === '' ? undefined : phone
+    if (profile === undefined) return undefined
+    const own = profile.phone.trim()
+    if (own !== '') return own
+
+    const email = (profile.email.trim() || profile.contactAddress.trim()).toLowerCase()
+    if (email === '') return undefined
+    const [contact] = await this.database
+      .select({ phone: contractorContacts.phone })
+      .from(contractorContacts)
+      .where(
+        and(
+          eq(contractorContacts.companyId, input.companyId),
+          sql`lower(${contractorContacts.email}) = ${email}`,
+          isNotNull(contractorContacts.phone),
+        ),
+      )
+      .orderBy(desc(contractorContacts.updatedAt))
+      .limit(1)
+    return contact?.phone ?? undefined
   }
 
   public async findByUserId(input: {

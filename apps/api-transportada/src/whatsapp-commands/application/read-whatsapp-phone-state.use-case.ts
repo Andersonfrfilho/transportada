@@ -51,7 +51,7 @@ export function createReadWhatsAppPhoneStateUseCase({
     const [binding, liveRequest, registeredPhone] = await Promise.all([
       repository.findByUserId({ userId }),
       repository.findLiveRequestByUserId({ companyId, userId }),
-      repository.findRegisteredPhone({ userId }),
+      repository.findRegisteredPhone({ companyId, userId }),
     ])
 
     const pendingRequest =
