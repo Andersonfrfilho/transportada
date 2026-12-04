@@ -22,7 +22,7 @@
 :root {
   --map-status-delivered: var(--color-ready);
   --map-status-late: var(--color-alert);
-  --map-status-loading: light-dark(#9a5b00, #e3b04b);
+  --map-status-loading: light-dark(#0f766e, #4fd1c5);
   --map-status-received: var(--color-slate);
   --map-status-returned: light-dark(#7a52b8, #b79df0);
   --map-status-separated: light-dark(#2d6f9e, #79b4de);
@@ -291,12 +291,25 @@
   width: 100%;
 }
 
-/* Rota numerada (spec 354 RF-B4): o pino mostra a ordem relativa; a próxima parada é destacada, com o veículo. */
+/* Rota numerada (spec 354 RF-B4): o ícone da situação é o destaque; a ordem é um selo pequeno no canto de baixo. */
 .street-map__pin-order {
-  font-size: 1rem;
+  align-items: center;
+  background: var(--color-graphite);
+  border: 1px solid var(--pin-color);
+  border-radius: 999px;
+  bottom: -0.4rem;
+  color: var(--color-fog);
+  display: flex;
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  height: 1.125rem;
+  justify-content: center;
   line-height: 1;
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  position: absolute;
+  right: -0.4rem;
 }
 
 .street-map__pin--route.is-next-stop {

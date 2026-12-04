@@ -1329,6 +1329,12 @@ button:has([data-count-badge]) {
   background: color-mix(in srgb, var(--color-copper) 12%, transparent);
 }
 
+.ui-badge-danger {
+  border-color: color-mix(in srgb, var(--color-alert) 55%, transparent);
+  color: var(--color-alert-ink);
+  background: color-mix(in srgb, var(--color-alert) 12%, transparent);
+}
+
 .ui-badge-info {
   border-color: color-mix(in srgb, var(--color-slate) 65%, transparent);
   color: var(--color-slate-ink);
