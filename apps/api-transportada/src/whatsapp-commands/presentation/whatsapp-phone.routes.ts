@@ -166,6 +166,7 @@ function stateResponse(state: Awaited<ReturnType<ReadWhatsAppPhoneState>>): Resp
             ? undefined
             : { expiresAt: state.pendingRequest.expiresAt.toISOString() },
         phone: state.phone,
+        registeredPhone: state.registeredPhone,
         status: state.status,
         verifiedAt: state.verifiedAt?.toISOString(),
       },

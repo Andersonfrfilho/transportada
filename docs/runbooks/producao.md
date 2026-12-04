@@ -2092,3 +2092,10 @@ Medido: 74 ocorrências de nota na empresa e **nenhuma com tratativa** (tipo com
 tratativa). O portal só contava ocorrência com tratativa visível, então dava 0. Correção (PR #1070): o portal passa a
 mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
 interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.
+
+## 5.75 Telefone do perfil do portal (04/12/2026)
+
+O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhone`: `identity_user_profiles.phone` e,
+sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferência de leitura, com telefone mascarado:
+`tmp/ops/producao-perfil-anderson-confere.sh` e `tmp/ops/producao-perfil-gleidson-confere.sh` (saída em
+`tmp/ops/saidas/`). Nada é gravado.
