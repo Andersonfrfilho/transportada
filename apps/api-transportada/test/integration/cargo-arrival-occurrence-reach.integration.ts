@@ -126,6 +126,7 @@ describe('o portal do contratante vê a avaria sem viagem (spec 164, sem mudar o
             'caseStatus',
             'decidedAt',
             'decisionKind',
+            'deliveredToDriverAt',
             'firstResponseAt',
             'items',
             'nfeAccessKey',

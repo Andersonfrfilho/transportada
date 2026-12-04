@@ -504,6 +504,7 @@ describe('a nota, os itens e a observação no portal (spec 164 RF13)', () => {
           'caseStatus',
           'decidedAt',
           'decisionKind',
+          'deliveredToDriverAt',
           'firstResponseAt',
           'items',
           'nfeAccessKey',
