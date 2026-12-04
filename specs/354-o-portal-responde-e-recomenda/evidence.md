@@ -474,3 +474,10 @@ prints. Nada de dado de cliente (nome, documento, cidade real de cliente) — us
 
 | Task | De → para | Motivo |
 | ---- | --------- | ------ |
+
+## T6.11 a T6.14 (03/12/2026)
+
+- **T6.12** os dois testes da spec 164 conferiam a lista exata de chaves e não conheciam os carimbos do detalhe (c56ede599). `firstResponseAt` e `resolvedAt` entraram nas listas de `cargo-arrival-occurrence-reach` e `trip-occurrence-case` (a listagem e o detalhe trazem as duas). Integração: 20 pass / 0 fail (com `contractor-portal-timing`).
+- **T6.11** regra do dono: barracão antes de sair, evento do motorista depois, entrega no endereço. `toDeliveryMarker` (`deliveryMapMarker.service.ts`) decide; o barracão vem de `GET /client/me/depot-point` (`readDepot` da spec 097, `companyId` do contexto, `{ data: { point } }` com `null` sem coordenada). A visão automática passou a mostrar as notas em andamento (barracão e estrada); a legenda por status conta o que está no mapa. Contratos: API (`delivery-routes.contract`, +1) e portal (`map-depot-marker.contract`).
+- **Atrasadas em branco** causa achada: `all.length > 0` escondia resumo, filtros e mapa quando o filtro do servidor devolvia zero linhas, e a pessoa não tinha como limpar o filtro. `showsDeliveryPanels` mantém o painel com filtro ativo; teste com zero e com várias notas atrasadas.
+- **T6.13 / T6.14** `row-actions.contract`: ícone e rótulo da linha aberta e fechada; ícone e rótulo do "Atualizar agora".

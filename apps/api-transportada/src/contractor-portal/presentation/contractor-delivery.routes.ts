@@ -38,6 +38,7 @@ const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as con
 /** Busca por número, destinatário ou cidade: texto curto, nunca uma consulta inteira. */
 const MAX_SEARCH_LENGTH = 80
 const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
+const DEPOT_POINT_PATH = '/client/me/depot-point'
 const DELIVERY_SCHEDULE_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/schedule`
 const DELIVERY_EVENTS_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/events`
 const DELIVERY_LOCATION_PATH = `${API_CLIENT_DELIVERIES_PATH}/:accessKey/location`
@@ -59,7 +60,16 @@ const scheduleSchema = z
   })
   .strict()
 
+export type ContractorDepotPoint = {
+  readonly latitude: number
+  readonly longitude: number
+}
+
 export type ContractorDeliveryRoutesDependencies = {
+  /** Onde a carga fica antes de sair: o barracão da empresa geocodificado, ou `null` sem coordenada. */
+  readonly readDepotPoint: {
+    execute(input: { readonly context: CompanyContext }): Promise<ContractorDepotPoint | null>
+  }
   readonly readDeliveryEvents: {
     execute(input: {
       readonly accessKey: string
@@ -142,6 +152,30 @@ export function createContractorDeliveryRoutes(
         }
       },
       pathname: API_CLIENT_DELIVERIES_PATH,
+      policy: TRACK_POLICY,
+    }),
+    defineRoute<Record<string, never>>({
+      async handle({ context }): Promise<Response> {
+        const point = await dependencies.readDepotPoint.execute({ context: context.scope })
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              point:
+                point === null
+                  ? null
+                  : { latitude: String(point.latitude), longitude: String(point.longitude) },
+            },
+          }),
+          {
+            headers: { 'cache-control': 'no-store', 'content-type': JSON_CONTENT_TYPE },
+            status: 200,
+          },
+        )
+      },
+      method: 'GET',
+      parse: () => ({}),
+      pathname: DEPOT_POINT_PATH,
       policy: TRACK_POLICY,
     }),
     defineRoute<{ readonly period: ContractorDeliveryPeriod }>({

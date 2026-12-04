@@ -17,6 +17,7 @@ import {
   completedShare,
   countDeliveries,
   overallProgress,
+  showsDeliveryPanels,
   toDeliveryCounters,
 } from './shared/deliveryList.service'
 import type { DeliveryStatusFilter } from './shared/deliveryList.service'
@@ -274,7 +275,7 @@ export function DeliveryListPage({
         <div>
           <h1 className="page__title">Minhas entregas</h1>
           <p className="page__subtitle">
-            {all.length === 0
+            {all.length === 0 && activeFilters === 0
               ? 'Nenhuma nota sua neste período.'
               : 'Acompanhe as notas que estamos entregando para você. A posição se atualiza sozinha.'}
           </p>
@@ -297,7 +298,7 @@ export function DeliveryListPage({
         </div>
       </div>
       <ProofExports client={client} />
-      {all.length > 0 && (
+      {showsDeliveryPanels({ activeFilters, rowCount: all.length }) && (
         <>
           <DeliverySummary
             counters={counters}

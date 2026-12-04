@@ -139,3 +139,15 @@ export function completedShare(counts: DeliverySummaryCounts): number {
 
   return Math.round(((counts.delivered + counts.returned) / counts.total) * 100)
 }
+
+/**
+ * Situação e busca filtram no servidor, então um filtro sem resultado devolve zero linhas. Com
+ * filtro ativo o painel (resumo, filtros, "Nenhuma nota com esses filtros") continua na tela:
+ * esconder tudo deixava a pessoa sem como limpar o filtro (página em branco com "Atrasadas").
+ */
+export function showsDeliveryPanels(input: {
+  readonly activeFilters: number
+  readonly rowCount: number
+}): boolean {
+  return input.rowCount > 0 || input.activeFilters > 0
+}

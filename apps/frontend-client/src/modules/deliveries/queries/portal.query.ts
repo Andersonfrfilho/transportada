@@ -88,6 +88,16 @@ export function useDeliveryRoutes(client: PortalClient) {
   })
 }
 
+/** Spec 354 T6.11: o barracão muda quase nunca; a atualização automática não precisa refazê-lo. */
+export function useDepotPoint(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readDepotPoint(),
+    queryKey: ['depot-point'],
+    retry: false,
+    staleTime: 10 * 60 * 1000,
+  })
+}
+
 export function useDeliveryBreakdowns(client: PortalClient, period: DeliveryPeriodQuery | null) {
   return useQuery({
     enabled: period !== null,

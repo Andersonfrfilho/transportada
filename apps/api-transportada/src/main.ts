@@ -6565,6 +6565,14 @@ function createApplicationRoutes({
     }),
     ...createOccurrenceWatchersRoutes({ useCase: occurrenceWatchers }),
     ...createContractorDeliveryRoutes({
+      readDepotPoint: {
+        execute: async ({ context }) => {
+          const depot = await createRouteDepotQuery(database).readDepot({
+            companyId: context.companyId,
+          })
+          return depot.status === 'resolved' ? depot.origin : null
+        },
+      },
       listDeliveries: { execute: (input) => readContractorDeliveryPage(input) },
       readDeliverySummary: { execute: (input) => readContractorDeliverySummary(input) },
       readDeliveryEvents: { execute: (input) => readContractorDeliveryEvents(input) },

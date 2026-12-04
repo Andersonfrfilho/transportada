@@ -110,7 +110,7 @@ export function mapMarkerLabel(delivery: Delivery, status: MapStatus): string {
 }
 
 export const AUTOMATIC_SCOPE_LEGEND =
-  'Mostrando só as notas a caminho. Escolha uma situação para ver as outras.'
+  'Mostrando as notas em andamento (no barracão e a caminho). Escolha uma situação para ver as outras.'
 
 type AutomaticScopeParams = Readonly<{ isFiltered: boolean; showingTransit: boolean }>
 

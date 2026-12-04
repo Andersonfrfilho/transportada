@@ -9,9 +9,9 @@ import {
 } from '../../src/modules/deliveries/shared/mapStatus.service'
 
 describe('legenda do recorte automático do mapa (spec 354 D5)', () => {
-  test('com nota a caminho e sem filtro, o mapa explica que mostra só as a caminho', () => {
+  test('com nota a caminho e sem filtro, o mapa explica que mostra as em andamento', () => {
     expect(AUTOMATIC_SCOPE_LEGEND).toBe(
-      'Mostrando só as notas a caminho. Escolha uma situação para ver as outras.',
+      'Mostrando as notas em andamento (no barracão e a caminho). Escolha uma situação para ver as outras.',
     )
     expect(automaticScopeLegend({ isFiltered: false, showingTransit: true })).toBe(
       AUTOMATIC_SCOPE_LEGEND,

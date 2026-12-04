@@ -180,6 +180,10 @@ Nenhum `[NEEDS CLARIFICATION]` aberto. B3 (CNPJs possíveis) está fora da v1 (s
 - [x] **T6.8** (sonnet) RF-B2: tempo no cliente (API + Resumo + CSV). Aceite: contrato e integração; negativo de outro contratante; `recordedTogether` fora da conta.
 - [ ] **T6.9** (sonnet) Revisor de telas separado em tudo o que a Fase 6 mexeu (4 larguras, medidas por JS). Aceite: tabela de medidas no `evidence.md`.
 - [x] **T6.10** (sonnet) RF-X3: aba aberta do portal recarrega sozinha em versão nova (`autoUpdate` + `registerSW` + checagem de 60 s e na volta da aba + estado em `sessionStorage`). Aceite: contrato de configuração do SW e de paridade com o painel, testes do agendamento e da sessão.
+- [x] **T6.11** (sonnet) Pino do mapa do portal: nota não despachada no barracão; a caminho no último evento com coordenada do motorista, ou saindo do barracão sem nenhum; entregue/devolvida no endereço de entrega; sem barracão geocodificado a nota fica fora e o contador diz quantas. Rota `GET /client/me/depot-point` (reaproveita `createRouteDepotQuery`). Aceite: contrato da rota (com e sem barracão, 403 sem permissão) + contrato do pino por situação.
+- [x] **T6.12** (sonnet) Destravar o CI: as listas exatas de chaves da listagem de ocorrência do portal (spec 164) ganham `firstResponseAt` e `resolvedAt`. Aceite: integração `cargo-arrival-occurrence-reach` e `trip-occurrence-case` verdes.
+- [x] **T6.13** (sonnet) Botão de ação da linha de Entregas: o ícone vira "fechar" quando a linha está aberta. Aceite: teste do componente nos dois estados (ícone, rótulo, `aria-expanded`).
+- [x] **T6.14** (sonnet) "Atualizar agora": ícone de atualizar (gira enquanto atualiza, sem animação com `prefers-reduced-motion`), alinhado à direita da barra, alvo de 44 px. Aceite: teste do componente (ícone e rótulo).
 
 ## Prompt de execução
 

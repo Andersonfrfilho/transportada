@@ -84,6 +84,13 @@ function readPoint(value: unknown): GeoPoint | null {
   return DECIMAL.test(latitude) && DECIMAL.test(longitude) ? { latitude, longitude } : null
 }
 
+/** Barracão da empresa (spec 354 T6.11); sem coordenada confiável é ausência, nunca ponto inventado. */
+export function toDepotPoint(payload: unknown): GeoPoint | null {
+  if (!isRecord(payload) || !isRecord(payload.data)) return null
+
+  return readPoint(payload.data.point)
+}
+
 function readLastEvent(value: unknown): DeliveryLastEvent | null {
   const point = readPoint(value)
   if (point === null || !isRecord(value)) return null

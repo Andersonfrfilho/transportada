@@ -15,6 +15,7 @@ import type {
   DeliveryProofImageSize,
   DeliverySchedule,
   DeliverySummaryCounts,
+  GeoPoint,
   Occurrence,
   OccurrenceDecisionInput,
   OccurrenceDecisionResult,
@@ -68,6 +69,7 @@ import {
   toDeliveryProofs,
   toDeliveryLocation,
   toDeliverySchedule,
+  toDepotPoint,
   toOccurrenceDecisionResult,
   toOccurrences,
   toPickupRequests,
@@ -84,6 +86,7 @@ const DELIVERY_SUMMARY_PATH = '/client/me/delivery-summary'
 const DELIVERY_BREAKDOWNS_PATH = '/client/me/delivery-breakdowns'
 const OCCURRENCE_STAGES_PATH = `${DELIVERY_BREAKDOWNS_PATH}/occurrence-stages`
 const RECIPIENT_DWELL_PATH = `${DELIVERY_BREAKDOWNS_PATH}/recipient-dwell`
+const DEPOT_POINT_PATH = '/client/me/depot-point'
 const DELIVERY_ROUTES_PATH = '/client/me/delivery-routes'
 const PORTAL_FEATURES_PATH = '/client/me/portal-features'
 const RECOMMENDATIONS_PATH = '/client/me/recommendations'
@@ -140,6 +143,8 @@ export type PortalClient = Readonly<{
   readRecipientDwell: (period: DeliveryPeriodQuery) => Promise<RecipientDwell>
   /** Spec 354 RF-B4: a rota numerada (ordem relativa) das viagens em rota do contratante. */
   readDeliveryRoutes: () => Promise<readonly DeliveryRoute[]>
+  /** Spec 354 T6.11: onde a nota fica antes de sair (barracão geocodificado); `null` sem coordenada. */
+  readDepotPoint: () => Promise<GeoPoint | null>
   readDeliverySummary: (period: DeliveryPeriodQuery) => Promise<DeliverySummaryCounts>
   /** Spec 354 T4.6: pergunta ao assistente (texto livre ou sugestão); corpo ilegível vira `RESPONSE_INVALID`. */
   askAssistant: (input: AssistantQuestionInput) => Promise<AssistantReply>
@@ -342,6 +347,9 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
           path: params === '' ? DELIVERIES_PATH : `${DELIVERIES_PATH}?${params}`,
         }),
       )
+    },
+    async readDepotPoint() {
+      return toDepotPoint(await request({ method: 'GET', path: DEPOT_POINT_PATH }))
     },
     async readDeliveryRoutes() {
       return toDeliveryRoutes(await request({ method: 'GET', path: DELIVERY_ROUTES_PATH }))
