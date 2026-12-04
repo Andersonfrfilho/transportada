@@ -1,8 +1,10 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import type {
   OccurrenceStageKey,
-  OccurrenceStageRow,
   OccurrenceStages,
+  OccurrenceStageTiming,
+  OccurrenceTimingSummary,
+  OccurrenceTypeTiming,
   RecipientDwell,
 } from '@/modules/shared/deliveryTiming.types'
 
@@ -31,20 +33,47 @@ function dataOf(payload: unknown): UnknownRecord {
   return isRecord(payload) && isRecord(payload.data) ? payload.data : {}
 }
 
-function readStage(row: UnknownRecord): OccurrenceStageRow | null {
-  const stage = STAGE_KEYS.find((key) => key === row.stage)
-  if (stage === undefined || typeof row.typeName !== 'string') return null
+function readStageTiming(
+  stage: OccurrenceStageKey,
+  rows: readonly UnknownRecord[],
+): OccurrenceStageTiming {
+  const row = rows.find((candidate) => candidate.stage === stage)
+  const samples = row === undefined ? 0 : count(row, 'samples')
 
   return {
-    averageMinutes: count(row, 'averageMinutes'),
-    samples: count(row, 'samples'),
+    averageMinutes:
+      row !== undefined && samples > 0 && typeof row.averageMinutes === 'number'
+        ? row.averageMinutes
+        : null,
+    samples,
     stage,
-    typeName: row.typeName,
   }
 }
 
+function readSummary(row: UnknownRecord): OccurrenceTimingSummary {
+  const stageRows = Array.isArray(row.stages) ? row.stages.filter(isRecord) : []
+
+  return {
+    openAverageAgeMinutes:
+      typeof row.openAverageAgeMinutes === 'number' ? row.openAverageAgeMinutes : null,
+    openCount: count(row, 'openCount'),
+    stages: STAGE_KEYS.map((stage) => readStageTiming(stage, stageRows)),
+  }
+}
+
+function readType(row: UnknownRecord): OccurrenceTypeTiming | null {
+  if (typeof row.typeName !== 'string') return null
+
+  return { ...readSummary(row), hasCase: row.hasCase === true, typeName: row.typeName }
+}
+
 export function toOccurrenceStages(payload: unknown): OccurrenceStages {
-  return { rows: rowsOf(dataOf(payload).rows, readStage) }
+  const data = dataOf(payload)
+
+  return {
+    overall: readSummary(isRecord(data.overall) ? data.overall : {}),
+    types: rowsOf(data.types, readType),
+  }
 }
 
 export function toRecipientDwell(payload: unknown): RecipientDwell {

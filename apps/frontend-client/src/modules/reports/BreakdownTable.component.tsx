@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { breakdownToCsv } from './breakdownCsv.service'
 import type { BreakdownTableData } from './breakdownTables.service'
 
-function download(table: BreakdownTableData) {
+export function downloadBreakdownCsv(table: BreakdownTableData) {
   const blob = new Blob(['﻿', breakdownToCsv(table)], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
@@ -20,7 +20,7 @@ export function BreakdownTable({ table }: Readonly<{ table: BreakdownTableData }
         <h2 className="panel__title">{table.title}</h2>
         <Button
           disabled={table.rows.length === 0}
-          onClick={() => download(table)}
+          onClick={() => downloadBreakdownCsv(table)}
           type="button"
           variant="secondary"
         >

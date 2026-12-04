@@ -3,14 +3,25 @@
 /** Spec 354 T6.7/T6.8: espelho de `occurrence-stages` e `recipient-dwell`; tempos em minutos inteiros. */
 export type OccurrenceStageKey = 'decision' | 'firstResponse' | 'resolution'
 
-export type OccurrenceStageRow = Readonly<{
-  averageMinutes: number
+export type OccurrenceStageTiming = Readonly<{
+  averageMinutes: number | null
   samples: number
   stage: OccurrenceStageKey
-  typeName: string
 }>
 
-export type OccurrenceStages = Readonly<{ rows: readonly OccurrenceStageRow[] }>
+export type OccurrenceTimingSummary = Readonly<{
+  openAverageAgeMinutes: number | null
+  openCount: number
+  stages: readonly OccurrenceStageTiming[]
+}>
+
+export type OccurrenceTypeTiming = OccurrenceTimingSummary &
+  Readonly<{ hasCase: boolean; typeName: string }>
+
+export type OccurrenceStages = Readonly<{
+  overall: OccurrenceTimingSummary
+  types: readonly OccurrenceTypeTiming[]
+}>
 
 export type RecipientDwellRow = Readonly<{
   averageMinutes: number

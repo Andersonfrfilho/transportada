@@ -1,4 +1,7 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { Button } from '@/components/ui/button'
+import type { OccurrenceStages } from '@/modules/shared/deliveryTiming.types'
+import { OccurrenceStageTimeline } from '@/modules/shared/OccurrenceStageTimeline.component'
 import type {
   DeliverySummaryCounts,
   DeliveryTimes,
@@ -6,6 +9,9 @@ import type {
 } from '@/modules/shared/portal.types'
 import { Tooltip } from '@/components/ui/tooltip'
 import { formatDuration, formatShortDateTime } from '@/modules/shared/reportFormat.service'
+import { downloadBreakdownCsv } from './BreakdownTable.component'
+import { minutesText } from '@/modules/shared/occurrenceStages.service'
+import { buildOccurrenceStageTable } from './timingTables.service'
 
 const NUMBER = new Intl.NumberFormat('pt-BR')
 
@@ -152,44 +158,107 @@ export function ReportDailyChart({ times }: Readonly<{ times: DeliveryTimes }>) 
 
 type OccurrenceTypeCount = DeliverySummaryCounts['occurrencesByType'][number]
 
-/** Ocorrências do período por tipo: quantas houve, quantas já foram resolvidas e em quanto tempo, em média. */
-export function ReportOccurrenceTypes({
-  types,
-}: Readonly<{ types: readonly OccurrenceTypeCount[] }>) {
+function OpenPill({ count, minutes }: Readonly<{ count: number; minutes: number | null }>) {
+  if (count === 0) return null
+
+  return (
+    <span className="occurrence-type__open">
+      <strong>{NUMBER.format(count)}</strong> em aberto
+      {minutes === null ? null : (
+        <>
+          {' · há '}
+          <strong>{minutesText(minutes)}</strong> em média
+        </>
+      )}
+    </span>
+  )
+}
+
+type ReportOccurrenceTypesProps = Readonly<{
+  /** Clicar no tipo abre a aba Ocorrências já filtrada por ele. */
+  onSelectType?: (typeName: string) => void
+  stages?: OccurrenceStages | undefined
+  types: readonly OccurrenceTypeCount[]
+}>
+
+/** Ocorrências do período: o tempo médio de cada etapa no geral e, logo abaixo, tipo por tipo. */
+export function ReportOccurrenceTypes({ onSelectType, stages, types }: ReportOccurrenceTypesProps) {
   const total = types.reduce((sum, type) => sum + type.total, 0)
   const max = Math.max(1, ...types.map((type) => type.total))
+  const timingByType = new Map((stages?.types ?? []).map((timing) => [timing.typeName, timing]))
 
   return (
     <section aria-label="Ocorrências por tipo" className="panel">
       <div className="map-panel__head">
         <h2 className="panel__title">Ocorrências por tipo</h2>
         <span className="map-panel__count">{NUMBER.format(total)} no período</span>
+        {stages !== undefined && (
+          <Button
+            disabled={stages.types.length === 0}
+            onClick={() => downloadBreakdownCsv(buildOccurrenceStageTable(stages))}
+            type="button"
+            variant="secondary"
+          >
+            Exportar planilha
+          </Button>
+        )}
       </div>
+      {stages !== undefined && types.length > 0 && (
+        <div className="occurrence-overall">
+          <p className="panel__label">Tempo médio de todas as ocorrências do período</p>
+          <OccurrenceStageTimeline isOverall stages={stages.overall.stages} />
+          <OpenPill
+            count={stages.overall.openCount}
+            minutes={stages.overall.openAverageAgeMinutes}
+          />
+        </div>
+      )}
       {types.length === 0 ? (
         <p className="map-panel__empty">Nenhuma ocorrência nas suas notas neste período.</p>
       ) : (
         <ul className="occurrence-types">
-          {types.map((type) => (
-            <li className="occurrence-type" key={type.typeName}>
-              <span>{type.typeName}</span>
-              <span className="occurrence-type__track" aria-hidden="true">
-                <span
-                  className="occurrence-type__bar"
-                  style={{ display: 'block', width: `${(type.total / max) * 100}%` }}
-                />
-              </span>
-              <span className="occurrence-type__count">
-                <strong>{NUMBER.format(type.total)}</strong> · {NUMBER.format(type.resolved)}{' '}
-                {type.resolved === 1 ? 'resolvida' : 'resolvidas'}
-                {type.averageResolutionHours === null ? null : (
-                  <>
-                    {' · resolvida em média em '}
-                    <strong>{formatDuration(type.averageResolutionHours)}</strong>
-                  </>
+          {types.map((type) => {
+            const timing = timingByType.get(type.typeName)
+
+            return (
+              <li className="occurrence-type" key={type.typeName}>
+                {onSelectType === undefined ? (
+                  <span>{type.typeName}</span>
+                ) : (
+                  <button
+                    className="occurrence-type__name"
+                    onClick={() => onSelectType(type.typeName)}
+                    title="Ver as ocorrências deste tipo"
+                    type="button"
+                  >
+                    {type.typeName} ›
+                  </button>
                 )}
-              </span>
-            </li>
-          ))}
+                <span className="occurrence-type__track" aria-hidden="true">
+                  <span
+                    className="occurrence-type__bar"
+                    style={{ display: 'block', width: `${(type.total / max) * 100}%` }}
+                  />
+                </span>
+                <span className="occurrence-type__count">
+                  <strong>{NUMBER.format(type.total)}</strong> · {NUMBER.format(type.resolved)}{' '}
+                  {type.resolved === 1 ? 'resolvida' : 'resolvidas'}
+                  {type.averageResolutionHours === null ? null : (
+                    <>
+                      {' · resolvida em média em '}
+                      <strong>{formatDuration(type.averageResolutionHours)}</strong>
+                    </>
+                  )}
+                </span>
+                {timing !== undefined && (
+                  <div className="occurrence-type__details">
+                    <OccurrenceStageTimeline hasCase={timing.hasCase} stages={timing.stages} />
+                    <OpenPill count={timing.openCount} minutes={timing.openAverageAgeMinutes} />
+                  </div>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

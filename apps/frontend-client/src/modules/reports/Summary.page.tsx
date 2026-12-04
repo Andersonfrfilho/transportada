@@ -8,6 +8,7 @@ import {
   DELIVERIES_KEY,
   useDeliveryPages,
   useDeliverySummary,
+  useOccurrenceStages,
 } from '@/modules/deliveries/queries/portal.query'
 import { toPeriodQuery } from '@/modules/shared/deliveryPeriod.service'
 import type { DeliveryPeriod } from '@/modules/shared/deliveryPeriod.service'
@@ -137,6 +138,7 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
   const periodQuery = toPeriodQuery(period, new Date())
   const summary = useDeliverySummary(client, periodQuery)
   const pages = useDeliveryPages(client, periodQuery)
+  const occurrenceStages = useOccurrenceStages(client, periodQuery)
   const loaded = useMemo(
     () => pages.data?.pages.flatMap((page) => page.deliveries) ?? [],
     [pages.data],
@@ -236,7 +238,11 @@ export function SummaryPage({ client, onOpen, onPeriodChange, period }: SummaryP
           </div>
         </>
       )}
-      <ReportOccurrenceTypes types={counts.occurrencesByType} />
+      <ReportOccurrenceTypes
+        onSelectType={(occurrenceType) => onOpen({ occurrenceType, tab: 'occurrences' })}
+        stages={occurrenceStages.data}
+        types={counts.occurrencesByType}
+      />
       <BreakdownsSection client={client} period={periodQuery} />
       <TimingSection client={client} period={periodQuery} />
       <DeliveriesMapSection

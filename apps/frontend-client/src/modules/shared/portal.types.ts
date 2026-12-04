@@ -287,9 +287,12 @@ export type Occurrence = Readonly<{
   conversationUnreadCount: number
   decidedAt: string | null
   decisionKind: OccurrenceDecisionKind | null
+  /** Spec 354 T6.7b: carimbos desta ocorrência; nulos enquanto a etapa não aconteceu. */
+  firstResponseAt: string | null
   occurrenceId: string
   occurrenceTypeName: string
   openedAt: string
+  resolvedAt: string | null
   stage: string
 }>
 

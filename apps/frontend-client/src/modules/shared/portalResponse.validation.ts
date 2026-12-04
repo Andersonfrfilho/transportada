@@ -494,9 +494,11 @@ function toOccurrence(row: Record<string, unknown>): Occurrence {
     conversationUnreadCount: readNumber(row, 'conversationUnreadCount'),
     decidedAt: readNullableString(row, 'decidedAt'),
     decisionKind: toOccurrenceDecisionKind(row.decisionKind),
+    firstResponseAt: readNullableString(row, 'firstResponseAt'),
     occurrenceId: readString(row, 'occurrenceId'),
     occurrenceTypeName: readString(row, 'occurrenceTypeName'),
     openedAt: readString(row, 'openedAt'),
+    resolvedAt: readNullableString(row, 'resolvedAt'),
     stage: readString(row, 'stage'),
   }
 }

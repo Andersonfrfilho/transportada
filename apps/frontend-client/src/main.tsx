@@ -141,7 +141,13 @@ function PortalApp({ client }: Readonly<{ client: PortalClient }>) {
           />
         )}
         {tab === 'charges' && <ChargeBatchListPage client={client} />}
-        {tab === 'occurrences' && <OccurrenceListPage client={client} />}
+        {tab === 'occurrences' && (
+          <OccurrenceListPage
+            client={client}
+            onClearTypeFilter={() => setTarget({ tab: 'occurrences' })}
+            typeFilter={target.occurrenceType ?? null}
+          />
+        )}
         {tab === 'recommendations' && features.data !== undefined && (
           <RecommendationsPage
             client={client}

@@ -1636,6 +1636,64 @@ button.kpi:hover {
   }
 }
 
+.occurrence-type__details {
+  display: grid;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.occurrence-filter {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin: 0 0 var(--space-3);
+}
+
+.occurrence-card__times {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.occurrence-overall {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.occurrence-type__name {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  padding: 0;
+  text-align: left;
+}
+
+.occurrence-type__name:hover,
+.occurrence-type__name:focus-visible {
+  text-decoration: underline;
+}
+
+/* Pílula suave de alerta: o que ainda está aberto e há quanto tempo. */
+.occurrence-type__open {
+  background: color-mix(in srgb, var(--color-alert) 14%, transparent);
+  border-radius: 999px;
+  color: var(--color-alert-ink, var(--color-alert));
+  font-size: var(--field-font-size-compact);
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-1) var(--space-3);
+}
+
 .occurrence-type__track {
   background: color-mix(in srgb, var(--color-slate) 15%, transparent);
   border-radius: 999px;

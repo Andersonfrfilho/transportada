@@ -373,6 +373,8 @@ período e `.strict()` das quebras da Fase 2), CSV com escape de fórmula.
 
 **Implementado (T6.7, 03/12/2026).** Rota, consulta de uma passada (subselect por ocorrência + agrupamento por tipo), seção no Resumo e planilha como descrito acima. Escolhas: a "conversa da ocorrência" é a do participante `contractor` (a do motorista é interna); a resposta mostra tempo em **minutos inteiros** e o portal formata com o formatador único do relatório; uma linha por tipo e etapa (etapa sem amostra nunca aparece). Sem índice novo.
 
+**Revisto (T6.7b/T6.7c, 03/12/2026).** O tempo por etapa mora no bloco "Ocorrências por tipo": no topo o **geral** do período (faixa de marcos Registrada → 1ª resposta → Tratativa decidida → Resolvida, mais "N em aberto · há X em média"), e tipo a tipo a mesma faixa em colunas alinhadas; clicar no tipo abre a aba Ocorrências filtrada por ele, e cada ocorrência mostra o tempo que levou em cada etapa (carimbos dela). A rota devolve `{ overall, types }` com as três etapas sempre listadas (`averageMinutes: null`, `samples: 0` → "—" na tela; "tratativa decidida" apagada nos tipos sem tratativa); em aberto = sem nenhum `resolved`, idade = agora − registro. Planilha: uma linha por tipo e etapa. Fonte da "1ª resposta": conferida em staging — a consulta (conversa `contractor` da ocorrência, saída, não automática) casa com o dado real; o aviso automático do tipo (25 de 33 saídas) **não é resposta** e segue de fora, por isso tipo com só aviso automático fica "—". A conversa do motorista é interna e não conta.
+
 ### B2 — Tempo no cliente
 
 Por destinatário (documento + nome) das notas do contratante: `dwell = baixa − chegada`, com `tripStopEvents` (`arrived` na parada, `delivered` na nota,

@@ -24,6 +24,8 @@ export type PortalTab =
  */
 export type PortalTarget = Readonly<{
   accessKey?: string
+  /** Abre a aba Ocorrências só com este tipo (clique no tipo, no resumo). */
+  occurrenceType?: string
   search?: string
   status?: DeliveryStatusFilter
   tab: PortalTab

@@ -11,6 +11,8 @@ import {
   stageLabel,
   toOccurrenceView,
 } from './shared/occurrenceStatus.service'
+import { OccurrenceStageTimeline } from '@/modules/shared/OccurrenceStageTimeline.component'
+import { buildOccurrenceStageTimings } from '@/modules/shared/occurrenceStages.service'
 import { PortalRequestError } from '@/modules/shared/portalClient.service'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import type {
@@ -22,9 +24,18 @@ import type {
 const NOTE_REQUIRED_CODE = 'OCCURRENCE_CASE_NOTE_REQUIRED'
 const DECISION_CONFLICT_CODE = 'OCCURRENCE_CASE_DECISION_CONFLICT'
 
-type OccurrenceListPageProps = Readonly<{ client: PortalClient }>
+type OccurrenceListPageProps = Readonly<{
+  client: PortalClient
+  onClearTypeFilter?: () => void
+  /** Tipo escolhido no resumo; a lista mostra só as ocorrências dele. */
+  typeFilter?: string | null
+}>
 
-export function OccurrenceListPage({ client }: OccurrenceListPageProps) {
+export function OccurrenceListPage({
+  client,
+  onClearTypeFilter,
+  typeFilter = null,
+}: OccurrenceListPageProps) {
   const occurrences = useOccurrences(client)
 
   if (occurrences.isLoading) {
@@ -49,7 +60,9 @@ export function OccurrenceListPage({ client }: OccurrenceListPageProps) {
     )
   }
 
-  const items = occurrences.data ?? []
+  const all = occurrences.data ?? []
+  const items =
+    typeFilter === null ? all : all.filter((item) => item.occurrenceTypeName === typeFilter)
 
   return (
     <section className="page">
@@ -59,6 +72,16 @@ export function OccurrenceListPage({ client }: OccurrenceListPageProps) {
           ? 'Nenhuma ocorrência aberta nas suas notas.'
           : `${items.length} ocorrência(s) registrada(s).`}
       </p>
+      {typeFilter !== null && (
+        <p className="occurrence-filter">
+          <span>
+            Tipo: <strong>{typeFilter}</strong>
+          </span>
+          <Button onClick={onClearTypeFilter} type="button" variant="secondary">
+            Ver todos os tipos
+          </Button>
+        </p>
+      )}
       {items.map((occurrence) => (
         <OccurrenceCard
           client={client}
@@ -103,6 +126,13 @@ function OccurrenceCard({ client, occurrence, onRefreshPhotos }: OccurrenceCardP
         <span className="panel__value">
           {new Date(occurrence.openedAt).toLocaleString('pt-BR')}
         </span>
+      </div>
+      <div className="occurrence-card__times">
+        <p className="panel__label">Quanto tempo levou em cada etapa</p>
+        <OccurrenceStageTimeline
+          hasSampleCount={false}
+          stages={buildOccurrenceStageTimings(occurrence)}
+        />
       </div>
       {occurrence.decisionKind !== null && (
         <div className="panel__row">
