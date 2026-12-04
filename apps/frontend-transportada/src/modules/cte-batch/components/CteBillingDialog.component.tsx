@@ -218,7 +218,7 @@ export function CteBillingDialog({ dialog }: CteBillingDialogProps) {
           <section className={styles.billingSection}>
             <h3>{t('billing.progress.title')}</h3>
             <ProgressBar
-              completed={dialog.progress.completedCteCount}
+              completed={dialog.progress.processedCteCount}
               label={t('billing.progress.label')}
               total={dialog.progress.totalCteCount}
               valueText={t('billing.progress.value', {

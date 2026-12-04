@@ -85,6 +85,7 @@ describe('billing progress contract', () => {
       errorCount: 0,
       isComplete: false,
       percent: 60,
+      processedCteCount: 100,
       successCount: 1,
       totalCteCount: 167,
     })
@@ -103,10 +104,12 @@ describe('billing progress contract', () => {
         totalCteCount: 167,
       }),
     ).toEqual({
-      completedCteCount: 167,
+      /** O grupo de 67 falhou: processado (100%), mas não faturado. */
+      completedCteCount: 100,
       errorCount: 1,
       isComplete: true,
       percent: 100,
+      processedCteCount: 167,
       successCount: 1,
       totalCteCount: 167,
     })
@@ -118,6 +121,7 @@ describe('billing progress contract', () => {
       errorCount: 0,
       isComplete: false,
       percent: 0,
+      processedCteCount: 0,
       successCount: 0,
       totalCteCount: 0,
     })
@@ -237,6 +241,7 @@ type BillingProgressModule = {
     errorCount: number
     isComplete: boolean
     percent: number
+    processedCteCount: number
     successCount: number
     totalCteCount: number
   }>

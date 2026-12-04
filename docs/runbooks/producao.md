@@ -1481,6 +1481,17 @@ Sintoma: o bot cobrou motoristas (lembretes `idle` e `arrival`, spec 299) às 18
 - **Correção aplicada em produção (Anderson, 13/11/2026, 17:02):** `scripts/ops/producao-corrigir-telefone-thiago.sh` (simulação por padrão, `--confirm` grava; só altera a linha que ainda tem o número antigo). Resultado: `phone` de `16988062774` para `16988092774`, `version` 4 para 5, uma linha. Depois, o motorista marca o bot de novo no grupo.
 - **Cuidado:** simulação e `--confirm` no mesmo minuto gravam no mesmo arquivo de saída e o segundo sobrescreve o primeiro.
 
+## 5.33 Portal da contratante mostra 0 ocorrências (04/12/2026) — leitura em produção, nada alterado
+
+Sintoma: "Ocorrências por tipo: 0 no período" e lista vazia para qualquer usuário do portal. Conferência (somente leitura):
+`bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-ocorrencias-spani-confere.sh` — mesmo caminho da API
+(contratante, CNPJ, nota como emitente/destinatário, ocorrência, tratativa); saída em `tmp/ops/saidas/`.
+
+Medido: 74 ocorrências de nota na empresa e **nenhuma com tratativa** (tipo com `redelivery_policy = unset` não abre
+tratativa). O portal só contava ocorrência com tratativa visível, então dava 0. Correção (PR #1070): o portal passa a
+mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
+interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.
+
 ## 5.36 Orçamento de frete (spec 326, 15/11/2026) — nada alterado em produção
 
 A spec 326 só vai a `staging`. Ela cria a tabela `company_freight_quote_settings` (migration `20261115050000_freight_quote_settings`) e a tela `/orcamento`; sem linha gravada a API devolve os valores iniciais do sistema. Ordem de publicação: migration, API, painel. Rollback manual em `apps/api-transportada/drizzle/20261115050000_freight_quote_settings/rollback.sql` (recusa rodar com parâmetro gravado). Nenhum passo em produção até a promoção de `staging`; a tabela do piso da ANTT é código (Res. 6.084/2026), não dado do banco.
@@ -2082,16 +2093,20 @@ serviços `evolution-*-production`. É drift anterior, não desta mudança: decl
 production` para conferir, gravar, redeployar e conferir; o `*.up.railway.app` só sai do `FRONTEND_ORIGIN` depois do
 login. O worker (`KEYCLOAK_TOKEN_URL`) e o `staging-refresh` não estão no arquivo como literal: conferir à mão.
 
-## 5.33 Portal da contratante mostra 0 ocorrências (04/12/2026) — leitura em produção, nada alterado
+## 5.76 Gerar fatura com vencimento de hoje: `BILLING_INVOICE_INVALID_STATE` (04/12/2026)
 
-Sintoma: "Ocorrências por tipo: 0 no período" e lista vazia para qualquer usuário do portal. Conferência (somente leitura):
-`bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-ocorrencias-spani-confere.sh` — mesmo caminho da API
-(contratante, CNPJ, nota como emitente/destinatário, ocorrência, tratativa); saída em `tmp/ops/saidas/`.
+**Sintoma:** o diálogo "Gerar fatura" mostra 100% e "10 de 10 CT-e(s) faturado(s)", mas "0 fatura(s) gerada(s) · 1 com erro" e
+`falhou (BILLING_INVOICE_INVALID_STATE)`. Visto com a INTER ATACADISTA LTDA, vencimento 04/12/2026 (o próprio dia).
 
-Medido: 74 ocorrências de nota na empresa e **nenhuma com tratativa** (tipo com `redelivery_policy = unset` não abre
-tratativa). O portal só contava ocorrência com tratativa visível, então dava 0. Correção (PR #1070): o portal passa a
-mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
-interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.
+**Causa:** `assertValidDates` (`billing.use-case.ts`) comparava a emissão (instante, `clock.now()`) com o vencimento (`YYYY-MM-DD`,
+meia-noite UTC). Vencimento "hoje" ficava sempre antes de "agora" e era recusado. A recusa vem antes da transação: pelo código nada é
+gravado. A barra mentia porque contava como "faturado" o CT-e de um grupo que falhou.
+
+**Estado gravado:** ainda não conferido no banco de produção. A conferência é só leitura (`billing_invoice_items` sem linha ativa
+para os CT-es).
+
+**Correção:** compara o dia (emissão no fuso de Brasília contra o vencimento); o progresso conta como faturado só o que virou fatura
+e a barra mede os processados. Até a correção chegar à `main`, contornar gerando com vencimento de amanhã em diante.
 
 ## 5.75 Telefone do perfil do portal (04/12/2026)
 
