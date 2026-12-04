@@ -1294,6 +1294,13 @@ CNPJ do remetente e perfil NFS-e "Transporte municipal - Ribeirão Preto - INTER
 `tmp/ops/cadastrar-perfis-inter-atacadista.sh <ambiente> [--apply]`. Na emissão da NFS-e o operador escolhe o perfil da INTER:
 o perfil de NFS-e não casa por CNPJ, é a regra dele que dá o valor.
 
+**"Sem regra de frete vigente — N notas bloqueadas" (04/12/2026, INTER ATACADISTA, NF 22182 a 22190).** O perfil casa, mas a vigência da regra de frete
+(`freight_rule_versions.valid_from`) é comparada com a **data de emissão da nota** (`isFreightRuleInForce`, `cte-batch-eligibility.policy.ts`), não com hoje.
+A regra da INTER foi criada em 26/11 01:10 UTC com início de vigência igual ao instante do cadastro, depois da emissão das notas (26/11 00:04 UTC): todas
+bloqueadas. Regra cadastrada para notas já emitidas precisa começar **antes** da emissão mais antiga. Diagnóstico: `tmp/ops/producao-inter-regra-frete-v2.sh`
+(leitura). Correção: `tmp/ops/producao-inter-corrige-vigencia-v2.sh` (simula; `--confirm` grava `valid_from = 2026-01-01` na versão 1 e no `snapshot`).
+Ao clonar regra para um contratante novo (`cadastrar-perfis-*.sh`), use início de vigência retroativo.
+
 ## Entrada de XML por e-mail e WhatsApp: domínio liberado e emitente contratante (specs 311–313)
 
 - **Domínio liberado** (tela de NF-e, bloco "E-mails liberados a enviar XML"): cada domínio fica amarrado a um contratante. Nota de remetente daquele domínio só entra se o emitente (CNPJ da chave) for o contratante amarrado; senão a recusa é `NFE_IMPORT_ISSUER_NOT_CONTRACTOR`. Coluna `nfe_imports.restricted_contractor_id`.
