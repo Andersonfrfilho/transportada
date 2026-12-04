@@ -28,6 +28,7 @@ import {
   CONTRACTOR_RETURN_REASON_RAW_LIMIT,
   CONTRACTOR_TOP_RECIPIENT_LIMIT,
   groupReturnReasons,
+  isFutureEmptyBucket,
   subtractDecimals,
   sumDecimals,
   toPercent,
@@ -406,11 +407,14 @@ async function summarizeValueSeries(
     readValueBuckets(database, { ...input, period: previous, window: previous }, { shiftMs, unit }),
   ])
   const buckets = [...new Set([...current.keys(), ...earlier.keys()])].sort()
-  const rows = buckets.map((bucket) => ({
-    bucket,
-    previousValue: earlier.get(bucket) ?? '0.00',
-    value: current.get(bucket) ?? '0.00',
-  }))
+  const now = new Date()
+  const rows = buckets
+    .map((bucket) => ({
+      bucket,
+      previousValue: earlier.get(bucket) ?? '0.00',
+      value: current.get(bucket) ?? '0.00',
+    }))
+    .filter((row) => !isFutureEmptyBucket(row.bucket, row, now))
   const total = sumDecimals(rows.map((row) => row.value))
   const previousTotal = sumDecimals(rows.map((row) => row.previousValue))
 
