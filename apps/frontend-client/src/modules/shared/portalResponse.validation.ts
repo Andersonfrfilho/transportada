@@ -171,6 +171,7 @@ export function toDeliveries(payload: unknown): readonly Delivery[] {
     issuedAt: readString(row, 'issuedAt'),
     lastEvent: readLastEvent(row.lastEvent),
     loadedAt: readNullableString(row, 'loadedAt'),
+    arrivalToDeliveryMinutes: readNullableNumber(row, 'arrivalToDeliveryMinutes'),
     arrivedAt: readNullableString(row, 'arrivedAt'),
     separatedAt: readNullableString(row, 'separatedAt'),
     totalValue: readString(row, 'totalValue'),

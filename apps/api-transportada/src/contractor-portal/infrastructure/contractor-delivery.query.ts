@@ -19,6 +19,7 @@ import type { AssistantNoteReference } from '../domain/assistant/assistant.types
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import { resolveContractorVehicleCategory } from '../domain/contractor-vehicle-category.policy.js'
+import { ARRIVAL_TO_DELIVERY_MINUTES } from './contractor-recipient-dwell.query.js'
 import { buildAssistantCityCondition } from './contractor-assistant-city.support.js'
 import {
   PRIORITY_RANK,
@@ -216,6 +217,7 @@ async function readDeliveryRows(
   const rows = await database
     .selectDistinct({
       accessKey: nfeDocuments.accessKey,
+      arrivalToDeliveryMinutes: ARRIVAL_TO_DELIVERY_MINUTES.as('arrival_to_delivery_minutes'),
       arrivedAt: tripStops.arrivedAt,
       deliveredAt: tripDocuments.deliveredAt,
       destinationLatitude: geocodedAddresses.latitude,
@@ -323,6 +325,7 @@ function dedupe(rows: readonly DeliveryRow[]): readonly DeliveryRow[] {
 function toContractorDelivery(row: DeliveryRow): ContractorDelivery {
   return {
     accessKey: row.accessKey,
+    arrivalToDeliveryMinutes: row.arrivalToDeliveryMinutes ?? null,
     arrivedAt: row.arrivedAt?.toISOString() ?? null,
     destinationCity: row.destinationCity?.trim() || null,
     destinationState: row.destinationState?.trim() || null,

@@ -36,6 +36,11 @@ export type ContractorDeliveryLastEvent = {
 
 export type ContractorDelivery = {
   readonly accessKey: string
+  /**
+   * Minutos de "cheguei → entreguei" pelos eventos do motorista — a mesma base do Resumo; nulo sem par de
+   * eventos, com a baixa antes da chegada ou com os dois gravados juntos.
+   */
+  readonly arrivalToDeliveryMinutes: number | null
   /** Chegada do motorista à parada (`trip_stops.arrived_at`); nulo antes dela. */
   readonly arrivedAt: string | null
   /** Quando a nota foi separada; nulo antes disso. */
