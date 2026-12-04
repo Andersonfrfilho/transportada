@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   deliveriesToCsv,
   escapeCsvCell,
+  minutesToHours,
   stageHours,
   summarizeDeliveries,
 } from '../../src/modules/reports/deliveryReport.service'
@@ -75,6 +76,7 @@ describe('relatório de entregas (spec 340)', () => {
     const csv = deliveriesToCsv([
       {
         ...BASE,
+        arrivalToDeliveryMinutes: 90,
         arrivedAt: '2026-12-03T08:00:00.000Z',
         deliveredAt: '2026-12-03T09:30:00.000Z',
         issuedAt: '2026-12-01T08:00:00.000Z',
@@ -89,6 +91,9 @@ describe('relatório de entregas (spec 340)', () => {
     expect(stageHours(null, '2026-12-03T08:00:00.000Z')).toBe('')
     expect(stageHours('2026-12-03T08:00:00.000Z', '2026-12-03T08:00:00.000Z')).toBe('')
     expect(stageHours(undefined, undefined)).toBe('')
+    expect(minutesToHours(null)).toBe('')
+    expect(minutesToHours(0)).toBe('')
+    expect(minutesToHours(90)).toBe('1.5')
   })
 
   test('previsão: a da rota vale; sem ela, a média do período; concluída não tem', () => {
