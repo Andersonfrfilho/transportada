@@ -2134,3 +2134,24 @@ para os CT-es).
 
 **Correção:** compara o dia (emissão no fuso de Brasília contra o vencimento); o progresso conta como faturado só o que virou fatura
 e a barra mede os processados. Até a correção chegar à `main`, contornar gerando com vencimento de amanhã em diante.
+
+## 5.77 Staging desligado e o serviço `cron` redeployando a cada 5 minutos (05/12/2026) — staging
+
+**Sintoma:** com o staging desligado pelo painel (Infra > Ambientes), o serviço `cron` do staging recebia um deploy novo com
+`reason: "redeploy"` a cada ~5 min, criado com o token do Anderson, e o Railway mandava e-mail de "implantação falhou" (a
+RabbitMQ estava parada: `ETIMEDOUT` na porta 5672). Não era automação nem o `staging-refresh`.
+
+**Causa:** o `cron` tem agenda do próprio Railway (`cronSchedule = */5 * * * *`). Parar o deployment não cancela a agenda: cada
+disparo cria um deployment novo. O Desligar do painel só parava o deployment.
+
+**O que foi feito no Railway (projeto `transportada`, ambiente `staging`, serviço `cron`):** `cronSchedule` trocado para
+`0 0 29 2 *` (só dispara em 29 de fevereiro; o Railway recusa agenda vazia, que faria o serviço rodar direto, e recusa dia 31/02).
+**A agenda original é `*/5 * * * *`.** Se o staging for ligado à mão, devolver esse valor (Railway > serviço `cron` > Settings >
+Cron Schedule) ou pelo MCP `update-service` com `cronSchedule`.
+
+**Correção definitiva:** `@adatechnology/infra-module` 0.5.6 (adatechnology-packages#114): o Desligar guarda a agenda cron de cada
+serviço (cache, chave `infra:cron-schedule:<ambiente>:<serviço>`) e troca por `0 0 29 2 *`; o Ligar devolve a original. No painel
+(ada-technology#35) a versão já está em uso. Se o staging foi desligado antes do deploy do painel, a agenda guardada não existe: o
+Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
+
+**Conferir que parou:** `list-deployments` do `cron` no staging não deve ganhar deploy novo; o último some em ~5 min.
