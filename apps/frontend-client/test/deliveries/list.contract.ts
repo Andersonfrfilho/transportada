@@ -5,6 +5,7 @@ import {
   completedShare,
   countDeliveries,
   deliveryProgress,
+  fetchAllDeliveries,
   destinationLabel,
   isLate,
   matchesSearch,
@@ -147,5 +148,46 @@ describe('contadores da lista vêm do servidor', () => {
   test('concluídas = entregues + devolvidas sobre o total, e zero sem nota', () => {
     expect(completedShare(counts)).toBe(81)
     expect(completedShare({ ...counts, delivered: 0, returned: 0, total: 0 })).toBe(0)
+  })
+})
+
+describe('fetchAllDeliveries (planilha com todas as notas)', () => {
+  test('percorre todas as páginas, repassa os filtros e não repete nota', async () => {
+    const calls: Array<{ cursor: string | null; search?: string; status?: string }> = []
+    const pages = [
+      {
+        deliveries: [delivery({ accessKey: 'a' }), delivery({ accessKey: 'b' })],
+        nextCursor: 'c1',
+      },
+      {
+        deliveries: [delivery({ accessKey: 'b' }), delivery({ accessKey: 'c' })],
+        nextCursor: 'c2',
+      },
+      { deliveries: [delivery({ accessKey: 'd' })], nextCursor: null },
+    ]
+    const result = await fetchAllDeliveries(
+      async (input) => {
+        calls.push({
+          cursor: input.cursor,
+          ...(input.search === undefined ? {} : { search: input.search }),
+          ...(input.status === undefined ? {} : { status: input.status }),
+        })
+        return pages[calls.length - 1]!
+      },
+      { from: '2026-09-08', to: '2026-12-07' },
+      { search: 'x', status: 'delivered' },
+    )
+    expect(result.map((item) => item.accessKey)).toEqual(['a', 'b', 'c', 'd'])
+    expect(calls.map((call) => call.cursor)).toEqual([null, 'c1', 'c2'])
+    expect(calls.every((call) => call.status === 'delivered' && call.search === 'x')).toBe(true)
+  })
+
+  test('cursor que repete encerra em vez de girar para sempre', async () => {
+    const result = await fetchAllDeliveries(
+      async () => ({ deliveries: [delivery()], nextCursor: 'same' }),
+      {},
+      {},
+    )
+    expect(result.length).toBe(1)
   })
 })

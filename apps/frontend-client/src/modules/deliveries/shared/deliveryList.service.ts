@@ -1,6 +1,11 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
 import { toDeliveryView } from '@/modules/deliveries/shared/deliveryStatus.service'
-import type { Delivery, DeliverySummaryCounts } from '@/modules/shared/portal.types'
+import type {
+  Delivery,
+  DeliveryPage,
+  DeliveryPeriodQuery,
+  DeliverySummaryCounts,
+} from '@/modules/shared/portal.types'
 
 /** Spec 348 D13: o que o contador/filtro de situação aceita. `late` atravessa as etapas (D15). */
 export type DeliveryStatusFilter =
@@ -150,4 +155,44 @@ export function showsDeliveryPanels(input: {
   readonly rowCount: number
 }): boolean {
   return input.rowCount > 0 || input.activeFilters > 0
+}
+
+/** Teto de páginas da exportação: protege contra cursor que nunca termina (100 notas por página). */
+export const EXPORT_MAX_PAGES = 500
+
+type DeliveryPageReader = (input: {
+  readonly cursor: string | null
+  readonly period: DeliveryPeriodQuery
+  readonly search?: string
+  readonly status?: string
+}) => Promise<DeliveryPage>
+
+/**
+ * A planilha leva TODAS as notas do período e dos filtros, não só as páginas já carregadas na
+ * tela: percorre o cursor do servidor até o fim, sem repetir nota que mudou de página no meio.
+ */
+export async function fetchAllDeliveries(
+  readPage: DeliveryPageReader,
+  period: DeliveryPeriodQuery,
+  filter: Readonly<{ search?: string; status?: string }>,
+): Promise<readonly Delivery[]> {
+  const seen = new Set<string>()
+  const all: Delivery[] = []
+  let cursor: string | null = null
+  for (let index = 0; index < EXPORT_MAX_PAGES; index += 1) {
+    const page: DeliveryPage = await readPage({
+      cursor,
+      period,
+      ...(filter.search === undefined ? {} : { search: filter.search }),
+      ...(filter.status === undefined ? {} : { status: filter.status }),
+    })
+    for (const delivery of page.deliveries) {
+      if (seen.has(delivery.accessKey)) continue
+      seen.add(delivery.accessKey)
+      all.push(delivery)
+    }
+    if (page.nextCursor === null || page.nextCursor === cursor) return all
+    cursor = page.nextCursor
+  }
+  throw new Error('EXPORT_TOO_MANY_PAGES')
 }
