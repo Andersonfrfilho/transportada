@@ -166,13 +166,13 @@ describe('fetchAllDeliveries (planilha com todas as notas)', () => {
       { deliveries: [delivery({ accessKey: 'd' })], nextCursor: null },
     ]
     const result = await fetchAllDeliveries(
-      async (input) => {
+      (input) => {
         calls.push({
           cursor: input.cursor,
           ...(input.search === undefined ? {} : { search: input.search }),
           ...(input.status === undefined ? {} : { status: input.status }),
         })
-        return pages[calls.length - 1]!
+        return Promise.resolve(pages[calls.length - 1]!)
       },
       { from: '2026-09-08', to: '2026-12-07' },
       { search: 'x', status: 'delivered' },
@@ -184,7 +184,7 @@ describe('fetchAllDeliveries (planilha com todas as notas)', () => {
 
   test('cursor que repete encerra em vez de girar para sempre', async () => {
     const result = await fetchAllDeliveries(
-      async () => ({ deliveries: [delivery()], nextCursor: 'same' }),
+      () => Promise.resolve({ deliveries: [delivery()], nextCursor: 'same' }),
       {},
       {},
     )
