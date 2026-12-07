@@ -175,6 +175,7 @@ export async function fetchAllDeliveries(
   readPage: DeliveryPageReader,
   period: DeliveryPeriodQuery,
   filter: Readonly<{ search?: string; status?: string }>,
+  onProgress?: (loaded: number) => void,
 ): Promise<readonly Delivery[]> {
   const seen = new Set<string>()
   const all: Delivery[] = []
@@ -191,8 +192,16 @@ export async function fetchAllDeliveries(
       seen.add(delivery.accessKey)
       all.push(delivery)
     }
+    onProgress?.(all.length)
     if (page.nextCursor === null || page.nextCursor === cursor) return all
     cursor = page.nextCursor
   }
   throw new Error('EXPORT_TOO_MANY_PAGES')
+}
+
+/** Texto do progresso da exportação: "Exportando 400 de 1653 notas" (sem total, só a contagem). */
+export function exportProgressText(loaded: number, total: number | null): string {
+  if (total === null || total < loaded) return `Exportando ${loaded} notas…`
+
+  return `Exportando ${loaded} de ${total} notas…`
 }

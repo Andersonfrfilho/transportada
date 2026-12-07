@@ -7,6 +7,7 @@ import { FilterPills } from '@/components/ui/filter-pills'
 import type { FilterPill } from '@/components/ui/filter-pills'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
+import { ProgressBar } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
 import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
@@ -17,6 +18,7 @@ import {
   completedShare,
   countDeliveries,
   overallProgress,
+  exportProgressText,
   fetchAllDeliveries,
   showsDeliveryPanels,
   toDeliveryCounters,
@@ -104,6 +106,7 @@ export function DeliveryListPage({
   const [page, setPage] = useState(0)
   const [isExporting, setIsExporting] = useState(false)
   const [exportFailed, setExportFailed] = useState(false)
+  const [exportedCount, setExportedCount] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const pendingScrollKeyRef = useRef<string | null>(null)
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
@@ -265,12 +268,18 @@ export function DeliveryListPage({
   async function download() {
     if (periodQuery === null || isExporting) return
     setIsExporting(true)
+    setExportedCount(0)
     setExportFailed(false)
     try {
-      const everything = await fetchAllDeliveries(client.listDeliveryPage, periodQuery, {
-        search: appliedSearch,
-        status,
-      })
+      const everything = await fetchAllDeliveries(
+        client.listDeliveryPage,
+        periodQuery,
+        {
+          search: appliedSearch,
+          status,
+        },
+        setExportedCount,
+      )
       saveCsv(everything)
     } catch {
       setExportFailed(true)
@@ -319,6 +328,19 @@ export function DeliveryListPage({
           />
         </div>
       </div>
+      {isExporting && (
+        <div role="status">
+          <p className="page__subtitle">{exportProgressText(exportedCount, knownTotal)}</p>
+          {knownTotal !== null && knownTotal > 0 && (
+            <ProgressBar
+              completed={exportedCount}
+              label="Progresso da exportação"
+              total={knownTotal}
+              valueText={exportProgressText(exportedCount, knownTotal)}
+            />
+          )}
+        </div>
+      )}
       {exportFailed && (
         <p className="page__subtitle" role="alert">
           Não foi possível gerar a planilha agora. Tente de novo.
