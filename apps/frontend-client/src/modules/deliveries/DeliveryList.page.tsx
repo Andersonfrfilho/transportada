@@ -7,6 +7,7 @@ import { FilterPills } from '@/components/ui/filter-pills'
 import type { FilterPill } from '@/components/ui/filter-pills'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
+import { ProgressBar } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
 import { DeliveriesMapSection } from './DeliveriesMapSection.component'
 import { DeliverySummary } from './DeliverySummary.component'
@@ -17,6 +18,8 @@ import {
   completedShare,
   countDeliveries,
   overallProgress,
+  exportProgressText,
+  fetchAllDeliveries,
   showsDeliveryPanels,
   toDeliveryCounters,
 } from './shared/deliveryList.service'
@@ -101,6 +104,9 @@ export function DeliveryListPage({
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [hidden, setHidden] = useState<ReadonlySet<DeliveryColumn>>(new Set())
   const [page, setPage] = useState(0)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportFailed, setExportFailed] = useState(false)
+  const [exportedCount, setExportedCount] = useState(0)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const pendingScrollKeyRef = useRef<string | null>(null)
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
@@ -259,8 +265,33 @@ export function DeliveryListPage({
     })
   }
 
-  function download() {
-    const blob = new Blob(['﻿', deliveriesToCsv(rows)], { type: 'text/csv;charset=utf-8' })
+  async function download() {
+    if (periodQuery === null || isExporting) return
+    setIsExporting(true)
+    setExportedCount(0)
+    setExportFailed(false)
+    try {
+      const everything = await fetchAllDeliveries(
+        client.listDeliveryPage,
+        periodQuery,
+        {
+          search: appliedSearch,
+          status,
+        },
+        setExportedCount,
+      )
+      saveCsv(everything)
+    } catch {
+      setExportFailed(true)
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  function saveCsv(everything: readonly Delivery[]) {
+    const blob = new Blob(['﻿', deliveriesToCsv(everything)], {
+      type: 'text/csv;charset=utf-8',
+    })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -297,6 +328,24 @@ export function DeliveryListPage({
           />
         </div>
       </div>
+      {isExporting && (
+        <div role="status">
+          <p className="page__subtitle">{exportProgressText(exportedCount, knownTotal)}</p>
+          {knownTotal !== null && knownTotal > 0 && (
+            <ProgressBar
+              completed={exportedCount}
+              label="Progresso da exportação"
+              total={knownTotal}
+              valueText={exportProgressText(exportedCount, knownTotal)}
+            />
+          )}
+        </div>
+      )}
+      {exportFailed && (
+        <p className="page__subtitle" role="alert">
+          Não foi possível gerar a planilha agora. Tente de novo.
+        </p>
+      )}
       <ProofExports client={client} />
       {showsDeliveryPanels({ activeFilters, rowCount: all.length }) && (
         <>
@@ -352,8 +401,12 @@ export function DeliveryListPage({
                   <Icon name="columns" size="sm" />
                 </Button>
                 <Button
-                  aria-label="Baixar planilha"
-                  onClick={download}
+                  aria-busy={isExporting}
+                  aria-label={
+                    isExporting ? 'Gerando planilha com todas as notas…' : 'Baixar planilha'
+                  }
+                  disabled={isExporting || periodQuery === null}
+                  onClick={() => void download()}
                   type="button"
                   variant="secondary"
                 >
