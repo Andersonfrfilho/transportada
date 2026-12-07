@@ -17,6 +17,7 @@ import {
   completedShare,
   countDeliveries,
   overallProgress,
+  fetchAllDeliveries,
   showsDeliveryPanels,
   toDeliveryCounters,
 } from './shared/deliveryList.service'
@@ -101,6 +102,8 @@ export function DeliveryListPage({
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [hidden, setHidden] = useState<ReadonlySet<DeliveryColumn>>(new Set())
   const [page, setPage] = useState(0)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportFailed, setExportFailed] = useState(false)
   const [openKey, setOpenKey] = useState<string | null>(null)
   const pendingScrollKeyRef = useRef<string | null>(null)
   const now = useMemo(() => new Date(), [deliveries.dataUpdatedAt])
@@ -259,8 +262,27 @@ export function DeliveryListPage({
     })
   }
 
-  function download() {
-    const blob = new Blob(['﻿', deliveriesToCsv(rows)], { type: 'text/csv;charset=utf-8' })
+  async function download() {
+    if (periodQuery === null || isExporting) return
+    setIsExporting(true)
+    setExportFailed(false)
+    try {
+      const everything = await fetchAllDeliveries(client.listDeliveryPage, periodQuery, {
+        search: appliedSearch,
+        status,
+      })
+      saveCsv(everything)
+    } catch {
+      setExportFailed(true)
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  function saveCsv(everything: readonly Delivery[]) {
+    const blob = new Blob(['﻿', deliveriesToCsv(everything)], {
+      type: 'text/csv;charset=utf-8',
+    })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -297,6 +319,11 @@ export function DeliveryListPage({
           />
         </div>
       </div>
+      {exportFailed && (
+        <p className="page__subtitle" role="alert">
+          Não foi possível gerar a planilha agora. Tente de novo.
+        </p>
+      )}
       <ProofExports client={client} />
       {showsDeliveryPanels({ activeFilters, rowCount: all.length }) && (
         <>
@@ -352,8 +379,12 @@ export function DeliveryListPage({
                   <Icon name="columns" size="sm" />
                 </Button>
                 <Button
-                  aria-label="Baixar planilha"
-                  onClick={download}
+                  aria-busy={isExporting}
+                  aria-label={
+                    isExporting ? 'Gerando planilha com todas as notas…' : 'Baixar planilha'
+                  }
+                  disabled={isExporting || periodQuery === null}
+                  onClick={() => void download()}
                   type="button"
                   variant="secondary"
                 >
