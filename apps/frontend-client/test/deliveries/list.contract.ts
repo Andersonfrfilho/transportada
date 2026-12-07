@@ -5,6 +5,7 @@ import {
   completedShare,
   countDeliveries,
   deliveryProgress,
+  exportProgressText,
   fetchAllDeliveries,
   destinationLabel,
   isLate,
@@ -189,5 +190,31 @@ describe('fetchAllDeliveries (planilha com todas as notas)', () => {
       {},
     )
     expect(result.length).toBe(1)
+  })
+})
+
+describe('progresso da exportação', () => {
+  test('informa quantas notas já foram buscadas a cada página', async () => {
+    const seen: number[] = []
+    const pages = [
+      {
+        deliveries: [delivery({ accessKey: 'a' }), delivery({ accessKey: 'b' })],
+        nextCursor: 'c1',
+      },
+      { deliveries: [delivery({ accessKey: 'c' })], nextCursor: null },
+    ]
+    let call = 0
+    await fetchAllDeliveries(
+      () => Promise.resolve(pages[call++]!),
+      {},
+      {},
+      (loaded) => seen.push(loaded),
+    )
+    expect(seen).toEqual([2, 3])
+  })
+
+  test('texto com e sem total conhecido', () => {
+    expect(exportProgressText(400, 1653)).toBe('Exportando 400 de 1653 notas…')
+    expect(exportProgressText(400, null)).toBe('Exportando 400 notas…')
   })
 })
