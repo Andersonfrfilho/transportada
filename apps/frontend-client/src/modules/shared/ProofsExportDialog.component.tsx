@@ -1,5 +1,6 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -16,9 +17,10 @@ import {
 import type { DeliveryPeriodQuery } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 import styles from './proofsExportDialog.module.css'
-import { useProofExportBatches } from './useProofExportBatches.hook'
+import type { useProofExportBatches } from './useProofExportBatches.hook'
 
 type ProofsExportDialogProps = Readonly<{
+  batches: ReturnType<typeof useProofExportBatches>
   client: PortalClient
   filter?: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined
   /** Texto do filtro em uso ("Entregues", busca…), para o cliente conferir o que entra. */
@@ -34,6 +36,7 @@ const DEFAULT_BATCH_SIZE = 100
  * qual lote baixar; ao confirmar, pede os PDFs um a um com o andamento na própria janela.
  */
 export function ProofsExportDialog({
+  batches: queue,
   client,
   filter,
   filterSummary,
@@ -44,14 +47,45 @@ export function ProofsExportDialog({
   const [chosen, setChosen] = useState<number | 'all'>('all')
   const preview = useProofExportPreview(client, { batchSize, enabled: true, filter, period })
   const exportsQuery = useProofExports(client)
-  const { reset, run, start, stop } = useProofExportBatches(client)
+  const { reset, run, start, stop } = queue
   const data = preview.data
   const isRunning = run.status === 'running'
   const hasStarted = run.status !== 'idle'
 
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+
+  // Modal de verdade: foco entra na janela, o fundo fica inerte (nem Tab nem leitor de tela chegam nele) e o foco
+  // volta ao botão de origem ao fechar.
+  useEffect(() => {
+    const origin = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const root = document.getElementById('root')
+    root?.setAttribute('inert', '')
+    dialogRef.current?.focus()
+    return () => {
+      root?.removeAttribute('inert')
+      origin?.focus()
+    }
+  }, [])
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key === 'Escape') onClose()
+      if (event.key !== 'Tab' || dialogRef.current === null) return
+      const focusable = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>('button:not([disabled])'),
+      ]
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (first === undefined || last === undefined) return
+      const isOnStart =
+        document.activeElement === first || document.activeElement === dialogRef.current
+      if (event.shiftKey && isOnStart) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
@@ -75,13 +109,20 @@ export function ProofsExportDialog({
     setChosen('all')
   }
 
-  return (
-    <div className={styles.backdrop}>
+  return createPortal(
+    <div
+      className={styles.backdrop}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
       <div
         aria-labelledby="proofs-export-title"
         aria-modal="true"
         className={styles.dialog}
+        ref={dialogRef}
         role="dialog"
+        tabIndex={-1}
       >
         <header className={styles.header}>
           <h2 className={styles.title} id="proofs-export-title">
@@ -114,7 +155,8 @@ export function ProofsExportDialog({
               </p>
               <p className={styles.muted}>
                 {filterSummary ?? 'Sem filtro de situação ou busca'}. Vão em {data.batchCount}{' '}
-                {data.batchCount === 1 ? 'PDF' : 'PDFs'} de até {data.batchSize} comprovantes.
+                {data.batchCount === 1 ? 'PDF' : 'PDFs'} de até {data.batchSize} comprovantes. A
+                conferência vale para agora: entregas novas depois podem mudar a divisão dos lotes.
               </p>
               {data.truncated && (
                 <p className={styles.alert}>
@@ -123,31 +165,34 @@ export function ProofsExportDialog({
                 </p>
               )}
             </div>
-            <div>
-              <p className={styles.muted}>
-                Primeiras notas
-                {data.noteCount > data.sample.length ? ` (de ${data.noteCount})` : ''}
-              </p>
-              <ul aria-label="Primeiras notas do filtro" className={styles.sample}>
-                {data.sample.map((note) => (
-                  <li className={styles.sampleRow} key={`${note.series}-${note.number}`}>
-                    <span className={styles.sampleName}>
-                      Nota {note.number}
-                      {note.recipientName === null ? '' : ` · ${note.recipientName}`}
-                    </span>
-                    <span className={styles.sampleCount}>
-                      {note.proofCount} {note.proofCount === 1 ? 'comprovante' : 'comprovantes'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {!hasStarted && (
+              <div>
+                <p className={styles.muted}>
+                  Primeiras notas
+                  {data.noteCount > data.sample.length ? ` (de ${data.noteCount})` : ''}
+                </p>
+                <ul aria-label="Primeiras notas do filtro" className={styles.sample}>
+                  {data.sample.map((note) => (
+                    <li className={styles.sampleRow} key={`${note.series}-${note.number}`}>
+                      <span className={styles.sampleName}>
+                        Nota {note.number}
+                        {note.recipientName === null ? '' : ` · ${note.recipientName}`}
+                      </span>
+                      <span className={styles.sampleCount}>
+                        {note.proofCount} {note.proofCount === 1 ? 'comprovante' : 'comprovantes'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {!hasStarted && (
               <div className={styles.fields}>
                 <div className="field">
                   <span className="field__label">Comprovantes por PDF</span>
                   <Select
                     ariaLabel="Comprovantes por PDF"
+                    disabled={preview.isFetching}
                     onChange={changeBatchSize}
                     options={proofExportBatchSizeOptions(data.maxBatchSize).map((size) => ({
                       label: `${size} por PDF`,
@@ -160,6 +205,7 @@ export function ProofsExportDialog({
                   <span className="field__label">O que gerar</span>
                   <Select
                     ariaLabel="O que gerar"
+                    disabled={preview.isFetching}
                     onChange={(value) => setChosen(value === 'all' ? 'all' : Number(value))}
                     options={[
                       { label: `Todos os lotes (${data.batchCount})`, value: 'all' },
@@ -190,7 +236,9 @@ export function ProofsExportDialog({
             </p>
             {run.waiting && (
               <p className={styles.muted}>
-                Aguardando vagas: o portal gera até 3 PDFs por vez. O próximo lote sai sozinho.
+                {run.waiting === 'rate'
+                  ? 'Muitos pedidos seguidos: o portal espera um pouco. O próximo lote sai sozinho.'
+                  : 'Aguardando vaga: o portal gera até 3 PDFs por vez. O próximo lote sai sozinho.'}
               </p>
             )}
             {run.status === 'done' && (
@@ -221,7 +269,7 @@ export function ProofsExportDialog({
           )}
           {!hasStarted && data !== undefined && data.proofCount > 0 && (
             <Button
-              disabled={batches.length === 0}
+              disabled={batches.length === 0 || data.truncated}
               onClick={() => void start({ batches, filter, period })}
               type="button"
             >
@@ -236,6 +284,7 @@ export function ProofsExportDialog({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

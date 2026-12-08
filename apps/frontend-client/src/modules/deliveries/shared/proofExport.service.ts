@@ -118,15 +118,18 @@ export function proofExportBatchesToRequest(
 }
 
 /** O que fazer quando o servidor recusa o pedido de um lote: esperar e tentar de novo, ou parar. */
-export type ProofExportBatchFailure = Readonly<{ kind: 'retry'; waitMs: number } | { kind: 'stop' }>
+export type ProofExportBatchFailure = Readonly<
+  { kind: 'retry'; reason: 'rate' | 'slots'; waitMs: number } | { kind: 'stop' }
+>
 
 export function classifyProofExportBatchFailure(error: unknown): ProofExportBatchFailure {
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
   if (code === 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT') {
-    return { kind: 'retry', waitMs: PROOF_EXPORT_RETRY_WAIT_MS }
+    return { kind: 'retry', reason: 'slots', waitMs: PROOF_EXPORT_RETRY_WAIT_MS }
   }
   const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : 0
-  if (status === 429) return { kind: 'retry', waitMs: PROOF_EXPORT_RATE_LIMIT_WAIT_MS }
+  if (status === 429)
+    return { kind: 'retry', reason: 'rate', waitMs: PROOF_EXPORT_RATE_LIMIT_WAIT_MS }
   return { kind: 'stop' }
 }
 

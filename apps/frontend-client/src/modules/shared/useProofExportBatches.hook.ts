@@ -17,8 +17,8 @@ export type ProofExportBatchRun = Readonly<{
   requestedIds: readonly string[]
   status: 'done' | 'idle' | 'running' | 'stopped'
   total: number
-  /** `true` enquanto espera o servidor liberar vaga (3 PDFs por vez) para pedir o próximo lote. */
-  waiting: boolean
+  /** Por que espera para pedir o próximo lote: vaga cheia (3 PDFs por vez) ou excesso de pedidos por minuto. */
+  waiting: 'rate' | 'slots' | null
 }>
 
 const IDLE: ProofExportBatchRun = {
@@ -26,7 +26,7 @@ const IDLE: ProofExportBatchRun = {
   requestedIds: [],
   status: 'idle',
   total: 0,
-  waiting: false,
+  waiting: null,
 }
 
 type StartInput = Readonly<{
@@ -75,7 +75,7 @@ export function useProofExportBatches(client: PortalClient) {
               setRun((current) => ({
                 ...current,
                 requestedIds: [...requestedIds],
-                waiting: false,
+                waiting: null,
               }))
             }
             void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
@@ -87,18 +87,20 @@ export function useProofExportBatches(client: PortalClient) {
                   ...current,
                   error: proofExportErrorMessage(error),
                   status: 'stopped',
-                  waiting: false,
+                  waiting: null,
                 }))
               }
               return
             }
-            if (isCurrent()) setRun((current) => ({ ...current, waiting: true }))
+            if (isCurrent()) {
+              setRun((current) => ({ ...current, waiting: failure.reason }))
+            }
             await sleep(failure.waitMs)
           }
         }
         if (!isCurrent()) return
       }
-      setRun((current) => ({ ...current, status: 'done', waiting: false }))
+      setRun((current) => ({ ...current, status: 'done', waiting: null }))
     },
     [client, queryClient],
   )
@@ -107,7 +109,7 @@ export function useProofExportBatches(client: PortalClient) {
   const stop = useCallback(() => {
     generation.current += 1
     setRun((current) =>
-      current.status === 'running' ? { ...current, status: 'stopped', waiting: false } : current,
+      current.status === 'running' ? { ...current, status: 'stopped', waiting: null } : current,
     )
   }, [])
 

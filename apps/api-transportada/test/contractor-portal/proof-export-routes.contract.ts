@@ -408,6 +408,12 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect(limited).toEqual({
       'GET /client/me/delivery-proof-exports': undefined,
       'GET /client/me/delivery-proof-exports/:id/link': undefined,
+      'GET /client/me/delivery-proof-exports/preview': {
+        maxRequests: 30,
+        scope: 'contractor-proof-export-preview',
+        store: 'postgres',
+        windowSeconds: 300,
+      },
       'GET /contractor-portal/proof-exports': undefined,
       'POST /client/me/delivery-proof-exports': bucket,
       'POST /client/me/delivery-proof-exports/:id/retry': bucket,
