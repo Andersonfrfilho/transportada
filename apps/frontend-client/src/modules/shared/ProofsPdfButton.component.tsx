@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import type { DeliveryPeriodQuery, ProofExportFilter } from './portal.types'
 import type { PortalClient } from './portalClient.service'
+import { ProofExportMinimized } from './ProofExportMinimized.component'
 import { ProofsExportDialog } from './ProofsExportDialog.component'
 import { useProofExportQueue } from './ProofExportQueue.context'
 
@@ -41,6 +42,7 @@ export function ProofsPdfButton({
         <Icon name="download" size="sm" />
         Gerar comprovantes (PDF)
       </Button>
+      {!isOpen && <ProofExportMinimized client={client} onOpen={() => setIsOpen(true)} />}
       {isOpen && period !== null && (
         <ProofsExportDialog
           batches={batches}
