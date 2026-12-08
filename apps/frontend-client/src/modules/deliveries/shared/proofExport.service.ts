@@ -149,3 +149,17 @@ export function proofExportItemBatchLabel(item: ProofExport): string | null {
   const until = from + (item.proofCount ?? batchSize) - 1
   return `Lote ${batch} · comprovantes ${from} a ${until}`
 }
+
+/**
+ * O servidor ainda não diz quanto do PDF já foi gerado, então o andamento de cada item é por etapa: na fila 10%,
+ * gerando 60%, pronto 100%. Falhou ou expirou não tem barra.
+ */
+const STAGE_PROGRESS: Readonly<Partial<Record<ProofExportStatus, number>>> = {
+  generating: 60,
+  pending: 10,
+  ready: 100,
+}
+
+export function proofExportStageProgress(item: ProofExport): number | null {
+  return STAGE_PROGRESS[item.status] ?? null
+}

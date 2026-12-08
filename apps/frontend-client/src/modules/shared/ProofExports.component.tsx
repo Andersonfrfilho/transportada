@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ProgressBar } from '@/components/ui/progress'
 import { useProofExports, useRetryProofExport } from '@/modules/deliveries/queries/portal.query'
 import {
   canDownloadProofExport,
@@ -11,6 +12,7 @@ import {
   proofExportFailureMessage,
   proofExportItemBatchLabel,
   proofExportPeriodLabel,
+  proofExportStageProgress,
 } from '@/modules/deliveries/shared/proofExport.service'
 import type { ProofExport, ProofExportStatus } from './portal.types'
 import type { PortalClient } from './portalClient.service'
@@ -161,6 +163,16 @@ function ProofExportRow({ isRetrying, item, onDownload, onRetry }: ProofExportRo
         <Button disabled={isRetrying} onClick={onRetry} type="button" variant="secondary">
           Gerar de novo
         </Button>
+      )}
+      {proofExportStageProgress(item) !== null && (
+        <div className="proof-exports__progress">
+          <ProgressBar
+            completed={proofExportStageProgress(item) ?? 0}
+            label={`Andamento do PDF: ${PROOF_EXPORT_STATUS_LABELS[item.status]}`}
+            total={100}
+            valueText={`${PROOF_EXPORT_STATUS_LABELS[item.status]} · ${proofExportStageProgress(item) ?? 0}%`}
+          />
+        </div>
       )}
     </li>
   )
