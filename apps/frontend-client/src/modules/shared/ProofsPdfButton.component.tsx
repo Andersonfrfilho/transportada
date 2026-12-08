@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon'
 import type { DeliveryPeriodQuery } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 import { ProofsExportDialog } from './ProofsExportDialog.component'
+import { useProofExportQueue } from './ProofExportQueue.context'
 
 type ProofsPdfButtonProps = Readonly<{
   client: PortalClient
@@ -27,6 +28,7 @@ export function ProofsPdfButton({
   period,
 }: ProofsPdfButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const batches = useProofExportQueue()
 
   return (
     <div className="proofs-pdf">
@@ -41,6 +43,7 @@ export function ProofsPdfButton({
       </Button>
       {isOpen && period !== null && (
         <ProofsExportDialog
+          batches={batches}
           client={client}
           filter={filter}
           filterSummary={filterSummary}

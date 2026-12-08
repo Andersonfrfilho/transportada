@@ -118,15 +118,18 @@ export function proofExportBatchesToRequest(
 }
 
 /** O que fazer quando o servidor recusa o pedido de um lote: esperar e tentar de novo, ou parar. */
-export type ProofExportBatchFailure = Readonly<{ kind: 'retry'; waitMs: number } | { kind: 'stop' }>
+export type ProofExportBatchFailure = Readonly<
+  { kind: 'retry'; reason: 'rate' | 'slots'; waitMs: number } | { kind: 'stop' }
+>
 
 export function classifyProofExportBatchFailure(error: unknown): ProofExportBatchFailure {
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
   if (code === 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT') {
-    return { kind: 'retry', waitMs: PROOF_EXPORT_RETRY_WAIT_MS }
+    return { kind: 'retry', reason: 'slots', waitMs: PROOF_EXPORT_RETRY_WAIT_MS }
   }
   const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : 0
-  if (status === 429) return { kind: 'retry', waitMs: PROOF_EXPORT_RATE_LIMIT_WAIT_MS }
+  if (status === 429)
+    return { kind: 'retry', reason: 'rate', waitMs: PROOF_EXPORT_RATE_LIMIT_WAIT_MS }
   return { kind: 'stop' }
 }
 
@@ -145,4 +148,18 @@ export function proofExportItemBatchLabel(item: ProofExport): string | null {
   const from = (batch - 1) * batchSize + 1
   const until = from + (item.proofCount ?? batchSize) - 1
   return `Lote ${batch} · comprovantes ${from} a ${until}`
+}
+
+/**
+ * O servidor ainda não diz quanto do PDF já foi gerado, então o andamento de cada item é por etapa: na fila 10%,
+ * gerando 60%, pronto 100%. Falhou ou expirou não tem barra.
+ */
+const STAGE_PROGRESS: Readonly<Partial<Record<ProofExportStatus, number>>> = {
+  generating: 60,
+  pending: 10,
+  ready: 100,
+}
+
+export function proofExportStageProgress(item: ProofExport): number | null {
+  return STAGE_PROGRESS[item.status] ?? null
 }

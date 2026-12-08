@@ -17,6 +17,7 @@ import {
   proofExportErrorMessage,
   proofExportFailureMessage,
   proofExportPeriodLabel,
+  proofExportStageProgress,
 } from '../../src/modules/deliveries/shared/proofExport.service'
 import type { DeliveryProof, ProofExport } from '../../src/modules/shared/portal.types'
 import {
@@ -297,9 +298,10 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
   test('vaga cheia e excesso de pedidos esperam e repetem; qualquer outro erro para a fila', () => {
     expect(
       classifyProofExportBatchFailure({ code: 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT' }),
-    ).toEqual({ kind: 'retry', waitMs: 5000 })
+    ).toEqual({ kind: 'retry', reason: 'slots', waitMs: 5000 })
     expect(classifyProofExportBatchFailure({ status: 429 })).toEqual({
       kind: 'retry',
+      reason: 'rate',
       waitMs: 30000,
     })
     expect(classifyProofExportBatchFailure({ code: 'CONTRACTOR_DELIVERY_PROOFS_EMPTY' })).toEqual({
@@ -322,5 +324,66 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
 
     expect(proofExportItemBatchLabel(item(3))).toBe('Lote 3 · comprovantes 201 a 300')
     expect(proofExportItemBatchLabel(item(null))).toBeNull()
+  })
+})
+
+describe('baixar todos os PDFs prontos', () => {
+  const source = readFileSync(
+    new URL('../../src/modules/shared/ProofExports.component.tsx', import.meta.url),
+    'utf8',
+  )
+
+  test('o botão só aparece com mais de um PDF pronto, baixa um link por vez e conta as falhas', () => {
+    expect(source).toContain('readyItems.length > 1')
+    expect(source).toContain('readProofExportLink(item.id)')
+    expect(source).toContain('PROOF_EXPORT_DOWNLOAD_GAP_MS')
+    expect(source).toContain('bulk.failed')
+  })
+})
+
+describe('a fila de lotes não morre com a tela', () => {
+  const read = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8')
+
+  test('a fila vive num provedor acima de todas as páginas, e o botão só a consome', () => {
+    const main = read('main.tsx')
+    const button = read('modules/shared/ProofsPdfButton.component.tsx')
+
+    expect(main).toContain('<ProofExportQueueProvider client={client}>')
+    expect(main.indexOf('<ProofExportQueueProvider')).toBeLessThan(main.indexOf('<PortalApp'))
+    expect(button).toContain('useProofExportQueue()')
+    expect(button).not.toContain('useProofExportBatches')
+  })
+})
+
+describe('barra de progresso da geração', () => {
+  test('a barra soma pedidos feitos e PDFs prontos e mostra a porcentagem no texto', () => {
+    const source = readFileSync(
+      new URL('../../src/modules/shared/ProofsExportDialog.component.tsx', import.meta.url),
+      'utf8',
+    )
+
+    expect(source).toContain('total={run.total * 2}')
+    expect(source).toContain('% concluído')
+  })
+})
+
+describe('andamento por etapa de cada PDF da lista', () => {
+  test('fila, geração e pronto têm porcentagem; falha e expirado não têm barra', () => {
+    const item = (status: ProofExport['status']): ProofExport => ({
+      createdAt: '2026-12-03T10:00:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch: null, batchSize: null, from: null, until: null },
+      id: status,
+      proofCount: null,
+      readyAt: null,
+      status,
+    })
+
+    expect(proofExportStageProgress(item('pending'))).toBe(10)
+    expect(proofExportStageProgress(item('generating'))).toBe(60)
+    expect(proofExportStageProgress(item('ready'))).toBe(100)
+    expect(proofExportStageProgress(item('failed'))).toBeNull()
+    expect(proofExportStageProgress(item('expired'))).toBeNull()
   })
 })
