@@ -39,7 +39,7 @@ export type RequestContractorProofExportParams = {
   readonly batch?: { readonly index: number; readonly size: number } | undefined
   readonly context: CompanyContext
   readonly correlationId: string
-  readonly filter: Pick<ContractorProofNoteFilter, 'search' | 'status'>
+  readonly filter: Pick<ContractorProofNoteFilter, 'numberFrom' | 'numberTo' | 'search' | 'status'>
   readonly period: ContractorDeliveryPeriod
 }
 
@@ -123,6 +123,8 @@ export function createRequestContractorProofExportUseCase(dependencies: {
         ? {}
         : { batch: params.batch.index, batchSize: params.batch.size }),
       from: period.from.toISOString(),
+      ...(params.filter.numberFrom === undefined ? {} : { numberFrom: params.filter.numberFrom }),
+      ...(params.filter.numberTo === undefined ? {} : { numberTo: params.filter.numberTo }),
       search: params.filter.search,
       status: params.filter.status,
       until: period.until.toISOString(),

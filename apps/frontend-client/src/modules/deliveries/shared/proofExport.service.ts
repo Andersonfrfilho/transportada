@@ -163,3 +163,46 @@ const STAGE_PROGRESS: Readonly<Partial<Record<ProofExportStatus, number>>> = {
 export function proofExportStageProgress(item: ProofExport): number | null {
   return STAGE_PROGRESS[item.status] ?? null
 }
+
+export type NoteNumberRange = Readonly<{
+  /** Mensagem para o cliente; `null` quando a faixa vale (ou está vazia). */
+  error: string | null
+  range: Readonly<{ numberFrom?: number; numberTo?: number }>
+}>
+
+/**
+ * "Nota de" / "Nota até": só número inteiro positivo de até 9 dígitos (o mesmo que a API aceita), campo vazio é
+ * "sem limite" e a faixa invertida é erro. Nunca manda ao servidor o que ele recusaria.
+ */
+export function parseNoteNumberRange(from: string, to: string): NoteNumberRange {
+  const read = (text: string): number | null | undefined => {
+    const value = text.trim()
+    if (value === '') return undefined
+    return /^[1-9][0-9]{0,8}$/u.test(value) ? Number(value) : null
+  }
+  const numberFrom = read(from)
+  const numberTo = read(to)
+  if (numberFrom === null || numberTo === null) {
+    return { error: 'Use só números, de 1 a 9 dígitos.', range: {} }
+  }
+  if (numberFrom !== undefined && numberTo !== undefined && numberFrom > numberTo) {
+    return { error: 'A nota inicial não pode ser maior que a final.', range: {} }
+  }
+  return {
+    error: null,
+    range: {
+      ...(numberFrom === undefined ? {} : { numberFrom }),
+      ...(numberTo === undefined ? {} : { numberTo }),
+    },
+  }
+}
+
+/** "notas de 48000 a 48500", "notas a partir de 48000" ou "notas até 48500"; vazio sem faixa. */
+export function noteNumberRangeSummary(range: NoteNumberRange['range']): string | null {
+  const { numberFrom, numberTo } = range
+  if (numberFrom !== undefined && numberTo !== undefined)
+    return `notas de ${numberFrom} a ${numberTo}`
+  if (numberFrom !== undefined) return `notas a partir de ${numberFrom}`
+  if (numberTo !== undefined) return `notas até ${numberTo}`
+  return null
+}

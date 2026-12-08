@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
 import { ProgressBar } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
 import { useProofExportPreview, useProofExports } from '@/modules/deliveries/queries/portal.query'
@@ -12,10 +13,12 @@ import {
   proofExportBatchLabel,
   proofExportBatchProgressText,
   proofExportBatchSizeOptions,
+  noteNumberRangeSummary,
+  parseNoteNumberRange,
   proofExportReadyProgressText,
 } from '@/modules/deliveries/shared/proofExport.service'
 import { resolveProgressPercent } from './progress.service'
-import type { DeliveryPeriodQuery } from './portal.types'
+import type { DeliveryPeriodQuery, ProofExportFilter } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 import styles from './proofsExportDialog.module.css'
 import type { useProofExportBatches } from './useProofExportBatches.hook'
@@ -23,7 +26,7 @@ import type { useProofExportBatches } from './useProofExportBatches.hook'
 type ProofsExportDialogProps = Readonly<{
   batches: ReturnType<typeof useProofExportBatches>
   client: PortalClient
-  filter?: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined
+  filter?: ProofExportFilter | undefined
   /** Texto do filtro em uso ("Entregues", busca…), para o cliente conferir o que entra. */
   filterSummary: string | null
   onClose: () => void
@@ -39,17 +42,30 @@ const DEFAULT_BATCH_SIZE = 100
 export function ProofsExportDialog({
   batches: queue,
   client,
-  filter,
-  filterSummary,
+  filter: baseFilter,
+  filterSummary: baseSummary,
   onClose,
   period,
 }: ProofsExportDialogProps) {
   const [batchSize, setBatchSize] = useState(DEFAULT_BATCH_SIZE)
   const [chosen, setChosen] = useState<number | 'all'>('all')
-  const preview = useProofExportPreview(client, { batchSize, enabled: true, filter, period })
+  const [numberFrom, setNumberFrom] = useState('')
+  const [numberTo, setNumberTo] = useState('')
+  const noteRange = parseNoteNumberRange(numberFrom, numberTo)
+  const filter: ProofExportFilter = { ...baseFilter, ...noteRange.range }
+  const rangeSummary = noteNumberRangeSummary(noteRange.range)
+  const filterSummary =
+    [baseSummary, rangeSummary].filter((part) => part !== null && part !== '').join(' · ') || null
+  const preview = useProofExportPreview(client, {
+    batchSize,
+    enabled: noteRange.error === null,
+    filter,
+    period,
+  })
   const exportsQuery = useProofExports(client)
   const { reset, run, start, stop } = queue
-  const data = preview.data
+  // Com a faixa inválida a conferência anterior não vale: some a contagem em vez de mostrar número velho.
+  const data = noteRange.error === null ? preview.data : undefined
   const isRunning = run.status === 'running'
   const hasStarted = run.status !== 'idle'
 
@@ -133,6 +149,47 @@ export function ProofsExportDialog({
             <Icon name="close" />
           </Button>
         </header>
+        {!hasStarted && (
+          <div className={styles.fields}>
+            <div className="field">
+              <label className="field__label" htmlFor="proofs-note-from">
+                Nota de
+              </label>
+              <Input
+                aria-invalid={noteRange.error !== null}
+                id="proofs-note-from"
+                inputMode="numeric"
+                onChange={(event) => {
+                  setNumberFrom(event.target.value)
+                  setChosen('all')
+                }}
+                placeholder="Ex.: 48000"
+                value={numberFrom}
+              />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="proofs-note-to">
+                Nota até
+              </label>
+              <Input
+                aria-invalid={noteRange.error !== null}
+                id="proofs-note-to"
+                inputMode="numeric"
+                onChange={(event) => {
+                  setNumberTo(event.target.value)
+                  setChosen('all')
+                }}
+                placeholder="Ex.: 48500"
+                value={numberTo}
+              />
+            </div>
+          </div>
+        )}
+        {noteRange.error !== null && (
+          <p className={styles.alert} role="alert">
+            {noteRange.error}
+          </p>
+        )}
         {preview.isLoading && (
           <p aria-busy="true" className={styles.muted} role="status">
             Conferindo quantos comprovantes entram neste filtro…
@@ -268,7 +325,7 @@ export function ProofsExportDialog({
           )}
           {!hasStarted && data !== undefined && data.proofCount > 0 && (
             <Button
-              disabled={batches.length === 0 || data.truncated}
+              disabled={batches.length === 0 || data.truncated || noteRange.error !== null}
               onClick={() => void start({ batches, filter, period })}
               type="button"
             >

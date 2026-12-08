@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import type { DeliveryPeriodQuery } from './portal.types'
+import type { DeliveryPeriodQuery, ProofExportFilter } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 import { ProofsExportDialog } from './ProofsExportDialog.component'
 import { useProofExportQueue } from './ProofExportQueue.context'
@@ -11,7 +11,7 @@ import { useProofExportQueue } from './ProofExportQueue.context'
 type ProofsPdfButtonProps = Readonly<{
   client: PortalClient
   /** O filtro em uso na lista de notas; o PDF traz só os comprovantes dessas notas. */
-  filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>
+  filter?: ProofExportFilter
   /** Texto do filtro para a conferência ("Entregues", busca…). */
   filterSummary?: string | null
   /** `null` quando o período escolhido é inválido: o botão fica desligado. */

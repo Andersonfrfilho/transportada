@@ -177,6 +177,14 @@ export type ProofExport = Readonly<{
   status: ProofExportStatus
 }>
 
+/** O que o cliente filtra no PDF de comprovantes; a faixa é do número da nota, inclusive nos dois lados. */
+export type ProofExportFilter = Readonly<{
+  numberFrom?: number | undefined
+  numberTo?: number | undefined
+  search?: string | undefined
+  status?: string | undefined
+}>
+
 /** Uma nota da amostra da prévia: o que o contratante reconhece, nunca id interno. */
 export type ProofExportPreviewNote = Readonly<{
   number: string

@@ -8,7 +8,7 @@ import {
   classifyProofExportBatchFailure,
   proofExportErrorMessage,
 } from '@/modules/deliveries/shared/proofExport.service'
-import type { DeliveryPeriodQuery, ProofExportBatch } from './portal.types'
+import type { DeliveryPeriodQuery, ProofExportBatch, ProofExportFilter } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 
 export type ProofExportBatchRun = Readonly<{
@@ -31,7 +31,7 @@ const IDLE: ProofExportBatchRun = {
 
 type StartInput = Readonly<{
   batches: readonly ProofExportBatch[]
-  filter: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined
+  filter: ProofExportFilter | undefined
   period: DeliveryPeriodQuery
 }>
 

@@ -30,6 +30,7 @@ import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-per
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
 import {
   buildDeliverySearchCondition,
+  buildNumberRangeCondition,
   buildPeriodCondition,
   buildStatusCondition,
 } from './contractor-delivery-stage.support.js'
@@ -180,6 +181,7 @@ export class DrizzleContractorDeliveryProofRepository implements ContractorDeliv
           input.filter.status === undefined
             ? undefined
             : buildStatusCondition(input.filter.status, input.filter.now),
+          buildNumberRangeCondition(input.filter.numberFrom, input.filter.numberTo),
           buildDeliverySearchCondition({
             recipientCity: sql`(select a.city from nfe_addresses a where a.company_id = ${recipient.companyId} and a.participant_id = ${recipient.id} order by a.created_at, a.id limit 1)`,
             recipientLegalName: recipient.legalName,

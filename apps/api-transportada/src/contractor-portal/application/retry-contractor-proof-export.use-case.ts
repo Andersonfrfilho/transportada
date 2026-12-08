@@ -42,7 +42,12 @@ export function createRetryContractorProofExportUseCase(dependencies: {
         : { batch: { index: record.filter.batch, size: record.filter.batchSize ?? 100 } }),
       context,
       correlationId,
-      filter: { search: record.filter.search, status: record.filter.status },
+      filter: {
+        numberFrom: record.filter.numberFrom,
+        numberTo: record.filter.numberTo,
+        search: record.filter.search,
+        status: record.filter.status,
+      },
       period: { from: new Date(record.filter.from), until: new Date(record.filter.until) },
     })
     await repository.auditRetry({
