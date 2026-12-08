@@ -1,0 +1,55 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+
+.root {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 40rem) {
+  .grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.amount {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: 1.4fr 1fr;
+}
+
+.advanced {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 45%, transparent);
+}
+
+.legend {
+  padding: 0 var(--space-1);
+  color: var(--color-slate);
+  font-size: var(--field-font-size);
+}
+
+.condition {
+  display: grid;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+@media (min-width: 40rem) {
+  .condition {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto;
+  }
+}

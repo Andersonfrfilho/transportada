@@ -27,6 +27,7 @@ import type {
   ContractorDeliveryProofPort,
   ContractorProofNoteFilter,
 } from './contractor-delivery-proof.types.js'
+import { assertAdvancedFilterWithinScope } from './assert-advanced-filter-scope.js'
 import type {
   ContractorProofExportRecord,
   ContractorProofExportRepositoryPort,
@@ -39,7 +40,10 @@ export type RequestContractorProofExportParams = {
   readonly batch?: { readonly index: number; readonly size: number } | undefined
   readonly context: CompanyContext
   readonly correlationId: string
-  readonly filter: Pick<ContractorProofNoteFilter, 'numberFrom' | 'numberTo' | 'search' | 'status'>
+  readonly filter: Pick<
+    ContractorProofNoteFilter,
+    'advanced' | 'numberFrom' | 'numberTo' | 'search' | 'status'
+  >
   readonly period: ContractorDeliveryPeriod
 }
 
@@ -90,6 +94,7 @@ export function createRequestContractorProofExportUseCase(dependencies: {
   async function countProofs(params: RequestContractorProofExportParams): Promise<number> {
     const { batch, context, period } = params
     const scope = await portal.resolveScope({ context })
+    assertAdvancedFilterWithinScope(params.filter.advanced, scope.taxIds)
     const notes = await proofs.listPeriodNotes({
       companyId: context.companyId,
       filter: { ...params.filter, now: clock() },
@@ -123,6 +128,7 @@ export function createRequestContractorProofExportUseCase(dependencies: {
         ? {}
         : { batch: params.batch.index, batchSize: params.batch.size }),
       from: period.from.toISOString(),
+      ...(params.filter.advanced === undefined ? {} : { advanced: params.filter.advanced }),
       ...(params.filter.numberFrom === undefined ? {} : { numberFrom: params.filter.numberFrom }),
       ...(params.filter.numberTo === undefined ? {} : { numberTo: params.filter.numberTo }),
       search: params.filter.search,

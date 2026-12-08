@@ -41,6 +41,7 @@ export function buildContractorProofExportIdempotencyKey(params: {
       ...(filter.numberFrom === undefined && filter.numberTo === undefined
         ? []
         : ['n', filter.numberFrom ?? '', filter.numberTo ?? '']),
+      ...(filter.advanced === undefined ? [] : ['a', JSON.stringify(filter.advanced)]),
       ...(filter.batch === undefined ? [] : [filter.batch, filter.batchSize ?? '']),
     ]),
   )
