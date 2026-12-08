@@ -49,6 +49,16 @@ function formatDay(value: string): string {
     : `${day}/${month}/${year}`
 }
 
+/** Ordem de "Meus PDFs": lote do menor para o maior (pedido sem lote por último); no mesmo lote, o mais novo primeiro. */
+export function sortProofExportsByBatch(items: readonly ProofExport[]): readonly ProofExport[] {
+  return [...items].sort((a, b) => {
+    const left = a.filter.batch ?? Number.POSITIVE_INFINITY
+    const right = b.filter.batch ?? Number.POSITIVE_INFINITY
+    if (left !== right) return left < right ? -1 : 1
+    return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0
+  })
+}
+
 /** "01/11/2026 a 30/11/2026"; sem datas, o pedido cobriu todo o período. */
 export function proofExportPeriodLabel(item: ProofExport): string {
   const { from, until } = item.filter
@@ -217,4 +227,62 @@ export function noteNumberRangeSummary(range: NoteNumberRange['range']): string 
   if (numberFrom !== undefined) return `notas a partir de ${numberFrom}`
   if (numberTo !== undefined) return `notas até ${numberTo}`
   return null
+}
+
+export type ProofExportRunRow = Readonly<{
+  batchIndex: number
+  /** Texto do estado: o do servidor para o que já foi pedido; "Aguardando vaga"/"Ainda não pedido" para o resto. */
+  label: string
+  tone: 'info' | 'secondary' | 'success' | 'warning'
+}>
+
+const RUN_ROW_TONES: Readonly<Record<ProofExportStatus, ProofExportRunRow['tone']>> = {
+  expired: 'secondary',
+  failed: 'warning',
+  generating: 'info',
+  pending: 'info',
+  ready: 'success',
+}
+
+/**
+ * Uma linha por lote do pedido, em ordem de lote, para o usuário ver todos de uma vez: os já pedidos mostram o estado
+ * do servidor; o próximo mostra por que espera (vaga ou limite por minuto); os demais, "Ainda não pedido".
+ */
+export function buildProofExportRunRows(input: {
+  readonly batchIndexes: readonly number[]
+  readonly exports: readonly ProofExport[]
+  readonly requestedBatches: readonly Readonly<{ batchIndex: number; id: string }>[]
+  readonly status: 'done' | 'idle' | 'running' | 'stopped'
+  readonly waiting: 'rate' | 'slots' | null
+}): readonly ProofExportRunRow[] {
+  const idByBatch = new Map(input.requestedBatches.map((entry) => [entry.batchIndex, entry.id]))
+  const exportById = new Map(input.exports.map((item) => [item.id, item]))
+  const pending = [...input.batchIndexes]
+    .sort((a, b) => a - b)
+    .filter((index) => !idByBatch.has(index))
+  const nextIndex = input.batchIndexes.find((index) => !idByBatch.has(index))
+  return [...input.batchIndexes]
+    .sort((a, b) => a - b)
+    .map((batchIndex): ProofExportRunRow => {
+      const id = idByBatch.get(batchIndex)
+      if (id !== undefined) {
+        const item = exportById.get(id)
+        return item === undefined
+          ? { batchIndex, label: 'Pedido feito', tone: 'info' }
+          : {
+              batchIndex,
+              label: PROOF_EXPORT_STATUS_LABELS[item.status],
+              tone: RUN_ROW_TONES[item.status],
+            }
+      }
+      if (input.status === 'stopped') return { batchIndex, label: 'Não pedido', tone: 'secondary' }
+      if (batchIndex === nextIndex && input.waiting !== null && pending.length > 0) {
+        return {
+          batchIndex,
+          label: input.waiting === 'rate' ? 'Aguardando (limite por minuto)' : 'Aguardando vaga',
+          tone: 'warning',
+        }
+      }
+      return { batchIndex, label: 'Ainda não pedido', tone: 'secondary' }
+    })
 }

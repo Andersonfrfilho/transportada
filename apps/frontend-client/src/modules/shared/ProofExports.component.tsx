@@ -13,6 +13,7 @@ import {
   proofExportItemBatchLabel,
   proofExportPeriodLabel,
   proofExportStageProgress,
+  sortProofExportsByBatch,
 } from '@/modules/deliveries/shared/proofExport.service'
 import type { ProofExport, ProofExportStatus } from './portal.types'
 import type { PortalClient } from './portalClient.service'
@@ -48,7 +49,7 @@ export function ProofExports({ client }: ProofExportsProps) {
     }
   }, [])
   const retry = useRetryProofExport(client)
-  const items = exports.data ?? []
+  const items = sortProofExportsByBatch(exports.data ?? [])
   if (items.length === 0) return null
 
   async function handleDownload(id: string): Promise<void> {

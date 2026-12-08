@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -35,6 +36,7 @@ import { useProfile } from '@/modules/profile/queries/profile.query'
 import {
   proofExportBatchesToRequest,
   proofExportSingleBatchNotice,
+  buildProofExportRunRows,
   proofExportBatchLabel,
   proofExportBatchProgressText,
   proofExportBatchSizeOptions,
@@ -164,6 +166,13 @@ export function ProofsExportDialog({
 
   const requested = new Set(run.requestedIds)
   const mine = (exportsQuery.data ?? []).filter((item) => requested.has(item.id))
+  const runRows = buildProofExportRunRows({
+    batchIndexes: run.batchIndexes,
+    exports: exportsQuery.data ?? [],
+    requestedBatches: run.requestedBatches,
+    status: run.status,
+    waiting: run.waiting,
+  })
   const readyCount = mine.filter((item) => item.status === 'ready').length
   const failedCount = mine.filter((item) => item.status === 'failed').length
   const batches = data === undefined ? [] : proofExportBatchesToRequest(data, chosen)
@@ -426,6 +435,16 @@ export function ProofsExportDialog({
                   : 'Aguardando vaga: o portal gera até 3 PDFs por vez. O próximo lote sai sozinho.'}
               </p>
             )}
+            <ul aria-label="Lotes deste pedido" className={styles.runList}>
+              {runRows.map((row) => (
+                <li className={styles.runRow} key={row.batchIndex}>
+                  <span>
+                    Lote {row.batchIndex} de {data?.batchCount ?? run.total}
+                  </span>
+                  <Badge variant={row.tone}>{row.label}</Badge>
+                </li>
+              ))}
+            </ul>
             {run.status === 'done' && (
               <p className={styles.muted}>Baixe cada PDF pronto em &quot;Meus PDFs&quot;.</p>
             )}
