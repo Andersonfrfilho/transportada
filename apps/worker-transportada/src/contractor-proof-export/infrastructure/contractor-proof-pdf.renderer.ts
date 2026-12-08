@@ -52,9 +52,9 @@ const BODY_TOP_POINTS = (PROOF_PAGE_MARGIN_CM + 1.2) * POINTS_PER_CM
 const LOGO_HEIGHT_POINTS = 1 * POINTS_PER_CM
 const FOOTER_OFFSET_POINTS = 1.1 * POINTS_PER_CM
 const LINE_HEIGHT_POINTS = 11
-const CARD_HEIGHT_POINTS = 98
+const CARD_HEIGHT_POINTS = 101
 const CARD_HEADER_HEIGHT_POINTS = 19
-const CARD_ROW_HEIGHT_POINTS = 19.5
+const CARD_ROW_HEIGHT_POINTS = 20.5
 const CARD_PADDING_POINTS = 7
 const CARD_COLUMNS = 3
 const CARD_BORDER_COLOR = '#C7CDD4'
@@ -274,9 +274,17 @@ function drawCard(input: {
   document.rect(left, top, width, CARD_HEADER_HEIGHT_POINTS).stroke()
 
   document.font(FONT_BOLD).fontSize(10).fillColor(TEXT_COLOR)
-  document.text(card.title, left + CARD_PADDING_POINTS, top + 5, { lineBreak: false })
+  const titleTop = top + 5
   document.font(FONT_BOLD).fontSize(7.5)
   const badgeWidth = document.widthOfString(card.badge) + 12
+  document.font(FONT_BOLD).fontSize(10)
+  document.text(card.title, left + CARD_PADDING_POINTS, titleTop, {
+    ellipsis: true,
+    height: 12,
+    lineBreak: false,
+    width: width - 3 * CARD_PADDING_POINTS - badgeWidth,
+  })
+  document.font(FONT_BOLD).fontSize(7.5)
   const badgeLeft = left + width - CARD_PADDING_POINTS - badgeWidth
   document
     .roundedRect(badgeLeft, top + 3.5, badgeWidth, 12, 2)
@@ -307,7 +315,7 @@ function drawCard(input: {
         width: cellWidth,
       })
       document.font(FONT_BOLD).fontSize(8.5).fillColor(TEXT_COLOR)
-      document.text(cell.value, cellLeft, rowTop + 10.5, {
+      document.text(cell.value, cellLeft, rowTop + 11.5, {
         ellipsis: true,
         height: 9,
         lineBreak: false,
@@ -328,7 +336,7 @@ function drawCard(input: {
     lineBreak: false,
   })
   document.font(FONT_MONO).fontSize(8.5).fillColor(TEXT_COLOR)
-  document.text(card.accessKey ?? '—', left + CARD_PADDING_POINTS, keyTop + 10.5, {
+  document.text(card.accessKey ?? '—', left + CARD_PADDING_POINTS, keyTop + 11.5, {
     ellipsis: true,
     height: 9,
     lineBreak: false,
