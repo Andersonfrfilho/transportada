@@ -46,6 +46,13 @@ const NFSE_CANCEL_JUSTIFICATIONS: Readonly<Record<NfseCancellationMotive, string
   '4': 'Nota emitida em duplicidade cancelada pelo prestador',
 }
 const TIMEOUT_ERROR_NAME = 'FiscalTimeoutError'
+/**
+ * Margem para trás na `dhEmi` da DPS. O Sistema Nacional recusa com `E0008` ("a data de emissão da
+ * DPS não pode ser posterior à data do seu processamento") quando o relógio do worker adianta
+ * alguns segundos em relação ao do servidor deles — incidente de 08/12/2026 (nota da Zaragoza).
+ */
+const CLOCK_SKEW_REJECTION_CODE = 'E0008'
+const DPS_EMISSION_SAFETY_MARGIN_MILLISECONDS = 120_000
 
 /** O recorte do provedor do SDK que o cliente usa — o teste injeta um dublê sem certificado real. */
 export type NfseNacionalClientProvider = {
@@ -80,6 +87,8 @@ export type NfseNacionalClientDependencies = {
    * fiscal é o XML — e a autorização é gravada do mesmo jeito.
    */
   readonly fetchDanfse?: (url: string) => Promise<Response>
+  /** Relógio do worker; o teste injeta um fixo. Padrão: `new Date()`. */
+  readonly clock?: () => Date
   readonly provider: NfseNacionalClientProvider
 }
 
@@ -141,6 +150,7 @@ export function createNfseNacionalClient(
   dependencies: NfseNacionalClientDependencies,
 ): NotaRpV3Client {
   const { config, provider } = dependencies
+  const clock = dependencies.clock ?? ((): Date => new Date())
 
   async function fetchDanfsePdf(chave: string): Promise<NotaRpDocumentOutcome> {
     if (dependencies.fetchDanfse === undefined) {
@@ -268,6 +278,7 @@ export function createNfseNacionalClient(
         const result = await provider.emit({
           config: sdkConfig(payload.municipalityIbgeCode),
           nfseNacionalData: {
+            dataEmissao: new Date(clock().getTime() - DPS_EMISSION_SAFETY_MARGIN_MILLISECONDS),
             numeroDps: deriveNfseNacionalDpsNumber(params.providerRequestKey),
             percentualTributosSimples: simplesRate,
             servico: {
@@ -303,6 +314,8 @@ function classifyFailure(result: FiscalResult): NotaRpIssueOutcome & NotaRpCance
   /** Sem corpo de erro da API (5xx, rede) ou em duplicidade a nota pode ter nascido: reconciliar. */
   if (isAmbiguousNfseNacionalFailure(result)) return { cause: 'unexpected_status', status: 'error' }
   const code = result.errorCode ?? ''
+  /** `E0008` é relógio adiantado, não defeito da nota: a próxima tentativa gera nova `dhEmi`. */
+  if (code === CLOCK_SKEW_REJECTION_CODE) return { cause: 'transport_failure', status: 'error' }
   const message = result.errorMessage ?? ''
   return rejected(code, message === '' ? code : message)
 }
