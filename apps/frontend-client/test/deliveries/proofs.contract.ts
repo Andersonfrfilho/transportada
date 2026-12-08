@@ -7,6 +7,12 @@ import { proofLabel } from '../../src/modules/deliveries/shared/deliveryProof.se
 import {
   ADVANCED_FIELD_TYPE,
   ADVANCED_OPERATORS_BY_TYPE,
+  SAVED_FILTERS_MAX,
+  draftToSavedAdvanced,
+  removeSavedFilter,
+  savedAdvancedToDraft,
+  upsertSavedFilter,
+  type SavedProofFilter,
   addDraftCondition,
   addDraftGroup,
   advancedFieldsAvailable,
@@ -560,5 +566,91 @@ describe('filtro avançado E/OU do PDF de comprovantes', () => {
     ).toBe(
       '(Número da nota maior ou igual a 10 E Cidade do destinatário contém Franca) OU Série é igual a 2',
     )
+  })
+})
+
+describe('filtros salvos do PDF de comprovantes', () => {
+  const baseFilter = (id: string, name: string): SavedProofFilter => ({
+    advanced: {
+      connector: 'and',
+      groups: [
+        {
+          connector: 'or',
+          conditions: [{ field: 'recipientCity', operator: 'contains', value: 'Franca' }],
+        },
+      ],
+    },
+    id,
+    mode: 'advanced',
+    name,
+    numberFrom: '48000',
+    numberTo: '',
+    simple: { ...EMPTY_SIMPLE_FILTER },
+  })
+
+  test('mesmo nome (sem ligar para a caixa) troca o filtro e mantém o id; nome novo entra no fim', () => {
+    const first = upsertSavedFilter([], baseFilter('a', 'Franca'))
+    const replaced = upsertSavedFilter(first.list, {
+      ...baseFilter('novo', 'franca'),
+      numberFrom: '1',
+    })
+    expect(replaced.list).toHaveLength(1)
+    expect(replaced.list[0]).toMatchObject({ id: 'a', name: 'franca', numberFrom: '1' })
+    const added = upsertSavedFilter(replaced.list, baseFilter('b', 'Outro'))
+    expect(added.list.map((item) => item.id)).toEqual(['a', 'b'])
+  })
+
+  test('passou do limite é erro e a lista não muda; excluir tira só o escolhido', () => {
+    const full = Array.from({ length: SAVED_FILTERS_MAX }, (_, index) =>
+      baseFilter(`id${index}`, `Filtro ${index}`),
+    )
+    const outcome = upsertSavedFilter(full, baseFilter('x', 'Mais um'))
+    expect(outcome.error).toContain('20')
+    expect(outcome.list).toBe(full)
+    expect(removeSavedFilter(full, 'id3')).toHaveLength(SAVED_FILTERS_MAX - 1)
+    expect(removeSavedFilter(full, 'id3').some((item) => item.id === 'id3')).toBe(false)
+  })
+
+  test('o rascunho vai e volta sem perder campo, operador, valor nem ligação', () => {
+    const saved = baseFilter('a', 'x')
+    const draft = savedAdvancedToDraft(saved.advanced)
+    expect(draft.groups[0]?.conditions[0]?.id).toBeTruthy()
+    expect(draftToSavedAdvanced(draft)).toEqual(saved.advanced)
+    expect(savedAdvancedToDraft({ connector: 'and', groups: [] }).groups).toHaveLength(1)
+  })
+
+  test('o cliente lê e troca a lista na rota própria; item que não se lê sai da lista', async () => {
+    const calls: { body: string | null; method: string; url: string }[] = []
+    const client = createPortalClient({
+      apiUrl: 'https://api.test',
+      fetch: (input, init) => {
+        calls.push({
+          body: typeof init?.body === 'string' ? init.body : null,
+          method: init?.method ?? 'GET',
+          url: typeof input === 'string' ? input : '',
+        })
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              data: { filters: [baseFilter('a', 'Franca'), { id: 'ruim', name: 'x' }] },
+            }),
+            { status: 200 },
+          ),
+        )
+      },
+      getAccessToken: () => Promise.resolve('token'),
+    })
+
+    const read = await client.readSavedProofFilters()
+    const replaced = await client.replaceSavedProofFilters([baseFilter('a', 'Franca')])
+
+    expect(read.map((item) => item.id)).toEqual(['a'])
+    expect(replaced).toHaveLength(1)
+    expect(calls[0]).toMatchObject({
+      method: 'GET',
+      url: 'https://api.test/client/me/proof-export-filters',
+    })
+    expect(calls[1]?.method).toBe('PUT')
+    expect(JSON.parse(calls[1]?.body ?? '{}')).toEqual({ filters: [baseFilter('a', 'Franca')] })
   })
 })

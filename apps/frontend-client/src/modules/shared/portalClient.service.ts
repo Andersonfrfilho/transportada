@@ -35,6 +35,7 @@ import type {
   WhatsAppPhoneState,
   WhatsAppVerification,
 } from './portal.types'
+import type { SavedProofFilter } from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
 import { periodQueryString } from './deliveryPeriod.service'
 import type { DeliveryBreakdowns } from './deliveryBreakdowns.types'
 import type { OccurrenceStages, RecipientDwell } from './deliveryTiming.types'
@@ -81,6 +82,7 @@ import {
   toProofExportLink,
   toProofExportPreview,
   toProofExports,
+  toSavedProofFilters,
   toSinglePickupRequest,
   toSupport,
   toSingleChargeBatch,
@@ -97,6 +99,7 @@ const PORTAL_FEATURES_PATH = '/client/me/portal-features'
 const RECOMMENDATIONS_PATH = '/client/me/recommendations'
 const ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
 const PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
+const SAVED_PROOF_FILTERS_PATH = '/client/me/proof-export-filters'
 const SUPPORT_PATH = '/client/me/support'
 const BATCHES_PATH = '/client/me/extra-charge-batches'
 const PICKUP_REQUESTS_PATH = '/client/me/pickup-requests'
@@ -193,6 +196,11 @@ export type PortalClient = Readonly<{
     batchSize: number,
   ) => Promise<ProofExportPreview>
   listProofExports: () => Promise<readonly ProofExport[]>
+  /** Filtros salvos do usuário para o PDF de comprovantes (lista inteira, no servidor). */
+  readSavedProofFilters: () => Promise<readonly SavedProofFilter[]>
+  replaceSavedProofFilters: (
+    filters: readonly SavedProofFilter[],
+  ) => Promise<readonly SavedProofFilter[]>
   /** Link assinado de vida curta do PDF pronto. */
   readProofExportLink: (id: string) => Promise<ProofExportLink>
   retryProofExport: (id: string) => Promise<ProofExport>
@@ -538,6 +546,14 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
       )
       if (view === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
       return view
+    },
+    async readSavedProofFilters() {
+      return toSavedProofFilters(await request({ method: 'GET', path: SAVED_PROOF_FILTERS_PATH }))
+    },
+    async replaceSavedProofFilters(filters) {
+      return toSavedProofFilters(
+        await request({ body: { filters }, method: 'PUT', path: SAVED_PROOF_FILTERS_PATH }),
+      )
     },
     async listProofExports() {
       return toProofExports(await request({ method: 'GET', path: PROOF_EXPORTS_PATH }))

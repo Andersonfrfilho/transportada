@@ -386,3 +386,92 @@ export function simpleFilterToDraft(values: SimpleFilterValues): AdvancedFilterD
   if (conditions.length === 0) return createEmptyDraft()
   return { connector: 'and', groups: [{ conditions, connector: 'and', id: nextId('g') }] }
 }
+
+export const SAVED_FILTERS_MAX = 20
+const SAVED_NAME_MAX = 60
+
+/** O filtro como o cliente o deixou na tela (texto sem normalizar), guardado no servidor por usuário. */
+export type SavedProofFilter = Readonly<{
+  advanced: Readonly<{
+    connector: AdvancedFilterConnector
+    groups: readonly Readonly<{
+      conditions: readonly Readonly<{
+        field: AdvancedFilterField
+        operator: AdvancedFilterOperator
+        value: string
+      }>[]
+      connector: AdvancedFilterConnector
+    }>[]
+  }>
+  id: string
+  mode: 'advanced' | 'simple'
+  name: string
+  numberFrom: string
+  numberTo: string
+  simple: SimpleFilterValues
+}>
+
+export function newSavedFilterId(): string {
+  return `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function draftToSavedAdvanced(draft: AdvancedFilterDraft): SavedProofFilter['advanced'] {
+  return {
+    connector: draft.connector,
+    groups: draft.groups.map((group) => ({
+      conditions: group.conditions.map(({ field, operator, value }) => ({
+        field,
+        operator,
+        value,
+      })),
+      connector: group.connector,
+    })),
+  }
+}
+
+export function savedAdvancedToDraft(advanced: SavedProofFilter['advanced']): AdvancedFilterDraft {
+  const groups = advanced.groups
+    .filter((group) => group.conditions.length > 0)
+    .map((group) => ({
+      conditions: group.conditions.map((condition) => ({ ...condition, id: nextId('c') })),
+      connector: group.connector,
+      id: nextId('g'),
+    }))
+  return groups.length === 0 ? createEmptyDraft() : { connector: advanced.connector, groups }
+}
+
+export function normalizeSavedFilterName(name: string): string {
+  return name.trim().slice(0, SAVED_NAME_MAX)
+}
+
+/** Mesmo nome (sem ligar para caixa) troca o filtro que já existe; nome novo entra no fim, até o limite. */
+export function upsertSavedFilter(
+  list: readonly SavedProofFilter[],
+  filter: SavedProofFilter,
+): Readonly<{ error: string | null; list: readonly SavedProofFilter[]; saved: SavedProofFilter }> {
+  const lower = filter.name.toLowerCase()
+  const existing = list.find((item) => item.name.toLowerCase() === lower)
+  if (existing !== undefined) {
+    const saved = { ...filter, id: existing.id }
+    return {
+      error: null,
+      list: list.map((item) => (item.id === existing.id ? saved : item)),
+      saved,
+    }
+  }
+  if (list.length >= SAVED_FILTERS_MAX) {
+    return {
+      error: `Você já tem ${SAVED_FILTERS_MAX} filtros salvos. Exclua um para salvar outro.`,
+      list,
+      saved: filter,
+    }
+  }
+  return { error: null, list: [...list, filter], saved: filter }
+}
+
+export function removeSavedFilter(
+  list: readonly SavedProofFilter[],
+  id: string,
+): readonly SavedProofFilter[] {
+  return list.filter((item) => item.id !== id)
+}

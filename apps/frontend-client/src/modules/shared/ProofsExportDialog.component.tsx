@@ -7,16 +7,28 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { ProgressBar } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
-import { useProofExportPreview, useProofExports } from '@/modules/deliveries/queries/portal.query'
+import {
+  useProofExportPreview,
+  useProofExports,
+  useReplaceSavedProofFilters,
+  useSavedProofFilters,
+} from '@/modules/deliveries/queries/portal.query'
 import {
   EMPTY_SIMPLE_FILTER,
   createEmptyDraft,
   describeAdvancedFilter,
+  draftToSavedAdvanced,
+  newSavedFilterId,
+  normalizeSavedFilterName,
+  removeSavedFilter,
+  savedAdvancedToDraft,
+  upsertSavedFilter,
   normalizeAdvancedFilter,
   simpleFilterToDraft,
 } from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
 import type {
   AdvancedFilterDraft,
+  SavedProofFilter,
   SimpleFilterValues,
 } from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
 import { useProfile } from '@/modules/profile/queries/profile.query'
@@ -32,6 +44,7 @@ import {
 import { resolveProgressPercent } from './progress.service'
 import type { DeliveryPeriodQuery, ProofExportFilter } from './portal.types'
 import type { PortalClient } from './portalClient.service'
+import { ProofExportSavedFilters } from './ProofExportSavedFilters.component'
 import { ProofExportFilterFields } from './ProofExportFilterFields.component'
 import type { FilterMode } from './ProofExportFilterFields.component'
 import styles from './proofsExportDialog.module.css'
@@ -68,6 +81,11 @@ export function ProofsExportDialog({
   const [filterMode, setFilterMode] = useState<FilterMode>('simple')
   const [simpleValues, setSimpleValues] = useState<SimpleFilterValues>(EMPTY_SIMPLE_FILTER)
   const [advancedDraft, setAdvancedDraft] = useState<AdvancedFilterDraft>(createEmptyDraft)
+  const [selectedSavedId, setSelectedSavedId] = useState('')
+  const [savedError, setSavedError] = useState<string | null>(null)
+  const savedQuery = useSavedProofFilters(client)
+  const replaceSaved = useReplaceSavedProofFilters(client)
+  const savedFilters = savedQuery.data ?? []
   const profile = useProfile(client)
   const companies = profile.data?.companies ?? []
   const noteRange = parseNoteNumberRange(numberFrom, numberTo)
@@ -156,6 +174,47 @@ export function ProofsExportDialog({
           value: String(index),
         }))
 
+  function applySaved(filter: SavedProofFilter): void {
+    setSelectedSavedId(filter.id)
+    setSavedError(null)
+    setFilterMode(filter.mode)
+    setSimpleValues(filter.simple)
+    setAdvancedDraft(savedAdvancedToDraft(filter.advanced))
+    setNumberFrom(filter.numberFrom)
+    setNumberTo(filter.numberTo)
+    setChosen('all')
+  }
+
+  function saveCurrent(rawName: string): void {
+    const name = normalizeSavedFilterName(rawName)
+    const outcome = upsertSavedFilter(savedFilters, {
+      advanced: draftToSavedAdvanced(advancedDraft),
+      id: newSavedFilterId(),
+      mode: filterMode,
+      name,
+      numberFrom,
+      numberTo,
+      simple: simpleValues,
+    })
+    if (outcome.error !== null) {
+      setSavedError(outcome.error)
+      return
+    }
+    setSavedError(null)
+    replaceSaved.mutate(outcome.list, {
+      onError: () => setSavedError('Não foi possível salvar o filtro agora. Tente de novo.'),
+      onSuccess: () => setSelectedSavedId(outcome.saved.id),
+    })
+  }
+
+  function deleteSaved(id: string): void {
+    setSavedError(null)
+    replaceSaved.mutate(removeSavedFilter(savedFilters, id), {
+      onError: () => setSavedError('Não foi possível excluir o filtro agora. Tente de novo.'),
+      onSuccess: () => setSelectedSavedId(''),
+    })
+  }
+
   function changeBatchSize(value: string): void {
     setBatchSize(Number(value))
     setChosen('all')
@@ -219,6 +278,17 @@ export function ProofsExportDialog({
               />
             </div>
           </div>
+        )}
+        {!hasStarted && (
+          <ProofExportSavedFilters
+            error={savedError}
+            isSaving={replaceSaved.isPending}
+            onApply={applySaved}
+            onDelete={deleteSaved}
+            onSave={saveCurrent}
+            saved={savedFilters}
+            selectedId={selectedSavedId}
+          />
         )}
         {!hasStarted && (
           <ProofExportFilterFields

@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-query'
 
 import { hasProofExportInProgress, PROOF_EXPORT_POLL_MS } from '../shared/proofExport.service'
+import type { SavedProofFilter } from '../shared/proofExportAdvancedFilter.service'
 import type {
   DeliveryPage,
   DeliveryPeriodQuery,
@@ -324,6 +325,26 @@ export function useRetryProofExport(client: PortalClient) {
     mutationFn: (id: string) => client.retryProofExport(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
+    },
+  })
+}
+
+export const SAVED_PROOF_FILTERS_KEY = ['client', 'saved-proof-filters'] as const
+
+export function useSavedProofFilters(client: PortalClient) {
+  return useQuery({
+    queryFn: () => client.readSavedProofFilters(),
+    queryKey: SAVED_PROOF_FILTERS_KEY,
+    staleTime: 60_000,
+  })
+}
+
+export function useReplaceSavedProofFilters(client: PortalClient) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (filters: readonly SavedProofFilter[]) => client.replaceSavedProofFilters(filters),
+    onSuccess: (filters) => {
+      queryClient.setQueryData(SAVED_PROOF_FILTERS_KEY, filters)
     },
   })
 }

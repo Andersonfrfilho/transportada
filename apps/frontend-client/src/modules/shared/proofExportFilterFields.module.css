@@ -53,3 +53,21 @@
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto;
   }
 }
+
+.saved {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.savedPick {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.savedError {
+  margin: 0;
+  color: var(--color-copper-ink);
+  font-size: var(--field-font-size);
+}
