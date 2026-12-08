@@ -34,6 +34,7 @@ import {
   buildPeriodCondition,
   buildStatusCondition,
 } from './contractor-delivery-stage.support.js'
+import { buildAdvancedFilterCondition } from './contractor-proof-advanced-filter.sql.js'
 import { CONTRACTOR_ROLES } from './contractor-delivery.query.js'
 
 type Database = ReturnType<typeof createDrizzleProvider>['db']
@@ -181,6 +182,9 @@ export class DrizzleContractorDeliveryProofRepository implements ContractorDeliv
           input.filter.status === undefined
             ? undefined
             : buildStatusCondition(input.filter.status, input.filter.now),
+          input.filter.advanced === undefined
+            ? undefined
+            : buildAdvancedFilterCondition(input.filter.advanced),
           buildNumberRangeCondition(input.filter.numberFrom, input.filter.numberTo),
           buildDeliverySearchCondition({
             recipientCity: sql`(select a.city from nfe_addresses a where a.company_id = ${recipient.companyId} and a.participant_id = ${recipient.id} order by a.created_at, a.id limit 1)`,

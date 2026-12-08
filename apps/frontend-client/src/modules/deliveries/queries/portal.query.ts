@@ -295,6 +295,7 @@ export function useProofExportPreview(
       input.period?.to ?? '',
       input.filter?.status ?? '',
       input.filter?.search ?? '',
+      input.filter?.advanced === undefined ? '' : JSON.stringify(input.filter.advanced),
       input.filter?.numberFrom ?? '',
       input.filter?.numberTo ?? '',
       input.batchSize,
