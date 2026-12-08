@@ -339,3 +339,17 @@ describe('baixar todos os PDFs prontos', () => {
     expect(source).toContain('bulk.failed')
   })
 })
+
+describe('a fila de lotes não morre com a tela', () => {
+  const read = (path: string) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8')
+
+  test('a fila vive num provedor acima de todas as páginas, e o botão só a consome', () => {
+    const main = read('main.tsx')
+    const button = read('modules/shared/ProofsPdfButton.component.tsx')
+
+    expect(main).toContain('<ProofExportQueueProvider client={client}>')
+    expect(main.indexOf('<ProofExportQueueProvider')).toBeLessThan(main.indexOf('<PortalApp'))
+    expect(button).toContain('useProofExportQueue()')
+    expect(button).not.toContain('useProofExportBatches')
+  })
+})
