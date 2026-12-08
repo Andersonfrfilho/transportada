@@ -13,9 +13,12 @@ import {
   proofExportItemBatchLabel,
   proofExportPeriodLabel,
   proofExportStageProgress,
+  buildProofExportRunRows,
+  mergeProofExportPlaceholders,
   sortProofExportsByBatch,
 } from '@/modules/deliveries/shared/proofExport.service'
 import type { ProofExport, ProofExportStatus } from './portal.types'
+import { useProofExportQueue } from './ProofExportQueue.context'
 import type { PortalClient } from './portalClient.service'
 import { formatShortDateTime } from './reportFormat.service'
 
@@ -49,8 +52,22 @@ export function ProofExports({ client }: ProofExportsProps) {
     }
   }, [])
   const retry = useRetryProofExport(client)
+  const { run } = useProofExportQueue()
   const items = sortProofExportsByBatch(exports.data ?? [])
-  if (items.length === 0) return null
+  // Pedido de lotes em andamento: os que ainda não foram pedidos aparecem na lista, cada um com o motivo da espera.
+  const requestedIndexes = new Set(run.requestedBatches.map((entry) => entry.batchIndex))
+  const placeholders =
+    run.status === 'running'
+      ? buildProofExportRunRows({
+          batchIndexes: run.batchIndexes,
+          batchTitles: run.batchTitles,
+          exports: [],
+          requestedBatches: run.requestedBatches,
+          status: run.status,
+          waiting: run.waiting,
+        }).filter((row) => !requestedIndexes.has(row.batchIndex))
+      : []
+  if (items.length === 0 && placeholders.length === 0) return null
 
   async function handleDownload(id: string): Promise<void> {
     const link = await client.readProofExportLink(id)
@@ -115,15 +132,27 @@ export function ProofExports({ client }: ProofExportsProps) {
         </p>
       )}
       <ul className="proof-exports__list">
-        {items.map((item) => (
-          <ProofExportRow
-            key={item.id}
-            item={item}
-            onDownload={() => void handleDownload(item.id)}
-            onRetry={() => retry.mutate(item.id)}
-            isRetrying={retry.isPending}
-          />
-        ))}
+        {mergeProofExportPlaceholders(items, placeholders).map((entry) =>
+          'batchIndex' in entry ? (
+            <li className="proof-exports__item" key={`pending-${entry.batchIndex}`}>
+              <div className="proof-exports__info">
+                <span className="proof-exports__period">
+                  {entry.title ?? `Lote ${entry.batchIndex}`}
+                </span>
+                <span className="proof-exports__meta">Pedido ainda não feito</span>
+              </div>
+              <Badge variant={entry.tone}>{entry.label}</Badge>
+            </li>
+          ) : (
+            <ProofExportRow
+              key={entry.id}
+              item={entry}
+              onDownload={() => void handleDownload(entry.id)}
+              onRetry={() => retry.mutate(entry.id)}
+              isRetrying={retry.isPending}
+            />
+          ),
+        )}
       </ul>
     </section>
   )

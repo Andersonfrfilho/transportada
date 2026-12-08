@@ -39,6 +39,7 @@ import {
   proofExportFailureMessage,
   proofExportPeriodLabel,
   buildProofExportRunRows,
+  mergeProofExportPlaceholders,
   sortProofExportsByBatch,
   noteNumberRangeSummary,
   parseNoteNumberRange,
@@ -388,6 +389,31 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
       waiting: null,
     })
     expect(stopped.map((row) => row.label)).toEqual(['Pedido feito', 'Não pedido'])
+  })
+
+  test('os lotes ainda não pedidos entram em "Meus PDFs" na ordem de lote', () => {
+    const exp = (id: string, batch: number | null): ProofExport => ({
+      createdAt: '2026-12-08T22:37:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch, batchSize: 100, from: null, until: null },
+      id,
+      proofCount: 100,
+      readyAt: null,
+      status: 'ready',
+    })
+    const row = (batchIndex: number) => ({
+      batchIndex,
+      label: 'Ainda não pedido',
+      tone: 'secondary' as const,
+    })
+    const merged = mergeProofExportPlaceholders(
+      [exp('a', 1), exp('b', 2), exp('sem', null)],
+      [row(5), row(3), row(4)],
+    )
+    expect(
+      merged.map((entry) => ('batchIndex' in entry ? `p${entry.batchIndex}` : entry.id)),
+    ).toEqual(['a', 'b', 'p3', 'p4', 'p5', 'sem'])
   })
 
   test('"Meus PDFs" lista os lotes em ordem crescente, sem lote por último e o mais novo primeiro no empate', () => {
