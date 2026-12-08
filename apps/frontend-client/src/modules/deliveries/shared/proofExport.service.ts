@@ -1,5 +1,10 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import type { ProofExport, ProofExportStatus } from '@/modules/shared/portal.types'
+import type {
+  ProofExport,
+  ProofExportBatch,
+  ProofExportPreview,
+  ProofExportStatus,
+} from '@/modules/shared/portal.types'
 
 export const PROOF_EXPORT_POLL_MS = 3_000
 
@@ -71,4 +76,90 @@ export function proofExportErrorMessage(error: unknown): string {
   if (status === 429) return 'Muitos pedidos seguidos. Tente de novo em alguns minutos.'
 
   return 'Não foi possível pedir o PDF agora. Tente de novo.'
+}
+
+/** Tamanhos de lote que o cliente escolhe; o teto do PDF (100 fotos) vem da prévia e limita a lista. */
+export const PROOF_EXPORT_BATCH_SIZE_OPTIONS: readonly number[] = [25, 50, 100]
+
+/** Espera antes de tentar de novo um lote que o servidor recusou por excesso de pedidos seguidos. */
+export const PROOF_EXPORT_RETRY_WAIT_MS = 5_000
+export const PROOF_EXPORT_RATE_LIMIT_WAIT_MS = 30_000
+
+export function proofExportBatchSizeOptions(maxBatchSize: number): readonly number[] {
+  return PROOF_EXPORT_BATCH_SIZE_OPTIONS.filter((size) => size <= maxBatchSize)
+}
+
+/** "Comprovantes 201 a 300" do lote 3 de 100; o último lote vai até o total. */
+export function proofExportBatchRange(
+  batch: ProofExportBatch,
+  proofCount: number,
+): Readonly<{ from: number; until: number }> {
+  const from = (batch.index - 1) * batch.size + 1
+  return { from, until: Math.min(proofCount, batch.index * batch.size) }
+}
+
+export function proofExportBatchLabel(
+  batch: ProofExportBatch,
+  preview: Pick<ProofExportPreview, 'batchCount' | 'proofCount'>,
+): string {
+  const range = proofExportBatchRange(batch, preview.proofCount)
+  return `Lote ${batch.index} de ${preview.batchCount} · comprovantes ${range.from} a ${range.until}`
+}
+
+/** Os lotes que o cliente quer: todos, ou só o escolhido. */
+export function proofExportBatchesToRequest(
+  preview: Pick<ProofExportPreview, 'batchCount' | 'batchSize'>,
+  chosen: number | 'all',
+): readonly ProofExportBatch[] {
+  const size = preview.batchSize
+  if (chosen !== 'all')
+    return chosen >= 1 && chosen <= preview.batchCount ? [{ index: chosen, size }] : []
+  return Array.from({ length: preview.batchCount }, (_, offset) => ({ index: offset + 1, size }))
+}
+
+/** O que fazer quando o servidor recusa o pedido de um lote: esperar e tentar de novo, ou parar. */
+export type ProofExportBatchFailure = Readonly<
+  { kind: 'retry'; reason: 'rate' | 'slots'; waitMs: number } | { kind: 'stop' }
+>
+
+export function classifyProofExportBatchFailure(error: unknown): ProofExportBatchFailure {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null
+  if (code === 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT') {
+    return { kind: 'retry', reason: 'slots', waitMs: PROOF_EXPORT_RETRY_WAIT_MS }
+  }
+  const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : 0
+  if (status === 429)
+    return { kind: 'retry', reason: 'rate', waitMs: PROOF_EXPORT_RATE_LIMIT_WAIT_MS }
+  return { kind: 'stop' }
+}
+
+export function proofExportBatchProgressText(requested: number, total: number): string {
+  return `Pedindo o lote ${Math.min(requested + 1, total)} de ${total}`
+}
+
+export function proofExportReadyProgressText(ready: number, total: number): string {
+  return `${ready} de ${total} ${total === 1 ? 'PDF pronto' : 'PDFs prontos'}`
+}
+
+/** Filtro vazio: o pedido não tem nada a dizer sobre o lote. */
+export function proofExportItemBatchLabel(item: ProofExport): string | null {
+  const { batch, batchSize } = item.filter
+  if (batch === null || batchSize === null) return null
+  const from = (batch - 1) * batchSize + 1
+  const until = from + (item.proofCount ?? batchSize) - 1
+  return `Lote ${batch} · comprovantes ${from} a ${until}`
+}
+
+/**
+ * O servidor ainda não diz quanto do PDF já foi gerado, então o andamento de cada item é por etapa: na fila 10%,
+ * gerando 60%, pronto 100%. Falhou ou expirou não tem barra.
+ */
+const STAGE_PROGRESS: Readonly<Partial<Record<ProofExportStatus, number>>> = {
+  generating: 60,
+  pending: 10,
+  ready: 100,
+}
+
+export function proofExportStageProgress(item: ProofExport): number | null {
+  return STAGE_PROGRESS[item.status] ?? null
 }

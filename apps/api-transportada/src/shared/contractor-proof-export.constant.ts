@@ -42,6 +42,14 @@ export const CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENTS = Object.values(
 /** Cada foto entra no PDF a ~200 KB no pior caso medido; 100 cabem folgados nos 25 MB do bucket (evidence.md, T1.x). */
 export const CONTRACTOR_PROOF_EXPORT_MAX_PROOFS = 100
 
+/**
+ * Lotes (PDFs de até N comprovantes cada) de um filtro grande. O teto por PDF continua o de cima; o que muda é que o
+ * filtro pode ser dividido em vários. `MAX_SCANNED` limita quantos comprovantes o servidor ordena para planejar os
+ * lotes (acima disso o portal pede um filtro menor).
+ */
+export const CONTRACTOR_PROOF_EXPORT_BATCH_DEFAULT_SIZE = CONTRACTOR_PROOF_EXPORT_MAX_PROOFS
+export const CONTRACTOR_PROOF_EXPORT_MAX_SCANNED_NOTES = 5000
+
 /** Quanto o arquivo pronto fica no bucket privado antes de expirar. */
 export const CONTRACTOR_PROOF_EXPORT_RETENTION_DAYS = 7
 

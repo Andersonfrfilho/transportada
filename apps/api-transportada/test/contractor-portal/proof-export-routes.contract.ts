@@ -69,6 +69,7 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
   const requests: Record<string, unknown>[] = []
   const links: string[] = []
   const retried: string[][] = []
+  const previews: Record<string, unknown>[] = []
   const adminQueries: Record<string, unknown>[] = []
   let isCreated = true
   let requestFailure: Error | undefined
@@ -91,9 +92,25 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
           return { expiresAt: '2026-12-03T12:05:00.000Z', url: 'https://bucket.test/signed' }
         },
         list: async () => [VIEW],
+        preview: async (input) => {
+          previews.push({ batchSize: input.batchSize, status: input.filter.status })
+          return {
+            batchCount: 17,
+            batchSize: input.batchSize ?? 100,
+            maxBatchSize: 100,
+            noteCount: 1607,
+            proofCount: 1607,
+            sample: [],
+            truncated: false,
+          }
+        },
         request: async (input) => {
           if (requestFailure !== undefined) throw requestFailure
-          requests.push({ filter: input.filter, from: input.period.from.toISOString() })
+          requests.push({
+            batch: input.batch,
+            filter: input.filter,
+            from: input.period.from.toISOString(),
+          })
           return { created: isCreated, view: VIEW }
         },
         retry: async ({ exportId }) => {
@@ -144,6 +161,7 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
     adminQueries,
     call,
     links,
+    previews,
     requests,
     retried,
     failRequestWith: (error: Error) => {
@@ -173,9 +191,57 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect(existing.status).toBe(200)
     expect(created.headers.get('cache-control')).toBe('no-store')
     expect(fixture.requests[0]).toEqual({
+      batch: undefined,
       filter: { search: undefined, status: 'delivered' },
       from: '2026-11-01T03:00:00.000Z',
     })
+  })
+
+  test('POST com lote repassa índice e tamanho; lote sem número ou tamanho fora do teto é 400', async () => {
+    const fixture = createFixture()
+
+    const batch = await fixture.call(
+      'POST',
+      '/client/me/delivery-proof-exports?from=2026-11-01&to=2026-11-30&batch=3&batchSize=50',
+    )
+    const defaultSize = await fixture.call(
+      'POST',
+      '/client/me/delivery-proof-exports?from=2026-11-01&to=2026-11-30&batch=2',
+    )
+    const invalid = await Promise.all([
+      fixture.call('POST', '/client/me/delivery-proof-exports?batchSize=50'),
+      fixture.call('POST', '/client/me/delivery-proof-exports?batch=1&batchSize=101'),
+      fixture.call('POST', '/client/me/delivery-proof-exports?batch=0'),
+    ])
+
+    expect(batch.status).toBe(201)
+    expect(defaultSize.status).toBe(201)
+    expect(fixture.requests.map((request) => request.batch)).toEqual([
+      { index: 3, size: 50 },
+      { index: 2, size: 100 },
+    ])
+    expect(invalid.map((response) => response.status)).toEqual([400, 400, 400])
+  })
+
+  test('a prévia responde o total do filtro e os lotes, sem cache, e recusa tamanho fora do teto', async () => {
+    const fixture = createFixture()
+
+    const response = await fixture.call(
+      'GET',
+      '/client/me/delivery-proof-exports/preview?from=2026-11-01&to=2026-11-30&status=delivered&batchSize=100',
+    )
+    const tooBig = await fixture.call(
+      'GET',
+      '/client/me/delivery-proof-exports/preview?batchSize=500',
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect((await response.json()) as { data: { proofCount: number } }).toMatchObject({
+      data: { batchCount: 17, proofCount: 1607 },
+    })
+    expect(fixture.previews).toEqual([{ batchSize: 100, status: 'delivered' }])
+    expect(tooBig.status).toBe(400)
   })
 
   test('período e filtro inválidos são 400 antes do caso de uso', async () => {
@@ -342,6 +408,12 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect(limited).toEqual({
       'GET /client/me/delivery-proof-exports': undefined,
       'GET /client/me/delivery-proof-exports/:id/link': undefined,
+      'GET /client/me/delivery-proof-exports/preview': {
+        maxRequests: 30,
+        scope: 'contractor-proof-export-preview',
+        store: 'postgres',
+        windowSeconds: 300,
+      },
       'GET /contractor-portal/proof-exports': undefined,
       'POST /client/me/delivery-proof-exports': bucket,
       'POST /client/me/delivery-proof-exports/:id/retry': bucket,

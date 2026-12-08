@@ -268,6 +268,37 @@ export function useProofExports(client: PortalClient) {
   })
 }
 
+/** A conta do filtro (total de comprovantes e lotes) antes de pedir qualquer PDF; só roda com a janela aberta. */
+export function useProofExportPreview(
+  client: PortalClient,
+  input: Readonly<{
+    batchSize: number
+    enabled: boolean
+    filter?: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined
+    period: DeliveryPeriodQuery | null
+  }>,
+) {
+  return useQuery({
+    enabled: input.enabled && input.period !== null,
+    gcTime: 0,
+    // Trocar o tamanho do lote refaz a conta sem apagar a tela e o foco dos seletores.
+    placeholderData: keepPreviousData,
+    queryFn: () => {
+      if (input.period === null) throw new Error('period')
+      return client.previewProofExport(input.period, input.filter, input.batchSize)
+    },
+    queryKey: [
+      'client',
+      'proof-export-preview',
+      input.period?.from ?? '',
+      input.period?.to ?? '',
+      input.filter?.status ?? '',
+      input.filter?.search ?? '',
+      input.batchSize,
+    ],
+  })
+}
+
 export function useRequestProofExport(client: PortalClient) {
   const queryClient = useQueryClient()
 

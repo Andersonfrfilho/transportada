@@ -1749,6 +1749,10 @@ button.kpi:hover {
   gap: var(--space-3);
 }
 
+.proof-exports__progress {
+  flex: 0 0 100%;
+}
+
 .proof-exports__info {
   display: grid;
   flex: 1 1 14rem;
