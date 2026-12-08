@@ -286,3 +286,23 @@ export function buildProofExportRunRows(input: {
       return { batchIndex, label: 'Ainda não pedido', tone: 'secondary' }
     })
 }
+
+/**
+ * Junta, na ordem de lote, os pedidos do servidor com os lotes ainda não pedidos: cada placeholder entra antes do
+ * primeiro pedido de lote maior (ou sem lote), depois dos que têm o mesmo número.
+ */
+export function mergeProofExportPlaceholders(
+  items: readonly ProofExport[],
+  placeholders: readonly ProofExportRunRow[],
+): readonly (ProofExport | ProofExportRunRow)[] {
+  const merged: (ProofExport | ProofExportRunRow)[] = [...items]
+  for (const placeholder of [...placeholders].sort((a, b) => a.batchIndex - b.batchIndex)) {
+    const position = merged.findIndex((entry) => {
+      const batch =
+        'batchIndex' in entry ? entry.batchIndex : (entry.filter.batch ?? Number.POSITIVE_INFINITY)
+      return batch > placeholder.batchIndex
+    })
+    merged.splice(position === -1 ? merged.length : position, 0, placeholder)
+  }
+  return merged
+}

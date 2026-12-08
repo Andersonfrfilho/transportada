@@ -445,6 +445,12 @@ export function ProofsExportDialog({
                 </li>
               ))}
             </ul>
+            {run.status === 'running' && (
+              <p className={styles.muted}>
+                Minimizar não interrompe: os lotes continuam sendo pedidos e o andamento fica no
+                canto da tela. Para parar, use &quot;Parar de pedir&quot;.
+              </p>
+            )}
             {run.status === 'done' && (
               <p className={styles.muted}>Baixe cada PDF pronto em &quot;Meus PDFs&quot;.</p>
             )}
