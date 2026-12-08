@@ -2177,3 +2177,9 @@ Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
 
 - **Sem migration e sem passo manual em produção.** O modelo do filtro avançado ganhou os campos `issuedAt` (dia de emissão em Brasília, `AAAA-MM-DD`) e `emitterTaxId` (14 dígitos, só do emitente). Pedidos antigos seguem iguais; filtros salvos antes disso voltam com os campos novos vazios.
 - Diagnóstico de "só aparece o Lote 9": a leitura de produção (`tmp/ops/producao-pdf-comprovantes-pedidos.sh`, só leitura, saída em `tmp/ops/saidas/`) lista os pedidos de `contractor_proof_exports` das últimas 24 h com o filtro gravado; `filter.batch` mostra qual lote foi pedido (08/12/2026: só `batch: 9`, nunca 1 a 8). O modal agora avisa "Vai gerar 1 de N PDFs (só o lote X)" quando um lote avulso está escolhido.
+
+## 5.81 Cartão de informações em cada comprovante do PDF (08/12/2026)
+
+- **Sem migration e sem passo manual.** O PDF de comprovantes do portal passa a trazer, acima de cada foto, um cartão com título, selo do tipo, destinatário, destino (cidade/UF), emitente, valor da nota, data de emissão, anexado em, entregue/devolvida em e a chave de acesso. Nunca motorista, placa nem frete (regra do PDF do portal). Cada bloco ficou mais alto (3,7 cm de cabeçalho): cabem 2 comprovantes por página, não mais 3. A consulta do worker lê esses dados de `nfe_documents`, `nfe_participants` e `nfe_addresses` (somente leitura).
+
+- Cabeçalho do PDF: abaixo do CNPJ saem até três telefones e o primeiro e-mail de `company_contacts` da transportada (ordem do cadastro). Topo: logo cadastrado em Configurações da empresa (`company_logos`), senão o logo padrão da Transportada. Rodapé: logo simplificado da AdaTechnology, "Transportada · Sistema de gestão de transporte" e "© ano AdaTechnology. Todos os direitos reservados." (`PROOF_FOOTER_TEXT`, dona do sistema); a razão social da transportada fica só no topo.

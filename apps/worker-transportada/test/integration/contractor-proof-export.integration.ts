@@ -188,6 +188,12 @@ describeDatabase('o trilho de PDFs do portal contra o banco (integration, spec 3
       recipientName: 'Mercado Central',
       series: '1',
     })
+    // O cartão do PDF: chave, valor (numeric em texto) e emissão vêm do banco; emitente e cidade só existem se cadastrados.
+    expect(proofs[0]?.note.accessKey).toBe('3'.repeat(44))
+    expect(proofs[0]?.note.totalValue).toBe('10.0000')
+    expect(proofs[0]?.note.issuedAt).toBeInstanceOf(Date)
+    expect(proofs[0]?.note).toHaveProperty('emitterName')
+    expect(proofs[0]?.note).toHaveProperty('recipientCity')
     expect(proofs[0]?.original.objectKey).toBe(ownProof.objectKey)
     expect(proofs[0]?.original.mimeType).toBe('image/jpeg')
   })

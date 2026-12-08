@@ -5,13 +5,14 @@
  * o que não cabe abre a página seguinte.
  */
 export const PROOF_IMAGE_MIN_HEIGHT_CM = 5
-export const PROOF_IMAGE_MAX_HEIGHT_CM = 7
+export const PROOF_IMAGE_MAX_HEIGHT_CM = 6.3
 export const PROOF_PAGE_WIDTH_CM = 21
 export const PROOF_PAGE_HEIGHT_CM = 29.7
 export const PROOF_PAGE_MARGIN_CM = 1.5
-export const PROOF_HEADER_HEIGHT_CM = 1.2
+export const PROOF_HEADER_HEIGHT_CM = 1.7
 export const PROOF_FOOTER_HEIGHT_CM = 0.8
-export const PROOF_INFO_HEIGHT_CM = 1.6
+/** O cartão de informações do portal (título, selo, três linhas de campos e a chave) pede mais que as 3 linhas do PDF de viagem. */
+export const PROOF_INFO_HEIGHT_CM = 4.4
 export const PROOF_BLOCK_GAP_CM = 0.4
 
 const MARGIN_COUNT = 3
