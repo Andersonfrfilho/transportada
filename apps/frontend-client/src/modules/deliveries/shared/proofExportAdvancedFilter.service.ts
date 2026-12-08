@@ -11,6 +11,8 @@ export type AdvancedFilterField =
   | 'emitterCity'
   | 'emitterName'
   | 'emitterState'
+  | 'emitterTaxId'
+  | 'issuedAt'
   | 'number'
   | 'recipientAddress'
   | 'recipientCity'
@@ -31,7 +33,7 @@ export type AdvancedFilterOperator =
 
 export type AdvancedFilterConnector = 'and' | 'or'
 
-type FieldType = 'amount' | 'number' | 'series' | 'state' | 'taxId' | 'text'
+type FieldType = 'amount' | 'cnpj' | 'date' | 'number' | 'series' | 'state' | 'taxId' | 'text'
 
 export const ADVANCED_FIELD_TYPE: Readonly<Record<AdvancedFilterField, FieldType>> = {
   contractor: 'taxId',
@@ -39,6 +41,8 @@ export const ADVANCED_FIELD_TYPE: Readonly<Record<AdvancedFilterField, FieldType
   emitterCity: 'text',
   emitterName: 'text',
   emitterState: 'state',
+  emitterTaxId: 'cnpj',
+  issuedAt: 'date',
   number: 'number',
   recipientAddress: 'text',
   recipientCity: 'text',
@@ -54,6 +58,8 @@ export const ADVANCED_FIELD_LABEL: Readonly<Record<AdvancedFilterField, string>>
   emitterCity: 'Cidade do emitente',
   emitterName: 'Nome do emitente',
   emitterState: 'UF do emitente',
+  emitterTaxId: 'CNPJ do emitente',
+  issuedAt: 'Data de emissão',
   number: 'Número da nota',
   recipientAddress: 'Endereço do destinatário',
   recipientCity: 'Cidade do destinatário',
@@ -66,6 +72,7 @@ export const ADVANCED_FIELD_LABEL: Readonly<Record<AdvancedFilterField, string>>
 const FIELD_ORDER: readonly AdvancedFilterField[] = [
   'number',
   'series',
+  'issuedAt',
   'totalAmount',
   'contractor',
   'recipientName',
@@ -73,6 +80,7 @@ const FIELD_ORDER: readonly AdvancedFilterField[] = [
   'recipientCity',
   'recipientState',
   'emitterName',
+  'emitterTaxId',
   'emitterAddress',
   'emitterCity',
   'emitterState',
@@ -82,6 +90,8 @@ export const ADVANCED_OPERATORS_BY_TYPE: Readonly<
   Record<FieldType, readonly AdvancedFilterOperator[]>
 > = {
   amount: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
+  cnpj: ['eq', 'neq'],
+  date: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
   number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
   series: ['eq', 'neq'],
   state: ['eq', 'neq'],
@@ -286,6 +296,13 @@ type NormalizedValue = Readonly<
   { kind: 'blank' } | { kind: 'invalid' } | { kind: 'ok'; value: string }
 >
 
+/** AAAA-MM-DD de um dia que existe (o campo de data do navegador já entrega neste formato). */
+function isRealIsoDate(value: string): boolean {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/u.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value)
+}
+
 function normalizeValue(type: FieldType, raw: string): NormalizedValue {
   const value = raw.trim()
   if (value === '') return { kind: 'blank' }
@@ -300,6 +317,11 @@ function normalizeValue(type: FieldType, raw: string): NormalizedValue {
       ? { kind: 'ok', value: digits }
       : { kind: 'invalid' }
   }
+  if (type === 'cnpj') {
+    const digits = value.replace(/\D/gu, '')
+    return /^[0-9]{14}$/u.test(digits) ? { kind: 'ok', value: digits } : { kind: 'invalid' }
+  }
+  if (type === 'date') return isRealIsoDate(value) ? { kind: 'ok', value } : { kind: 'invalid' }
   if (type === 'series')
     return /^[0-9]{1,3}$/u.test(value) ? { kind: 'ok', value } : { kind: 'invalid' }
   if (type === 'number')
@@ -334,6 +356,12 @@ export function normalizeAdvancedFilter(draft: AdvancedFilterDraft): NormalizedA
   return { invalidCount, request: { connector: draft.connector, groups } }
 }
 
+function displayValue(condition: Readonly<{ field: AdvancedFilterField; value: string }>): string {
+  if (ADVANCED_FIELD_TYPE[condition.field] !== 'date') return condition.value
+  const [year, month, day] = condition.value.split('-')
+  return `${day}/${month}/${year}`
+}
+
 /** "Valor da nota maior que 100 E Nome do destinatário contém Franca"; grupos entre parênteses. */
 export function describeAdvancedFilter(request: AdvancedFilterRequest): string {
   const join = (connector: AdvancedFilterConnector): string =>
@@ -342,7 +370,7 @@ export function describeAdvancedFilter(request: AdvancedFilterRequest): string {
     const text = group.conditions
       .map(
         (condition) =>
-          `${ADVANCED_FIELD_LABEL[condition.field]} ${ADVANCED_OPERATOR_LABEL[condition.operator]} ${condition.value}`,
+          `${ADVANCED_FIELD_LABEL[condition.field]} ${ADVANCED_OPERATOR_LABEL[condition.operator]} ${displayValue(condition)}`,
       )
       .join(join(group.connector))
     return request.groups.length > 1 && group.conditions.length > 1 ? `(${text})` : text
@@ -356,6 +384,9 @@ export type SimpleFilterValues = Readonly<{
   amountValue: string
   contractor: string
   emitterName: string
+  emitterTaxId: string
+  issuedFrom: string
+  issuedTo: string
   recipientCity: string
   recipientName: string
   recipientState: string
@@ -366,6 +397,9 @@ export const EMPTY_SIMPLE_FILTER: SimpleFilterValues = {
   amountValue: '',
   contractor: '',
   emitterName: '',
+  emitterTaxId: '',
+  issuedFrom: '',
+  issuedTo: '',
   recipientCity: '',
   recipientName: '',
   recipientState: '',
@@ -379,6 +413,9 @@ export function simpleFilterToDraft(values: SimpleFilterValues): AdvancedFilterD
     ['recipientCity', 'contains', values.recipientCity],
     ['recipientState', 'eq', values.recipientState],
     ['emitterName', 'contains', values.emitterName],
+    ['emitterTaxId', 'eq', values.emitterTaxId],
+    ['issuedAt', 'gte', values.issuedFrom],
+    ['issuedAt', 'lte', values.issuedTo],
   ]
   const conditions = entries.flatMap(([field, operator, value]) =>
     value.trim() === '' ? [] : [{ field, id: nextId('s'), operator, value }],
