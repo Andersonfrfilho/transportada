@@ -13,6 +13,8 @@ export type ContractorProofExportFilter = {
   readonly batch?: number | undefined
   readonly batchSize?: number | undefined
   readonly from: string
+  readonly numberFrom?: number | undefined
+  readonly numberTo?: number | undefined
   readonly search?: string | undefined
   readonly status?: ContractorDeliveryStatusFilter | undefined
   readonly until: string

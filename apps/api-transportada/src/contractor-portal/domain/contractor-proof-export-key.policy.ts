@@ -37,6 +37,10 @@ export function buildContractorProofExportIdempotencyKey(params: {
       filter.status ?? '',
       (filter.search ?? '').trim().toLowerCase(),
       // Sem lote a chave é a de antes (o pedido do filtro inteiro continua casando com o que já existe).
+      // Sem faixa de número a chave é a de antes.
+      ...(filter.numberFrom === undefined && filter.numberTo === undefined
+        ? []
+        : ['n', filter.numberFrom ?? '', filter.numberTo ?? '']),
       ...(filter.batch === undefined ? [] : [filter.batch, filter.batchSize ?? '']),
     ]),
   )

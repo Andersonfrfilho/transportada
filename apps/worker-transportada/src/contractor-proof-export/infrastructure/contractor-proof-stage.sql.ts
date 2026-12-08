@@ -36,6 +36,20 @@ export function buildStatusCondition(status: string, now: Date): SQL | undefined
   return undefined
 }
 
+/** Cópia da `buildNumberRangeCondition` da API (o contrato de paridade compara o texto do cast). */
+export function buildNumberRangeCondition(
+  numberFrom: number | undefined,
+  numberTo: number | undefined,
+): SQL | undefined {
+  if (numberFrom === undefined && numberTo === undefined) return undefined
+  const value = sql`(case when nfe_documents.number ~ '^[0-9]{1,9}$' then nfe_documents.number::integer end)`
+  const present = [
+    numberFrom === undefined ? undefined : sql`${value} >= ${numberFrom}`,
+    numberTo === undefined ? undefined : sql`${value} <= ${numberTo}`,
+  ].filter((condition): condition is SQL => condition !== undefined)
+  return sql.join(present, sql` and `)
+}
+
 export function buildSearchCondition(term: string): SQL | undefined {
   const trimmed = term.trim()
   if (trimmed === '') return undefined

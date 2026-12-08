@@ -20,6 +20,7 @@ import {
   IS_WAITING,
   PRIORITY_RANK,
   buildLateCondition,
+  buildNumberRangeCondition,
 } from '../../src/contractor-proof-export/infrastructure/contractor-proof-stage.sql.js'
 import * as workerConstants from '../../src/shared/contractor-proof-export.constant.js'
 
@@ -197,6 +198,27 @@ type GoldenCase = {
   }
   readonly total: number
 }
+
+describe('faixa do número da nota (paridade com a lista do portal)', () => {
+  test('o cast é o mesmo texto nos dois lados, e a faixa sai com os dois limites', async () => {
+    const api = await read(
+      API_SRC,
+      'contractor-portal/infrastructure/contractor-delivery-stage.support.ts',
+    )
+    const value = /const value = sql`([^`]*)`/u.exec(api)?.[1]
+    expect(value).toBeDefined()
+    const apiText = (value ?? '').replaceAll('${nfeDocuments.number}', 'nfe_documents.number')
+    const rendered = renderWorker(buildNumberRangeCondition(100, 200) as SQL)
+    expect(rendered).toContain(apiText)
+    expect(rendered).toBe(`${apiText} >= $1 and ${apiText} <= $2`)
+  })
+
+  test('sem limite nenhum não há condição, e um lado só filtra um lado', () => {
+    expect(buildNumberRangeCondition(undefined, undefined)).toBeUndefined()
+    expect(renderWorker(buildNumberRangeCondition(undefined, 9) as SQL)).toContain('<= ')
+    expect(renderWorker(buildNumberRangeCondition(undefined, 9) as SQL)).not.toContain('>= ')
+  })
+})
 
 describe('linhas de cada bloco do PDF (spec 354 D1, golden compartilhado com a API)', () => {
   test('o worker monta exatamente as linhas do golden', async () => {

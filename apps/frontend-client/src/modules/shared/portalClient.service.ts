@@ -28,6 +28,7 @@ import type {
   PortalSupport,
   ProofExport,
   ProofExportBatch,
+  ProofExportFilter,
   ProofExportLink,
   ProofExportPreview,
   ScheduleInput,
@@ -182,13 +183,13 @@ export type PortalClient = Readonly<{
   /** Spec 354: pede o PDF de comprovantes do período; a API gera em segundo plano e devolve o pedido. */
   requestProofExport: (
     period: DeliveryPeriodQuery,
-    filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>,
+    filter?: ProofExportFilter,
     batch?: ProofExportBatch,
   ) => Promise<ProofExport>
   /** Quantos comprovantes o filtro junta e em quantos PDFs (lotes) cabem; nada é gerado. */
   previewProofExport: (
     period: DeliveryPeriodQuery,
-    filter: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined,
+    filter: ProofExportFilter | undefined,
     batchSize: number,
   ) => Promise<ProofExportPreview>
   listProofExports: () => Promise<readonly ProofExport[]>
@@ -227,12 +228,14 @@ export class PortalRequestError extends Error {
  */
 function proofExportParameters(
   period: DeliveryPeriodQuery,
-  filter: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined,
+  filter: ProofExportFilter | undefined,
 ): URLSearchParams {
   const parameters = new URLSearchParams(periodQueryString(period))
   if (filter?.status !== undefined) parameters.set('status', filter.status)
   const search = filter?.search?.trim() ?? ''
   if (search !== '') parameters.set('q', search)
+  if (filter?.numberFrom !== undefined) parameters.set('numberFrom', String(filter.numberFrom))
+  if (filter?.numberTo !== undefined) parameters.set('numberTo', String(filter.numberTo))
   return parameters
 }
 

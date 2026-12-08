@@ -83,6 +83,22 @@ export function buildDeliverySearchCondition(input: {
   return sql`(${nfeDocuments.number} like ${`${escaped}%`} or ${input.recipientLegalName} ilike ${like} or ${input.recipientTradeName} ilike ${like} or ${input.recipientCity} ilike ${like})`
 }
 
+/**
+ * Faixa do número da nota, inclusive nos dois lados. O `case` garante que só número inteiro de até 9
+ * dígitos chegue ao cast (o Postgres não promete a ordem do `and`): nota de número fora disso fica de fora.
+ */
+export function buildNumberRangeCondition(
+  numberFrom: number | undefined,
+  numberTo: number | undefined,
+): SQL | undefined {
+  if (numberFrom === undefined && numberTo === undefined) return undefined
+  const value = sql`(case when ${nfeDocuments.number} ~ '^[0-9]{1,9}$' then ${nfeDocuments.number}::integer end)`
+  return and(
+    numberFrom === undefined ? undefined : sql`${value} >= ${numberFrom}`,
+    numberTo === undefined ? undefined : sql`${value} <= ${numberTo}`,
+  )
+}
+
 export function buildStatusCondition(status: ContractorDeliveryStatusFilter, now: Date): SQL {
   if (status === 'delivered') return IS_DELIVERED
   if (status === 'returned') return IS_RETURNED
