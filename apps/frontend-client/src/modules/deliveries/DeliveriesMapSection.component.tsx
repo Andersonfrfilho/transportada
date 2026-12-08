@@ -14,7 +14,9 @@ import {
   MAP_STATUS_LABEL,
   MAP_STATUS_ORDER,
   MAP_ROUTE_LEGEND_NOTE,
+  MAP_VEHICLE_LABEL,
   MAP_VEHICLE_LEGEND_NOTE,
+  MAP_VEHICLE_ORDER,
 } from './shared/mapStatus.service'
 import { toPoint } from './shared/mapProjection.service'
 import type { Delivery } from '@/modules/shared/portal.types'
@@ -174,6 +176,14 @@ export function DeliveriesMapSection({
             ))}
           </ul>
           <p className="map-legend">{MAP_VEHICLE_LEGEND_NOTE}</p>
+          <ul aria-label="Legenda dos veículos" className="map-status-legend">
+            {MAP_VEHICLE_ORDER.map((category) => (
+              <li className="map-status-legend__item" key={category}>
+                <MapStatusPin status="transit" vehicleCategory={category} />
+                <span>{MAP_VEHICLE_LABEL[category]}</span>
+              </li>
+            ))}
+          </ul>
           {routeLayer !== null && <p className="map-legend">{MAP_ROUTE_LEGEND_NOTE}</p>}
         </>
       )}
