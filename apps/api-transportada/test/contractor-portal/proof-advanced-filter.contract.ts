@@ -21,6 +21,8 @@ const GOLDEN = new URL('./proof-advanced-filter.golden.json', import.meta.url)
 
 const VALUE_BY_TYPE = {
   amount: '1500.5',
+  cnpj: '12345678000199',
+  date: '2026-11-30',
   number: '48000',
   series: '1',
   state: 'SP',
@@ -54,6 +56,37 @@ describe('filtro avançado do PDF de comprovantes (E/OU)', () => {
     if (process.env.UPDATE_GOLDEN === '1')
       writeFileSync(GOLDEN, `${JSON.stringify(rendered, null, 2)}\n`)
     expect(rendered).toEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')))
+  })
+
+  test('data de emissão compara o dia de Brasília e CNPJ do emitente olha só o emitente', () => {
+    const { params, sql } = render({
+      connector: 'and',
+      groups: [
+        {
+          connector: 'and',
+          conditions: [
+            { field: 'issuedAt', operator: 'gte', value: '2026-11-01' },
+            { field: 'emitterTaxId', operator: 'neq', value: '12345678000199' },
+          ],
+        },
+      ],
+    })
+    expect(sql).toContain("at time zone 'America/Sao_Paulo'")
+    expect(sql).toContain("p.role = 'emitter'")
+    expect(sql).toContain('not (exists')
+    expect(params).toContain('2026-11-01')
+    expect(params).toContain('12345678000199')
+    expect(
+      parseAdvancedFilter({
+        connector: 'and',
+        groups: [
+          {
+            connector: 'and',
+            conditions: [{ field: 'issuedAt', operator: 'eq', value: '2028-02-29' }],
+          },
+        ],
+      }),
+    ).not.toBeNull()
   })
 
   test('E dentro do grupo e OU entre grupos viram parênteses em cada nível', () => {
@@ -107,6 +140,11 @@ describe('filtro avançado do PDF de comprovantes (E/OU)', () => {
       mutate(ok, { field: 'totalAmount', operator: 'eq', value: '1,5' }),
       mutate(ok, { field: 'recipientName', operator: 'contains', value: ' ' }),
       mutate(ok, { field: 'contractor', operator: 'eq', value: '123' }),
+      mutate(ok, { field: 'issuedAt', operator: 'eq', value: '2026-02-31' }),
+      mutate(ok, { field: 'issuedAt', operator: 'eq', value: '30/11/2026' }),
+      mutate(ok, { field: 'issuedAt', operator: 'contains', value: '2026-11-30' }),
+      mutate(ok, { field: 'emitterTaxId', operator: 'eq', value: '12345678901' }),
+      mutate(ok, { field: 'emitterTaxId', operator: 'gt', value: '12345678000199' }),
       { connector: 'and', groups: Array.from({ length: 6 }, () => ok.groups[0]) },
       mutate(ok, { field: 'recipientName', operator: 'contains', value: 'a\u0000b' }),
       'texto',

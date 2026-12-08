@@ -34,6 +34,7 @@ import type {
 import { useProfile } from '@/modules/profile/queries/profile.query'
 import {
   proofExportBatchesToRequest,
+  proofExportSingleBatchNotice,
   proofExportBatchLabel,
   proofExportBatchProgressText,
   proofExportBatchSizeOptions,
@@ -166,6 +167,7 @@ export function ProofsExportDialog({
   const readyCount = mine.filter((item) => item.status === 'ready').length
   const failedCount = mine.filter((item) => item.status === 'failed').length
   const batches = data === undefined ? [] : proofExportBatchesToRequest(data, chosen)
+  const singleBatchNotice = data === undefined ? null : proofExportSingleBatchNotice(data, chosen)
   const batchOptions =
     data === undefined
       ? []
@@ -338,6 +340,11 @@ export function ProofsExportDialog({
                 {data.batchCount === 1 ? 'PDF' : 'PDFs'} de até {data.batchSize} comprovantes. A
                 conferência vale para agora: entregas novas depois podem mudar a divisão dos lotes.
               </p>
+              {singleBatchNotice !== null && (
+                <p className={styles.alert} role="status">
+                  {singleBatchNotice}
+                </p>
+              )}
               {data.truncated && (
                 <p className={styles.alert}>
                   O filtro tem notas demais para contar de uma vez. Reduza o período para gerar

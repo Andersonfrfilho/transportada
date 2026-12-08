@@ -5,6 +5,7 @@
  * são os gravados no pedido; a consulta repete, em SQL, a de `drizzle-contractor-delivery-proof.repository.ts`
  * da API (paridade das condições em `contractor-proof-stage.sql.ts`).
  */
+import { buildContactLine } from '../domain/contractor-proof-contact.policy.js'
 import { parseAdvancedFilter } from '../domain/contractor-proof-advanced-filter.policy.js'
 import { buildAdvancedFilterCondition } from './contractor-proof-advanced-filter.sql.js'
 import { sliceProofBatch } from '../domain/contractor-proof-batch.policy.js'
@@ -61,7 +62,14 @@ type ExportRow = Readonly<{
 }>
 
 type NoteRow = Readonly<{
+  access_key: string | null
   delivered_at: Date | null
+  emitter_name: string | null
+  issued_at: Date | null
+  recipient_address: string | null
+  recipient_city: string | null
+  recipient_state: string | null
+  total_value: string | null
   nfe_document_id: string
   number: string
   recipient_name: string | null
@@ -140,7 +148,20 @@ export function createDrizzleContractorProofExportRepository(
       await database.execute(sql`
         select nfe_documents.id as nfe_document_id, nfe_documents.number, nfe_documents.series,
                trip_documents.delivered_at, trip_documents.returned_at,
-               nullif(btrim(coalesce(proof_recipient.legal_name, proof_recipient.trade_name)), '') as recipient_name
+               nullif(btrim(coalesce(proof_recipient.legal_name, proof_recipient.trade_name)), '') as recipient_name,
+               nfe_documents.access_key, nfe_documents.total_value::text as total_value, nfe_documents.issued_at,
+               (select nullif(btrim(coalesce(emitter.legal_name, emitter.trade_name)), '') from nfe_participants emitter
+                 where emitter.company_id = nfe_documents.company_id and emitter.document_id = nfe_documents.id
+                   and emitter.role = 'emitter' order by emitter.id limit 1) as emitter_name,
+               (select nullif(btrim(concat_ws(', ', nullif(btrim(concat_ws(' ', addr.street, addr.number)), ''), nullif(btrim(addr.complement), ''), nullif(btrim(addr.district), ''), nullif(btrim(addr.postal_code), ''))), '') from nfe_addresses addr
+                 where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
+                 order by addr.id limit 1) as recipient_address,
+               (select nullif(btrim(addr.city), '') from nfe_addresses addr
+                 where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
+                 order by addr.id limit 1) as recipient_city,
+               (select nullif(btrim(addr.state), '') from nfe_addresses addr
+                 where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
+                 order by addr.id limit 1) as recipient_state
         from nfe_documents
         left join trip_documents on trip_documents.company_id = nfe_documents.company_id
           and trip_documents.nfe_document_id = nfe_documents.id and trip_documents.released_at is null
@@ -239,7 +260,25 @@ export function createDrizzleContractorProofExportRepository(
           sql`select content_base64 from company_logos where company_id = ${companyId}::uuid limit 1`,
         ),
       )[0]
+      const contacts = rowsOf<{
+        is_whatsapp: boolean
+        kind: string
+        label: string
+        value: string
+      }>(
+        await database.execute(
+          sql`select kind, value, label, is_whatsapp from company_contacts where company_id = ${companyId}::uuid order by position asc, created_at asc limit 12`,
+        ),
+      )
       return {
+        contactLine: buildContactLine(
+          contacts.map((contact) => ({
+            isWhatsapp: contact.is_whatsapp,
+            kind: contact.kind,
+            label: contact.label,
+            value: contact.value,
+          })),
+        ),
         legalName: profile?.legal_name ?? PROOF_REPORT_TEXT.unknownCarrier,
         logoBytes: logo === undefined ? undefined : Buffer.from(logo.content_base64, 'base64'),
         taxLine: profile === undefined ? '' : `CNPJ ${profile.cnpj}`,
@@ -270,7 +309,14 @@ export function createDrizzleContractorProofExportRepository(
             kind: record.kind,
             nfeDocumentId: note.nfe_document_id,
             note: {
+              accessKey: note.access_key,
               deliveredAt: note.delivered_at === null ? null : new Date(note.delivered_at),
+              emitterName: note.emitter_name,
+              issuedAt: note.issued_at === null ? null : new Date(note.issued_at),
+              recipientAddress: note.recipient_address,
+              recipientCity: note.recipient_city,
+              recipientState: note.recipient_state,
+              totalValue: note.total_value,
               nfeDocumentId: note.nfe_document_id,
               number: note.number,
               recipientName: note.recipient_name,

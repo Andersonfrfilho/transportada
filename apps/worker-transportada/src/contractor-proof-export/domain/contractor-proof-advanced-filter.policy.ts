@@ -19,6 +19,8 @@ export const ADVANCED_FIELD_TYPE = {
   emitterCity: 'text',
   emitterName: 'text',
   emitterState: 'state',
+  emitterTaxId: 'cnpj',
+  issuedAt: 'date',
   number: 'number',
   recipientAddress: 'text',
   recipientCity: 'text',
@@ -33,6 +35,8 @@ type AdvancedFieldType = (typeof ADVANCED_FIELD_TYPE)[AdvancedFilterField]
 
 export const ADVANCED_OPERATORS_BY_TYPE: Readonly<Record<AdvancedFieldType, readonly string[]>> = {
   amount: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
+  cnpj: ['eq', 'neq'],
+  date: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
   number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte'],
   series: ['eq', 'neq'],
   state: ['eq', 'neq'],
@@ -42,11 +46,19 @@ export const ADVANCED_OPERATORS_BY_TYPE: Readonly<Record<AdvancedFieldType, read
 
 const VALUE_PATTERN_BY_TYPE: Readonly<Record<AdvancedFieldType, RegExp>> = {
   amount: /^[0-9]{1,12}(\.[0-9]{1,2})?$/u,
+  cnpj: /^[0-9]{14}$/u,
+  date: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/u,
   number: /^[1-9][0-9]{0,8}$/u,
   series: /^[0-9]{1,3}$/u,
   state: /^[A-Z]{2}$/u,
   taxId: /^([0-9]{11}|[0-9]{14})$/u,
   text: /^.{1,80}$/su,
+}
+
+/** Dia que existe no calendário: o Postgres recusa 2026-02-31 com erro, melhor 400 aqui. */
+function isRealDate(value: string): boolean {
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value)
 }
 
 const fieldSchema = z.enum(
@@ -68,6 +80,8 @@ const conditionSchema = z
     const value = type === 'text' ? condition.value.trim() : condition.value
     // O Postgres recusa o caractere nulo em texto: melhor 400 aqui do que 500 na consulta.
     if (value.includes(String.fromCharCode(0)) || !VALUE_PATTERN_BY_TYPE[type].test(value)) {
+      context.addIssue({ code: 'custom', message: 'value' })
+    } else if (type === 'date' && !isRealDate(value)) {
       context.addIssue({ code: 'custom', message: 'value' })
     }
   })

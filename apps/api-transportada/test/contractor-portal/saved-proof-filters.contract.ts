@@ -4,6 +4,7 @@
  * Filtros salvos do modal de PDF de comprovantes: por usuário, na tabela genérica de preferências, com a chave
  * fixa no servidor.
  */
+import { readSavedProofFilters } from '../../src/contractor-portal/domain/contractor-saved-proof-filter.policy.js'
 import { describe, expect, test } from 'bun:test'
 
 import { createContractorSavedProofFilters } from '../../src/contractor-portal/application/contractor-saved-proof-filters.use-case.js'
@@ -79,6 +80,9 @@ function filter(id: string, name: string) {
       amountValue: '',
       contractor: '',
       emitterName: '',
+      emitterTaxId: '',
+      issuedFrom: '',
+      issuedTo: '',
       recipientCity: '',
       recipientName: '',
       recipientState: '',
@@ -162,6 +166,20 @@ describe('filtros salvos do PDF de comprovantes', () => {
       COMPANY_ID,
       USER_ID,
     ])
+  })
+
+  test('filtro salvo antes da data de emissão e do CNPJ do emitente continua legível, com os campos novos vazios', () => {
+    const { emitterTaxId, issuedFrom, issuedTo, ...oldSimple } = filter('a1', 'Antigo').simple
+    expect([emitterTaxId, issuedFrom, issuedTo]).toEqual(['', '', ''])
+    const read = readSavedProofFilters({
+      filters: [{ ...filter('a1', 'Antigo'), simple: oldSimple }],
+    })
+    expect(read.filters).toHaveLength(1)
+    expect(read.filters[0]?.simple).toMatchObject({
+      emitterTaxId: '',
+      issuedFrom: '',
+      issuedTo: '',
+    })
   })
 
   test('o payload não escolhe chave, empresa nem usuário: campo a mais é 400 e nada é gravado', async () => {
