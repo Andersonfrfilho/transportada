@@ -39,6 +39,7 @@ const AUTHORIZED: Consult = {
 
 function setup(
   options: {
+    readonly clock?: () => Date
     readonly consult?: Consult | (() => Promise<Consult>)
     readonly danfse?: (url: string) => Promise<Response>
     readonly provider?: Partial<NfseNacionalClientProvider>
@@ -84,6 +85,7 @@ function setup(
           },
         }),
     provider,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
   })
   return { cancelled, client, consulted, danfseUrls, emitted }
 }
@@ -217,6 +219,34 @@ describe('cliente da NFS-e nacional — emissão', () => {
       rejection: { code: 'E0312', message: '[E0312] CNPJ inválido' },
       status: 'rejected',
     })
+  })
+
+  test('a data de emissão da DPS vai dois minutos para trás (E0008, 08/12/2026)', async () => {
+    const now = new Date('2026-12-08T12:30:00.000Z')
+    const { client, emitted } = setup({ clock: () => now })
+
+    await client.issue({ payload: PAYLOAD, providerRequestKey: KEY })
+
+    const data = (emitted[0] as { nfseNacionalData: { dataEmissao: Date } }).nfseNacionalData
+    expect(data.dataEmissao.toISOString()).toBe('2026-12-08T12:28:00.000Z')
+  })
+
+  test('E0008 (relógio adiantado) é erro tentável de novo, nunca recusa definitiva', async () => {
+    const { client } = setup({
+      provider: {
+        emit: async () => ({
+          errorCode: 'E0008',
+          errorMessage:
+            '[E0008] A data de emissão da DPS não pode ser posterior à data do seu processamento.',
+          rawResponse: null,
+          success: false,
+        }),
+      },
+    })
+
+    const outcome = await client.issue({ payload: PAYLOAD, providerRequestKey: KEY })
+
+    expect(outcome).toEqual({ cause: 'transport_failure', status: 'error' })
   })
 
   test('HTTP 5xx é erro de transporte, nunca recusa (a nota pode ter nascido)', async () => {
