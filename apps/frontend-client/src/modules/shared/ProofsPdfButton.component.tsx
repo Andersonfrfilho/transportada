@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/icon'
 import type { DeliveryPeriodQuery } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 import { ProofsExportDialog } from './ProofsExportDialog.component'
-import { useProofExportBatches } from './useProofExportBatches.hook'
+import { useProofExportQueue } from './ProofExportQueue.context'
 
 type ProofsPdfButtonProps = Readonly<{
   client: PortalClient
@@ -28,8 +28,7 @@ export function ProofsPdfButton({
   period,
 }: ProofsPdfButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
-  // A fila mora aqui, não na janela: fechar a janela não interrompe os pedidos; só "Parar de pedir" ou sair da tela.
-  const batches = useProofExportBatches(client)
+  const batches = useProofExportQueue()
 
   return (
     <div className="proofs-pdf">
