@@ -1,4 +1,10 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { ADVANCED_FIELD_TYPE } from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
+import type {
+  AdvancedFilterField,
+  AdvancedFilterOperator,
+  SavedProofFilter,
+} from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
 import { cleanName } from '@/modules/shared/reportFormat.service'
 import type {
   AddressChangeBlockReason,
@@ -734,4 +740,73 @@ export function toWhatsAppVerification(payload: unknown): WhatsAppVerification {
   }
 
   return { code: data.code, companyNumber: data.companyNumber, expiresAt: data.expiresAt }
+}
+
+const SAVED_CONNECTORS: readonly string[] = ['and', 'or']
+const SAVED_OPERATORS: readonly string[] = [
+  'contains',
+  'eq',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'neq',
+  'notContains',
+]
+
+function toSavedFilterItem(item: unknown): SavedProofFilter | null {
+  if (!isRecord(item) || !isRecord(item.advanced) || !isRecord(item.simple)) return null
+  const advanced = item.advanced
+  if (!SAVED_CONNECTORS.includes(readString(advanced, 'connector'))) return null
+  if (!Array.isArray(advanced.groups)) return null
+  const groups: SavedProofFilter['advanced']['groups'][number][] = []
+  for (const group of advanced.groups as unknown[]) {
+    if (!isRecord(group) || !Array.isArray(group.conditions)) return null
+    if (!SAVED_CONNECTORS.includes(readString(group, 'connector'))) return null
+    const conditions: SavedProofFilter['advanced']['groups'][number]['conditions'][number][] = []
+    for (const condition of group.conditions as unknown[]) {
+      if (!isRecord(condition)) return null
+      const field = readString(condition, 'field')
+      const operator = readString(condition, 'operator')
+      if (!(field in ADVANCED_FIELD_TYPE) || !SAVED_OPERATORS.includes(operator)) return null
+      conditions.push({
+        field: field as AdvancedFilterField,
+        operator: operator as AdvancedFilterOperator,
+        value: readString(condition, 'value'),
+      })
+    }
+    groups.push({ conditions, connector: readString(group, 'connector') as 'and' | 'or' })
+  }
+  const simple = item.simple
+  const amountOperator = readString(simple, 'amountOperator')
+  const id = readString(item, 'id')
+  const name = readString(item, 'name')
+  if (id === '' || name === '' || !SAVED_OPERATORS.includes(amountOperator)) return null
+  return {
+    advanced: { connector: readString(advanced, 'connector') as 'and' | 'or', groups },
+    id,
+    mode: item.mode === 'advanced' ? 'advanced' : 'simple',
+    name,
+    numberFrom: readString(item, 'numberFrom'),
+    numberTo: readString(item, 'numberTo'),
+    simple: {
+      amountOperator: amountOperator as AdvancedFilterOperator,
+      amountValue: readString(simple, 'amountValue'),
+      contractor: readString(simple, 'contractor'),
+      emitterName: readString(simple, 'emitterName'),
+      recipientCity: readString(simple, 'recipientCity'),
+      recipientName: readString(simple, 'recipientName'),
+      recipientState: readString(simple, 'recipientState'),
+    },
+  }
+}
+
+/** Filtro salvo que não se lê sai da lista: nunca derruba o modal nem aplica filtro pela metade. */
+export function toSavedProofFilters(payload: unknown): readonly SavedProofFilter[] {
+  if (!isRecord(payload) || !isRecord(payload.data) || !Array.isArray(payload.data.filters))
+    return []
+  return (payload.data.filters as unknown[]).flatMap((item) => {
+    const filter = toSavedFilterItem(item)
+    return filter === null ? [] : [filter]
+  })
 }
