@@ -28,6 +28,7 @@ import {
   canDownloadProofExport,
   classifyProofExportBatchFailure,
   proofExportBatchesToRequest,
+  proofExportSingleBatchNotice,
   proofExportBatchLabel,
   proofExportBatchRange,
   proofExportBatchSizeOptions,
@@ -457,6 +458,16 @@ describe('faixa do número da nota no PDF de comprovantes', () => {
   })
 })
 
+describe('aviso de lote avulso', () => {
+  test('só aparece com um lote escolhido num total maior que um', () => {
+    expect(proofExportSingleBatchNotice({ batchCount: 9 }, 9)).toContain(
+      'Vai gerar 1 de 9 PDFs (só o lote 9)',
+    )
+    expect(proofExportSingleBatchNotice({ batchCount: 9 }, 'all')).toBeNull()
+    expect(proofExportSingleBatchNotice({ batchCount: 1 }, 1)).toBeNull()
+  })
+})
+
 describe('filtro avançado E/OU do PDF de comprovantes', () => {
   test('a tabela de campos e operadores é a que a API valida', () => {
     const api = readFileSync(
@@ -512,6 +523,34 @@ describe('filtro avançado E/OU do PDF de comprovantes', () => {
         },
       ],
     })
+  })
+
+  test('emissão de/até e CNPJ do emitente entram no modo simples; dia que não existe é inválido', () => {
+    const { invalidCount, request } = normalizeAdvancedFilter(
+      simpleFilterToDraft({
+        ...EMPTY_SIMPLE_FILTER,
+        emitterTaxId: '12.345.678/0001-99',
+        issuedFrom: '2026-11-01',
+        issuedTo: '2026-11-30',
+      }),
+    )
+    expect(invalidCount).toBe(0)
+    expect(request?.groups[0]?.conditions).toEqual([
+      { field: 'emitterTaxId', operator: 'eq', value: '12345678000199' },
+      { field: 'issuedAt', operator: 'gte', value: '2026-11-01' },
+      { field: 'issuedAt', operator: 'lte', value: '2026-11-30' },
+    ])
+    expect(describeAdvancedFilter(request ?? { connector: 'and', groups: [] })).toContain(
+      'Data de emissão maior ou igual a 01/11/2026',
+    )
+    const invalid = normalizeAdvancedFilter(
+      simpleFilterToDraft({
+        ...EMPTY_SIMPLE_FILTER,
+        issuedFrom: '2026-02-31',
+        emitterTaxId: '123',
+      }),
+    )
+    expect(invalid.invalidCount).toBe(2)
   })
 
   test('valor fora do formato conta como inválido; linha em branco é ignorada', () => {

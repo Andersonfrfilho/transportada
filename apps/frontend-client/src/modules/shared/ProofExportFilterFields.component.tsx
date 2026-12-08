@@ -101,7 +101,7 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
   return (
     <div className={styles.grid}>
       {hasSeveralContractors && (
-        <div className="field">
+        <div className={`field ${styles.wide}`}>
           <span className="field__label">Contratante</span>
           <Select
             ariaLabel="Contratante"
@@ -111,7 +111,7 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
           />
         </div>
       )}
-      <div className="field">
+      <div className={`field ${styles.wide}`}>
         <span className="field__label">Valor da nota</span>
         <div className={styles.amount}>
           <Select
@@ -163,6 +163,30 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
           value={simple.recipientState}
         />
       </div>
+      <div className={styles.dates}>
+        <div className="field">
+          <label className="field__label" htmlFor="proofs-issued-from">
+            Emitida de
+          </label>
+          <Input
+            id="proofs-issued-from"
+            onChange={(event) => set({ issuedFrom: event.target.value })}
+            type="date"
+            value={simple.issuedFrom}
+          />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="proofs-issued-to">
+            Emitida até
+          </label>
+          <Input
+            id="proofs-issued-to"
+            onChange={(event) => set({ issuedTo: event.target.value })}
+            type="date"
+            value={simple.issuedTo}
+          />
+        </div>
+      </div>
       <div className="field">
         <label className="field__label" htmlFor="proofs-emitter-name">
           Emitente
@@ -172,6 +196,18 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
           onChange={(event) => set({ emitterName: event.target.value })}
           placeholder="Nome contém…"
           value={simple.emitterName}
+        />
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="proofs-emitter-tax-id">
+          CNPJ do emitente
+        </label>
+        <Input
+          id="proofs-emitter-tax-id"
+          inputMode="numeric"
+          onChange={(event) => set({ emitterTaxId: event.target.value })}
+          placeholder="Somente números"
+          value={simple.emitterTaxId}
         />
       </div>
     </div>
@@ -210,12 +246,24 @@ function ConditionValue(
       />
     )
   }
+  if (type === 'date') {
+    return (
+      <Input
+        aria-label={label}
+        onChange={(event) => onChange(event.target.value)}
+        type="date"
+        value={condition.value}
+      />
+    )
+  }
   return (
     <Input
       aria-label={label}
       inputMode={type === 'text' ? 'text' : type === 'amount' ? 'decimal' : 'numeric'}
       onChange={(event) => onChange(event.target.value)}
-      placeholder={type === 'amount' ? 'Ex.: 1500,00' : 'Valor'}
+      placeholder={
+        type === 'amount' ? 'Ex.: 1500,00' : type === 'cnpj' ? 'Somente números' : 'Valor'
+      }
       value={condition.value}
     />
   )

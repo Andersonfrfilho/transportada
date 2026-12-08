@@ -2172,3 +2172,8 @@ Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
 - **Filtros salvos do portal** (por usuário) moram na tabela genérica `view_preferences`, com a chave fixa `contractor-portal.proof-export-filters`, pela rota `GET/PUT /client/me/proof-export-filters`. Nenhuma tabela nova. Para conferir o que um usuário salvou: `select preferences from view_preferences where view_key = 'contractor-portal.proof-export-filters' and user_id = '<uuid>'` (leitura; nunca editar à mão, a API devolve lista vazia se o formato não bate).
 - O pedido de PDF recusa (400) contratante que não esteja no vínculo da conta e modelo de filtro fora da lista (campo, operador, formato, 5 grupos, 20 condições). O worker valida o modelo de novo e falha o pedido em vez de gerar PDF sem filtro.
 - Limites vigentes: PDF de até 100 comprovantes (`CONTRACTOR_PROOF_EXPORT_MAX_PROOFS`), 3 pedidos em andamento por usuário, 10 pedidos e 30 prévias a cada 5 minutos.
+
+## 5.80 Data de emissão e CNPJ do emitente no filtro do PDF de comprovantes (08/12/2026)
+
+- **Sem migration e sem passo manual em produção.** O modelo do filtro avançado ganhou os campos `issuedAt` (dia de emissão em Brasília, `AAAA-MM-DD`) e `emitterTaxId` (14 dígitos, só do emitente). Pedidos antigos seguem iguais; filtros salvos antes disso voltam com os campos novos vazios.
+- Diagnóstico de "só aparece o Lote 9": a leitura de produção (`tmp/ops/producao-pdf-comprovantes-pedidos.sh`, só leitura, saída em `tmp/ops/saidas/`) lista os pedidos de `contractor_proof_exports` das últimas 24 h com o filtro gravado; `filter.batch` mostra qual lote foi pedido (08/12/2026: só `batch: 9`, nunca 1 a 8). O modal agora avisa "Vai gerar 1 de N PDFs (só o lote X)" quando um lote avulso está escolhido.

@@ -22,6 +22,8 @@ const API_GOLDEN = new URL(
 
 const VALUE_BY_TYPE = {
   amount: '1500.5',
+  cnpj: '12345678000199',
+  date: '2026-11-30',
   number: '48000',
   series: '1',
   state: 'SP',
