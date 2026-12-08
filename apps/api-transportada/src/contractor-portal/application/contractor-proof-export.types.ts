@@ -1,6 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
+import type { AdvancedFilterModel } from '../domain/contractor-proof-advanced-filter.policy.js'
 import type { ContractorDeliveryStatusFilter } from '../infrastructure/contractor-delivery-stage.support.js'
 import type {
   ContractorProofExportScopeKind,
@@ -9,6 +10,8 @@ import type {
 
 /** O filtro do pedido, já validado e com o período resolvido em instantes (o worker não reinterpreta datas). */
 export type ContractorProofExportFilter = {
+  /** Condições avançadas E/OU, gravadas como foram validadas; o worker as repete. */
+  readonly advanced?: AdvancedFilterModel | undefined
   /** Lote pedido (1, 2, …) quando o filtro foi dividido em PDFs de `batchSize` comprovantes; ausente = o filtro inteiro. */
   readonly batch?: number | undefined
   readonly batchSize?: number | undefined

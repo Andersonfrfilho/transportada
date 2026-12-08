@@ -1,6 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
+import type { AdvancedFilterModel } from '../domain/contractor-proof-advanced-filter.policy.js'
 import type { TripDeliveryProofKind } from '../../database/trip.schema.js'
 import type { ContractorDeliveryPeriod } from '../domain/contractor-delivery-period.policy.js'
 import type { ContractorScope } from '../domain/contractor-scope.policy.js'
@@ -10,6 +11,8 @@ import type { ContractorDeliveryStatusFilter } from '../infrastructure/contracto
 export type ContractorProofNoteFilter = {
   readonly now: Date
   /** Faixa do número da nota (inclusive nos dois lados); notas de número não numérico ficam de fora dela. */
+  /** Grupos de condições E/OU do modal de exportação (já validados pela rota). */
+  readonly advanced?: AdvancedFilterModel | undefined
   readonly numberFrom?: number | undefined
   readonly numberTo?: number | undefined
   readonly search?: string | undefined

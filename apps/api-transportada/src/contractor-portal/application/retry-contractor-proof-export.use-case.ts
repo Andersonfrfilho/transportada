@@ -43,6 +43,7 @@ export function createRetryContractorProofExportUseCase(dependencies: {
       context,
       correlationId,
       filter: {
+        advanced: record.filter.advanced,
         numberFrom: record.filter.numberFrom,
         numberTo: record.filter.numberTo,
         search: record.filter.search,

@@ -1,4 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import type { AdvancedFilterRequest } from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
 
 /** O payload mínimo da API (ADR-0050 §4). O portal não conhece id de nota, de viagem nem de parada. */
 export type GeoPoint = Readonly<{ latitude: string; longitude: string }>
@@ -179,6 +180,8 @@ export type ProofExport = Readonly<{
 
 /** O que o cliente filtra no PDF de comprovantes; a faixa é do número da nota, inclusive nos dois lados. */
 export type ProofExportFilter = Readonly<{
+  /** Grupos de condições E/OU já normalizados (formato do servidor). */
+  advanced?: AdvancedFilterRequest | undefined
   numberFrom?: number | undefined
   numberTo?: number | undefined
   search?: string | undefined

@@ -5,6 +5,20 @@ import { describe, expect, test } from 'bun:test'
 
 import { proofLabel } from '../../src/modules/deliveries/shared/deliveryProof.service'
 import {
+  ADVANCED_FIELD_TYPE,
+  ADVANCED_OPERATORS_BY_TYPE,
+  addDraftCondition,
+  addDraftGroup,
+  advancedFieldsAvailable,
+  createEmptyDraft,
+  describeAdvancedFilter,
+  normalizeAdvancedFilter,
+  removeDraftCondition,
+  simpleFilterToDraft,
+  updateDraftCondition,
+  EMPTY_SIMPLE_FILTER,
+} from '../../src/modules/deliveries/shared/proofExportAdvancedFilter.service'
+import {
   canDownloadProofExport,
   classifyProofExportBatchFailure,
   proofExportBatchesToRequest,
@@ -434,5 +448,117 @@ describe('faixa do número da nota no PDF de comprovantes', () => {
 
     expect(urls[0]).toContain('numberFrom=48000&numberTo=48500')
     expect(urls[1]).not.toContain('number')
+  })
+})
+
+describe('filtro avançado E/OU do PDF de comprovantes', () => {
+  test('a tabela de campos e operadores é a que a API valida', () => {
+    const api = readFileSync(
+      new URL(
+        '../../../api-transportada/src/contractor-portal/domain/contractor-proof-advanced-filter.policy.ts',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+    for (const [field, type] of Object.entries(ADVANCED_FIELD_TYPE)) {
+      expect(api).toContain(`${field}: '${type}'`)
+    }
+    for (const [type, operators] of Object.entries(ADVANCED_OPERATORS_BY_TYPE)) {
+      const line = new RegExp(`${type}: \\[([^\\]]*)\\]`, 'u').exec(api)?.[1] ?? ''
+      expect(
+        line
+          .replaceAll("'", '')
+          .split(',')
+          .map((part) => part.trim()),
+      ).toEqual([...operators])
+    }
+  })
+
+  test('contratante só é oferecido quando a conta tem mais de um CNPJ', () => {
+    expect(advancedFieldsAvailable(false)).not.toContain('contractor')
+    expect(advancedFieldsAvailable(true)).toContain('contractor')
+  })
+
+  test('o modo simples vira um grupo E só com os campos preenchidos', () => {
+    expect(
+      normalizeAdvancedFilter(simpleFilterToDraft(EMPTY_SIMPLE_FILTER)).request,
+    ).toBeUndefined()
+    const { invalidCount, request } = normalizeAdvancedFilter(
+      simpleFilterToDraft({
+        ...EMPTY_SIMPLE_FILTER,
+        amountOperator: 'gt',
+        amountValue: '1.234,5',
+        recipientState: 'sp',
+        recipientName: '  Franca ',
+      }),
+    )
+    expect(invalidCount).toBe(0)
+    expect(request).toEqual({
+      connector: 'and',
+      groups: [
+        {
+          connector: 'and',
+          conditions: [
+            { field: 'totalAmount', operator: 'gt', value: '1234.5' },
+            { field: 'recipientName', operator: 'contains', value: 'Franca' },
+            { field: 'recipientState', operator: 'eq', value: 'SP' },
+          ],
+        },
+      ],
+    })
+  })
+
+  test('valor fora do formato conta como inválido; linha em branco é ignorada', () => {
+    let draft = createEmptyDraft()
+    const group = draft.groups[0]
+    const condition = group?.conditions[0]
+    if (group === undefined || condition === undefined) throw new Error('draft')
+    draft = updateDraftCondition(draft, group.id, condition.id, { value: '012' })
+    expect(normalizeAdvancedFilter(draft)).toEqual({ invalidCount: 1, request: undefined })
+    draft = updateDraftCondition(draft, group.id, condition.id, { value: '' })
+    expect(normalizeAdvancedFilter(draft)).toEqual({ invalidCount: 0, request: undefined })
+  })
+
+  test('grupos e condições: limites, troca de campo zera operador e valor, remover nunca deixa a tela vazia', () => {
+    let draft = createEmptyDraft()
+    for (let index = 0; index < 8; index += 1) draft = addDraftGroup(draft)
+    expect(draft.groups).toHaveLength(5)
+    const group = draft.groups[0]
+    const condition = group?.conditions[0]
+    if (group === undefined || condition === undefined) throw new Error('draft')
+    draft = updateDraftCondition(draft, group.id, condition.id, { operator: 'gte', value: '9' })
+    draft = updateDraftCondition(draft, group.id, condition.id, { field: 'recipientName' })
+    const changed = draft.groups[0]?.conditions[0]
+    expect(changed).toMatchObject({ field: 'recipientName', operator: 'contains', value: '' })
+    draft = addDraftCondition(draft, group.id)
+    expect(draft.groups[0]?.conditions).toHaveLength(2)
+    const only = createEmptyDraft()
+    const emptied = removeDraftCondition(
+      only,
+      only.groups[0]?.id ?? '',
+      only.groups[0]?.conditions[0]?.id ?? '',
+    )
+    expect(emptied.groups).toHaveLength(1)
+    expect(emptied.groups[0]?.conditions).toHaveLength(1)
+  })
+
+  test('a descrição lê E e OU e põe grupos entre parênteses', () => {
+    expect(
+      describeAdvancedFilter({
+        connector: 'or',
+        groups: [
+          {
+            connector: 'and',
+            conditions: [
+              { field: 'number', operator: 'gte', value: '10' },
+              { field: 'recipientCity', operator: 'contains', value: 'Franca' },
+            ],
+          },
+          { connector: 'and', conditions: [{ field: 'series', operator: 'eq', value: '2' }] },
+        ],
+      }),
+    ).toBe(
+      '(Número da nota maior ou igual a 10 E Cidade do destinatário contém Franca) OU Série é igual a 2',
+    )
   })
 })
