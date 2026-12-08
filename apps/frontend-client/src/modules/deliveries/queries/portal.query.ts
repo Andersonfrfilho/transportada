@@ -281,6 +281,8 @@ export function useProofExportPreview(
   return useQuery({
     enabled: input.enabled && input.period !== null,
     gcTime: 0,
+    // Trocar o tamanho do lote refaz a conta sem apagar a tela e o foco dos seletores.
+    placeholderData: keepPreviousData,
     queryFn: () => {
       if (input.period === null) throw new Error('period')
       return client.previewProofExport(input.period, input.filter, input.batchSize)
