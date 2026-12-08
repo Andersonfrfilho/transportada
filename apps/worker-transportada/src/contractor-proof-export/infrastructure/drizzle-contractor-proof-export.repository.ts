@@ -61,7 +61,13 @@ type ExportRow = Readonly<{
 }>
 
 type NoteRow = Readonly<{
+  access_key: string | null
   delivered_at: Date | null
+  emitter_name: string | null
+  issued_at: Date | null
+  recipient_city: string | null
+  recipient_state: string | null
+  total_value: string | null
   nfe_document_id: string
   number: string
   recipient_name: string | null
@@ -140,7 +146,17 @@ export function createDrizzleContractorProofExportRepository(
       await database.execute(sql`
         select nfe_documents.id as nfe_document_id, nfe_documents.number, nfe_documents.series,
                trip_documents.delivered_at, trip_documents.returned_at,
-               nullif(btrim(coalesce(proof_recipient.legal_name, proof_recipient.trade_name)), '') as recipient_name
+               nullif(btrim(coalesce(proof_recipient.legal_name, proof_recipient.trade_name)), '') as recipient_name,
+               nfe_documents.access_key, nfe_documents.total_value::text as total_value, nfe_documents.issued_at,
+               (select nullif(btrim(coalesce(emitter.legal_name, emitter.trade_name)), '') from nfe_participants emitter
+                 where emitter.company_id = nfe_documents.company_id and emitter.document_id = nfe_documents.id
+                   and emitter.role = 'emitter' order by emitter.id limit 1) as emitter_name,
+               (select nullif(btrim(addr.city), '') from nfe_addresses addr
+                 where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
+                 order by addr.id limit 1) as recipient_city,
+               (select nullif(btrim(addr.state), '') from nfe_addresses addr
+                 where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
+                 order by addr.id limit 1) as recipient_state
         from nfe_documents
         left join trip_documents on trip_documents.company_id = nfe_documents.company_id
           and trip_documents.nfe_document_id = nfe_documents.id and trip_documents.released_at is null
@@ -270,7 +286,13 @@ export function createDrizzleContractorProofExportRepository(
             kind: record.kind,
             nfeDocumentId: note.nfe_document_id,
             note: {
+              accessKey: note.access_key,
               deliveredAt: note.delivered_at === null ? null : new Date(note.delivered_at),
+              emitterName: note.emitter_name,
+              issuedAt: note.issued_at === null ? null : new Date(note.issued_at),
+              recipientCity: note.recipient_city,
+              recipientState: note.recipient_state,
+              totalValue: note.total_value,
               nfeDocumentId: note.nfe_document_id,
               number: note.number,
               recipientName: note.recipient_name,

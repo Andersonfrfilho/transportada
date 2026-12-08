@@ -21,6 +21,7 @@ import {
 } from '../../shared/contractor-proof-export.constant.js'
 import { buildProofExportObjectKey } from '../domain/contractor-proof-export-object-key.policy.js'
 import { buildProofInfoLines } from '../domain/contractor-proof-export-lines.policy.js'
+import { buildProofInfoCard } from '../domain/contractor-proof-info-card.policy.js'
 import {
   PROOF_PDF_TEXT,
   PROOF_REPORT_TEXT,
@@ -109,7 +110,9 @@ function toBlocks(proofs: readonly PeriodProof[]): readonly ProofPdfBlock[] {
   return proofs.map((proof) => {
     const index = (indexes.get(proof.nfeDocumentId) ?? 0) + 1
     indexes.set(proof.nfeDocumentId, index)
+    const total = totals.get(proof.nfeDocumentId) ?? 1
     return {
+      card: buildProofInfoCard({ index, proof, total }),
       image: proof.original,
       infoLines: buildProofInfoLines({
         index,

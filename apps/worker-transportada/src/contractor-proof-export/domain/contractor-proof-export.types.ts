@@ -10,7 +10,15 @@ export type ProofObject = {
 }
 
 export type ProofNote = {
+  /** Chave de acesso de 44 dígitos; vem do banco, nunca do cliente. */
+  readonly accessKey?: string | null | undefined
   readonly deliveredAt: Date | null
+  readonly emitterName?: string | null | undefined
+  readonly issuedAt?: Date | null | undefined
+  readonly recipientCity?: string | null | undefined
+  readonly recipientState?: string | null | undefined
+  /** Valor da nota como o banco devolve (`numeric` em texto), formatado só na hora de desenhar. */
+  readonly totalValue?: string | null | undefined
   readonly nfeDocumentId: string
   readonly number: string
   readonly recipientName: string | null
@@ -32,7 +40,23 @@ export type ProofLetterhead = {
   readonly taxLine: string
 }
 
+/** O cartão de informações de cada comprovante: título, selo do tipo e campos rotulados. Nunca motorista, placa nem frete. */
+export type ProofInfoCard = {
+  readonly accessKey: string | undefined
+  readonly badge: string
+  readonly rows: readonly (readonly ProofInfoCell[])[]
+  readonly title: string
+}
+
+export type ProofInfoCell = {
+  readonly label: string
+  /** Quantas das três colunas da linha a célula ocupa. */
+  readonly span: 1 | 2
+  readonly value: string
+}
+
 export type ProofPdfBlock = {
+  readonly card?: ProofInfoCard | undefined
   readonly image: ProofObject
   readonly infoLines: readonly string[]
 }

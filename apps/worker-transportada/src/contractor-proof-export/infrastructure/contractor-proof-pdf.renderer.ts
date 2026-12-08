@@ -33,7 +33,9 @@ import {
   PROOF_REPORT_TEXT,
 } from '../domain/contractor-proof-export-text.constant.js'
 import { formatProofDateTime } from '../domain/contractor-proof-export-lines.policy.js'
+import { PROOF_CARD_TEXT } from '../domain/contractor-proof-export-text.constant.js'
 import type {
+  ProofInfoCard,
   ProofLetterhead,
   ProofObject,
   ProofPdfBlock,
@@ -50,6 +52,16 @@ const BODY_TOP_POINTS = (PROOF_PAGE_MARGIN_CM + 1.2) * POINTS_PER_CM
 const LOGO_HEIGHT_POINTS = 1 * POINTS_PER_CM
 const FOOTER_OFFSET_POINTS = 1.1 * POINTS_PER_CM
 const LINE_HEIGHT_POINTS = 11
+const CARD_HEIGHT_POINTS = 98
+const CARD_HEADER_HEIGHT_POINTS = 19
+const CARD_ROW_HEIGHT_POINTS = 19.5
+const CARD_PADDING_POINTS = 7
+const CARD_COLUMNS = 3
+const CARD_BORDER_COLOR = '#C7CDD4'
+const CARD_BAND_COLOR = '#EEF1F4'
+const CARD_BADGE_COLOR = '#1F2933'
+const CARD_LABEL_COLOR = '#5F6B76'
+const FONT_MONO = 'Courier'
 const DEFAULT_EXIF_ORIENTATION = 1
 const FIRST_TRANSPOSED_EXIF_ORIENTATION = 5
 /** 1280 px cobrem a largura útil da A4 a ~190 dpi; o teto de 25 MB do bucket pede fotos pequenas. */
@@ -215,15 +227,17 @@ function drawBlock(input: {
   const top = BODY_TOP_POINTS + placement.topCm * POINTS_PER_CM
 
   document.font(FONT_REGULAR).fontSize(8).fillColor(TEXT_COLOR)
-  block.infoLines.forEach((line, index) => {
-    document.font(index === 0 ? FONT_BOLD : FONT_REGULAR)
-    document.text(line, MARGIN_POINTS, top + index * LINE_HEIGHT_POINTS, {
-      ellipsis: true,
-      height: LINE_HEIGHT_POINTS,
-      lineBreak: false,
-      width: CONTENT_WIDTH_POINTS,
+  if (block.card !== undefined) drawCard({ card: block.card, document, top })
+  else
+    block.infoLines.forEach((line, index) => {
+      document.font(index === 0 ? FONT_BOLD : FONT_REGULAR)
+      document.text(line, MARGIN_POINTS, top + index * LINE_HEIGHT_POINTS, {
+        ellipsis: true,
+        height: LINE_HEIGHT_POINTS,
+        lineBreak: false,
+        width: CONTENT_WIDTH_POINTS,
+      })
     })
-  })
 
   const imageTop = BODY_TOP_POINTS + placement.imageTopCm * POINTS_PER_CM
   const imageHeight =
@@ -242,6 +256,86 @@ function drawBlock(input: {
       top: imageTop,
     })
   }
+}
+
+/** Título e selo numa faixa, campos rotulados em três colunas com divisões finas e a chave de acesso no pé. */
+function drawCard(input: {
+  readonly card: ProofInfoCard
+  readonly document: Document
+  readonly top: number
+}): void {
+  const { card, document, top } = input
+  const left = MARGIN_POINTS
+  const width = CONTENT_WIDTH_POINTS
+  document.save()
+  document.lineWidth(0.5).strokeColor(CARD_BORDER_COLOR)
+  document.rect(left, top, width, CARD_HEIGHT_POINTS).stroke()
+  document.rect(left, top, width, CARD_HEADER_HEIGHT_POINTS).fillColor(CARD_BAND_COLOR).fill()
+  document.rect(left, top, width, CARD_HEADER_HEIGHT_POINTS).stroke()
+
+  document.font(FONT_BOLD).fontSize(10).fillColor(TEXT_COLOR)
+  document.text(card.title, left + CARD_PADDING_POINTS, top + 5, { lineBreak: false })
+  document.font(FONT_BOLD).fontSize(7.5)
+  const badgeWidth = document.widthOfString(card.badge) + 12
+  const badgeLeft = left + width - CARD_PADDING_POINTS - badgeWidth
+  document
+    .roundedRect(badgeLeft, top + 3.5, badgeWidth, 12, 2)
+    .fillColor(CARD_BADGE_COLOR)
+    .fill()
+  document.fillColor('#FFFFFF')
+  document.text(card.badge, badgeLeft + 6, top + 6.5, { lineBreak: false })
+
+  const columnWidth = (width - 2 * CARD_PADDING_POINTS) / CARD_COLUMNS
+  card.rows.forEach((row, rowIndex) => {
+    const rowTop = top + CARD_HEADER_HEIGHT_POINTS + rowIndex * CARD_ROW_HEIGHT_POINTS
+    if (rowIndex > 0) {
+      document
+        .moveTo(left, rowTop)
+        .lineTo(left + width, rowTop)
+        .strokeColor(CARD_BORDER_COLOR)
+        .stroke()
+    }
+    let column = 0
+    for (const cell of row) {
+      const cellLeft = left + CARD_PADDING_POINTS + column * columnWidth
+      const cellWidth = cell.span * columnWidth - 6
+      document.font(FONT_REGULAR).fontSize(6.5).fillColor(CARD_LABEL_COLOR)
+      document.text(cell.label.toUpperCase(), cellLeft, rowTop + 3, {
+        ellipsis: true,
+        height: 8,
+        lineBreak: false,
+        width: cellWidth,
+      })
+      document.font(FONT_BOLD).fontSize(8.5).fillColor(TEXT_COLOR)
+      document.text(cell.value, cellLeft, rowTop + 10.5, {
+        ellipsis: true,
+        height: 9,
+        lineBreak: false,
+        width: cellWidth,
+      })
+      column += cell.span
+    }
+  })
+
+  const keyTop = top + CARD_HEADER_HEIGHT_POINTS + card.rows.length * CARD_ROW_HEIGHT_POINTS
+  document
+    .moveTo(left, keyTop)
+    .lineTo(left + width, keyTop)
+    .strokeColor(CARD_BORDER_COLOR)
+    .stroke()
+  document.font(FONT_REGULAR).fontSize(6.5).fillColor(CARD_LABEL_COLOR)
+  document.text(PROOF_CARD_TEXT.accessKey.toUpperCase(), left + CARD_PADDING_POINTS, keyTop + 3, {
+    lineBreak: false,
+  })
+  document.font(FONT_MONO).fontSize(8.5).fillColor(TEXT_COLOR)
+  document.text(card.accessKey ?? '—', left + CARD_PADDING_POINTS, keyTop + 10.5, {
+    ellipsis: true,
+    height: 9,
+    lineBreak: false,
+    width: width - 2 * CARD_PADDING_POINTS,
+  })
+  document.restore()
+  document.fillColor(TEXT_COLOR)
 }
 
 function drawClosingNote(input: {

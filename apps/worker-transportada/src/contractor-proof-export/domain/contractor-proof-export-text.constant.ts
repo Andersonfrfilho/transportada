@@ -39,3 +39,16 @@ export const PROOF_PDF_TEXT = {
   returnedAt: 'Devolvida em',
   truncated: `Este PDF traz os ${CONTRACTOR_PROOF_EXPORT_MAX_PROOFS} primeiros comprovantes. Escolha um período menor ou filtre as notas para ver os demais.`,
 } as const
+
+/** Rótulos do cartão de informações de cada comprovante. */
+export const PROOF_CARD_TEXT = {
+  accessKey: 'Chave de acesso',
+  amount: 'Valor da nota',
+  attachedAt: 'Anexado em',
+  deliveredAt: 'Entregue em',
+  destination: 'Destino',
+  emitter: 'Emitente',
+  issuedAt: 'Emitida em',
+  recipient: 'Destinatário',
+  returnedAt: 'Devolvida em',
+} as const

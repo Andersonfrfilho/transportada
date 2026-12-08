@@ -13,7 +13,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import sharp from 'sharp'
 
 import { createContractorProofPdfRenderer } from '../../src/contractor-proof-export/infrastructure/contractor-proof-pdf.renderer.js'
-import type { ProofPdfBlock } from '../../src/contractor-proof-export/domain/contractor-proof-export.types.js'
+import {
+  buildProofInfoCard,
+  formatProofMoney,
+} from '../../src/contractor-proof-export/domain/contractor-proof-info-card.policy.js'
+import type {
+  PeriodProof,
+  ProofNote,
+  ProofPdfBlock,
+} from '../../src/contractor-proof-export/domain/contractor-proof-export.types.js'
 
 async function createPng(): Promise<Uint8Array> {
   const bytes = await sharp({
@@ -128,5 +136,115 @@ describe('renderer do PDF de comprovantes (spec 354 D1)', () => {
     const pdf = await readFile(outputPath)
     expect(original.byteLength).toBeGreaterThan(2_000_000)
     expect(pdf.byteLength).toBeLessThan(400_000)
+  })
+})
+
+describe('cartão de informações do comprovante', () => {
+  const proof = (
+    overrides: Partial<ProofNote> = {},
+    kind: PeriodProof['kind'] = 'photo',
+  ): PeriodProof => ({
+    createdAt: new Date('2026-11-10T17:36:00Z'),
+    kind,
+    nfeDocumentId: 'd',
+    note: {
+      accessKey: '35261161156864000191550020009232971234567890',
+      deliveredAt: new Date('2026-11-09T15:25:00Z'),
+      emitterName: 'Indústria Exemplo',
+      issuedAt: new Date('2026-11-06T13:00:00Z'),
+      nfeDocumentId: 'd',
+      number: '923297',
+      recipientCity: 'Ribeirão Preto',
+      recipientName: 'Fernando',
+      recipientState: 'SP',
+      returnedAt: null,
+      series: '2',
+      totalValue: '1234567.5',
+      ...overrides,
+    },
+    original: { bucket: 'b', mimeType: 'image/png', objectKey: 'k' },
+  })
+
+  test('traz título, selo, campos rotulados, chave em grupos de quatro e valor em reais', () => {
+    const card = buildProofInfoCard({ index: 1, proof: proof(), total: 1 })
+    expect(card.title).toBe('NF-e 923297 · Série 2')
+    expect(card.badge).toBe('Canhoto')
+    expect(card.accessKey).toBe('3526 1161 1568 6400 0191 5500 2000 9232 9712 3456 7890')
+    const cells = card.rows.flat()
+    expect(cells.map((cell) => [cell.label, cell.value])).toEqual([
+      ['Destinatário', 'Fernando'],
+      ['Destino', 'Ribeirão Preto / SP'],
+      ['Emitente', 'Indústria Exemplo'],
+      ['Valor da nota', 'R$ 1.234.567,50'],
+      ['Emitida em', '06/11/2026'],
+      ['Anexado em', '10/11/2026 14:36'],
+      ['Entregue em', '09/11/2026 12:25'],
+    ])
+  })
+
+  test('o valor do banco (numeric com 4 casas) sai em reais com 2 casas e separador de milhar', () => {
+    expect(formatProofMoney('10.0000')).toBe('R$ 10,00')
+    expect(formatProofMoney('999.9')).toBe('R$ 999,90')
+    expect(formatProofMoney('1000')).toBe('R$ 1.000,00')
+    expect(formatProofMoney('abc')).toBeUndefined()
+    expect(formatProofMoney(null)).toBeUndefined()
+  })
+
+  test('devolvida troca o rótulo, vários comprovantes numeram o selo e dado ausente vira traço', () => {
+    const returned = buildProofInfoCard({
+      index: 2,
+      proof: proof({ deliveredAt: null, returnedAt: new Date('2026-11-09T15:25:00Z') }, 'cargo'),
+      total: 3,
+    })
+    expect(returned.badge).toBe('Foto da carga 2 de 3')
+    expect(returned.rows.flat().map((cell) => cell.label)).toContain('Devolvida em')
+    const bare = buildProofInfoCard({
+      index: 1,
+      proof: proof({
+        accessKey: 'curta',
+        emitterName: null,
+        recipientCity: null,
+        recipientState: null,
+        totalValue: null,
+      }),
+      total: 1,
+    })
+    expect(bare.accessKey).toBeUndefined()
+    expect(bare.rows.flat().filter((cell) => cell.value === '—')).toHaveLength(3)
+  })
+
+  test('nunca expõe motorista, placa nem frete: só os campos da nota', () => {
+    const labels = buildProofInfoCard({ index: 1, proof: proof(), total: 1 })
+      .rows.flat()
+      .map((cell) => cell.label.toLowerCase())
+      .join(' ')
+    for (const forbidden of ['motorista', 'placa', 'frete', 'viagem']) {
+      expect(labels).not.toContain(forbidden)
+    }
+  })
+
+  test('o PDF com cartão sai inteiro e cada bloco ocupa mais que as três linhas de antes', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'proof-card-'))
+    try {
+      const outputPath = join(directory, 'card.pdf')
+      const png = await createPng()
+      await createContractorProofPdfRenderer().render({
+        blocks: [1, 2, 3, 4].map((position) => ({
+          ...block(position),
+          card: buildProofInfoCard({ index: 1, proof: proof(), total: 1 }),
+        })),
+        closingNote: undefined,
+        exportedBy: 'Maria',
+        generatedAt: new Date('2026-12-03T12:00:00.000Z'),
+        letterhead: { legalName: 'Transportes SA', logoBytes: undefined, taxLine: 'CNPJ 1' },
+        outputPath,
+        readImage: async () => png,
+      })
+      const pdf = await readFile(outputPath)
+      expect(pdf.toString('latin1')).toContain('%%EOF')
+      expect(pageCount(pdf)).toBeGreaterThan(1)
+    } finally {
+      await rm(directory, { force: true, recursive: true })
+    }
   })
 })
