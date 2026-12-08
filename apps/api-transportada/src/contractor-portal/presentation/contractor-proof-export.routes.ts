@@ -72,6 +72,14 @@ const PROOF_EXPORT_RATE_LIMIT = {
   windowSeconds: 300,
 } as const
 
+/** A prévia varre até 5000 notas: balde próprio, mais largo que o do pedido (cada troca de tamanho de lote refaz a conta). */
+const PROOF_EXPORT_PREVIEW_RATE_LIMIT = {
+  maxRequests: 30,
+  scope: 'contractor-proof-export-preview',
+  store: 'postgres',
+  windowSeconds: 300,
+} as const
+
 /** O reprocesso em massa cria até 100 pedidos de uma vez: balde próprio e curto. */
 const PROOF_EXPORT_ADMIN_RETRY_RATE_LIMIT = {
   maxRequests: 10,
@@ -149,6 +157,7 @@ export function createContractorProofExportRoutes(
       },
       pathname: EXPORT_PREVIEW_PATH,
       policy: TRACK_POLICY,
+      rateLimit: PROOF_EXPORT_PREVIEW_RATE_LIMIT,
     }),
     defineRoute<Omit<RequestContractorProofExportParams, 'context'>>({
       async handle({ context, input }): Promise<Response> {

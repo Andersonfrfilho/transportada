@@ -297,9 +297,10 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
   test('vaga cheia e excesso de pedidos esperam e repetem; qualquer outro erro para a fila', () => {
     expect(
       classifyProofExportBatchFailure({ code: 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT' }),
-    ).toEqual({ kind: 'retry', waitMs: 5000 })
+    ).toEqual({ kind: 'retry', reason: 'slots', waitMs: 5000 })
     expect(classifyProofExportBatchFailure({ status: 429 })).toEqual({
       kind: 'retry',
+      reason: 'rate',
       waitMs: 30000,
     })
     expect(classifyProofExportBatchFailure({ code: 'CONTRACTOR_DELIVERY_PROOFS_EMPTY' })).toEqual({
