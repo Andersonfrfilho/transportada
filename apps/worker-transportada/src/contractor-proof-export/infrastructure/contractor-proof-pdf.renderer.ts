@@ -38,6 +38,7 @@ import {
   PROOF_CARD_TEXT,
   PROOF_FOOTER_TEXT,
 } from '../domain/contractor-proof-export-text.constant.js'
+import { PROOF_ADA_LOGO_BASE64 } from '../domain/contractor-proof-ada-logo.constant.js'
 import { PROOF_PLATFORM_LOGO_BASE64 } from '../domain/contractor-proof-platform-logo.constant.js'
 import type {
   ProofInfoCard,
@@ -46,6 +47,7 @@ import type {
   ProofPdfBlock,
 } from '../domain/contractor-proof-export.types.js'
 
+const ADA_LOGO = Buffer.from(PROOF_ADA_LOGO_BASE64, 'base64')
 const PLATFORM_LOGO = Buffer.from(PROOF_PLATFORM_LOGO_BASE64, 'base64')
 const POINTS_PER_CM = 72 / 2.54
 const FONT_REGULAR = 'Helvetica'
@@ -465,7 +467,7 @@ function stampFooters(input: {
   const top = document.page.height - FOOTER_OFFSET_POINTS
   const year = formatProofDateTime(generatedAt).slice(6, 10)
   const brandText = [
-    `${PROOF_FOOTER_TEXT.system} · © ${year} ${letterhead.legalName}. ${PROOF_FOOTER_TEXT.rights}`,
+    `${PROOF_FOOTER_TEXT.system} · © ${year} ${PROOF_FOOTER_TEXT.owner}. ${PROOF_FOOTER_TEXT.rights}`,
     letterhead.contactLine ?? '',
   ]
     .filter((part) => part !== '')
@@ -481,7 +483,7 @@ function stampFooters(input: {
       .strokeColor(CARD_BORDER_COLOR)
       .stroke()
     try {
-      document.image(PLATFORM_LOGO, MARGIN_POINTS, brandTop, { fit: [16, 14] })
+      document.image(ADA_LOGO, MARGIN_POINTS, brandTop, { fit: [16, 14] })
     } catch {
       // Logo da marca corrompido não derruba o relatório.
     }

@@ -307,9 +307,9 @@ describe('copyright do rodapé', () => {
       ),
       'utf8',
     )
-    expect(renderer).toContain('© ${year} ${letterhead.legalName}. ${PROOF_FOOTER_TEXT.rights}')
+    expect(renderer).toContain('© ${year} ${PROOF_FOOTER_TEXT.owner}. ${PROOF_FOOTER_TEXT.rights}')
     expect(renderer).toContain('PROOF_FOOTER_TEXT.system')
-    expect(renderer).not.toMatch(/ada-?logo|PROOF_ADA/i)
+    expect(PROOF_FOOTER_TEXT.owner).toBe('AdaTechnology')
     expect(PROOF_FOOTER_TEXT.rights).toBe('Todos os direitos reservados.')
   })
 })
