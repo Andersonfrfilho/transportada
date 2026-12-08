@@ -505,6 +505,12 @@ describe('baixar todos os PDFs prontos', () => {
     expect(source).toContain('PROOF_EXPORT_DOWNLOAD_GAP_MS')
     expect(source).toContain('bulk.failed')
   })
+
+  test('falha de download tem tom de aviso, não o de sucesso, e o link por linha avisa quando falha', () => {
+    expect(source).toContain("'proofs-pdf__notice proof-exports__failure'")
+    expect(source).toContain('setLinkFailed(true)')
+    expect(source).toContain('document.body.append(anchor)')
+  })
 })
 
 describe('a fila de lotes não morre com a tela', () => {

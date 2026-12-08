@@ -51,6 +51,7 @@ const BADGE_VARIANTS: Readonly<
 export function ProofExports({ client }: ProofExportsProps) {
   const exports = useProofExports(client)
   const [bulk, setBulk] = useState<BulkDownload | null>(null)
+  const [linkFailed, setLinkFailed] = useState(false)
   const isMounted = useRef(true)
   const isRunning = useRef(false)
   useEffect(() => {
@@ -78,8 +79,13 @@ export function ProofExports({ client }: ProofExportsProps) {
   if (items.length === 0 && placeholders.length === 0) return null
 
   async function handleDownload(id: string): Promise<void> {
-    const link = await client.readProofExportLink(id)
-    window.location.assign(link.url)
+    setLinkFailed(false)
+    try {
+      const link = await client.readProofExportLink(id)
+      window.location.assign(link.url)
+    } catch {
+      setLinkFailed(true)
+    }
   }
 
   const readyItems = items.filter(canDownloadProofExport)
@@ -104,7 +110,9 @@ export function ProofExports({ client }: ProofExportsProps) {
           part: index + 1,
           parts: groups.length,
         })
+        document.body.append(anchor)
         anchor.click()
+        anchor.remove()
         setTimeout(() => URL.revokeObjectURL(url), PROOF_EXPORT_DOWNLOAD_GAP_MS * 10)
         done += ids.length
       } catch {
@@ -142,10 +150,20 @@ export function ProofExports({ client }: ProofExportsProps) {
         {bulk?.running === true ? `Baixando ${bulk.done} de ${bulk.total}` : ''}
       </p>
       {bulk !== null && !bulk.running && (
-        <p className="proofs-pdf__notice" role="status">
+        <p
+          className={
+            bulk.failed === 0 ? 'proofs-pdf__notice' : 'proofs-pdf__notice proof-exports__failure'
+          }
+          role="status"
+        >
           {bulk.failed === 0
             ? `${bulk.total} PDFs baixados em ${archiveCountLabel(bulk.total)}.`
             : `${bulk.total - bulk.failed} de ${bulk.total} PDFs baixados; ${bulk.failed} falharam. Baixe esses pelo botão de cada linha.`}
+        </p>
+      )}
+      {linkFailed && (
+        <p className="proof-exports__failure" role="alert">
+          Não foi possível abrir esse PDF agora. Tente de novo em instantes.
         </p>
       )}
       <ul className="proof-exports__list">
