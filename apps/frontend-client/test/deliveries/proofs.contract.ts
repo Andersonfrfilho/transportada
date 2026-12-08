@@ -39,7 +39,9 @@ import {
   proofExportFailureMessage,
   proofExportPeriodLabel,
   buildProofExportRunRows,
+  chunkProofExportIds,
   mergeProofExportPlaceholders,
+  proofExportArchiveFileName,
   sortProofExportsByBatch,
   noteNumberRangeSummary,
   parseNoteNumberRange,
@@ -439,15 +441,67 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
   })
 })
 
+describe('ZIP de "Baixar todos"', () => {
+  test('os ids saem em grupos de até 12, na ordem recebida', () => {
+    const ids = Array.from({ length: 25 }, (_, index) => `id-${index}`)
+    const groups = chunkProofExportIds(ids)
+    expect(groups.map((group) => group.length)).toEqual([12, 12, 1])
+    expect(groups.flat()).toEqual(ids)
+    expect(chunkProofExportIds([])).toEqual([])
+  })
+
+  test('o nome do arquivo leva a data e, com mais de um ZIP, a parte', () => {
+    const day = new Date('2026-12-08T23:10:00Z')
+    expect(proofExportArchiveFileName({ day, part: 1, parts: 1 })).toBe('comprovantes-20261208.zip')
+    expect(proofExportArchiveFileName({ day, part: 2, parts: 3 })).toBe(
+      'comprovantes-20261208-parte-2-de-3.zip',
+    )
+  })
+
+  test('o cliente posta os ids em JSON e devolve o arquivo; recusa vira erro com o código', async () => {
+    const calls: { body: string; method: string; url: string }[] = []
+    const responses = [
+      new Response(new Blob(['zip']), { status: 200 }),
+      new Response(JSON.stringify({ error: { code: 'PORTAL_PROOF_EXPORT_NOT_FOUND' } }), {
+        status: 404,
+      }),
+    ]
+    const client = createPortalClient({
+      apiUrl: 'https://api.test',
+      fetch: (input, init) => {
+        calls.push({
+          body: typeof init?.body === 'string' ? init.body : '',
+          method: init?.method ?? 'GET',
+          url: input instanceof Request ? input.url : input.toString(),
+        })
+        return Promise.resolve(responses[calls.length - 1] ?? new Response(null, { status: 500 }))
+      },
+      getAccessToken: () => Promise.resolve('token'),
+    })
+
+    const archive = await client.downloadProofExportsArchive(['a', 'b'])
+    const failure = await client.downloadProofExportsArchive(['x']).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(PortalRequestError)
+
+    expect(await new Response(archive).text()).toBe('zip')
+    expect(calls[0]).toEqual({
+      body: '{"ids":["a","b"]}',
+      method: 'POST',
+      url: 'https://api.test/client/me/delivery-proof-exports/archive',
+    })
+  })
+})
+
 describe('baixar todos os PDFs prontos', () => {
   const source = readFileSync(
     new URL('../../src/modules/shared/ProofExports.component.tsx', import.meta.url),
     'utf8',
   )
 
-  test('o botão só aparece com mais de um PDF pronto, baixa um link por vez e conta as falhas', () => {
+  test('o botão só aparece com mais de um PDF pronto, baixa um ZIP por grupo de até 12 e conta as falhas', () => {
     expect(source).toContain('readyItems.length > 1')
-    expect(source).toContain('readProofExportLink(item.id)')
+    expect(source).toContain('downloadProofExportsArchive(ids)')
+    expect(source).not.toContain('readProofExportLink(item.id)')
     expect(source).toContain('PROOF_EXPORT_DOWNLOAD_GAP_MS')
     expect(source).toContain('bulk.failed')
   })

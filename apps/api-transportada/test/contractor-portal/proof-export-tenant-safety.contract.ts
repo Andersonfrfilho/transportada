@@ -18,6 +18,8 @@ function readSource(relativePath: string): string {
 const ROUTES = readSource('presentation/contractor-proof-export.routes.ts')
 const REQUEST = readSource('application/request-contractor-proof-export.use-case.ts')
 const LINK = readSource('application/read-contractor-proof-export-link.use-case.ts')
+const POLICY = readSource('application/contractor-proof-export-downloadable.policy.ts')
+const ARCHIVE = readSource('application/read-contractor-proof-export-archive.use-case.ts')
 const REPOSITORY = readSource('infrastructure/drizzle-contractor-proof-export.repository.ts')
 
 describe('pedido de PDF de comprovantes: o recorte nunca vem do payload (spec 354)', () => {
@@ -31,7 +33,10 @@ describe('pedido de PDF de comprovantes: o recorte nunca vem do payload (spec 35
   test('o caso de uso pede o recorte a resolveScope, nunca a um parâmetro', () => {
     expect(REQUEST).toContain('portal.resolveScope({ context })')
     expect(REQUEST).not.toMatch(/params\.(scope|taxIds|contractorIds)/u)
-    expect(LINK).toContain('portal.resolveScope({ context })')
+    expect(POLICY).toContain('portal.resolveScope({ context })')
+    expect(LINK).toContain('readDownloadableProofExport')
+    expect(ARCHIVE).toContain('readDownloadableProofExport')
+    expect(ARCHIVE).not.toMatch(/params\.(scope|taxIds|contractorIds)/u)
   })
 
   test('o repositório confere empresa e dono em toda leitura do portal', () => {

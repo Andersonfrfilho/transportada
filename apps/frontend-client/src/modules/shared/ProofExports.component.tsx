@@ -11,6 +11,9 @@ import {
   PROOF_EXPORT_STATUS_LABELS,
   proofExportFailureMessage,
   proofExportItemBatchLabel,
+  chunkProofExportIds,
+  PROOF_EXPORT_ARCHIVE_MAX_FILES,
+  proofExportArchiveFileName,
   proofExportPeriodLabel,
   proofExportStageProgress,
   buildProofExportRunRows,
@@ -22,8 +25,13 @@ import { useProofExportQueue } from './ProofExportQueue.context'
 import type { PortalClient } from './portalClient.service'
 import { formatShortDateTime } from './reportFormat.service'
 
-/** Pausa entre um download e o próximo: o navegador trata rajada de arquivos como bloqueio de pop-up. */
+/** Pausa entre um arquivo e o próximo: o navegador trata rajada de downloads como bloqueio de pop-up. */
 const PROOF_EXPORT_DOWNLOAD_GAP_MS = 800
+
+function archiveCountLabel(total: number): string {
+  const archives = Math.ceil(total / PROOF_EXPORT_ARCHIVE_MAX_FILES)
+  return archives === 1 ? 'um arquivo ZIP' : `${archives} arquivos ZIP`
+}
 
 type BulkDownload = Readonly<{ done: number; failed: number; running: boolean; total: number }>
 
@@ -76,31 +84,40 @@ export function ProofExports({ client }: ProofExportsProps) {
 
   const readyItems = items.filter(canDownloadProofExport)
 
-  /** Um link assinado por vez (vida de 5 min); o navegador baixa cada um e pode pedir licença para vários arquivos. */
+  /** Um ZIP por grupo de até 12 PDFs, montado no servidor: o navegador baixa um arquivo só, sem rajada de downloads. */
   async function handleDownloadAll(): Promise<void> {
     if (isRunning.current) return
     isRunning.current = true
     setBulk({ done: 0, failed: 0, running: true, total: readyItems.length })
+    const groups = chunkProofExportIds(sortProofExportsByBatch(readyItems).map((item) => item.id))
+    let done = 0
     let failed = 0
-    for (const [index, item] of readyItems.entries()) {
+    for (const [index, ids] of groups.entries()) {
       if (!isMounted.current) break
       try {
-        const link = await client.readProofExportLink(item.id)
+        const archive = await client.downloadProofExportsArchive(ids)
+        const url = URL.createObjectURL(archive)
         const anchor = document.createElement('a')
-        anchor.href = link.url
-        anchor.download = ''
+        anchor.href = url
+        anchor.download = proofExportArchiveFileName({
+          day: new Date(),
+          part: index + 1,
+          parts: groups.length,
+        })
         anchor.click()
+        setTimeout(() => URL.revokeObjectURL(url), PROOF_EXPORT_DOWNLOAD_GAP_MS * 10)
+        done += ids.length
       } catch {
-        failed += 1
+        failed += ids.length
       }
       if (isMounted.current) {
-        setBulk({ done: index + 1, failed, running: true, total: readyItems.length })
+        setBulk({ done: done + failed, failed, running: true, total: readyItems.length })
       }
       await new Promise((resolve) => setTimeout(resolve, PROOF_EXPORT_DOWNLOAD_GAP_MS))
     }
     isRunning.current = false
     if (isMounted.current) {
-      setBulk({ done: readyItems.length, failed, running: false, total: readyItems.length })
+      setBulk({ done: done + failed, failed, running: false, total: readyItems.length })
     }
   }
 
@@ -127,8 +144,8 @@ export function ProofExports({ client }: ProofExportsProps) {
       {bulk !== null && !bulk.running && (
         <p className="proofs-pdf__notice" role="status">
           {bulk.failed === 0
-            ? `${bulk.total} PDFs enviados para o download.`
-            : `${bulk.total - bulk.failed} de ${bulk.total} PDFs enviados; ${bulk.failed} falharam. Baixe esses pelo botão de cada linha.`}
+            ? `${bulk.total} PDFs baixados em ${archiveCountLabel(bulk.total)}.`
+            : `${bulk.total - bulk.failed} de ${bulk.total} PDFs baixados; ${bulk.failed} falharam. Baixe esses pelo botão de cada linha.`}
         </p>
       )}
       <ul className="proof-exports__list">

@@ -43,6 +43,11 @@ import type {
   ContractorProofExportPreview,
   PreviewContractorProofExportParams,
 } from '../application/preview-contractor-proof-export.use-case.js'
+import {
+  CONTRACTOR_PROOF_EXPORT_ARCHIVE_CONTENT_TYPE,
+  CONTRACTOR_PROOF_EXPORT_ARCHIVE_MAX_FILES,
+  type ContractorProofExportArchive,
+} from '../application/read-contractor-proof-export-archive.use-case.js'
 import type { ContractorProofExportLink } from '../application/read-contractor-proof-export-link.use-case.js'
 import type {
   RequestContractorProofExportParams,
@@ -57,6 +62,7 @@ const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as con
 const MANAGE_POLICY = { permission: 'settings.manage', scope: 'company' } as const
 
 const EXPORT_LINK_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/:id/link`
+const EXPORT_ARCHIVE_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/archive`
 const EXPORT_PREVIEW_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/preview`
 const EXPORT_RETRY_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/:id/retry`
 const ADMIN_RETRIES_PATH = `${API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH}/retries`
@@ -85,6 +91,14 @@ const PROOF_EXPORT_PREVIEW_RATE_LIMIT = {
   windowSeconds: 300,
 } as const
 
+/** O ZIP lê vários PDFs do storage de uma vez: balde próprio e curto. */
+const PROOF_EXPORT_ARCHIVE_RATE_LIMIT = {
+  maxRequests: 10,
+  scope: 'contractor-proof-export-archive',
+  store: 'postgres',
+  windowSeconds: 300,
+} as const
+
 /** O reprocesso em massa cria até 100 pedidos de uma vez: balde próprio e curto. */
 const PROOF_EXPORT_ADMIN_RETRY_RATE_LIMIT = {
   maxRequests: 10,
@@ -102,9 +116,17 @@ const ADMIN_QUERY_KEYS: ReadonlySet<string> = new Set([
   'to',
 ])
 
+const archiveSchema = z
+  .object({ ids: z.array(z.uuid()).min(1).max(CONTRACTOR_PROOF_EXPORT_ARCHIVE_MAX_FILES) })
+  .strict()
+
 const retriesSchema = z.object({ ids: z.array(z.uuid()).min(1).max(MAX_RETRY_IDS) }).strict()
 
 export type ContractorProofExportRoutesDependencies = {
+  readonly archive: (input: {
+    readonly context: CompanyContext
+    readonly exportIds: readonly string[]
+  }) => Promise<ContractorProofExportArchive>
   readonly link: (input: {
     readonly context: CompanyContext
     readonly exportId: string
@@ -199,6 +221,30 @@ export function createContractorProofExportRoutes(
       parse: () => ({}),
       pathname: API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH,
       policy: TRACK_POLICY,
+    }),
+    defineRoute<{ readonly exportIds: readonly string[] }>({
+      async handle({ context, input }): Promise<Response> {
+        const result = await dependencies.archive({
+          context: context.scope,
+          exportIds: input.exportIds,
+        })
+        return new Response(result.stream, {
+          headers: {
+            'cache-control': 'no-store',
+            'content-disposition': `attachment; filename="${result.fileName}"`,
+            'content-type': CONTRACTOR_PROOF_EXPORT_ARCHIVE_CONTENT_TYPE,
+          },
+          status: 200,
+        })
+      },
+      method: 'POST',
+      async parse({ request }) {
+        const body = await parseBody(archiveSchema, request)
+        return { exportIds: [...new Set(body.ids)] }
+      },
+      pathname: EXPORT_ARCHIVE_PATH,
+      policy: TRACK_POLICY,
+      rateLimit: PROOF_EXPORT_ARCHIVE_RATE_LIMIT,
     }),
     defineRoute<{ readonly exportId: string }>({
       async handle({ context, input }): Promise<Response> {
