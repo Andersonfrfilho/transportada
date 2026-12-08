@@ -4,6 +4,7 @@
  * Quantos comprovantes o filtro atual junta e em quantos PDFs (lotes) eles cabem. É a conta que o portal mostra antes
  * de pedir qualquer PDF; o pedido de cada lote refaz a mesma conta e a mesma ordem.
  */
+import { assertAdvancedFilterWithinScope } from './assert-advanced-filter-scope.js'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import {
   CONTRACTOR_PROOF_EXPORT_BATCH_DEFAULT_SIZE,
@@ -20,7 +21,10 @@ import type { ContractorPortalRepositoryPort } from './contractor-portal.types.j
 export type PreviewContractorProofExportParams = {
   readonly batchSize?: number | undefined
   readonly context: CompanyContext
-  readonly filter: Pick<ContractorProofNoteFilter, 'numberFrom' | 'numberTo' | 'search' | 'status'>
+  readonly filter: Pick<
+    ContractorProofNoteFilter,
+    'advanced' | 'numberFrom' | 'numberTo' | 'search' | 'status'
+  >
   readonly period: ContractorDeliveryPeriod
 }
 
@@ -62,6 +66,7 @@ export function createPreviewContractorProofExportUseCase(dependencies: {
     const { context, period } = params
     const batchSize = params.batchSize ?? CONTRACTOR_PROOF_EXPORT_BATCH_DEFAULT_SIZE
     const scope = await portal.resolveScope({ context })
+    assertAdvancedFilterWithinScope(params.filter.advanced, scope.taxIds)
     const notes = await proofs.listPeriodNotes({
       companyId: context.companyId,
       filter: { ...params.filter, now: clock() },

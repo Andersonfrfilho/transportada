@@ -234,6 +234,7 @@ function proofExportParameters(
   if (filter?.status !== undefined) parameters.set('status', filter.status)
   const search = filter?.search?.trim() ?? ''
   if (search !== '') parameters.set('q', search)
+  if (filter?.advanced !== undefined) parameters.set('advanced', JSON.stringify(filter.advanced))
   if (filter?.numberFrom !== undefined) parameters.set('numberFrom', String(filter.numberFrom))
   if (filter?.numberTo !== undefined) parameters.set('numberTo', String(filter.numberTo))
   return parameters

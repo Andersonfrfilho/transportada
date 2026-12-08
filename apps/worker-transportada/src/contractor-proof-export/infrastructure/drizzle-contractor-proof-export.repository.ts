@@ -5,6 +5,8 @@
  * são os gravados no pedido; a consulta repete, em SQL, a de `drizzle-contractor-delivery-proof.repository.ts`
  * da API (paridade das condições em `contractor-proof-stage.sql.ts`).
  */
+import { parseAdvancedFilter } from '../domain/contractor-proof-advanced-filter.policy.js'
+import { buildAdvancedFilterCondition } from './contractor-proof-advanced-filter.sql.js'
 import { sliceProofBatch } from '../domain/contractor-proof-batch.policy.js'
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { sql, type SQL } from 'drizzle-orm'
@@ -41,6 +43,7 @@ type ExportRow = Readonly<{
   attempt: number
   company_id: string
   filter: {
+    advanced?: unknown
     batch?: number
     batchSize?: number
     from: string
@@ -105,6 +108,14 @@ function and(conditions: readonly (SQL | undefined)[]): SQL {
   )
 }
 
+/** Modelo ausente é sem condição; presente e inválido derruba o pedido (nunca um PDF com notas a mais). */
+function advancedCondition(raw: unknown): SQL | undefined {
+  if (raw === undefined || raw === null) return undefined
+  const model = parseAdvancedFilter(raw)
+  if (model === null) throw new Error('invalid advanced filter')
+  return buildAdvancedFilterCondition(model)
+}
+
 export function createDrizzleContractorProofExportRepository(
   database: Database,
 ): ContractorProofExportRepositoryPort {
@@ -121,6 +132,7 @@ export function createDrizzleContractorProofExportRepository(
       visibleProofCondition(),
       buildPeriodCondition(filter),
       filter.status === undefined ? undefined : buildStatusCondition(filter.status, params.now),
+      advancedCondition(filter.advanced),
       buildNumberRangeCondition(filter.numberFrom, filter.numberTo),
       buildSearchCondition(filter.search ?? ''),
     ])
@@ -189,6 +201,7 @@ export function createDrizzleContractorProofExportRepository(
         attempt: row.attempt,
         companyId: row.company_id,
         filter: {
+          advanced: row.filter.advanced,
           batch: row.filter.batch,
           batchSize: row.filter.batchSize,
           from: new Date(row.filter.from),

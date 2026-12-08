@@ -9,6 +9,18 @@ import { ProgressBar } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
 import { useProofExportPreview, useProofExports } from '@/modules/deliveries/queries/portal.query'
 import {
+  EMPTY_SIMPLE_FILTER,
+  createEmptyDraft,
+  describeAdvancedFilter,
+  normalizeAdvancedFilter,
+  simpleFilterToDraft,
+} from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
+import type {
+  AdvancedFilterDraft,
+  SimpleFilterValues,
+} from '@/modules/deliveries/shared/proofExportAdvancedFilter.service'
+import { useProfile } from '@/modules/profile/queries/profile.query'
+import {
   proofExportBatchesToRequest,
   proofExportBatchLabel,
   proofExportBatchProgressText,
@@ -20,6 +32,8 @@ import {
 import { resolveProgressPercent } from './progress.service'
 import type { DeliveryPeriodQuery, ProofExportFilter } from './portal.types'
 import type { PortalClient } from './portalClient.service'
+import { ProofExportFilterFields } from './ProofExportFilterFields.component'
+import type { FilterMode } from './ProofExportFilterFields.component'
 import styles from './proofsExportDialog.module.css'
 import type { useProofExportBatches } from './useProofExportBatches.hook'
 
@@ -51,21 +65,42 @@ export function ProofsExportDialog({
   const [chosen, setChosen] = useState<number | 'all'>('all')
   const [numberFrom, setNumberFrom] = useState('')
   const [numberTo, setNumberTo] = useState('')
+  const [filterMode, setFilterMode] = useState<FilterMode>('simple')
+  const [simpleValues, setSimpleValues] = useState<SimpleFilterValues>(EMPTY_SIMPLE_FILTER)
+  const [advancedDraft, setAdvancedDraft] = useState<AdvancedFilterDraft>(createEmptyDraft)
+  const profile = useProfile(client)
+  const companies = profile.data?.companies ?? []
   const noteRange = parseNoteNumberRange(numberFrom, numberTo)
-  const filter: ProofExportFilter = { ...baseFilter, ...noteRange.range }
+  const normalized = normalizeAdvancedFilter(
+    filterMode === 'simple' ? simpleFilterToDraft(simpleValues) : advancedDraft,
+  )
+  const filterError =
+    noteRange.error ??
+    (normalized.invalidCount > 0
+      ? 'Confira os valores dos filtros: há campo fora do formato.'
+      : null)
+  const filter: ProofExportFilter = {
+    ...baseFilter,
+    ...noteRange.range,
+    advanced: normalized.request,
+  }
   const rangeSummary = noteNumberRangeSummary(noteRange.range)
+  const advancedSummary =
+    normalized.request === undefined ? null : describeAdvancedFilter(normalized.request)
   const filterSummary =
-    [baseSummary, rangeSummary].filter((part) => part !== null && part !== '').join(' · ') || null
+    [baseSummary, rangeSummary, advancedSummary]
+      .filter((part) => part !== null && part !== '')
+      .join(' · ') || null
   const preview = useProofExportPreview(client, {
     batchSize,
-    enabled: noteRange.error === null,
+    enabled: filterError === null,
     filter,
     period,
   })
   const exportsQuery = useProofExports(client)
   const { reset, run, start, stop } = queue
   // Com a faixa inválida a conferência anterior não vale: some a contagem em vez de mostrar número velho.
-  const data = noteRange.error === null ? preview.data : undefined
+  const data = filterError === null ? preview.data : undefined
   const isRunning = run.status === 'running'
   const hasStarted = run.status !== 'idle'
 
@@ -185,9 +220,26 @@ export function ProofsExportDialog({
             </div>
           </div>
         )}
-        {noteRange.error !== null && (
+        {!hasStarted && (
+          <ProofExportFilterFields
+            companies={companies}
+            draft={advancedDraft}
+            mode={filterMode}
+            onDraftChange={(next) => {
+              setAdvancedDraft(next)
+              setChosen('all')
+            }}
+            onModeChange={setFilterMode}
+            onSimpleChange={(next) => {
+              setSimpleValues(next)
+              setChosen('all')
+            }}
+            simple={simpleValues}
+          />
+        )}
+        {filterError !== null && (
           <p className={styles.alert} role="alert">
-            {noteRange.error}
+            {filterError}
           </p>
         )}
         {preview.isLoading && (
@@ -325,7 +377,7 @@ export function ProofsExportDialog({
           )}
           {!hasStarted && data !== undefined && data.proofCount > 0 && (
             <Button
-              disabled={batches.length === 0 || data.truncated || noteRange.error !== null}
+              disabled={batches.length === 0 || data.truncated || filterError !== null}
               onClick={() => void start({ batches, filter, period })}
               type="button"
             >

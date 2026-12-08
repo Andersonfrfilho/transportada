@@ -9,6 +9,11 @@
  */
 import { z } from 'zod'
 
+import {
+  ADVANCED_FILTER_MAX_JSON_LENGTH,
+  parseAdvancedFilter,
+  type AdvancedFilterModel,
+} from '../domain/contractor-proof-advanced-filter.policy.js'
 import { defineRoute } from '../../http/router.service.js'
 import {
   parseBody,
@@ -151,7 +156,11 @@ export function createContractorProofExportRoutes(
         const query = new URL(request.url).searchParams
         return {
           batchSize: parseBatchSize(query.get('batchSize')),
-          filter: { ...parseContractorDeliveryFilter(query), ...parseNumberRange(query) },
+          filter: {
+            ...parseContractorDeliveryFilter(query),
+            ...parseNumberRange(query),
+            ...parseAdvanced(query),
+          },
           period: parseContractorPeriod(query),
         }
       },
@@ -170,7 +179,11 @@ export function createContractorProofExportRoutes(
         return {
           batch: parseBatch(query),
           correlationId,
-          filter: { ...parseContractorDeliveryFilter(query), ...parseNumberRange(query) },
+          filter: {
+            ...parseContractorDeliveryFilter(query),
+            ...parseNumberRange(query),
+            ...parseAdvanced(query),
+          },
           period: parseContractorPeriod(query),
         }
       },
@@ -325,6 +338,22 @@ export function parseNumberRange(query: URLSearchParams): {
     ...(numberFrom === undefined ? {} : { numberFrom }),
     ...(numberTo === undefined ? {} : { numberTo }),
   }
+}
+
+/** `advanced`: o modelo de grupos E/OU em JSON; texto que não é JSON, estoura o limite ou foge da lista é 400. */
+export function parseAdvanced(query: URLSearchParams): { readonly advanced?: AdvancedFilterModel } {
+  const raw = query.get('advanced')
+  if (raw === null || raw.trim() === '') return {}
+  if (raw.length > ADVANCED_FILTER_MAX_JSON_LENGTH) throw new ApiError(HTTP_ERROR.invalidRequest)
+  let json: unknown
+  try {
+    json = JSON.parse(raw)
+  } catch {
+    throw new ApiError(HTTP_ERROR.invalidRequest)
+  }
+  const advanced = parseAdvancedFilter(json)
+  if (advanced === null) throw new ApiError(HTTP_ERROR.invalidRequest)
+  return { advanced }
 }
 
 export function parseSearch(value: string | null): string | undefined {
