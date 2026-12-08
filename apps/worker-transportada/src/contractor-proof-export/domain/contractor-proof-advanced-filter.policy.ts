@@ -46,7 +46,7 @@ const VALUE_PATTERN_BY_TYPE: Readonly<Record<AdvancedFieldType, RegExp>> = {
   series: /^[0-9]{1,3}$/u,
   state: /^[A-Z]{2}$/u,
   taxId: /^([0-9]{11}|[0-9]{14})$/u,
-  text: /^.{1,80}$/su,
+  text: /^[^\u0000]{1,80}$/u,
 }
 
 const fieldSchema = z.enum(

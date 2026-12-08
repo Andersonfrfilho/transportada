@@ -108,6 +108,7 @@ describe('filtro avançado do PDF de comprovantes (E/OU)', () => {
       mutate(ok, { field: 'recipientName', operator: 'contains', value: ' ' }),
       mutate(ok, { field: 'contractor', operator: 'eq', value: '123' }),
       { connector: 'and', groups: Array.from({ length: 6 }, () => ok.groups[0]) },
+      mutate(ok, { field: 'recipientName', operator: 'contains', value: 'a\u0000b' }),
       'texto',
       null,
     ]
