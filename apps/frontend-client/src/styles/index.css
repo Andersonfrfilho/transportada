@@ -1964,3 +1964,39 @@ button.kpi:hover {
     margin-top: 0;
   }
 }
+
+/* Andamento dos PDFs com o modal minimizado: canto da tela, abaixo do modal (z-index 50). */
+.proof-minimized {
+  background: var(--color-graphite);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 30%, transparent);
+  border-radius: var(--radius-panel);
+  bottom: var(--space-4);
+  margin: 0;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--color-asphalt) 28%, transparent);
+  display: grid;
+  gap: var(--space-3);
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  position: fixed;
+  right: var(--space-4);
+  width: 20rem;
+  z-index: 40;
+}
+
+.proof-minimized__title {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+
+.proof-minimized__meta {
+  color: var(--color-slate);
+  display: block;
+  font-size: var(--field-font-size);
+  margin-top: var(--space-2);
+}
+
+.proof-minimized__actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
