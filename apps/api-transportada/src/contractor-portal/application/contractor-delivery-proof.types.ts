@@ -9,6 +9,9 @@ import type { ContractorDeliveryStatusFilter } from '../infrastructure/contracto
 /** O mesmo filtro da lista de notas: situação e busca por número, destinatário ou cidade. */
 export type ContractorProofNoteFilter = {
   readonly now: Date
+  /** Faixa do número da nota (inclusive nos dois lados); notas de número não numérico ficam de fora dela. */
+  readonly numberFrom?: number | undefined
+  readonly numberTo?: number | undefined
   readonly search?: string | undefined
   readonly status?: ContractorDeliveryStatusFilter | undefined
 }

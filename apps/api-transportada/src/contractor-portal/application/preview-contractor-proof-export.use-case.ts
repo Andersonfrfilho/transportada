@@ -20,7 +20,7 @@ import type { ContractorPortalRepositoryPort } from './contractor-portal.types.j
 export type PreviewContractorProofExportParams = {
   readonly batchSize?: number | undefined
   readonly context: CompanyContext
-  readonly filter: Pick<ContractorProofNoteFilter, 'search' | 'status'>
+  readonly filter: Pick<ContractorProofNoteFilter, 'numberFrom' | 'numberTo' | 'search' | 'status'>
   readonly period: ContractorDeliveryPeriod
 }
 

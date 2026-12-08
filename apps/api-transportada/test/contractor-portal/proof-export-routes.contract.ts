@@ -93,7 +93,12 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
         },
         list: async () => [VIEW],
         preview: async (input) => {
-          previews.push({ batchSize: input.batchSize, status: input.filter.status })
+          previews.push({
+            batchSize: input.batchSize,
+            numberFrom: input.filter.numberFrom,
+            numberTo: input.filter.numberTo,
+            status: input.filter.status,
+          })
           return {
             batchCount: 17,
             batchSize: input.batchSize ?? 100,
@@ -240,8 +245,36 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect((await response.json()) as { data: { proofCount: number } }).toMatchObject({
       data: { batchCount: 17, proofCount: 1607 },
     })
-    expect(fixture.previews).toEqual([{ batchSize: 100, status: 'delivered' }])
+    expect(fixture.previews).toEqual([
+      { batchSize: 100, numberFrom: undefined, numberTo: undefined, status: 'delivered' },
+    ])
     expect(tooBig.status).toBe(400)
+  })
+
+  test('a faixa de número chega ao caso de uso; faixa invertida, zero e texto são 400', async () => {
+    const fixture = createFixture()
+
+    const ok = await fixture.call(
+      'GET',
+      '/client/me/delivery-proof-exports/preview?numberFrom=48000&numberTo=48500',
+    )
+    const onlyFrom = await fixture.call(
+      'GET',
+      '/client/me/delivery-proof-exports/preview?numberFrom=10',
+    )
+    const bad = await Promise.all(
+      ['numberFrom=500&numberTo=100', 'numberFrom=0', 'numberTo=abc', 'numberFrom=1234567890'].map(
+        (query) => fixture.call('GET', `/client/me/delivery-proof-exports/preview?${query}`),
+      ),
+    )
+
+    expect(ok.status).toBe(200)
+    expect(onlyFrom.status).toBe(200)
+    expect(fixture.previews).toMatchObject([
+      { numberFrom: 48000, numberTo: 48500 },
+      { numberFrom: 10, numberTo: undefined },
+    ])
+    expect(bad.map((response) => response.status)).toEqual([400, 400, 400, 400])
   })
 
   test('período e filtro inválidos são 400 antes do caso de uso', async () => {

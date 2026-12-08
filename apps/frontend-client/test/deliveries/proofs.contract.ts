@@ -17,6 +17,8 @@ import {
   proofExportErrorMessage,
   proofExportFailureMessage,
   proofExportPeriodLabel,
+  noteNumberRangeSummary,
+  parseNoteNumberRange,
   proofExportStageProgress,
 } from '../../src/modules/deliveries/shared/proofExport.service'
 import type { DeliveryProof, ProofExport } from '../../src/modules/shared/portal.types'
@@ -385,5 +387,52 @@ describe('andamento por etapa de cada PDF da lista', () => {
     expect(proofExportStageProgress(item('ready'))).toBe(100)
     expect(proofExportStageProgress(item('failed'))).toBeNull()
     expect(proofExportStageProgress(item('expired'))).toBeNull()
+  })
+})
+
+describe('faixa do número da nota no PDF de comprovantes', () => {
+  test('campo vazio é sem limite; só inteiro de 1 a 9 dígitos vale; faixa invertida é erro', () => {
+    expect(parseNoteNumberRange('', '')).toEqual({ error: null, range: {} })
+    expect(parseNoteNumberRange(' 48000 ', '48500')).toEqual({
+      error: null,
+      range: { numberFrom: 48000, numberTo: 48500 },
+    })
+    expect(parseNoteNumberRange('', '9').range).toEqual({ numberTo: 9 })
+    for (const bad of ['0', '012', 'abc', '1.5', '-3', '1234567890']) {
+      expect(parseNoteNumberRange(bad, '').error).not.toBeNull()
+      expect(parseNoteNumberRange('', bad).error).not.toBeNull()
+    }
+    expect(parseNoteNumberRange('500', '100').error).toBe(
+      'A nota inicial não pode ser maior que a final.',
+    )
+    expect(parseNoteNumberRange('7', '7').error).toBeNull()
+  })
+
+  test('o resumo diz a faixa em palavras, e sem faixa não há resumo', () => {
+    expect(noteNumberRangeSummary({})).toBeNull()
+    expect(noteNumberRangeSummary({ numberFrom: 1, numberTo: 9 })).toBe('notas de 1 a 9')
+    expect(noteNumberRangeSummary({ numberFrom: 5 })).toBe('notas a partir de 5')
+    expect(noteNumberRangeSummary({ numberTo: 5 })).toBe('notas até 5')
+  })
+
+  test('a prévia e o pedido levam a faixa na query, sem ela a query é a de antes', async () => {
+    const urls: string[] = []
+    const client = createPortalClient({
+      apiUrl: 'https://api.test',
+      fetch: (input) => {
+        urls.push(typeof input === 'string' ? input : '')
+        return Promise.resolve(new Response(JSON.stringify({ data: {} }), { status: 200 }))
+      },
+      getAccessToken: () => Promise.resolve('token'),
+    })
+    const period = { from: '2026-11-01', to: '2026-11-30' }
+
+    await client
+      .previewProofExport(period, { numberFrom: 48000, numberTo: 48500 }, 100)
+      .catch(() => undefined)
+    await client.previewProofExport(period, undefined, 100).catch(() => undefined)
+
+    expect(urls[0]).toContain('numberFrom=48000&numberTo=48500')
+    expect(urls[1]).not.toContain('number')
   })
 })
