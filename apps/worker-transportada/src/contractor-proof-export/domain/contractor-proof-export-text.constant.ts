@@ -39,3 +39,24 @@ export const PROOF_PDF_TEXT = {
   returnedAt: 'Devolvida em',
   truncated: `Este PDF traz os ${CONTRACTOR_PROOF_EXPORT_MAX_PROOFS} primeiros comprovantes. Escolha um período menor ou filtre as notas para ver os demais.`,
 } as const
+
+/** Rótulos do cartão de informações de cada comprovante. */
+export const PROOF_CARD_TEXT = {
+  accessKey: 'Chave de acesso',
+  address: 'Endereço de entrega',
+  amount: 'Valor da nota',
+  attachedAt: 'Anexado em',
+  deliveredAt: 'Entregue em',
+  destination: 'Destino',
+  emitter: 'Emitente',
+  issuedAt: 'Emitida em',
+  recipient: 'Destinatário',
+  returnedAt: 'Devolvida em',
+} as const
+
+/** Rodapé do PDF: marca e direitos da AdaTechnology, dona do sistema (a transportada fica só no topo). */
+export const PROOF_FOOTER_TEXT = {
+  owner: 'AdaTechnology',
+  rights: 'Todos os direitos reservados.',
+  system: 'Transportada · Sistema de gestão de transporte',
+} as const
