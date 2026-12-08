@@ -17,6 +17,7 @@ import {
   proofExportErrorMessage,
   proofExportFailureMessage,
   proofExportPeriodLabel,
+  proofExportStageProgress,
 } from '../../src/modules/deliveries/shared/proofExport.service'
 import type { DeliveryProof, ProofExport } from '../../src/modules/shared/portal.types'
 import {
@@ -363,5 +364,26 @@ describe('barra de progresso da geração', () => {
 
     expect(source).toContain('total={run.total * 2}')
     expect(source).toContain('% concluído')
+  })
+})
+
+describe('andamento por etapa de cada PDF da lista', () => {
+  test('fila, geração e pronto têm porcentagem; falha e expirado não têm barra', () => {
+    const item = (status: ProofExport['status']): ProofExport => ({
+      createdAt: '2026-12-03T10:00:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch: null, batchSize: null, from: null, until: null },
+      id: status,
+      proofCount: null,
+      readyAt: null,
+      status,
+    })
+
+    expect(proofExportStageProgress(item('pending'))).toBe(10)
+    expect(proofExportStageProgress(item('generating'))).toBe(60)
+    expect(proofExportStageProgress(item('ready'))).toBe(100)
+    expect(proofExportStageProgress(item('failed'))).toBeNull()
+    expect(proofExportStageProgress(item('expired'))).toBeNull()
   })
 })
