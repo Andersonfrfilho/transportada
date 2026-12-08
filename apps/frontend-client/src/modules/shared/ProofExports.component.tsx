@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,14 @@ const BADGE_VARIANTS: Readonly<
 export function ProofExports({ client }: ProofExportsProps) {
   const exports = useProofExports(client)
   const [bulk, setBulk] = useState<BulkDownload | null>(null)
+  const isMounted = useRef(true)
+  const isRunning = useRef(false)
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+    }
+  }, [])
   const retry = useRetryProofExport(client)
   const items = exports.data ?? []
   if (items.length === 0) return null
@@ -50,9 +58,12 @@ export function ProofExports({ client }: ProofExportsProps) {
 
   /** Um link assinado por vez (vida de 5 min); o navegador baixa cada um e pode pedir licença para vários arquivos. */
   async function handleDownloadAll(): Promise<void> {
+    if (isRunning.current) return
+    isRunning.current = true
     setBulk({ done: 0, failed: 0, running: true, total: readyItems.length })
     let failed = 0
     for (const [index, item] of readyItems.entries()) {
+      if (!isMounted.current) break
       try {
         const link = await client.readProofExportLink(item.id)
         const anchor = document.createElement('a')
@@ -62,10 +73,15 @@ export function ProofExports({ client }: ProofExportsProps) {
       } catch {
         failed += 1
       }
-      setBulk({ done: index + 1, failed, running: true, total: readyItems.length })
+      if (isMounted.current) {
+        setBulk({ done: index + 1, failed, running: true, total: readyItems.length })
+      }
       await new Promise((resolve) => setTimeout(resolve, PROOF_EXPORT_DOWNLOAD_GAP_MS))
     }
-    setBulk({ done: readyItems.length, failed, running: false, total: readyItems.length })
+    isRunning.current = false
+    if (isMounted.current) {
+      setBulk({ done: readyItems.length, failed, running: false, total: readyItems.length })
+    }
   }
 
   return (
@@ -85,6 +101,9 @@ export function ProofExports({ client }: ProofExportsProps) {
           </Button>
         )}
       </div>
+      <p aria-live="polite" className="visually-hidden">
+        {bulk?.running === true ? `Baixando ${bulk.done} de ${bulk.total}` : ''}
+      </p>
       {bulk !== null && !bulk.running && (
         <p className="proofs-pdf__notice" role="status">
           {bulk.failed === 0
