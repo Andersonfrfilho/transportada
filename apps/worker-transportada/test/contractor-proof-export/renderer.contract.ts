@@ -5,6 +5,7 @@
  * suficiente para abrir a segunda página — o que importa é que o arquivo sai inteiro e com o
  * número de páginas que a geometria manda.
  */
+import { PROOF_ADA_FOOTER } from '../../src/contractor-proof-export/domain/contractor-proof-export-text.constant.js'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -100,7 +101,7 @@ describe('renderer do PDF de comprovantes (spec 354 D1)', () => {
     })
     const pdf = await readFile(outputPath)
     expect(pdf.toString('latin1')).toContain('%%EOF')
-    expect(pageCount(pdf)).toBe(1)
+    expect(pageCount(pdf)).toBe(2)
   })
 
   test('mais blocos do que cabem numa página abrem a seguinte', async () => {
@@ -158,6 +159,7 @@ describe('cartão de informações do comprovante', () => {
       issuedAt: new Date('2026-11-06T13:00:00Z'),
       nfeDocumentId: 'd',
       number: '923297',
+      recipientAddress: 'Rua das Flores 100, Centro, 14000000',
       recipientCity: 'Ribeirão Preto',
       recipientName: 'Fernando',
       recipientState: 'SP',
@@ -178,6 +180,7 @@ describe('cartão de informações do comprovante', () => {
     expect(cells.map((cell) => [cell.label, cell.value])).toEqual([
       ['Destinatário', 'Fernando'],
       ['Destino', 'Ribeirão Preto / SP'],
+      ['Endereço de entrega', 'Rua das Flores 100, Centro, 14000000'],
       ['Emitente', 'Indústria Exemplo'],
       ['Valor da nota', 'R$ 1.234.567,50'],
       ['Emitida em', '06/11/2026'],
@@ -207,6 +210,7 @@ describe('cartão de informações do comprovante', () => {
       proof: proof({
         accessKey: 'curta',
         emitterName: null,
+        recipientAddress: null,
         recipientCity: null,
         recipientState: null,
         totalValue: null,
@@ -214,7 +218,7 @@ describe('cartão de informações do comprovante', () => {
       total: 1,
     })
     expect(bare.accessKey).toBeUndefined()
-    expect(bare.rows.flat().filter((cell) => cell.value === '—')).toHaveLength(3)
+    expect(bare.rows.flat().filter((cell) => cell.value === '—')).toHaveLength(4)
   })
 
   test('nunca expõe motorista, placa nem frete: só os campos da nota', () => {
@@ -291,5 +295,19 @@ describe('contatos no cabeçalho e marca no rodapé', () => {
     } finally {
       await rm(directory, { force: true, recursive: true })
     }
+  })
+})
+
+describe('copyright do rodapé', () => {
+  test('o texto de direitos e o ano da geração estão na constante e no desenho', async () => {
+    const renderer = await readFile(
+      new URL(
+        '../../src/contractor-proof-export/infrastructure/contractor-proof-pdf.renderer.ts',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+    expect(renderer).toContain('© ${year} ${PROOF_ADA_FOOTER.name}. ${PROOF_ADA_FOOTER.rights}')
+    expect(PROOF_ADA_FOOTER.rights).toBe('Todos os direitos reservados.')
   })
 })

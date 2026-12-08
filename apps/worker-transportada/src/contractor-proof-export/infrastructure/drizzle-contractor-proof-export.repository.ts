@@ -66,6 +66,7 @@ type NoteRow = Readonly<{
   delivered_at: Date | null
   emitter_name: string | null
   issued_at: Date | null
+  recipient_address: string | null
   recipient_city: string | null
   recipient_state: string | null
   total_value: string | null
@@ -152,6 +153,9 @@ export function createDrizzleContractorProofExportRepository(
                (select nullif(btrim(coalesce(emitter.legal_name, emitter.trade_name)), '') from nfe_participants emitter
                  where emitter.company_id = nfe_documents.company_id and emitter.document_id = nfe_documents.id
                    and emitter.role = 'emitter' order by emitter.id limit 1) as emitter_name,
+               (select nullif(btrim(concat_ws(', ', nullif(btrim(concat_ws(' ', addr.street, addr.number)), ''), nullif(btrim(addr.complement), ''), nullif(btrim(addr.district), ''), nullif(btrim(addr.postal_code), ''))), '') from nfe_addresses addr
+                 where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
+                 order by addr.id limit 1) as recipient_address,
                (select nullif(btrim(addr.city), '') from nfe_addresses addr
                  where addr.company_id = proof_recipient.company_id and addr.participant_id = proof_recipient.id
                  order by addr.id limit 1) as recipient_city,
@@ -309,6 +313,7 @@ export function createDrizzleContractorProofExportRepository(
               deliveredAt: note.delivered_at === null ? null : new Date(note.delivered_at),
               emitterName: note.emitter_name,
               issuedAt: note.issued_at === null ? null : new Date(note.issued_at),
+              recipientAddress: note.recipient_address,
               recipientCity: note.recipient_city,
               recipientState: note.recipient_state,
               totalValue: note.total_value,

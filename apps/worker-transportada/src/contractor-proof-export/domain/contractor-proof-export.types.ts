@@ -15,6 +15,8 @@ export type ProofNote = {
   readonly deliveredAt: Date | null
   readonly emitterName?: string | null | undefined
   readonly issuedAt?: Date | null | undefined
+  /** Endereço do destinatário já montado (rua, número, bairro, CEP); cidade/UF vão em campo próprio. */
+  readonly recipientAddress?: string | null | undefined
   readonly recipientCity?: string | null | undefined
   readonly recipientState?: string | null | undefined
   /** Valor da nota como o banco devolve (`numeric` em texto), formatado só na hora de desenhar. */
@@ -53,7 +55,7 @@ export type ProofInfoCard = {
 export type ProofInfoCell = {
   readonly label: string
   /** Quantas das três colunas da linha a célula ocupa. */
-  readonly span: 1 | 2
+  readonly span: 1 | 2 | 3
   readonly value: string
 }
 

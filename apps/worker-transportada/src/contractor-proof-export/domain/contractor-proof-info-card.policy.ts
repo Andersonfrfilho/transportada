@@ -36,7 +36,7 @@ export function formatProofAccessKey(value: string | null | undefined): string |
   return key.replace(/([0-9]{4})(?=[0-9])/gu, '$1 ')
 }
 
-function cell(label: string, value: string | undefined, span: 1 | 2 = 1): ProofInfoCell {
+function cell(label: string, value: string | undefined, span: 1 | 2 | 3 = 1): ProofInfoCell {
   return { label, span, value: value ?? EMPTY_VALUE }
 }
 
@@ -65,6 +65,7 @@ export function buildProofInfoCard(input: {
         cell(PROOF_CARD_TEXT.recipient, present(note.recipientName), 2),
         cell(PROOF_CARD_TEXT.destination, place === '' ? undefined : place),
       ],
+      [cell(PROOF_CARD_TEXT.address, present(note.recipientAddress), 3)],
       [
         cell(PROOF_CARD_TEXT.emitter, present(note.emitterName), 2),
         cell(PROOF_CARD_TEXT.amount, formatProofMoney(note.totalValue)),

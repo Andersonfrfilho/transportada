@@ -43,6 +43,7 @@ export const PROOF_PDF_TEXT = {
 /** Rótulos do cartão de informações de cada comprovante. */
 export const PROOF_CARD_TEXT = {
   accessKey: 'Chave de acesso',
+  address: 'Endereço de entrega',
   amount: 'Valor da nota',
   attachedAt: 'Anexado em',
   deliveredAt: 'Entregue em',
@@ -57,5 +58,6 @@ export const PROOF_CARD_TEXT = {
 export const PROOF_ADA_FOOTER = {
   contact: '',
   name: 'AdaTechnology',
+  rights: 'Todos os direitos reservados.',
   site: 'adatechnology.com.br',
 } as const

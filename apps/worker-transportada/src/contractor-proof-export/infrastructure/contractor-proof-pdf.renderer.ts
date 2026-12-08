@@ -57,9 +57,9 @@ const BODY_TOP_POINTS = (PROOF_PAGE_MARGIN_CM + PROOF_HEADER_HEIGHT_CM) * POINTS
 const LOGO_HEIGHT_POINTS = 1 * POINTS_PER_CM
 const FOOTER_OFFSET_POINTS = 1.6 * POINTS_PER_CM
 const LINE_HEIGHT_POINTS = 11
-const CARD_HEIGHT_POINTS = 101
+const CARD_HEIGHT_POINTS = 117
 const CARD_HEADER_HEIGHT_POINTS = 19
-const CARD_ROW_HEIGHT_POINTS = 20.5
+const CARD_ROW_HEIGHT_POINTS = 19.5
 const CARD_PADDING_POINTS = 7
 const CARD_COLUMNS = 3
 const CARD_BORDER_COLOR = '#C7CDD4'
@@ -335,7 +335,7 @@ function drawCard(input: {
         width: cellWidth,
       })
       document.font(FONT_BOLD).fontSize(8.5).fillColor(TEXT_COLOR)
-      document.text(cell.value, cellLeft, rowTop + 11.5, {
+      document.text(cell.value, cellLeft, rowTop + 11, {
         ellipsis: true,
         height: 9,
         lineBreak: false,
@@ -356,7 +356,7 @@ function drawCard(input: {
     lineBreak: false,
   })
   document.font(FONT_MONO).fontSize(8.5).fillColor(TEXT_COLOR)
-  document.text(card.accessKey ?? '—', left + CARD_PADDING_POINTS, keyTop + 11.5, {
+  document.text(card.accessKey ?? '—', left + CARD_PADDING_POINTS, keyTop + 11, {
     ellipsis: true,
     height: 9,
     lineBreak: false,
@@ -452,7 +452,12 @@ function stampFooters(input: {
   ].join(PROOF_REPORT_FIELD_SEPARATOR)
   const top = document.page.height - FOOTER_OFFSET_POINTS
   const adaLogo = Buffer.from(PROOF_ADA_LOGO_BASE64, 'base64')
-  const brandText = [PROOF_ADA_FOOTER.name, PROOF_ADA_FOOTER.site, PROOF_ADA_FOOTER.contact]
+  const year = formatProofDateTime(generatedAt).slice(6, 10)
+  const brandText = [
+    `© ${year} ${PROOF_ADA_FOOTER.name}. ${PROOF_ADA_FOOTER.rights}`,
+    PROOF_ADA_FOOTER.site,
+    PROOF_ADA_FOOTER.contact,
+  ]
     .filter((part) => part !== '')
     .join(PROOF_REPORT_FIELD_SEPARATOR)
 
