@@ -68,6 +68,7 @@ function buildContext(permissions: readonly string[]): AuthenticatedContext<Comp
 function createFixture(permissions: readonly string[] = ['deliveries.track', 'settings.manage']) {
   const requests: Record<string, unknown>[] = []
   const links: string[] = []
+  const archives: string[][] = []
   const retried: string[][] = []
   const previews: Record<string, unknown>[] = []
   const adminQueries: Record<string, unknown>[] = []
@@ -86,6 +87,14 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
     rateLimitWindows: { consume: async () => ({ allowed: true }) },
     routes: [
       ...createContractorProofExportRoutes({
+        archive: async ({ exportIds }) => {
+          archives.push([...exportIds])
+          if (exportIds.some((id) => id !== EXPORT_ID)) throw new PortalProofExportNotFoundError()
+          return {
+            fileName: 'comprovantes-20261203.zip',
+            stream: new Response('zip').body as ReadableStream<Uint8Array>,
+          }
+        },
         link: async ({ exportId }) => {
           links.push(exportId)
           if (exportId !== EXPORT_ID) throw new PortalProofExportNotFoundError()
@@ -164,6 +173,7 @@ function createFixture(permissions: readonly string[] = ['deliveries.track', 'se
   }
   return {
     adminQueries,
+    archives,
     call,
     links,
     previews,
@@ -345,6 +355,38 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect(response.status).toBe(201)
   })
 
+  test('o ZIP responde o arquivo sem cache; id alheio é 404, e corpo fora do molde ou com mais de 12 ids é 400', async () => {
+    const fixture = createFixture()
+    const path = '/client/me/delivery-proof-exports/archive'
+
+    const ok = await fixture.call('POST', path, { ids: [EXPORT_ID] })
+    const foreign = await fixture.call('POST', path, {
+      ids: [EXPORT_ID, '00000000-0000-4000-8000-000000000bbb'],
+    })
+    const invalid = await Promise.all([
+      fixture.call('POST', path, { ids: [] }),
+      fixture.call('POST', path, { ids: ['abc'] }),
+      fixture.call('POST', path, { ids: [EXPORT_ID], companyId: COMPANY_ID }),
+      fixture.call('POST', path, {
+        ids: Array.from(
+          { length: 13 },
+          (_, index) => `00000000-0000-4000-8000-0000000c${String(index).padStart(4, '0')}`,
+        ),
+      }),
+    ])
+
+    expect(ok.status).toBe(200)
+    expect(ok.headers.get('content-type')).toBe('application/zip')
+    expect(ok.headers.get('content-disposition')).toBe(
+      'attachment; filename="comprovantes-20261203.zip"',
+    )
+    expect(ok.headers.get('cache-control')).toBe('no-store')
+    expect(await ok.text()).toBe('zip')
+    expect(foreign.status).toBe(404)
+    expect(invalid.map((response) => response.status)).toEqual([400, 400, 400, 400])
+    expect(fixture.archives).toHaveLength(2)
+  })
+
   test('as rotas do portal exigem deliveries.track', async () => {
     const fixture = createFixture(['settings.manage'])
 
@@ -353,9 +395,10 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
       fixture.call('GET', '/client/me/delivery-proof-exports'),
       fixture.call('GET', `/client/me/delivery-proof-exports/${EXPORT_ID}/link`),
       fixture.call('POST', `/client/me/delivery-proof-exports/${EXPORT_ID}/retry`),
+      fixture.call('POST', '/client/me/delivery-proof-exports/archive', { ids: [EXPORT_ID] }),
     ])
 
-    expect(responses.map((response) => response.status)).toEqual([403, 403, 403, 403])
+    expect(responses.map((response) => response.status)).toEqual([403, 403, 403, 403, 403])
     expect(fixture.requests).toEqual([])
   })
 
@@ -441,6 +484,12 @@ describe('rotas do pedido de PDF de comprovantes (spec 354 D1)', () => {
     expect(limited).toEqual({
       'GET /client/me/delivery-proof-exports': undefined,
       'GET /client/me/delivery-proof-exports/:id/link': undefined,
+      'POST /client/me/delivery-proof-exports/archive': {
+        maxRequests: 10,
+        scope: 'contractor-proof-export-archive',
+        store: 'postgres',
+        windowSeconds: 300,
+      },
       'GET /client/me/delivery-proof-exports/preview': {
         maxRequests: 30,
         scope: 'contractor-proof-export-preview',

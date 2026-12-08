@@ -2183,3 +2183,10 @@ Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
 - **Sem migration e sem passo manual.** O PDF de comprovantes do portal passa a trazer, acima de cada foto, um cartão com título, selo do tipo, destinatário, destino (cidade/UF), emitente, valor da nota, data de emissão, anexado em, entregue/devolvida em e a chave de acesso. Nunca motorista, placa nem frete (regra do PDF do portal). Cada bloco ficou mais alto (3,7 cm de cabeçalho): cabem 2 comprovantes por página, não mais 3. A consulta do worker lê esses dados de `nfe_documents`, `nfe_participants` e `nfe_addresses` (somente leitura).
 
 - Cabeçalho do PDF: abaixo do CNPJ saem até três telefones e o primeiro e-mail de `company_contacts` da transportada (ordem do cadastro). Topo: logo cadastrado em Configurações da empresa (`company_logos`), senão o logo padrão da Transportada. Rodapé: logo simplificado da AdaTechnology, "Transportada · Sistema de gestão de transporte" e "© ano AdaTechnology. Todos os direitos reservados." (`PROOF_FOOTER_TEXT`, dona do sistema); a razão social da transportada fica só no topo.
+
+## 5.82 "Baixar todos" os PDFs de comprovantes em um ZIP (08/12/2026)
+
+O portal da contratante baixa os PDFs prontos de uma vez, em ZIP, por `POST /client/me/delivery-proof-exports/archive` (corpo `{ ids }`, de 1 a 12 PDFs; permissão `deliveries.track`; limite de 10 pedidos por 5 minutos). O servidor confere cada id pela mesma regra do link (dono, pronto, não expirado, mesmo recorte) e, se qualquer um falhar, responde 404 sem abrir arquivo. Os PDFs vão em ordem de lote (`comprovantes-lote-N-AAAAMMDD.pdf`), em fluxo, sem montar o ZIP inteiro na memória da API (modo "store", leitura sequencial do bucket).
+
+- Mais de 12 PDFs: o portal baixa vários ZIPs (`comprovantes-AAAAMMDD-parte-N-de-M.zip`). O navegador guarda cada ZIP em memória (blob) até salvar.
+- Sintoma de "Baixar todos" falhando: ver na API o status de `POST .../archive` (404 = algum PDF expirou ou não está pronto; 429 = limite). Nada novo a configurar em produção, sem variável nem migration.

@@ -15,6 +15,9 @@ import type {
   ContractorProofExportRepositoryPort,
   RequestContractorProofExportRecordParams,
 } from '../../src/contractor-portal/application/contractor-proof-export.types.js'
+import { unzipSync } from 'fflate'
+
+import { createReadContractorProofExportArchiveUseCase } from '../../src/contractor-portal/application/read-contractor-proof-export-archive.use-case.js'
 import { createListContractorProofExportsUseCase } from '../../src/contractor-portal/application/list-contractor-proof-exports.use-case.js'
 import { createPreviewContractorProofExportUseCase } from '../../src/contractor-portal/application/preview-contractor-proof-export.use-case.js'
 import { createReadContractorProofExportLinkUseCase } from '../../src/contractor-portal/application/read-contractor-proof-export-link.use-case.js'
@@ -586,5 +589,95 @@ describe('faixa do número da nota no SQL da lista', () => {
     expect(rendered.sql).toContain('>= $1')
     expect(rendered.sql).toContain('<= $2')
     expect(rendered.params).toEqual([10, 20])
+  })
+})
+
+describe('ZIP de vários PDFs prontos ("Baixar todos")', () => {
+  const IDS = [
+    '00000000-0000-4000-8000-000000000a03',
+    '00000000-0000-4000-8000-000000000a01',
+    '00000000-0000-4000-8000-000000000a02',
+  ] as const
+
+  function createArchiveUseCase(records: Record<string, ContractorProofExportRecord | null>) {
+    const opened: string[] = []
+    const useCase = createReadContractorProofExportArchiveUseCase({
+      bucket: 'bucket-1',
+      clock: () => NOW,
+      portal: { resolveScope: async () => SCOPE },
+      repository: { findForUser: async (params) => records[params.id] ?? null },
+      storage: {
+        getObjectStream: async ({ key }) => {
+          opened.push(key)
+          return new Response(new TextEncoder().encode(`%PDF-${key}`))
+            .body as ReadableStream<Uint8Array>
+        },
+      },
+    })
+    return { opened, useCase }
+  }
+
+  const ready = (id: string, batch: number | undefined, key: string) =>
+    exportRecord({
+      filter: { batch, from: PERIOD.from.toISOString(), until: PERIOD.until.toISOString() },
+      id,
+      objectKey: key,
+    })
+
+  test('junta os PDFs prontos num ZIP, um arquivo por lote, na ordem do lote', async () => {
+    const { opened, useCase } = createArchiveUseCase({
+      [IDS[0]]: ready(IDS[0], 3, 'k3.pdf'),
+      [IDS[1]]: ready(IDS[1], 1, 'k1.pdf'),
+      [IDS[2]]: ready(IDS[2], 2, 'k2.pdf'),
+    })
+
+    const archive = await useCase({ context: CONTEXT, exportIds: [...IDS] })
+    const files = unzipSync(new Uint8Array(await new Response(archive.stream).arrayBuffer()))
+
+    expect(archive.fileName).toBe('comprovantes-20261203.zip')
+    expect(Object.keys(files)).toEqual([
+      'comprovantes-lote-1-20261203.pdf',
+      'comprovantes-lote-2-20261203.pdf',
+      'comprovantes-lote-3-20261203.pdf',
+    ])
+    expect(new TextDecoder().decode(files['comprovantes-lote-2-20261203.pdf'])).toBe('%PDF-k2.pdf')
+    expect(opened).toEqual(['k1.pdf', 'k2.pdf', 'k3.pdf'])
+  })
+
+  test('um pedido que não pode ser baixado derruba o ZIP inteiro com 404, sem abrir nenhum arquivo', async () => {
+    const notReady = [
+      null,
+      exportRecord({ id: IDS[1], status: 'generating' }),
+      exportRecord({ expiresAt: new Date(NOW.getTime() - 1), id: IDS[1] }),
+      exportRecord({ id: IDS[1], scopeSignature: 'outro-recorte' }),
+    ]
+    for (const second of notReady) {
+      const { opened, useCase } = createArchiveUseCase({
+        [IDS[0]]: ready(IDS[0], 1, 'k1.pdf'),
+        [IDS[1]]: second,
+      })
+
+      await expect(
+        useCase({ context: CONTEXT, exportIds: [IDS[0], IDS[1]] }),
+      ).rejects.toBeInstanceOf(PortalProofExportNotFoundError)
+      expect(opened).toEqual([])
+    }
+  })
+
+  test('dois pedidos do mesmo lote não colidem no nome e o pedido sem lote sai por último', async () => {
+    const { useCase } = createArchiveUseCase({
+      [IDS[0]]: ready(IDS[0], 1, 'a.pdf'),
+      [IDS[1]]: ready(IDS[1], 1, 'b.pdf'),
+      [IDS[2]]: ready(IDS[2], undefined, 'c.pdf'),
+    })
+
+    const archive = await useCase({ context: CONTEXT, exportIds: [...IDS] })
+    const names = Object.keys(
+      unzipSync(new Uint8Array(await new Response(archive.stream).arrayBuffer())),
+    )
+
+    expect(names).toHaveLength(3)
+    expect(new Set(names).size).toBe(3)
+    expect(names.at(-1)).toBe('comprovantes-completo-20261203.pdf')
   })
 })

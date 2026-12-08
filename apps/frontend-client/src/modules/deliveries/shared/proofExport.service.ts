@@ -316,3 +316,27 @@ export function mergeProofExportPlaceholders(
   }
   return merged
 }
+
+/** O servidor aceita até 12 PDFs por ZIP; mais que isso sai em mais de um arquivo. */
+export const PROOF_EXPORT_ARCHIVE_MAX_FILES = 12
+
+/** Reparte os ids na ordem recebida em grupos de até `PROOF_EXPORT_ARCHIVE_MAX_FILES`. */
+export function chunkProofExportIds(ids: readonly string[]): readonly (readonly string[])[] {
+  const groups: string[][] = []
+  for (let start = 0; start < ids.length; start += PROOF_EXPORT_ARCHIVE_MAX_FILES) {
+    groups.push(ids.slice(start, start + PROOF_EXPORT_ARCHIVE_MAX_FILES))
+  }
+  return groups
+}
+
+/** "comprovantes-20261208.zip"; com mais de um arquivo, "comprovantes-20261208-parte-1-de-2.zip". */
+export function proofExportArchiveFileName(input: {
+  readonly day: Date
+  readonly part: number
+  readonly parts: number
+}): string {
+  const stamp = input.day.toISOString().slice(0, 10).replaceAll('-', '')
+  return input.parts <= 1
+    ? `comprovantes-${stamp}.zip`
+    : `comprovantes-${stamp}-parte-${input.part}-de-${input.parts}.zip`
+}

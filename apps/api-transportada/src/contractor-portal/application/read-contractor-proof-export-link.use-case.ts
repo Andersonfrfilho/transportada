@@ -5,12 +5,8 @@
  * de hoje ainda for o do pedido (vínculo que mudou deixa o arquivo antigo inacessível). Qualquer outra coisa é 404.
  */
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
-import {
-  CONTRACTOR_PROOF_EXPORT_LINK_TTL_SECONDS,
-  CONTRACTOR_PROOF_EXPORT_STATUS,
-} from '../../shared/contractor-proof-export.constant.js'
-import { buildContractorProofExportScopeSignature } from '../domain/contractor-proof-export-key.policy.js'
-import { PortalProofExportNotFoundError } from '../domain/contractor-portal.error.js'
+import { CONTRACTOR_PROOF_EXPORT_LINK_TTL_SECONDS } from '../../shared/contractor-proof-export.constant.js'
+import { readDownloadableProofExport } from './contractor-proof-export-downloadable.policy.js'
 import type { ContractorProofExportRepositoryPort } from './contractor-proof-export.types.js'
 import type { ContractorPortalRepositoryPort } from './contractor-portal.types.js'
 
@@ -43,25 +39,14 @@ export function createReadContractorProofExportLinkUseCase(dependencies: {
   const { bucket, clock, portal, repository, storage } = dependencies
 
   return async ({ context, exportId }) => {
-    const record = await repository.findForUser({
-      companyId: context.companyId,
-      id: exportId,
-      userId: context.userId,
-    })
     const now = clock()
-    if (
-      record === null ||
-      record.status !== CONTRACTOR_PROOF_EXPORT_STATUS.ready ||
-      record.objectKey === null ||
-      record.expiresAt === null ||
-      record.expiresAt.getTime() <= now.getTime()
-    ) {
-      throw new PortalProofExportNotFoundError()
-    }
-    const scope = await portal.resolveScope({ context })
-    if (buildContractorProofExportScopeSignature(scope.taxIds) !== record.scopeSignature) {
-      throw new PortalProofExportNotFoundError()
-    }
+    const record = await readDownloadableProofExport({
+      context,
+      exportId,
+      now,
+      portal,
+      repository,
+    })
     const datePart = (record.readyAt ?? now)
       .toISOString()
       .slice(0, ISO_DATE_LENGTH)
