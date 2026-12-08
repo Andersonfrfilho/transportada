@@ -230,6 +230,37 @@ describe('lotes do pedido de PDF de comprovantes (filtro grande)', () => {
     expect(requests[0]?.filter).toMatchObject({ batch: 3, batchSize: 100 })
   })
 
+  test('a faixa de número vai gravada no pedido, muda a chave e o reprocesso a mantém', async () => {
+    const { repository, requests } = createRepository()
+    const useCase = createRequestContractorProofExportUseCase({
+      clock: () => NOW,
+      newId: () => EXPORT_ID,
+      portal: { resolveScope: async () => SCOPE },
+      proofs: createBatchProofs(30),
+      repository,
+    })
+
+    await useCase({
+      context: CONTEXT,
+      correlationId: 'c',
+      filter: { numberFrom: 48000, numberTo: 48500 },
+      period: PERIOD,
+    })
+
+    expect(requests[0]?.filter).toMatchObject({ numberFrom: 48000, numberTo: 48500 })
+    const base = { from: PERIOD.from.toISOString(), until: PERIOD.until.toISOString() }
+    const key = (extra: { numberFrom?: number; numberTo?: number }) =>
+      buildContractorProofExportIdempotencyKey({
+        companyId: COMPANY_ID,
+        filter: { ...base, ...extra },
+        scopeSignature: 's',
+        userId: USER_ID,
+      })
+    expect(key({ numberFrom: 1 })).not.toBe(key({}))
+    expect(key({ numberFrom: 1 })).not.toBe(key({ numberTo: 1 }))
+    expect(key({ numberFrom: 1, numberTo: 2 })).not.toBe(key({ numberFrom: 1, numberTo: 3 }))
+  })
+
   test('lotes diferentes do mesmo filtro têm chaves diferentes; sem lote a chave não muda', () => {
     const filter = { from: PERIOD.from.toISOString(), until: PERIOD.until.toISOString() }
     const key = (extra: { batch?: number; batchSize?: number }) =>
@@ -539,5 +570,21 @@ describe('gerar de novo (spec 354 D1)', () => {
       useCase({ context: CONTEXT, correlationId: 'c', exportId: EXPORT_ID }),
     ).rejects.toBeInstanceOf(PortalProofExportNotFoundError)
     expect(requests).toEqual([])
+  })
+})
+
+describe('faixa do número da nota no SQL da lista', () => {
+  test('só número inteiro entra no cast e os dois limites são parâmetros; sem limite não há condição', async () => {
+    const { PgDialect } = await import('drizzle-orm/pg-core')
+    const { buildNumberRangeCondition } = await import(
+      '../../src/contractor-portal/infrastructure/contractor-delivery-stage.support.js'
+    )
+    const rendered = new PgDialect().sqlToQuery(buildNumberRangeCondition(10, 20) as never)
+
+    expect(buildNumberRangeCondition(undefined, undefined)).toBeUndefined()
+    expect(rendered.sql).toContain(`~ '^[0-9]{1,9}$' then`)
+    expect(rendered.sql).toContain('>= $1')
+    expect(rendered.sql).toContain('<= $2')
+    expect(rendered.params).toEqual([10, 20])
   })
 })

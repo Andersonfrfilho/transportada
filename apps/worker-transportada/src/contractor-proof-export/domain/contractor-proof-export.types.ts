@@ -43,6 +43,8 @@ export type ProofExportFilter = {
   readonly batch?: number | undefined
   readonly batchSize?: number | undefined
   readonly from: Date
+  readonly numberFrom?: number | undefined
+  readonly numberTo?: number | undefined
   readonly search: string | undefined
   readonly status: string | undefined
   readonly until: Date

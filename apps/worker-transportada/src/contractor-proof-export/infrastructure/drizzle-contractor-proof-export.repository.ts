@@ -26,6 +26,7 @@ import { PROOF_REPORT_TEXT } from '../domain/contractor-proof-export-text.consta
 import type { PeriodProof, ProofKind } from '../domain/contractor-proof-export.types.js'
 import {
   buildPeriodCondition,
+  buildNumberRangeCondition,
   buildSearchCondition,
   buildStatusCondition,
 } from './contractor-proof-stage.sql.js'
@@ -43,6 +44,8 @@ type ExportRow = Readonly<{
     batch?: number
     batchSize?: number
     from: string
+    numberFrom?: number
+    numberTo?: number
     search?: string
     status?: string
     until: string
@@ -118,6 +121,7 @@ export function createDrizzleContractorProofExportRepository(
       visibleProofCondition(),
       buildPeriodCondition(filter),
       filter.status === undefined ? undefined : buildStatusCondition(filter.status, params.now),
+      buildNumberRangeCondition(filter.numberFrom, filter.numberTo),
       buildSearchCondition(filter.search ?? ''),
     ])
     return rowsOf<NoteRow>(
@@ -188,6 +192,8 @@ export function createDrizzleContractorProofExportRepository(
           batch: row.filter.batch,
           batchSize: row.filter.batchSize,
           from: new Date(row.filter.from),
+          numberFrom: row.filter.numberFrom,
+          numberTo: row.filter.numberTo,
           search: row.filter.search,
           status: row.filter.status,
           until: new Date(row.filter.until),

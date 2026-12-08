@@ -20,6 +20,7 @@ import type {
   ChargeDecision,
   OccurrenceDecisionInput,
   OccurrenceListFilter,
+  ProofExportFilter,
   ScheduleInput,
 } from '@/modules/shared/portal.types'
 
@@ -274,7 +275,7 @@ export function useProofExportPreview(
   input: Readonly<{
     batchSize: number
     enabled: boolean
-    filter?: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined
+    filter?: ProofExportFilter | undefined
     period: DeliveryPeriodQuery | null
   }>,
 ) {
@@ -294,6 +295,8 @@ export function useProofExportPreview(
       input.period?.to ?? '',
       input.filter?.status ?? '',
       input.filter?.search ?? '',
+      input.filter?.numberFrom ?? '',
+      input.filter?.numberTo ?? '',
       input.batchSize,
     ],
   })
@@ -304,9 +307,7 @@ export function useRequestProofExport(client: PortalClient) {
 
   return useMutation({
     mutationFn: (input: {
-      readonly filter?:
-        | Readonly<{ search?: string | undefined; status?: string | undefined }>
-        | undefined
+      readonly filter?: ProofExportFilter | undefined
       readonly period: DeliveryPeriodQuery
     }) => client.requestProofExport(input.period, input.filter),
     onSuccess: () => {

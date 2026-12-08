@@ -151,7 +151,7 @@ export function createContractorProofExportRoutes(
         const query = new URL(request.url).searchParams
         return {
           batchSize: parseBatchSize(query.get('batchSize')),
-          filter: parseContractorDeliveryFilter(query),
+          filter: { ...parseContractorDeliveryFilter(query), ...parseNumberRange(query) },
           period: parseContractorPeriod(query),
         }
       },
@@ -170,7 +170,7 @@ export function createContractorProofExportRoutes(
         return {
           batch: parseBatch(query),
           correlationId,
-          filter: parseContractorDeliveryFilter(query),
+          filter: { ...parseContractorDeliveryFilter(query), ...parseNumberRange(query) },
           period: parseContractorPeriod(query),
         }
       },
@@ -302,6 +302,28 @@ function parseAdminQuery(query: URLSearchParams): {
     search: parseSearch(query.get('search')),
     status: status ?? undefined,
     until: lastDay === undefined ? undefined : new Date(lastDay.getTime() + DAY_MS),
+  }
+}
+
+/** `numberFrom`/`numberTo`: número da NF-e inteiro e positivo; a faixa invertida é pedido inválido. */
+export function parseNumberRange(query: URLSearchParams): {
+  readonly numberFrom?: number
+  readonly numberTo?: number
+} {
+  const read = (name: string): number | undefined => {
+    const value = query.get(name)
+    if (value === null || value.trim() === '') return undefined
+    if (!/^[1-9][0-9]{0,8}$/u.test(value.trim())) throw new ApiError(HTTP_ERROR.invalidRequest)
+    return Number(value.trim())
+  }
+  const numberFrom = read('numberFrom')
+  const numberTo = read('numberTo')
+  if (numberFrom !== undefined && numberTo !== undefined && numberFrom > numberTo) {
+    throw new ApiError(HTTP_ERROR.invalidRequest)
+  }
+  return {
+    ...(numberFrom === undefined ? {} : { numberFrom }),
+    ...(numberTo === undefined ? {} : { numberTo }),
   }
 }
 
