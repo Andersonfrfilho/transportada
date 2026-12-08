@@ -2127,3 +2127,10 @@ O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhon
 sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferência de leitura, com telefone mascarado:
 `tmp/ops/producao-perfil-anderson-confere.sh` e `tmp/ops/producao-perfil-gleidson-confere.sh` (saída em
 `tmp/ops/saidas/`). Nada é gravado.
+
+## 5.79 PDF de comprovantes em lotes, faixa de nota e filtros do portal (08/12/2026)
+
+- **Sem migration e sem passo manual em produção.** Os lotes (PR #1100), a faixa de número da nota (#1102) e os filtros simples e avançado E/OU (#1104) só mudam código; o lote e os filtros ficam no `filter` jsonb do pedido (`contractor_proof_exports`).
+- **Filtros salvos do portal** (por usuário) moram na tabela genérica `view_preferences`, com a chave fixa `contractor-portal.proof-export-filters`, pela rota `GET/PUT /client/me/proof-export-filters`. Nenhuma tabela nova. Para conferir o que um usuário salvou: `select preferences from view_preferences where view_key = 'contractor-portal.proof-export-filters' and user_id = '<uuid>'` (leitura; nunca editar à mão, a API devolve lista vazia se o formato não bate).
+- O pedido de PDF recusa (400) contratante que não esteja no vínculo da conta e modelo de filtro fora da lista (campo, operador, formato, 5 grupos, 20 condições). O worker valida o modelo de novo e falha o pedido em vez de gerar PDF sem filtro.
+- Limites vigentes: PDF de até 100 comprovantes (`CONTRACTOR_PROOF_EXPORT_MAX_PROOFS`), 3 pedidos em andamento por usuário, 10 pedidos e 30 prévias a cada 5 minutos.

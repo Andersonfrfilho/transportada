@@ -96,6 +96,7 @@ export const API_FREIGHT_QUOTES_BY_ADDRESS_PATH = '/freight-quotes/by-address'
 /** Spec 339: o escritório decide; o portal pede por `/client/me/pickup-requests`. */
 export const API_PICKUP_REQUESTS_PATH = '/pickup-requests'
 export const API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH = '/client/me/delivery-proof-exports'
+export const API_CLIENT_PROOF_EXPORT_FILTERS_PATH = '/client/me/proof-export-filters'
 export const API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH = '/contractor-portal/proof-exports'
 /** Spec 354 A1/A4: o assistente do portal pergunta e lê as próprias perguntas por aqui. */
 export const API_CLIENT_ASSISTANT_QUESTIONS_PATH = '/client/me/assistant/questions'
