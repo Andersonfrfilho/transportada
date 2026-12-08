@@ -26,6 +26,7 @@ import {
 } from '@/modules/shared/KeycloakAuthProvider.provider'
 import { LoginIdentifierPage } from '@/modules/shared/LoginIdentifier.page'
 import { createPortalClient } from '@/modules/shared/portalClient.service'
+import { ProofExportQueueProvider } from '@/modules/shared/ProofExportQueue.context'
 import type { PortalClient } from '@/modules/shared/portalClient.service'
 import { useChargeBatches } from '@/modules/deliveries/queries/portal.query'
 import { AssistantLauncher } from '@/modules/assistant/AssistantLauncher.component'
@@ -177,7 +178,9 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PortalApp client={client} />
+      <ProofExportQueueProvider client={client}>
+        <PortalApp client={client} />
+      </ProofExportQueueProvider>
     </QueryClientProvider>
   )
 }
