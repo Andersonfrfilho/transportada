@@ -116,7 +116,7 @@ describe('filtro avançado do PDF de comprovantes (E/OU)', () => {
   })
 
   test('a rota lê o JSON do parâmetro advanced e recusa JSON quebrado ou grande demais', () => {
-    const model = {
+    const model: AdvancedFilterModel = {
       connector: 'and',
       groups: [{ connector: 'and', conditions: [{ field: 'series', operator: 'eq', value: '1' }] }],
     }
