@@ -101,7 +101,7 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
   return (
     <div className={styles.grid}>
       {hasSeveralContractors && (
-        <div className="field">
+        <div className={`field ${styles.wide}`}>
           <span className="field__label">Contratante</span>
           <Select
             ariaLabel="Contratante"
@@ -111,7 +111,7 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
           />
         </div>
       )}
-      <div className="field">
+      <div className={`field ${styles.wide}`}>
         <span className="field__label">Valor da nota</span>
         <div className={styles.amount}>
           <Select

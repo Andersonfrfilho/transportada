@@ -28,10 +28,20 @@
   }
 }
 
+.wide {
+  grid-column: 1 / -1;
+}
+
 .amount {
   display: grid;
   gap: var(--space-2);
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 40rem) {
+  .amount {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
 }
 
 .advanced {
@@ -62,7 +72,7 @@
 
 @media (min-width: 40rem) {
   .condition {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1.8fr) auto;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(0, 1.55fr) auto;
   }
 }
 
