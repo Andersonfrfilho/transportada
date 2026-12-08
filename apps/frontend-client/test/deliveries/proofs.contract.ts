@@ -353,3 +353,15 @@ describe('a fila de lotes não morre com a tela', () => {
     expect(button).not.toContain('useProofExportBatches')
   })
 })
+
+describe('barra de progresso da geração', () => {
+  test('a barra soma pedidos feitos e PDFs prontos e mostra a porcentagem no texto', () => {
+    const source = readFileSync(
+      new URL('../../src/modules/shared/ProofsExportDialog.component.tsx', import.meta.url),
+      'utf8',
+    )
+
+    expect(source).toContain('total={run.total * 2}')
+    expect(source).toContain('% concluído')
+  })
+})

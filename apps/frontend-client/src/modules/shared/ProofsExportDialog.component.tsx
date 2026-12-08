@@ -14,6 +14,7 @@ import {
   proofExportBatchSizeOptions,
   proofExportReadyProgressText,
 } from '@/modules/deliveries/shared/proofExport.service'
+import { resolveProgressPercent } from './progress.service'
 import type { DeliveryPeriodQuery } from './portal.types'
 import type { PortalClient } from './portalClient.service'
 import styles from './proofsExportDialog.module.css'
@@ -221,17 +222,15 @@ export function ProofsExportDialog({
         {hasStarted && (
           <div role="status">
             <ProgressBar
-              completed={run.requestedIds.length}
-              label="Progresso dos pedidos de PDF"
-              total={run.total}
-              valueText={
-                run.status === 'done'
-                  ? `${run.total} de ${run.total} pedidos feitos`
-                  : proofExportBatchProgressText(run.requestedIds.length, run.total)
-              }
+              completed={run.requestedIds.length + readyCount}
+              label="Progresso da geração dos PDFs"
+              total={run.total * 2}
+              valueText={`${resolveProgressPercent({ completed: run.requestedIds.length + readyCount, total: run.total * 2 })}% concluído · ${proofExportReadyProgressText(readyCount, run.total)}`}
             />
             <p className={styles.muted}>
-              {proofExportReadyProgressText(readyCount, run.total)}
+              {run.status === 'done'
+                ? `${run.total} de ${run.total} pedidos feitos`
+                : proofExportBatchProgressText(run.requestedIds.length, run.total)}
               {failedCount > 0 ? ` · ${failedCount} falharam (gere de novo em "Meus PDFs")` : ''}
             </p>
             {run.waiting && (
