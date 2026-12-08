@@ -60,6 +60,7 @@ export function ProofExports({ client }: ProofExportsProps) {
     run.status === 'running'
       ? buildProofExportRunRows({
           batchIndexes: run.batchIndexes,
+          batchTitles: run.batchTitles,
           exports: [],
           requestedBatches: run.requestedBatches,
           status: run.status,
@@ -135,7 +136,9 @@ export function ProofExports({ client }: ProofExportsProps) {
           'batchIndex' in entry ? (
             <li className="proof-exports__item" key={`pending-${entry.batchIndex}`}>
               <div className="proof-exports__info">
-                <span className="proof-exports__period">Lote {entry.batchIndex}</span>
+                <span className="proof-exports__period">
+                  {entry.title ?? `Lote ${entry.batchIndex}`}
+                </span>
                 <span className="proof-exports__meta">Pedido ainda não feito</span>
               </div>
               <Badge variant={entry.tone}>{entry.label}</Badge>

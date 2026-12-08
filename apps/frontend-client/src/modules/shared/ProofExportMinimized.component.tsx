@@ -1,4 +1,6 @@
 /* Copyright (c) 2026 Ada Technology. MIT License. */
+import { useEffect } from 'react'
+
 import { Button } from '@/components/ui/button'
 import { ProgressBar } from '@/components/ui/progress'
 import { useProofExports } from '@/modules/deliveries/queries/portal.query'
@@ -20,7 +22,14 @@ type ProofExportMinimizedProps = Readonly<{
 export function ProofExportMinimized({ client, onOpen }: ProofExportMinimizedProps) {
   const { reset, run } = useProofExportQueue()
   const exportsQuery = useProofExports(client)
-  if (run.status === 'idle' || run.total === 0) return null
+  const isVisible = run.status !== 'idle' && run.total > 0
+  // O chip é fixo no canto: enquanto aparece, a página ganha folga embaixo para ele não cobrir a última linha.
+  useEffect(() => {
+    if (!isVisible) return undefined
+    document.body.classList.add('has-proof-minimized')
+    return () => document.body.classList.remove('has-proof-minimized')
+  }, [isVisible])
+  if (!isVisible) return null
 
   const requested = new Set(run.requestedIds)
   const mine = (exportsQuery.data ?? []).filter((item) => requested.has(item.id))
@@ -53,11 +62,11 @@ export function ProofExportMinimized({ client, onOpen }: ProofExportMinimizedPro
         </div>
       </div>
       <div className="proof-minimized__actions">
-        <Button onClick={onOpen} size="sm" type="button" variant="ghost">
+        <Button onClick={onOpen} type="button" variant="ghost">
           Abrir
         </Button>
         {isFinished && (
-          <Button onClick={reset} size="sm" type="button" variant="ghost">
+          <Button onClick={reset} type="button" variant="ghost">
             Dispensar
           </Button>
         )}

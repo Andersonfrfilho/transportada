@@ -60,11 +60,14 @@ export function sortProofExportsByBatch(items: readonly ProofExport[]): readonly
 }
 
 /** "01/11/2026 a 30/11/2026"; sem datas, o pedido cobriu todo o período. */
-export function proofExportPeriodLabel(item: ProofExport): string {
-  const { from, until } = item.filter
+export function proofExportRangeLabel(from: string | null, until: string | null): string {
   if (from === null && until === null) return 'Todo o período'
   if (from !== null && until !== null) return `${formatDay(from)} a ${formatDay(until)}`
   return from !== null ? `A partir de ${formatDay(from)}` : `Até ${formatDay(until ?? '')}`
+}
+
+export function proofExportPeriodLabel(item: ProofExport): string {
+  return proofExportRangeLabel(item.filter.from, item.filter.until)
 }
 
 export function proofExportRequestedMessage(): string {
@@ -231,6 +234,8 @@ export function noteNumberRangeSummary(range: NoteNumberRange['range']): string 
 
 export type ProofExportRunRow = Readonly<{
   batchIndex: number
+  /** Título igual ao da linha de um pedido real ("período · Lote N de M · comprovantes a a b"); vazio se não houver. */
+  title?: string
   /** Texto do estado: o do servidor para o que já foi pedido; "Aguardando vaga"/"Ainda não pedido" para o resto. */
   label: string
   tone: 'info' | 'secondary' | 'success' | 'warning'
@@ -250,6 +255,7 @@ const RUN_ROW_TONES: Readonly<Record<ProofExportStatus, ProofExportRunRow['tone'
  */
 export function buildProofExportRunRows(input: {
   readonly batchIndexes: readonly number[]
+  readonly batchTitles?: Readonly<Record<number, string>>
   readonly exports: readonly ProofExport[]
   readonly requestedBatches: readonly Readonly<{ batchIndex: number; id: string }>[]
   readonly status: 'done' | 'idle' | 'running' | 'stopped'
@@ -284,6 +290,10 @@ export function buildProofExportRunRows(input: {
         }
       }
       return { batchIndex, label: 'Ainda não pedido', tone: 'secondary' }
+    })
+    .map((row) => {
+      const title = input.batchTitles?.[row.batchIndex]
+      return title === undefined ? row : { ...row, title }
     })
 }
 

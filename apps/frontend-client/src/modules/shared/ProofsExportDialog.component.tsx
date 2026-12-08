@@ -38,6 +38,7 @@ import {
   proofExportSingleBatchNotice,
   buildProofExportRunRows,
   proofExportBatchLabel,
+  proofExportRangeLabel,
   proofExportBatchProgressText,
   proofExportBatchSizeOptions,
   noteNumberRangeSummary,
@@ -168,6 +169,7 @@ export function ProofsExportDialog({
   const mine = (exportsQuery.data ?? []).filter((item) => requested.has(item.id))
   const runRows = buildProofExportRunRows({
     batchIndexes: run.batchIndexes,
+    batchTitles: run.batchTitles,
     exports: exportsQuery.data ?? [],
     requestedBatches: run.requestedBatches,
     status: run.status,
@@ -176,6 +178,12 @@ export function ProofsExportDialog({
   const readyCount = mine.filter((item) => item.status === 'ready').length
   const failedCount = mine.filter((item) => item.status === 'failed').length
   const batches = data === undefined ? [] : proofExportBatchesToRequest(data, chosen)
+  const batchTitles: Record<number, string> = {}
+  for (const batch of batches) {
+    if (data === undefined) break
+    batchTitles[batch.index] =
+      `${proofExportRangeLabel(period.from ?? null, period.to ?? null)} · ${proofExportBatchLabel(batch, data)}`
+  }
   const singleBatchNotice = data === undefined ? null : proofExportSingleBatchNotice(data, chosen)
   const batchOptions =
     data === undefined
@@ -446,7 +454,7 @@ export function ProofsExportDialog({
               ))}
             </ul>
             {run.status === 'running' && (
-              <p className={styles.muted}>
+              <p className={styles.hint}>
                 Minimizar não interrompe: os lotes continuam sendo pedidos e o andamento fica no
                 canto da tela. Para parar, use &quot;Parar de pedir&quot;.
               </p>
@@ -480,7 +488,7 @@ export function ProofsExportDialog({
           {!hasStarted && data !== undefined && data.proofCount > 0 && (
             <Button
               disabled={batches.length === 0 || data.truncated || filterError !== null}
-              onClick={() => void start({ batches, filter, period })}
+              onClick={() => void start({ batchTitles, batches, filter, period })}
               type="button"
             >
               <Icon name="download" size="sm" />

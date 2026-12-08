@@ -12,6 +12,8 @@ import type { DeliveryPeriodQuery, ProofExportBatch, ProofExportFilter } from '.
 import type { PortalClient } from './portalClient.service'
 
 export type ProofExportBatchRun = Readonly<{
+  /** Título de cada lote para a lista da página (período · Lote N de M · comprovantes a a b). */
+  batchTitles: Readonly<Record<number, string>>
   /** Número de cada lote do pedido, na ordem em que serão pedidos (inclui os que ainda não foram pedidos). */
   batchIndexes: readonly number[]
   error: string | null
@@ -26,6 +28,7 @@ export type ProofExportBatchRun = Readonly<{
 }>
 
 const IDLE: ProofExportBatchRun = {
+  batchTitles: {},
   batchIndexes: [],
   error: null,
   requestedBatches: [],
@@ -36,6 +39,7 @@ const IDLE: ProofExportBatchRun = {
 }
 
 type StartInput = Readonly<{
+  batchTitles?: Readonly<Record<number, string>>
   batches: readonly ProofExportBatch[]
   filter: ProofExportFilter | undefined
   period: DeliveryPeriodQuery
@@ -72,6 +76,7 @@ export function useProofExportBatches(client: PortalClient) {
       setRun({
         ...IDLE,
         batchIndexes: input.batches.map((batch) => batch.index),
+        batchTitles: input.batchTitles ?? {},
         status: 'running',
         total: input.batches.length,
       })
