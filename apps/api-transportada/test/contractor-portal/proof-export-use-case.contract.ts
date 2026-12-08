@@ -16,6 +16,7 @@ import type {
   RequestContractorProofExportRecordParams,
 } from '../../src/contractor-portal/application/contractor-proof-export.types.js'
 import { createListContractorProofExportsUseCase } from '../../src/contractor-portal/application/list-contractor-proof-exports.use-case.js'
+import { createPreviewContractorProofExportUseCase } from '../../src/contractor-portal/application/preview-contractor-proof-export.use-case.js'
 import { createReadContractorProofExportLinkUseCase } from '../../src/contractor-portal/application/read-contractor-proof-export-link.use-case.js'
 import { createRequestContractorProofExportUseCase } from '../../src/contractor-portal/application/request-contractor-proof-export.use-case.js'
 import { createRetryContractorProofExportUseCase } from '../../src/contractor-portal/application/retry-contractor-proof-export.use-case.js'
@@ -144,6 +145,107 @@ function createRequestUseCase(input: {
   return { proofs, resolved, useCase }
 }
 
+function createBatchProofs(noteCount: number) {
+  const port: ContractorDeliveryProofPort = {
+    findDocumentId: async () => null,
+    listDocumentProofs: async ({ nfeDocumentIds }) => nfeDocumentIds.map(proofRecord),
+    listPeriodNotes: async ({ limit }) =>
+      Array.from({ length: Math.min(noteCount, limit) }, (_, index) => ({
+        accessKey: `key-${index}`,
+        deliveredAt: null,
+        nfeDocumentId: `doc-${index}`,
+        number: String(index),
+        recipientName: null,
+        returnedAt: null,
+        series: '1',
+      })),
+  }
+  return port
+}
+
+describe('lotes do pedido de PDF de comprovantes (filtro grande)', () => {
+  test('a prévia conta os comprovantes do filtro e divide em lotes do tamanho pedido', async () => {
+    const preview = createPreviewContractorProofExportUseCase({
+      clock: () => NOW,
+      portal: { resolveScope: async () => SCOPE },
+      proofs: createBatchProofs(1607),
+    })
+
+    const result = await preview({
+      batchSize: 100,
+      context: CONTEXT,
+      filter: { status: 'delivered' },
+      period: PERIOD,
+    })
+
+    expect(result).toMatchObject({
+      batchCount: 17,
+      batchSize: 100,
+      maxBatchSize: 100,
+      noteCount: 1607,
+      proofCount: 1607,
+      truncated: false,
+    })
+    expect(result.sample).toHaveLength(10)
+    expect(Object.keys(result.sample[0] ?? {}).sort()).toEqual([
+      'number',
+      'proofCount',
+      'recipientName',
+      'series',
+    ])
+  })
+
+  test('sem tamanho a prévia usa o teto do PDF e avisa quando o filtro passou do que ordena de uma vez', async () => {
+    const preview = createPreviewContractorProofExportUseCase({
+      clock: () => NOW,
+      portal: { resolveScope: async () => SCOPE },
+      proofs: createBatchProofs(6000),
+    })
+
+    const result = await preview({ context: CONTEXT, filter: {}, period: PERIOD })
+
+    expect(result.batchSize).toBe(100)
+    expect(result.truncated).toBe(true)
+  })
+
+  test('o pedido de um lote grava o lote no filtro e conta só a fatia dele; o filtro inteiro acima do teto continua recusado', async () => {
+    const { repository, requests } = createRepository()
+    const useCase = createRequestContractorProofExportUseCase({
+      clock: () => NOW,
+      newId: () => EXPORT_ID,
+      portal: { resolveScope: async () => SCOPE },
+      proofs: createBatchProofs(230),
+      repository,
+    })
+    const base = { context: CONTEXT, correlationId: 'c', filter: {}, period: PERIOD }
+
+    await useCase({ ...base, batch: { index: 3, size: 100 } })
+    await expect(useCase(base)).rejects.toBeInstanceOf(ContractorProofExportTooLargeError)
+    await expect(useCase({ ...base, batch: { index: 4, size: 100 } })).rejects.toBeInstanceOf(
+      ContractorDeliveryProofsEmptyError,
+    )
+
+    expect(requests).toHaveLength(1)
+    expect(requests[0]?.proofCount).toBe(30)
+    expect(requests[0]?.filter).toMatchObject({ batch: 3, batchSize: 100 })
+  })
+
+  test('lotes diferentes do mesmo filtro têm chaves diferentes; sem lote a chave não muda', () => {
+    const filter = { from: PERIOD.from.toISOString(), until: PERIOD.until.toISOString() }
+    const key = (extra: { batch?: number; batchSize?: number }) =>
+      buildContractorProofExportIdempotencyKey({
+        companyId: COMPANY_ID,
+        filter: { ...filter, ...extra },
+        scopeSignature: 's',
+        userId: USER_ID,
+      })
+
+    expect(key({ batch: 1, batchSize: 100 })).not.toBe(key({ batch: 2, batchSize: 100 }))
+    expect(key({ batch: 1, batchSize: 100 })).not.toBe(key({ batch: 1, batchSize: 50 }))
+    expect(key({ batch: 1, batchSize: 100 })).not.toBe(key({}))
+  })
+})
+
 describe('pedido de PDF de comprovantes do portal (spec 354 D1)', () => {
   test('grava o pedido com o recorte resolvido pelo servidor e responde como criado', async () => {
     const { repository, requests } = createRepository()
@@ -206,7 +308,7 @@ describe('pedido de PDF de comprovantes do portal (spec 354 D1)', () => {
       'readyAt',
       'status',
     ])
-    expect(Object.keys(view.filter).sort()).toEqual(['from', 'until'])
+    expect(Object.keys(view.filter).sort()).toEqual(['batch', 'batchSize', 'from', 'until'])
   })
 
   test(`passou de ${CONTRACTOR_PROOF_EXPORT_MAX_PROOFS} comprovantes é CONTRACTOR_PROOF_EXPORT_TOO_LARGE e nada é gravado`, async () => {

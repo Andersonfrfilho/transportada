@@ -57,6 +57,15 @@ const COLUMN_LABELS: Record<DeliveryColumn, string> = {
   status: 'Situação',
 }
 
+/** "Entregues · busca "Franca"" — o que o cliente confere na janela de comprovantes. */
+function proofsFilterSummary(status: DeliveryStatusFilter, search: string): string | null {
+  const parts = [
+    ...(status === 'all' ? [] : [STATUS_LABELS[status]]),
+    ...(search === '' ? [] : [`busca "${search}"`]),
+  ]
+  return parts.length === 0 ? null : parts.join(' · ')
+}
+
 /** O cursor é sem estado: a nota que muda de grupo entre dois cliques pode vir em duas páginas. */
 function dedupeByAccessKey(deliveries: readonly Delivery[]): readonly Delivery[] {
   const seen = new Set<string>()
@@ -320,6 +329,7 @@ export function DeliveryListPage({
           <ProofsPdfButton
             client={client}
             filter={{ search: appliedSearch, status: status === 'all' ? undefined : status }}
+            filterSummary={proofsFilterSummary(status, appliedSearch)}
             period={periodQuery}
           />
           <AutoRefreshBar

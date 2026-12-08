@@ -5,12 +5,14 @@
  * são os gravados no pedido; a consulta repete, em SQL, a de `drizzle-contractor-delivery-proof.repository.ts`
  * da API (paridade das condições em `contractor-proof-stage.sql.ts`).
  */
+import { sliceProofBatch } from '../domain/contractor-proof-batch.policy.js'
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { sql, type SQL } from 'drizzle-orm'
 
 import { ContractorProofExportPermanentError } from '../application/generate-contractor-proof-export.use-case.js'
 import {
   CONTRACTOR_PROOF_EXPORT_FAILURE,
+  CONTRACTOR_PROOF_EXPORT_MAX_SCANNED_NOTES,
   CONTRACTOR_PROOF_EXPORT_OUTBOX_EVENT,
   CONTRACTOR_PROOF_EXPORT_RETENTION_DAYS,
   CONTRACTOR_PROOF_EXPORT_SCOPE_KIND,
@@ -37,7 +39,14 @@ const DAY_MS = 24 * 60 * 60 * 1000
 type ExportRow = Readonly<{
   attempt: number
   company_id: string
-  filter: { from: string; search?: string; status?: string; until: string }
+  filter: {
+    batch?: number
+    batchSize?: number
+    from: string
+    search?: string
+    status?: string
+    until: string
+  }
   id: string
   max_attempts: number
   requested_by_user_id: string
@@ -176,6 +185,8 @@ export function createDrizzleContractorProofExportRepository(
         attempt: row.attempt,
         companyId: row.company_id,
         filter: {
+          batch: row.filter.batch,
+          batchSize: row.filter.batchSize,
           from: new Date(row.filter.from),
           search: row.filter.search,
           status: row.filter.status,
@@ -217,7 +228,12 @@ export function createDrizzleContractorProofExportRepository(
     },
 
     async listProofs(params) {
-      const notes = await listNotes(params)
+      const { batch, batchSize } = params.claim.filter
+      const isBatch = batch !== undefined && batchSize !== undefined
+      // Com lote, a lista inteira é ordenada (a mesma que a API planejou) e só a fatia do lote segue.
+      const notes = await listNotes(
+        isBatch ? { ...params, limit: CONTRACTOR_PROOF_EXPORT_MAX_SCANNED_NOTES } : params,
+      )
       const records = await listDocumentProofs({
         companyId: params.claim.companyId,
         nfeDocumentIds: notes.map((note) => note.nfe_document_id),
@@ -228,7 +244,7 @@ export function createDrizzleContractorProofExportRepository(
         group.push(record)
         recordsByNote.set(record.nfe_document_id, group)
       }
-      return notes.flatMap((note) =>
+      const ordered = notes.flatMap((note) =>
         (recordsByNote.get(note.nfe_document_id) ?? []).map(
           (record): PeriodProof => ({
             createdAt: new Date(record.created_at),
@@ -250,6 +266,7 @@ export function createDrizzleContractorProofExportRepository(
           }),
         ),
       )
+      return sliceProofBatch(ordered, params.claim.filter, params.limit)
     },
 
     async markFailed(params) {
