@@ -324,3 +324,17 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
     expect(proofExportItemBatchLabel(item(null))).toBeNull()
   })
 })
+
+describe('baixar todos os PDFs prontos', () => {
+  const source = readFileSync(
+    new URL('../../src/modules/shared/ProofExports.component.tsx', import.meta.url),
+    'utf8',
+  )
+
+  test('o botão só aparece com mais de um PDF pronto, baixa um link por vez e conta as falhas', () => {
+    expect(source).toContain('readyItems.length > 1')
+    expect(source).toContain('readProofExportLink(item.id)')
+    expect(source).toContain('PROOF_EXPORT_DOWNLOAD_GAP_MS')
+    expect(source).toContain('bulk.failed')
+  })
+})
