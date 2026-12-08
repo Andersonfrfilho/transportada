@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import type { CompanyContext } from '../../identity/domain/tenant-context.js'
 import {
   CONTRACTOR_PROOF_EXPORT_MAX_PROOFS,
+  CONTRACTOR_PROOF_EXPORT_MAX_SCANNED_NOTES,
   CONTRACTOR_PROOF_EXPORT_STATUS,
   type ContractorProofExportStatus,
 } from '../../shared/contractor-proof-export.constant.js'
@@ -34,6 +35,8 @@ import type {
 import type { ContractorPortalRepositoryPort } from './contractor-portal.types.js'
 
 export type RequestContractorProofExportParams = {
+  /** Lote (1, 2, …) de `batchSize` comprovantes; sem ele o pedido é o do filtro inteiro, com o teto de sempre. */
+  readonly batch?: { readonly index: number; readonly size: number } | undefined
   readonly context: CompanyContext
   readonly correlationId: string
   readonly filter: Pick<ContractorProofNoteFilter, 'search' | 'status'>
@@ -57,7 +60,12 @@ export function toContractorProofExportView(
     expiresAt: record.expiresAt?.toISOString() ?? null,
     failureCode:
       record.status === CONTRACTOR_PROOF_EXPORT_STATUS.failed ? record.failureCode : null,
-    filter: { from: record.filter.from, until: record.filter.until },
+    filter: {
+      batch: record.filter.batch ?? null,
+      batchSize: record.filter.batchSize ?? null,
+      from: record.filter.from,
+      until: record.filter.until,
+    },
     id: record.id,
     proofCount: record.proofCount,
     readyAt: record.readyAt?.toISOString() ?? null,
@@ -75,14 +83,20 @@ export function createRequestContractorProofExportUseCase(dependencies: {
   const { clock, proofs, repository, portal } = dependencies
   const newId = dependencies.newId ?? randomUUID
 
-  /** Uma nota a mais que o teto basta: toda nota listada tem comprovante. */
+  /**
+   * Sem lote, uma nota a mais que o teto basta (toda nota listada tem comprovante). Com lote, planeja sobre a lista
+   * inteira (até o teto de notas varridas) e fica com a fatia do lote — a mesma ordem que o worker usa.
+   */
   async function countProofs(params: RequestContractorProofExportParams): Promise<number> {
-    const { context, period } = params
+    const { batch, context, period } = params
     const scope = await portal.resolveScope({ context })
     const notes = await proofs.listPeriodNotes({
       companyId: context.companyId,
       filter: { ...params.filter, now: clock() },
-      limit: CONTRACTOR_PROOF_EXPORT_MAX_PROOFS + 1,
+      limit:
+        batch === undefined
+          ? CONTRACTOR_PROOF_EXPORT_MAX_PROOFS + 1
+          : CONTRACTOR_PROOF_EXPORT_MAX_SCANNED_NOTES,
       period,
       scope,
     })
@@ -90,7 +104,9 @@ export function createRequestContractorProofExportUseCase(dependencies: {
       companyId: context.companyId,
       nfeDocumentIds: notes.map((note) => note.nfeDocumentId),
     })
-    return records.length
+    if (batch === undefined) return records.length
+    const start = (batch.index - 1) * batch.size
+    return Math.max(0, Math.min(batch.size, records.length - start))
   }
 
   return async (params) => {
@@ -103,6 +119,9 @@ export function createRequestContractorProofExportUseCase(dependencies: {
     const scope = await portal.resolveScope({ context })
     const scopeSignature = buildContractorProofExportScopeSignature(scope.taxIds)
     const filter = {
+      ...(params.batch === undefined
+        ? {}
+        : { batch: params.batch.index, batchSize: params.batch.size }),
       from: period.from.toISOString(),
       search: params.filter.search,
       status: params.filter.status,

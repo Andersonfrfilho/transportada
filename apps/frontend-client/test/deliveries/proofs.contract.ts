@@ -6,6 +6,12 @@ import { describe, expect, test } from 'bun:test'
 import { proofLabel } from '../../src/modules/deliveries/shared/deliveryProof.service'
 import {
   canDownloadProofExport,
+  classifyProofExportBatchFailure,
+  proofExportBatchesToRequest,
+  proofExportBatchLabel,
+  proofExportBatchRange,
+  proofExportBatchSizeOptions,
+  proofExportItemBatchLabel,
   canRetryProofExport,
   hasProofExportInProgress,
   proofExportErrorMessage,
@@ -20,6 +26,7 @@ import {
 import {
   toDeliveryProofs,
   toProofExport,
+  toProofExportPreview,
   toProofExportLink,
   toProofExports,
 } from '../../src/modules/shared/portalResponse.validation'
@@ -87,7 +94,7 @@ describe('comprovantes de entrega no portal', () => {
       createdAt: '2026-12-03T10:00:00Z',
       expiresAt: null,
       failureCode: null,
-      filter: { from: '2026-11-01', until: '2026-11-30' },
+      filter: { batch: null, batchSize: null, from: '2026-11-01', until: '2026-11-30' },
       id: 'exp-1',
       proofCount: null,
       readyAt: null,
@@ -147,7 +154,7 @@ describe('comprovantes de entrega no portal', () => {
       toProofExport({ data: { ...base, status: 'failed', failureCode: 'PDF_TOO_LARGE' } }),
     ).toMatchObject({
       failureCode: 'PDF_TOO_LARGE',
-      filter: { from: null, until: null },
+      filter: { batch: null, batchSize: null, from: null, until: null },
       status: 'failed',
     })
     expect(toProofExport(null)).toBeNull()
@@ -159,7 +166,7 @@ describe('comprovantes de entrega no portal', () => {
       createdAt: '2026-12-03T10:00:00Z',
       expiresAt: null,
       failureCode: null,
-      filter: { from: '2026-11-01', until: '2026-11-30' },
+      filter: { batch: null, batchSize: null, from: '2026-11-01', until: '2026-11-30' },
       id: status,
       proofCount: null,
       readyAt: null,
@@ -175,9 +182,12 @@ describe('comprovantes de entrega no portal', () => {
     expect(canRetryProofExport(item('expired'))).toBe(true)
     expect(canRetryProofExport(item('ready'))).toBe(false)
     expect(proofExportPeriodLabel(item('ready'))).toBe('01/11/2026 a 30/11/2026')
-    expect(proofExportPeriodLabel({ ...item('ready'), filter: { from: null, until: null } })).toBe(
-      'Todo o período',
-    )
+    expect(
+      proofExportPeriodLabel({
+        ...item('ready'),
+        filter: { batch: null, batchSize: null, from: null, until: null },
+      }),
+    ).toBe('Todo o período')
   })
 
   test('as mensagens de falha dizem o que houve, por código', () => {
@@ -236,5 +246,81 @@ describe('comprovantes de entrega no portal', () => {
       expect(text).not.toContain('createObjectURL')
     }
     expect(source).toContain('createImageBitmap')
+  })
+})
+
+describe('comprovantes em lotes (prévia, escolha e fila)', () => {
+  const preview = { batchCount: 17, batchSize: 100, proofCount: 1607 }
+
+  test('a prévia lê o total, os lotes e a amostra; resposta sem tamanho de lote não vira total inventado', () => {
+    const read = toProofExportPreview({
+      data: {
+        batchCount: 17,
+        batchSize: 100,
+        maxBatchSize: 100,
+        noteCount: 1607,
+        proofCount: 1607,
+        sample: [
+          { number: '48213', proofCount: 2, recipientName: 'Casa Franca', series: '1' },
+          { proofCount: 1 },
+        ],
+        truncated: true,
+      },
+    })
+
+    expect(read).toMatchObject({ batchCount: 17, noteCount: 1607, truncated: true })
+    expect(read?.sample).toEqual([
+      { number: '48213', proofCount: 2, recipientName: 'Casa Franca', series: '1' },
+    ])
+    expect(toProofExportPreview({ data: { proofCount: 5 } })).toBeNull()
+    expect(toProofExportPreview(null)).toBeNull()
+  })
+
+  test('todos os lotes ou só o escolhido, com a faixa de comprovantes de cada um', () => {
+    const all = proofExportBatchesToRequest(preview, 'all')
+
+    expect(all).toHaveLength(17)
+    expect(all[16]).toEqual({ index: 17, size: 100 })
+    expect(proofExportBatchesToRequest(preview, 3)).toEqual([{ index: 3, size: 100 }])
+    expect(proofExportBatchesToRequest(preview, 18)).toEqual([])
+    expect(proofExportBatchRange({ index: 3, size: 100 }, 1607)).toEqual({ from: 201, until: 300 })
+    expect(proofExportBatchLabel({ index: 17, size: 100 }, preview)).toBe(
+      'Lote 17 de 17 · comprovantes 1601 a 1607',
+    )
+  })
+
+  test('os tamanhos oferecidos nunca passam do teto do PDF', () => {
+    expect(proofExportBatchSizeOptions(100)).toEqual([25, 50, 100])
+    expect(proofExportBatchSizeOptions(50)).toEqual([25, 50])
+  })
+
+  test('vaga cheia e excesso de pedidos esperam e repetem; qualquer outro erro para a fila', () => {
+    expect(
+      classifyProofExportBatchFailure({ code: 'CONTRACTOR_PROOF_EXPORT_TOO_MANY_IN_FLIGHT' }),
+    ).toEqual({ kind: 'retry', waitMs: 5000 })
+    expect(classifyProofExportBatchFailure({ status: 429 })).toEqual({
+      kind: 'retry',
+      waitMs: 30000,
+    })
+    expect(classifyProofExportBatchFailure({ code: 'CONTRACTOR_DELIVERY_PROOFS_EMPTY' })).toEqual({
+      kind: 'stop',
+    })
+    expect(classifyProofExportBatchFailure(new Error('x'))).toEqual({ kind: 'stop' })
+  })
+
+  test('o pedido de lote aparece em "Meus PDFs" com a faixa; o pedido do filtro inteiro não leva rótulo', () => {
+    const item = (batch: number | null): ProofExport => ({
+      createdAt: '2026-12-03T10:00:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch, batchSize: batch === null ? null : 100, from: null, until: null },
+      id: 'x',
+      proofCount: 100,
+      readyAt: null,
+      status: 'ready',
+    })
+
+    expect(proofExportItemBatchLabel(item(3))).toBe('Lote 3 · comprovantes 201 a 300')
+    expect(proofExportItemBatchLabel(item(null))).toBeNull()
   })
 })

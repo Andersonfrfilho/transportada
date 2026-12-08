@@ -1,0 +1,120 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { useQueryClient } from '@tanstack/react-query'
+
+import { PROOF_EXPORTS_KEY } from '@/modules/deliveries/queries/portal.query'
+import {
+  classifyProofExportBatchFailure,
+  proofExportErrorMessage,
+} from '@/modules/deliveries/shared/proofExport.service'
+import type { DeliveryPeriodQuery, ProofExportBatch } from './portal.types'
+import type { PortalClient } from './portalClient.service'
+
+export type ProofExportBatchRun = Readonly<{
+  error: string | null
+  /** Ids dos pedidos já aceitos pelo servidor, na ordem dos lotes. */
+  requestedIds: readonly string[]
+  status: 'done' | 'idle' | 'running' | 'stopped'
+  total: number
+  /** `true` enquanto espera o servidor liberar vaga (3 PDFs por vez) para pedir o próximo lote. */
+  waiting: boolean
+}>
+
+const IDLE: ProofExportBatchRun = {
+  error: null,
+  requestedIds: [],
+  status: 'idle',
+  total: 0,
+  waiting: false,
+}
+
+type StartInput = Readonly<{
+  batches: readonly ProofExportBatch[]
+  filter: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined
+  period: DeliveryPeriodQuery
+}>
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds))
+}
+
+/**
+ * Pede os lotes um a um. O servidor aceita 3 PDFs em geração por pessoa e um número de pedidos por minuto: quando
+ * recusa por isso o lote espera e é pedido de novo, em vez de falhar; qualquer outro erro para a fila e diz o motivo.
+ * Fechar a janela não cancela — só `stop` ou sair da tela.
+ */
+export function useProofExportBatches(client: PortalClient) {
+  const queryClient = useQueryClient()
+  const [run, setRun] = useState<ProofExportBatchRun>(IDLE)
+  const generation = useRef(0)
+
+  useEffect(
+    () => () => {
+      generation.current += 1
+    },
+    [],
+  )
+
+  const start = useCallback(
+    async (input: StartInput): Promise<void> => {
+      generation.current += 1
+      const mine = generation.current
+      const isCurrent = () => generation.current === mine
+      const requestedIds: string[] = []
+      setRun({ ...IDLE, status: 'running', total: input.batches.length })
+
+      for (const batch of input.batches) {
+        let isAccepted = false
+        while (!isAccepted && isCurrent()) {
+          try {
+            const created = await client.requestProofExport(input.period, input.filter, batch)
+            requestedIds.push(created.id)
+            isAccepted = true
+            if (isCurrent()) {
+              setRun((current) => ({
+                ...current,
+                requestedIds: [...requestedIds],
+                waiting: false,
+              }))
+            }
+            void queryClient.invalidateQueries({ queryKey: PROOF_EXPORTS_KEY })
+          } catch (error) {
+            const failure = classifyProofExportBatchFailure(error)
+            if (failure.kind === 'stop') {
+              if (isCurrent()) {
+                setRun((current) => ({
+                  ...current,
+                  error: proofExportErrorMessage(error),
+                  status: 'stopped',
+                  waiting: false,
+                }))
+              }
+              return
+            }
+            if (isCurrent()) setRun((current) => ({ ...current, waiting: true }))
+            await sleep(failure.waitMs)
+          }
+        }
+        if (!isCurrent()) return
+      }
+      setRun((current) => ({ ...current, status: 'done', waiting: false }))
+    },
+    [client, queryClient],
+  )
+
+  /** Para de pedir lotes novos; o que já foi pedido segue em "Meus PDFs". */
+  const stop = useCallback(() => {
+    generation.current += 1
+    setRun((current) =>
+      current.status === 'running' ? { ...current, status: 'stopped', waiting: false } : current,
+    )
+  }, [])
+
+  const reset = useCallback(() => {
+    generation.current += 1
+    setRun(IDLE)
+  }, [])
+
+  return { reset, run, start, stop }
+}

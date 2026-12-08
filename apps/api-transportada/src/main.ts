@@ -1297,6 +1297,7 @@ import {
 } from './contractor-portal/application/contractor-proof-export-admin.use-case.js'
 import { createListContractorProofExportsUseCase } from './contractor-portal/application/list-contractor-proof-exports.use-case.js'
 import { createReadContractorProofExportLinkUseCase } from './contractor-portal/application/read-contractor-proof-export-link.use-case.js'
+import { createPreviewContractorProofExportUseCase } from './contractor-portal/application/preview-contractor-proof-export.use-case.js'
 import { createRequestContractorProofExportUseCase } from './contractor-portal/application/request-contractor-proof-export.use-case.js'
 import { createRetryContractorProofExportUseCase } from './contractor-portal/application/retry-contractor-proof-export.use-case.js'
 import { DrizzleContractorProofExportRepository } from './contractor-portal/infrastructure/drizzle-contractor-proof-export.repository.js'
@@ -6650,6 +6651,11 @@ function createApplicationRoutes({
       }),
       list: createListContractorProofExportsUseCase({
         repository: contractorProofExportRepository,
+      }),
+      preview: createPreviewContractorProofExportUseCase({
+        clock: () => new Date(),
+        portal: contractorPortalRepository,
+        proofs: contractorProofs,
       }),
       request: requestContractorProofExport,
       retry: createRetryContractorProofExportUseCase({

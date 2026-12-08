@@ -27,7 +27,9 @@ import type {
   PortalConversationMessageInput,
   PortalSupport,
   ProofExport,
+  ProofExportBatch,
   ProofExportLink,
+  ProofExportPreview,
   ScheduleInput,
   WhatsAppPhoneState,
   WhatsAppVerification,
@@ -76,6 +78,7 @@ import {
   toPickupRequests,
   toProofExport,
   toProofExportLink,
+  toProofExportPreview,
   toProofExports,
   toSinglePickupRequest,
   toSupport,
@@ -180,7 +183,14 @@ export type PortalClient = Readonly<{
   requestProofExport: (
     period: DeliveryPeriodQuery,
     filter?: Readonly<{ search?: string | undefined; status?: string | undefined }>,
+    batch?: ProofExportBatch,
   ) => Promise<ProofExport>
+  /** Quantos comprovantes o filtro junta e em quantos PDFs (lotes) cabem; nada é gerado. */
+  previewProofExport: (
+    period: DeliveryPeriodQuery,
+    filter: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined,
+    batchSize: number,
+  ) => Promise<ProofExportPreview>
   listProofExports: () => Promise<readonly ProofExport[]>
   /** Link assinado de vida curta do PDF pronto. */
   readProofExportLink: (id: string) => Promise<ProofExportLink>
@@ -215,6 +225,17 @@ export class PortalRequestError extends Error {
  * nenhuma delas aceita filtro por documento. A superfície que o portal alcança é a superfície que a
  * API publica em `/client/me/*`, e não há caminho neste arquivo para outra.
  */
+function proofExportParameters(
+  period: DeliveryPeriodQuery,
+  filter: Readonly<{ search?: string | undefined; status?: string | undefined }> | undefined,
+): URLSearchParams {
+  const parameters = new URLSearchParams(periodQueryString(period))
+  if (filter?.status !== undefined) parameters.set('status', filter.status)
+  const search = filter?.search?.trim() ?? ''
+  if (search !== '') parameters.set('q', search)
+  return parameters
+}
+
 export function createPortalClient(dependencies: ClientDependencies): PortalClient {
   async function request(input: {
     readonly body?: unknown
@@ -486,11 +507,24 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
       if (!response.ok) throw new PortalRequestError(await readErrorCode(response), response.status)
       return response.blob()
     },
-    async requestProofExport(period, filter) {
-      const parameters = new URLSearchParams(periodQueryString(period))
-      if (filter?.status !== undefined) parameters.set('status', filter.status)
-      const search = filter?.search?.trim() ?? ''
-      if (search !== '') parameters.set('q', search)
+    async previewProofExport(period, filter, batchSize) {
+      const parameters = proofExportParameters(period, filter)
+      parameters.set('batchSize', String(batchSize))
+      const preview = toProofExportPreview(
+        await request({
+          method: 'GET',
+          path: `${PROOF_EXPORTS_PATH}/preview?${parameters.toString()}`,
+        }),
+      )
+      if (preview === null) throw new PortalRequestError('INVALID_RESPONSE', 200)
+      return preview
+    },
+    async requestProofExport(period, filter, batch) {
+      const parameters = proofExportParameters(period, filter)
+      if (batch !== undefined) {
+        parameters.set('batch', String(batch.index))
+        parameters.set('batchSize', String(batch.size))
+      }
       const query = parameters.toString()
       const view = toProofExport(
         await request({

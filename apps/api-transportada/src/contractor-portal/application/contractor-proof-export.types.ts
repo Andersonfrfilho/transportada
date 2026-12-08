@@ -9,6 +9,9 @@ import type {
 
 /** O filtro do pedido, já validado e com o período resolvido em instantes (o worker não reinterpreta datas). */
 export type ContractorProofExportFilter = {
+  /** Lote pedido (1, 2, …) quando o filtro foi dividido em PDFs de `batchSize` comprovantes; ausente = o filtro inteiro. */
+  readonly batch?: number | undefined
+  readonly batchSize?: number | undefined
   readonly from: string
   readonly search?: string | undefined
   readonly status?: ContractorDeliveryStatusFilter | undefined
@@ -113,7 +116,12 @@ export type ContractorProofExportView = {
   readonly createdAt: string
   readonly expiresAt: string | null
   readonly failureCode: string | null
-  readonly filter: { readonly from: string; readonly until: string }
+  readonly filter: {
+    readonly batch?: number | null
+    readonly batchSize?: number | null
+    readonly from: string
+    readonly until: string
+  }
   readonly id: string
   readonly proofCount: number
   readonly readyAt: string | null

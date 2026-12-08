@@ -37,6 +37,9 @@ export function createRetryContractorProofExportUseCase(dependencies: {
     if (!isRetryable) return { created: false, view: toContractorProofExportView(record) }
 
     const result = await requestExport({
+      ...(record.filter.batch === undefined
+        ? {}
+        : { batch: { index: record.filter.batch, size: record.filter.batchSize ?? 100 } }),
       context,
       correlationId,
       filter: { search: record.filter.search, status: record.filter.status },

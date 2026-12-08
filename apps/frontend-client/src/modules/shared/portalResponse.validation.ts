@@ -20,6 +20,7 @@ import type {
   DeliveryProofKind,
   ProofExport,
   ProofExportLink,
+  ProofExportPreview,
   ProofExportStatus,
   DeliveryLocation,
   DeliveryPage,
@@ -294,6 +295,8 @@ function toProofExportItem(item: unknown): ProofExport | null {
     expiresAt: readNullableString(item, 'expiresAt'),
     failureCode: readNullableString(item, 'failureCode'),
     filter: {
+      batch: typeof filter.batch === 'number' ? filter.batch : null,
+      batchSize: typeof filter.batchSize === 'number' ? filter.batchSize : null,
       from: readNullableString(filter, 'from'),
       until: readNullableString(filter, 'until'),
     },
@@ -315,6 +318,38 @@ export function toProofExports(payload: unknown): readonly ProofExport[] {
 
 export function toProofExport(payload: unknown): ProofExport | null {
   return isRecord(payload) ? toProofExportItem(payload.data) : null
+}
+
+/** Prévia que não se lê vira `null`: a tela não inventa total. */
+export function toProofExportPreview(payload: unknown): ProofExportPreview | null {
+  if (!isRecord(payload) || !isRecord(payload.data)) return null
+  const data = payload.data
+  const batchSize = readCount(data, 'batchSize')
+  if (batchSize === 0) return null
+  const rawSample: unknown[] = Array.isArray(data.sample) ? data.sample : []
+
+  return {
+    batchCount: readCount(data, 'batchCount'),
+    batchSize,
+    maxBatchSize: readCount(data, 'maxBatchSize') || batchSize,
+    noteCount: readCount(data, 'noteCount'),
+    proofCount: readCount(data, 'proofCount'),
+    sample: rawSample.flatMap((item) => {
+      if (!isRecord(item)) return []
+      const number = readString(item, 'number')
+      return number === ''
+        ? []
+        : [
+            {
+              number,
+              proofCount: readCount(item, 'proofCount'),
+              recipientName: readNonEmptyString(item, 'recipientName'),
+              series: readString(item, 'series'),
+            },
+          ]
+    }),
+    truncated: data.truncated === true,
+  }
 }
 
 export function toProofExportLink(payload: unknown): ProofExportLink | null {

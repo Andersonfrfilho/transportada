@@ -23,6 +23,8 @@ import {
 } from '../../shared/api.constant.js'
 import { ApiError } from '../../shared/api.error.js'
 import {
+  CONTRACTOR_PROOF_EXPORT_BATCH_DEFAULT_SIZE,
+  CONTRACTOR_PROOF_EXPORT_MAX_PROOFS,
   CONTRACTOR_PROOF_EXPORT_STATUSES,
   type ContractorProofExportStatus,
 } from '../../shared/contractor-proof-export.constant.js'
@@ -32,6 +34,10 @@ import type {
   ContractorProofExportRetryItem,
   ContractorProofExportView,
 } from '../application/contractor-proof-export.types.js'
+import type {
+  ContractorProofExportPreview,
+  PreviewContractorProofExportParams,
+} from '../application/preview-contractor-proof-export.use-case.js'
 import type { ContractorProofExportLink } from '../application/read-contractor-proof-export-link.use-case.js'
 import type {
   RequestContractorProofExportParams,
@@ -46,10 +52,12 @@ const TRACK_POLICY = { permission: 'deliveries.track', scope: 'company' } as con
 const MANAGE_POLICY = { permission: 'settings.manage', scope: 'company' } as const
 
 const EXPORT_LINK_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/:id/link`
+const EXPORT_PREVIEW_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/preview`
 const EXPORT_RETRY_PATH = `${API_CLIENT_DELIVERY_PROOF_EXPORTS_PATH}/:id/retry`
 const ADMIN_RETRIES_PATH = `${API_CONTRACTOR_PORTAL_PROOF_EXPORTS_PATH}/retries`
 
 const MAX_RETRY_IDS = 100
+const MAX_BATCH_INDEX = 5000
 export const MAX_PER_PAGE = 100
 export const DEFAULT_PER_PAGE = 20
 const MAX_SEARCH_LENGTH = 100
@@ -91,6 +99,9 @@ export type ContractorProofExportRoutesDependencies = {
   readonly list: (input: {
     readonly context: CompanyContext
   }) => Promise<readonly ContractorProofExportView[]>
+  readonly preview: (
+    input: PreviewContractorProofExportParams,
+  ) => Promise<ContractorProofExportPreview>
   readonly request: (
     input: RequestContractorProofExportParams,
   ) => Promise<RequestContractorProofExportResult>
@@ -122,6 +133,23 @@ export function createContractorProofExportRoutes(
   dependencies: ContractorProofExportRoutesDependencies,
 ): readonly ReturnType<typeof defineRoute>[] {
   return [
+    defineRoute<Omit<PreviewContractorProofExportParams, 'context'>>({
+      async handle({ context, input }): Promise<Response> {
+        const data = await dependencies.preview({ ...input, context: context.scope })
+        return json({ data }, 200)
+      },
+      method: 'GET',
+      parse: ({ request }) => {
+        const query = new URL(request.url).searchParams
+        return {
+          batchSize: parseBatchSize(query.get('batchSize')),
+          filter: parseContractorDeliveryFilter(query),
+          period: parseContractorPeriod(query),
+        }
+      },
+      pathname: EXPORT_PREVIEW_PATH,
+      policy: TRACK_POLICY,
+    }),
     defineRoute<Omit<RequestContractorProofExportParams, 'context'>>({
       async handle({ context, input }): Promise<Response> {
         const result = await dependencies.request({ ...input, context: context.scope })
@@ -131,6 +159,7 @@ export function createContractorProofExportRoutes(
       parse: ({ correlationId, request }) => {
         const query = new URL(request.url).searchParams
         return {
+          batch: parseBatch(query),
           correlationId,
           filter: parseContractorDeliveryFilter(query),
           period: parseContractorPeriod(query),
@@ -218,6 +247,31 @@ export function createContractorProofExportAdminRoutes(
       rateLimit: PROOF_EXPORT_ADMIN_RETRY_RATE_LIMIT,
     }),
   ]
+}
+
+/** `batchSize` de 1 ao teto do PDF; ausente, o teto. */
+function parseBatchSize(value: string | null): number | undefined {
+  if (value === null) return undefined
+  return parseBoundedInteger(
+    value,
+    CONTRACTOR_PROOF_EXPORT_BATCH_DEFAULT_SIZE,
+    CONTRACTOR_PROOF_EXPORT_MAX_PROOFS,
+  )
+}
+
+/** `batch` (1, 2, …) pede a fatia daquele número; sem `batch` o pedido é o do filtro inteiro (e `batchSize` sozinho é erro). */
+function parseBatch(
+  query: URLSearchParams,
+): { readonly index: number; readonly size: number } | undefined {
+  const rawIndex = query.get('batch')
+  if (rawIndex === null) {
+    if (query.get('batchSize') !== null) throw new ApiError(HTTP_ERROR.invalidRequest)
+    return undefined
+  }
+  return {
+    index: parseBoundedInteger(rawIndex, 1, MAX_BATCH_INDEX),
+    size: parseBatchSize(query.get('batchSize')) ?? CONTRACTOR_PROOF_EXPORT_BATCH_DEFAULT_SIZE,
+  }
 }
 
 function parseAdminQuery(query: URLSearchParams): {
