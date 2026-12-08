@@ -163,27 +163,29 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
           value={simple.recipientState}
         />
       </div>
-      <div className="field">
-        <label className="field__label" htmlFor="proofs-issued-from">
-          Emitida de
-        </label>
-        <Input
-          id="proofs-issued-from"
-          onChange={(event) => set({ issuedFrom: event.target.value })}
-          type="date"
-          value={simple.issuedFrom}
-        />
-      </div>
-      <div className="field">
-        <label className="field__label" htmlFor="proofs-issued-to">
-          Emitida até
-        </label>
-        <Input
-          id="proofs-issued-to"
-          onChange={(event) => set({ issuedTo: event.target.value })}
-          type="date"
-          value={simple.issuedTo}
-        />
+      <div className={styles.dates}>
+        <div className="field">
+          <label className="field__label" htmlFor="proofs-issued-from">
+            Emitida de
+          </label>
+          <Input
+            id="proofs-issued-from"
+            onChange={(event) => set({ issuedFrom: event.target.value })}
+            type="date"
+            value={simple.issuedFrom}
+          />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="proofs-issued-to">
+            Emitida até
+          </label>
+          <Input
+            id="proofs-issued-to"
+            onChange={(event) => set({ issuedTo: event.target.value })}
+            type="date"
+            value={simple.issuedTo}
+          />
+        </div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="proofs-emitter-name">
@@ -259,7 +261,9 @@ function ConditionValue(
       aria-label={label}
       inputMode={type === 'text' ? 'text' : type === 'amount' ? 'decimal' : 'numeric'}
       onChange={(event) => onChange(event.target.value)}
-      placeholder={type === 'amount' ? 'Ex.: 1500,00' : 'Valor'}
+      placeholder={
+        type === 'amount' ? 'Ex.: 1500,00' : type === 'cnpj' ? 'Somente números' : 'Valor'
+      }
       value={condition.value}
     />
   )

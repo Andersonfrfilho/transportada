@@ -16,6 +16,18 @@
   }
 }
 
+.dates {
+  display: grid;
+  gap: var(--space-3);
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 40rem) {
+  .dates {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .amount {
   display: grid;
   gap: var(--space-2);
@@ -50,7 +62,7 @@
 
 @media (min-width: 40rem) {
   .condition {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, 1.2fr) auto;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.1fr) minmax(0, 1.8fr) auto;
   }
 }
 
