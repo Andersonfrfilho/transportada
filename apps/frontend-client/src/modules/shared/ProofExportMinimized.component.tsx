@@ -51,10 +51,11 @@ export function ProofExportMinimized({ client, onOpen }: ProofExportMinimizedPro
           total={total}
           valueText={`${resolveProgressPercent({ completed, total })}% concluído · ${proofExportReadyProgressText(readyCount, run.total)}`}
         />
-        <span className="proof-minimized__meta">
-          {proofExportReadyProgressText(readyCount, run.total)}
-          {run.waiting !== null && ' · aguardando vaga'}
-        </span>
+        {run.waiting !== null && (
+          <span className="proof-minimized__meta">
+            Aguardando vaga: o próximo lote sai sozinho.
+          </span>
+        )}
       </div>
       <div className="proof-minimized__actions">
         <Button onClick={onOpen} size="sm" type="button" variant="secondary">
