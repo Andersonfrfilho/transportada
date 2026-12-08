@@ -1305,6 +1305,8 @@ import {
   createContractorProofExportAdminRoutes,
   createContractorProofExportRoutes,
 } from './contractor-portal/presentation/contractor-proof-export.routes.js'
+import { createContractorSavedProofFilters } from './contractor-portal/application/contractor-saved-proof-filters.use-case.js'
+import { createContractorSavedProofFilterRoutes } from './contractor-portal/presentation/contractor-saved-proof-filters.routes.js'
 import { createReadContractorDeliveryLocationUseCase } from './contractor-portal/application/read-contractor-delivery-location.use-case.js'
 import { createMeClientDiagnosticsRoutes } from './trips/presentation/me-client-diagnostics.routes.js'
 import { createMeLocationRoutes } from './trips/presentation/me-location.routes.js'
@@ -6640,6 +6642,12 @@ function createApplicationRoutes({
       exportProofPdf: exportContractorProofPdf,
       listProofs: listContractorDeliveryProofs,
       readProofImage: readContractorDeliveryProofImage,
+    }),
+    ...createContractorSavedProofFilterRoutes({
+      filters: createContractorSavedProofFilters({
+        reader: viewPreferencesRepository,
+        writer: viewPreferencesRepository,
+      }),
     }),
     ...createContractorProofExportRoutes({
       link: createReadContractorProofExportLinkUseCase({
