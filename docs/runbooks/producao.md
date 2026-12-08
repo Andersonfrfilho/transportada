@@ -2155,3 +2155,13 @@ serviço (cache, chave `infra:cron-schedule:<ambiente>:<serviço>`) e troca por 
 Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
 
 **Conferir que parou:** `list-deployments` do `cron` no staging não deve ganhar deploy novo; o último some em ~5 min.
+
+## 5.78 NFS-e rejeitada com `E0008` (data de emissão da DPS posterior ao processamento) (08/12/2026)
+
+**Sintoma:** nota em "Rejeitada" no painel, 1 tentativa, sem próxima tentativa, `Última falha: E0008 — A data de emissão da DPS não pode ser posterior à data do seu processamento` (caso: 18 NF-e da Zaragoza, criada 08/12 09:30).
+
+**Causa:** o worker mandava a `dhEmi` da DPS no relógio exato dele; o Sistema Nacional a viu no futuro (relógio adiantado de alguns segundos). O fuso (`-03:00`) estava certo. O E0008 era tratado como recusa definitiva, então não havia nova tentativa.
+
+**Correção:** `nfse-nacional.client.ts` passa `dataEmissao` com 2 minutos de margem para trás e trata `E0008` como erro tentável (backoff 30s/2min/10min/30min), com nova `dhEmi` a cada tentativa. Contrato em `test/nfse-nacional/nfse-nacional-client.contract.ts`. Hotfix: PR #1096 (main) e #1095 (staging).
+
+**Reemitir a nota rejeitada:** depois do deploy do worker, no painel use "Reemitir" na nota (mesmo payload congelado, `POST /service-invoices/:id/reissue`). Nada a fazer no banco.
