@@ -5,7 +5,7 @@
  * suficiente para abrir a segunda página — o que importa é que o arquivo sai inteiro e com o
  * número de páginas que a geometria manda.
  */
-import { PROOF_ADA_FOOTER } from '../../src/contractor-proof-export/domain/contractor-proof-export-text.constant.js'
+import { PROOF_FOOTER_TEXT } from '../../src/contractor-proof-export/domain/contractor-proof-export-text.constant.js'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -307,7 +307,9 @@ describe('copyright do rodapé', () => {
       ),
       'utf8',
     )
-    expect(renderer).toContain('© ${year} ${PROOF_ADA_FOOTER.name}. ${PROOF_ADA_FOOTER.rights}')
-    expect(PROOF_ADA_FOOTER.rights).toBe('Todos os direitos reservados.')
+    expect(renderer).toContain('© ${year} ${letterhead.legalName}. ${PROOF_FOOTER_TEXT.rights}')
+    expect(renderer).toContain('PROOF_FOOTER_TEXT.system')
+    expect(renderer).not.toMatch(/ada-?logo|PROOF_ADA/i)
+    expect(PROOF_FOOTER_TEXT.rights).toBe('Todos os direitos reservados.')
   })
 })

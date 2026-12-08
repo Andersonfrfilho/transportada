@@ -54,10 +54,8 @@ export const PROOF_CARD_TEXT = {
   returnedAt: 'Devolvida em',
 } as const
 
-/** Rodapé de marca da AdaTechnology; o contato dela entra aqui quando for informado. */
-export const PROOF_ADA_FOOTER = {
-  contact: '',
-  name: 'AdaTechnology',
+/** Rodapé do PDF: marca do sistema e direitos da transportada que gerou o comprovante. */
+export const PROOF_FOOTER_TEXT = {
   rights: 'Todos os direitos reservados.',
-  site: 'adatechnology.com.br',
+  system: 'Transportada · Sistema de gestão de transporte',
 } as const

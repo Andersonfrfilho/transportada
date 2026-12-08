@@ -34,11 +34,11 @@ import {
   PROOF_REPORT_TEXT,
 } from '../domain/contractor-proof-export-text.constant.js'
 import { formatProofDateTime } from '../domain/contractor-proof-export-lines.policy.js'
-import { PROOF_ADA_LOGO_BASE64 } from '../domain/contractor-proof-ada-logo.constant.js'
 import {
-  PROOF_ADA_FOOTER,
   PROOF_CARD_TEXT,
+  PROOF_FOOTER_TEXT,
 } from '../domain/contractor-proof-export-text.constant.js'
+import { PROOF_PLATFORM_LOGO_BASE64 } from '../domain/contractor-proof-platform-logo.constant.js'
 import type {
   ProofInfoCard,
   ProofLetterhead,
@@ -46,6 +46,7 @@ import type {
   ProofPdfBlock,
 } from '../domain/contractor-proof-export.types.js'
 
+const PLATFORM_LOGO = Buffer.from(PROOF_PLATFORM_LOGO_BASE64, 'base64')
 const POINTS_PER_CM = 72 / 2.54
 const FONT_REGULAR = 'Helvetica'
 const FONT_BOLD = 'Helvetica-Bold'
@@ -127,7 +128,12 @@ export function createContractorProofPdfRenderer(): ContractorProofPdfRenderer {
       if (input.closingNote !== undefined) {
         drawClosingNote({ cursor, document, letterhead: input.letterhead, text: input.closingNote })
       }
-      stampFooters({ document, exportedBy: input.exportedBy, generatedAt: input.generatedAt })
+      stampFooters({
+        document,
+        exportedBy: input.exportedBy,
+        generatedAt: input.generatedAt,
+        letterhead: input.letterhead,
+      })
       document.end()
       await finished
     },
@@ -204,11 +210,16 @@ function startPage(input: {
   const { document, letterhead } = input
   document.addPage()
   let textLeft = MARGIN_POINTS
-  if (letterhead.logoBytes !== undefined) {
+  {
     try {
-      document.image(Buffer.from(letterhead.logoBytes), MARGIN_POINTS, MARGIN_POINTS, {
-        fit: [LOGO_HEIGHT_POINTS * 2, LOGO_HEIGHT_POINTS],
-      })
+      document.image(
+        Buffer.from(letterhead.logoBytes ?? PLATFORM_LOGO),
+        MARGIN_POINTS,
+        MARGIN_POINTS,
+        {
+          fit: [LOGO_HEIGHT_POINTS * 2, LOGO_HEIGHT_POINTS],
+        },
+      )
       textLeft += LOGO_HEIGHT_POINTS * 2 + 8
     } catch {
       // Logo corrompido não derruba o relatório: segue só com o nome.
@@ -440,23 +451,22 @@ function drawPlaceholder(input: {
 }
 
 function stampFooters(input: {
+  readonly letterhead: ProofLetterhead
   readonly document: Document
   readonly exportedBy: string
   readonly generatedAt: Date
 }): void {
-  const { document, exportedBy, generatedAt } = input
+  const { document, exportedBy, generatedAt, letterhead } = input
   const range = document.bufferedPageRange()
   const left = [
     `${PROOF_REPORT_TEXT.exportedBy} ${exportedBy}`,
     `${PROOF_REPORT_TEXT.generatedAt} ${formatProofDateTime(generatedAt)}`,
   ].join(PROOF_REPORT_FIELD_SEPARATOR)
   const top = document.page.height - FOOTER_OFFSET_POINTS
-  const adaLogo = Buffer.from(PROOF_ADA_LOGO_BASE64, 'base64')
   const year = formatProofDateTime(generatedAt).slice(6, 10)
   const brandText = [
-    `© ${year} ${PROOF_ADA_FOOTER.name}. ${PROOF_ADA_FOOTER.rights}`,
-    PROOF_ADA_FOOTER.site,
-    PROOF_ADA_FOOTER.contact,
+    `${PROOF_FOOTER_TEXT.system} · © ${year} ${letterhead.legalName}. ${PROOF_FOOTER_TEXT.rights}`,
+    letterhead.contactLine ?? '',
   ]
     .filter((part) => part !== '')
     .join(PROOF_REPORT_FIELD_SEPARATOR)
@@ -471,12 +481,14 @@ function stampFooters(input: {
       .strokeColor(CARD_BORDER_COLOR)
       .stroke()
     try {
-      document.image(adaLogo, MARGIN_POINTS, brandTop, { fit: [16, 14] })
+      document.image(PLATFORM_LOGO, MARGIN_POINTS, brandTop, { fit: [16, 14] })
     } catch {
       // Logo da marca corrompido não derruba o relatório.
     }
     document.font(FONT_REGULAR).fontSize(6.5).fillColor(CARD_LABEL_COLOR)
-    document.text(brandText, MARGIN_POINTS + 22, brandTop + 4, { lineBreak: false })
+    document.text(brandText, MARGIN_POINTS + 22, brandTop + 4, {
+      lineBreak: false,
+    })
     document.font(FONT_REGULAR).fontSize(7).fillColor(TEXT_COLOR)
     document.text(left, MARGIN_POINTS, top, { lineBreak: false })
     document.text(
