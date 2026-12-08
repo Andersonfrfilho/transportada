@@ -38,6 +38,8 @@ import {
   proofExportErrorMessage,
   proofExportFailureMessage,
   proofExportPeriodLabel,
+  buildProofExportRunRows,
+  sortProofExportsByBatch,
   noteNumberRangeSummary,
   parseNoteNumberRange,
   proofExportStageProgress,
@@ -347,6 +349,67 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
 
     expect(proofExportItemBatchLabel(item(3))).toBe('Lote 3 · comprovantes 201 a 300')
     expect(proofExportItemBatchLabel(item(null))).toBeNull()
+  })
+
+  test('o pedido mostra todos os lotes, cada um com seu estado, em ordem de lote', () => {
+    const exp = (id: string, status: ProofExport['status']): ProofExport => ({
+      createdAt: '2026-12-08T22:37:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch: 1, batchSize: 100, from: null, until: null },
+      id,
+      proofCount: 100,
+      readyAt: null,
+      status,
+    })
+    const rows = buildProofExportRunRows({
+      batchIndexes: [1, 2, 3, 4, 5],
+      exports: [exp('a', 'ready'), exp('b', 'generating')],
+      requestedBatches: [
+        { batchIndex: 2, id: 'b' },
+        { batchIndex: 1, id: 'a' },
+        { batchIndex: 3, id: 'c' },
+      ],
+      status: 'running',
+      waiting: 'slots',
+    })
+    expect(rows.map((row) => `${row.batchIndex}:${row.label}`)).toEqual([
+      '1:Pronto',
+      '2:Gerando',
+      '3:Pedido feito',
+      '4:Aguardando vaga',
+      '5:Ainda não pedido',
+    ])
+    const stopped = buildProofExportRunRows({
+      batchIndexes: [1, 2],
+      exports: [],
+      requestedBatches: [{ batchIndex: 1, id: 'a' }],
+      status: 'stopped',
+      waiting: null,
+    })
+    expect(stopped.map((row) => row.label)).toEqual(['Pedido feito', 'Não pedido'])
+  })
+
+  test('"Meus PDFs" lista os lotes em ordem crescente, sem lote por último e o mais novo primeiro no empate', () => {
+    const item = (id: string, batch: number | null, createdAt: string): ProofExport => ({
+      createdAt,
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch, batchSize: batch === null ? null : 100, from: null, until: null },
+      id,
+      proofCount: 100,
+      readyAt: null,
+      status: 'ready',
+    })
+    const sorted = sortProofExportsByBatch([
+      item('l3', 3, '2026-12-08T22:37:00Z'),
+      item('l2', 2, '2026-12-08T22:37:00Z'),
+      item('l1', 1, '2026-12-08T22:37:00Z'),
+      item('l9', 9, '2026-12-08T18:39:00Z'),
+      item('todos', null, '2026-12-08T23:00:00Z'),
+      item('l1-novo', 1, '2026-12-08T23:10:00Z'),
+    ])
+    expect(sorted.map((entry) => entry.id)).toEqual(['l1-novo', 'l1', 'l2', 'l3', 'l9', 'todos'])
   })
 })
 
