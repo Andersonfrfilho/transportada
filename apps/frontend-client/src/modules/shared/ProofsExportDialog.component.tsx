@@ -250,8 +250,8 @@ export function ProofsExportDialog({
           <h2 className={styles.title} id="proofs-export-title">
             Gerar comprovantes (PDF)
           </h2>
-          <Button aria-label="Fechar" onClick={onClose} size="sm" type="button" variant="ghost">
-            <Icon name="close" />
+          <Button aria-label="Minimizar" onClick={onClose} size="sm" type="button" variant="ghost">
+            <Icon name="minus" />
           </Button>
         </header>
         {!hasStarted && (
@@ -483,7 +483,7 @@ export function ProofsExportDialog({
           )}
           {hasStarted && (
             <Button onClick={onClose} type="button">
-              Fechar
+              Minimizar
             </Button>
           )}
         </div>
