@@ -134,7 +134,6 @@ export function createContractorProofPdfRenderer(): ContractorProofPdfRenderer {
         document,
         exportedBy: input.exportedBy,
         generatedAt: input.generatedAt,
-        letterhead: input.letterhead,
       })
       document.end()
       await finished
@@ -453,12 +452,11 @@ function drawPlaceholder(input: {
 }
 
 function stampFooters(input: {
-  readonly letterhead: ProofLetterhead
   readonly document: Document
   readonly exportedBy: string
   readonly generatedAt: Date
 }): void {
-  const { document, exportedBy, generatedAt, letterhead } = input
+  const { document, exportedBy, generatedAt } = input
   const range = document.bufferedPageRange()
   const left = [
     `${PROOF_REPORT_TEXT.exportedBy} ${exportedBy}`,
@@ -466,12 +464,8 @@ function stampFooters(input: {
   ].join(PROOF_REPORT_FIELD_SEPARATOR)
   const top = document.page.height - FOOTER_OFFSET_POINTS
   const year = formatProofDateTime(generatedAt).slice(6, 10)
-  const brandText = [
-    `${PROOF_FOOTER_TEXT.system} · © ${year} ${PROOF_FOOTER_TEXT.owner}. ${PROOF_FOOTER_TEXT.rights}`,
-    letterhead.contactLine ?? '',
-  ]
-    .filter((part) => part !== '')
-    .join(PROOF_REPORT_FIELD_SEPARATOR)
+  const systemText = PROOF_FOOTER_TEXT.system
+  const ownerText = `© ${year} ${PROOF_FOOTER_TEXT.owner}. ${PROOF_FOOTER_TEXT.rights}`
 
   for (let index = 0; index < range.count; index += 1) {
     document.switchToPage(range.start + index)
@@ -482,15 +476,21 @@ function stampFooters(input: {
       .lineWidth(0.5)
       .strokeColor(CARD_BORDER_COLOR)
       .stroke()
-    try {
-      document.image(ADA_LOGO, MARGIN_POINTS, brandTop, { fit: [16, 14] })
-    } catch {
-      // Logo da marca corrompido não derruba o relatório.
-    }
+    // Cada logo vem colado no texto que representa: Transportada + nome do sistema, depois Ada + copyright.
     document.font(FONT_REGULAR).fontSize(6.5).fillColor(CARD_LABEL_COLOR)
-    document.text(brandText, MARGIN_POINTS + 22, brandTop + 4, {
-      lineBreak: false,
-    })
+    let cursor = MARGIN_POINTS
+    for (const part of [
+      { logo: PLATFORM_LOGO, text: systemText },
+      { logo: ADA_LOGO, text: ownerText },
+    ]) {
+      try {
+        document.image(part.logo, cursor, brandTop, { fit: [16, 14] })
+      } catch {
+        // Logo da marca corrompido não derruba o relatório.
+      }
+      document.text(part.text, cursor + 20, brandTop + 4, { lineBreak: false })
+      cursor += 20 + document.widthOfString(part.text) + 16
+    }
     document.font(FONT_REGULAR).fontSize(7).fillColor(TEXT_COLOR)
     document.text(left, MARGIN_POINTS, top, { lineBreak: false })
     document.text(
