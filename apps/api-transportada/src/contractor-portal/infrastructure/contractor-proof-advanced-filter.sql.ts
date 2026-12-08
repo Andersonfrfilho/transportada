@@ -78,6 +78,12 @@ function conditionSql(c: AdvancedFilterCondition): SQL {
   if (type === 'amount') {
     return sql`nfe_documents.total_value ${OPERATOR_SQL[c.operator as keyof typeof OPERATOR_SQL]} ${c.value}::numeric`
   }
+  if (type === 'date') {
+    return sql`(nfe_documents.issued_at at time zone 'America/Sao_Paulo')::date ${OPERATOR_SQL[c.operator as keyof typeof OPERATOR_SQL]} ${c.value}::date`
+  }
+  if (type === 'cnpj') {
+    return negateIf(participantExists('emitter', sql`p.tax_id = ${c.value}`), c.operator === 'neq')
+  }
   if (type === 'series') {
     return sql`nfe_documents.series ${OPERATOR_SQL[c.operator as keyof typeof OPERATOR_SQL]} ${c.value}`
   }

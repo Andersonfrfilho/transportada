@@ -117,6 +117,18 @@ export function proofExportBatchesToRequest(
   return Array.from({ length: preview.batchCount }, (_, offset) => ({ index: offset + 1, size }))
 }
 
+/**
+ * Diz o que o botão vai gerar. Só devolve texto quando um lote avulso foi escolhido num total maior que um:
+ * foi assim que um cliente pediu só o último lote e achou que faltavam os outros.
+ */
+export function proofExportSingleBatchNotice(
+  preview: Pick<ProofExportPreview, 'batchCount'>,
+  chosen: number | 'all',
+): string | null {
+  if (chosen === 'all' || preview.batchCount <= 1) return null
+  return `Vai gerar 1 de ${preview.batchCount} PDFs (só o lote ${chosen}). Para os outros, escolha "Todos os lotes" em "O que gerar".`
+}
+
 /** O que fazer quando o servidor recusa o pedido de um lote: esperar e tentar de novo, ou parar. */
 export type ProofExportBatchFailure = Readonly<
   { kind: 'retry'; reason: 'rate' | 'slots'; waitMs: number } | { kind: 'stop' }

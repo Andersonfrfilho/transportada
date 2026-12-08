@@ -164,6 +164,28 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
         />
       </div>
       <div className="field">
+        <label className="field__label" htmlFor="proofs-issued-from">
+          Emitida de
+        </label>
+        <Input
+          id="proofs-issued-from"
+          onChange={(event) => set({ issuedFrom: event.target.value })}
+          type="date"
+          value={simple.issuedFrom}
+        />
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="proofs-issued-to">
+          Emitida até
+        </label>
+        <Input
+          id="proofs-issued-to"
+          onChange={(event) => set({ issuedTo: event.target.value })}
+          type="date"
+          value={simple.issuedTo}
+        />
+      </div>
+      <div className="field">
         <label className="field__label" htmlFor="proofs-emitter-name">
           Emitente
         </label>
@@ -172,6 +194,18 @@ function SimpleFields(props: FieldsProps & Readonly<{ hasSeveralContractors: boo
           onChange={(event) => set({ emitterName: event.target.value })}
           placeholder="Nome contém…"
           value={simple.emitterName}
+        />
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="proofs-emitter-tax-id">
+          CNPJ do emitente
+        </label>
+        <Input
+          id="proofs-emitter-tax-id"
+          inputMode="numeric"
+          onChange={(event) => set({ emitterTaxId: event.target.value })}
+          placeholder="Somente números"
+          value={simple.emitterTaxId}
         />
       </div>
     </div>
@@ -206,6 +240,16 @@ function ConditionValue(
         onChange={onChange}
         options={companyOptions(companies).slice(1)}
         placeholder="Contratante"
+        value={condition.value}
+      />
+    )
+  }
+  if (type === 'date') {
+    return (
+      <Input
+        aria-label={label}
+        onChange={(event) => onChange(event.target.value)}
+        type="date"
         value={condition.value}
       />
     )

@@ -47,6 +47,10 @@ const simpleValues = z
     amountValue: z.string().max(30),
     contractor: z.string().max(20),
     emitterName: text,
+    // Filtros salvos antes destes campos não os têm: voltam vazios em vez de sumirem da lista.
+    emitterTaxId: z.string().max(20).default(''),
+    issuedFrom: z.string().max(10).default(''),
+    issuedTo: z.string().max(10).default(''),
     recipientCity: text,
     recipientName: text,
     recipientState: z.string().max(2),
