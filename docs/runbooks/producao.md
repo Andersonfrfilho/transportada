@@ -2181,3 +2181,5 @@ Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
 ## 5.81 Cartão de informações em cada comprovante do PDF (08/12/2026)
 
 - **Sem migration e sem passo manual.** O PDF de comprovantes do portal passa a trazer, acima de cada foto, um cartão com título, selo do tipo, destinatário, destino (cidade/UF), emitente, valor da nota, data de emissão, anexado em, entregue/devolvida em e a chave de acesso. Nunca motorista, placa nem frete (regra do PDF do portal). Cada bloco ficou mais alto (3,7 cm de cabeçalho): cabem 2 comprovantes por página, não mais 3. A consulta do worker lê esses dados de `nfe_documents`, `nfe_participants` e `nfe_addresses` (somente leitura).
+
+- Cabeçalho do PDF: abaixo do CNPJ saem até três telefones e o primeiro e-mail de `company_contacts` da transportada (ordem do cadastro). Rodapé: logo simplificado da AdaTechnology e o site (`PROOF_ADA_FOOTER`, o contato da Ada entra na constante quando for informado).

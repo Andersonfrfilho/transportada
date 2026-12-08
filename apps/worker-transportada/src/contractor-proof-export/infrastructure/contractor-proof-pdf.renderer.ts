@@ -14,6 +14,7 @@ import sharp from 'sharp'
 
 import {
   PROOF_BLOCK_GAP_CM,
+  PROOF_HEADER_HEIGHT_CM,
   PROOF_IMAGE_MIN_HEIGHT_CM,
   PROOF_INFO_HEIGHT_CM,
   PROOF_INITIAL_CURSOR,
@@ -33,7 +34,11 @@ import {
   PROOF_REPORT_TEXT,
 } from '../domain/contractor-proof-export-text.constant.js'
 import { formatProofDateTime } from '../domain/contractor-proof-export-lines.policy.js'
-import { PROOF_CARD_TEXT } from '../domain/contractor-proof-export-text.constant.js'
+import { PROOF_ADA_LOGO_BASE64 } from '../domain/contractor-proof-ada-logo.constant.js'
+import {
+  PROOF_ADA_FOOTER,
+  PROOF_CARD_TEXT,
+} from '../domain/contractor-proof-export-text.constant.js'
 import type {
   ProofInfoCard,
   ProofLetterhead,
@@ -48,9 +53,9 @@ const RULE_COLOR = '#999999'
 const TEXT_COLOR = '#000000'
 const MARGIN_POINTS = PROOF_PAGE_MARGIN_CM * POINTS_PER_CM
 const CONTENT_WIDTH_POINTS = PROOF_USABLE_WIDTH_CM * POINTS_PER_CM
-const BODY_TOP_POINTS = (PROOF_PAGE_MARGIN_CM + 1.2) * POINTS_PER_CM
+const BODY_TOP_POINTS = (PROOF_PAGE_MARGIN_CM + PROOF_HEADER_HEIGHT_CM) * POINTS_PER_CM
 const LOGO_HEIGHT_POINTS = 1 * POINTS_PER_CM
-const FOOTER_OFFSET_POINTS = 1.1 * POINTS_PER_CM
+const FOOTER_OFFSET_POINTS = 1.6 * POINTS_PER_CM
 const LINE_HEIGHT_POINTS = 11
 const CARD_HEIGHT_POINTS = 101
 const CARD_HEADER_HEIGHT_POINTS = 19
@@ -215,6 +220,21 @@ function startPage(input: {
   document.text(letterhead.taxLine, textLeft, MARGIN_POINTS + 2 + LINE_HEIGHT_POINTS + 2, {
     lineBreak: false,
   })
+  if (letterhead.contactLine !== undefined) {
+    document.font(FONT_REGULAR).fontSize(7.5).fillColor(CARD_LABEL_COLOR)
+    document.text(
+      letterhead.contactLine,
+      textLeft,
+      MARGIN_POINTS + 2 + 2 * (LINE_HEIGHT_POINTS + 2),
+      {
+        ellipsis: true,
+        height: 10,
+        lineBreak: false,
+        width: MARGIN_POINTS + CONTENT_WIDTH_POINTS - textLeft,
+      },
+    )
+    document.fillColor(TEXT_COLOR)
+  }
 }
 
 function drawBlock(input: {
@@ -431,9 +451,27 @@ function stampFooters(input: {
     `${PROOF_REPORT_TEXT.generatedAt} ${formatProofDateTime(generatedAt)}`,
   ].join(PROOF_REPORT_FIELD_SEPARATOR)
   const top = document.page.height - FOOTER_OFFSET_POINTS
+  const adaLogo = Buffer.from(PROOF_ADA_LOGO_BASE64, 'base64')
+  const brandText = [PROOF_ADA_FOOTER.name, PROOF_ADA_FOOTER.site, PROOF_ADA_FOOTER.contact]
+    .filter((part) => part !== '')
+    .join(PROOF_REPORT_FIELD_SEPARATOR)
 
   for (let index = 0; index < range.count; index += 1) {
     document.switchToPage(range.start + index)
+    const brandTop = top + 16
+    document
+      .moveTo(MARGIN_POINTS, brandTop - 3)
+      .lineTo(MARGIN_POINTS + CONTENT_WIDTH_POINTS, brandTop - 3)
+      .lineWidth(0.5)
+      .strokeColor(CARD_BORDER_COLOR)
+      .stroke()
+    try {
+      document.image(adaLogo, MARGIN_POINTS, brandTop, { fit: [16, 14] })
+    } catch {
+      // Logo da marca corrompido não derruba o relatório.
+    }
+    document.font(FONT_REGULAR).fontSize(6.5).fillColor(CARD_LABEL_COLOR)
+    document.text(brandText, MARGIN_POINTS + 22, brandTop + 4, { lineBreak: false })
     document.font(FONT_REGULAR).fontSize(7).fillColor(TEXT_COLOR)
     document.text(left, MARGIN_POINTS, top, { lineBreak: false })
     document.text(

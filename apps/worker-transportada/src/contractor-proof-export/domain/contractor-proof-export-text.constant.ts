@@ -52,3 +52,10 @@ export const PROOF_CARD_TEXT = {
   recipient: 'Destinatário',
   returnedAt: 'Devolvida em',
 } as const
+
+/** Rodapé de marca da AdaTechnology; o contato dela entra aqui quando for informado. */
+export const PROOF_ADA_FOOTER = {
+  contact: '',
+  name: 'AdaTechnology',
+  site: 'adatechnology.com.br',
+} as const

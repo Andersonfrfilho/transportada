@@ -5,6 +5,7 @@
  * são os gravados no pedido; a consulta repete, em SQL, a de `drizzle-contractor-delivery-proof.repository.ts`
  * da API (paridade das condições em `contractor-proof-stage.sql.ts`).
  */
+import { buildContactLine } from '../domain/contractor-proof-contact.policy.js'
 import { parseAdvancedFilter } from '../domain/contractor-proof-advanced-filter.policy.js'
 import { buildAdvancedFilterCondition } from './contractor-proof-advanced-filter.sql.js'
 import { sliceProofBatch } from '../domain/contractor-proof-batch.policy.js'
@@ -255,7 +256,25 @@ export function createDrizzleContractorProofExportRepository(
           sql`select content_base64 from company_logos where company_id = ${companyId}::uuid limit 1`,
         ),
       )[0]
+      const contacts = rowsOf<{
+        is_whatsapp: boolean
+        kind: string
+        label: string
+        value: string
+      }>(
+        await database.execute(
+          sql`select kind, value, label, is_whatsapp from company_contacts where company_id = ${companyId}::uuid order by position asc, created_at asc limit 12`,
+        ),
+      )
       return {
+        contactLine: buildContactLine(
+          contacts.map((contact) => ({
+            isWhatsapp: contact.is_whatsapp,
+            kind: contact.kind,
+            label: contact.label,
+            value: contact.value,
+          })),
+        ),
         legalName: profile?.legal_name ?? PROOF_REPORT_TEXT.unknownCarrier,
         logoBytes: logo === undefined ? undefined : Buffer.from(logo.content_base64, 'base64'),
         taxLine: profile === undefined ? '' : `CNPJ ${profile.cnpj}`,

@@ -14,6 +14,10 @@ import sharp from 'sharp'
 
 import { createContractorProofPdfRenderer } from '../../src/contractor-proof-export/infrastructure/contractor-proof-pdf.renderer.js'
 import {
+  buildContactLine,
+  formatProofPhone,
+} from '../../src/contractor-proof-export/domain/contractor-proof-contact.policy.js'
+import {
   buildProofInfoCard,
   formatProofMoney,
 } from '../../src/contractor-proof-export/domain/contractor-proof-info-card.policy.js'
@@ -243,6 +247,47 @@ describe('cartão de informações do comprovante', () => {
       const pdf = await readFile(outputPath)
       expect(pdf.toString('latin1')).toContain('%%EOF')
       expect(pageCount(pdf)).toBeGreaterThan(1)
+    } finally {
+      await rm(directory, { force: true, recursive: true })
+    }
+  })
+})
+
+describe('contatos no cabeçalho e marca no rodapé', () => {
+  test('telefones saem formatados, com rótulo e WhatsApp, no máximo três, mais o primeiro e-mail', () => {
+    const line = buildContactLine([
+      { isWhatsapp: true, kind: 'phone', label: 'Comercial', value: '5516999990000' },
+      { isWhatsapp: false, kind: 'phone', label: '', value: '1633334444' },
+      { isWhatsapp: false, kind: 'email', label: '', value: 'contato@exemplo.com.br' },
+      { isWhatsapp: false, kind: 'phone', label: '', value: '11988887777' },
+      { isWhatsapp: false, kind: 'phone', label: '', value: '11977776666' },
+    ])
+    expect(line).toBe(
+      'Comercial (16) 99999-0000 (WhatsApp) · (16) 3333-4444 · (11) 98888-7777 · contato@exemplo.com.br',
+    )
+    expect(buildContactLine([])).toBeUndefined()
+    expect(formatProofPhone('12345')).toBe('12345')
+  })
+
+  test('o PDF com contato e logo da marca sai inteiro', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'proof-brand-'))
+    try {
+      const outputPath = join(directory, 'brand.pdf')
+      await createContractorProofPdfRenderer().render({
+        blocks: [block(1)],
+        closingNote: undefined,
+        exportedBy: 'Maria',
+        generatedAt: new Date('2026-12-03T12:00:00.000Z'),
+        letterhead: {
+          contactLine: '(16) 99999-0000',
+          legalName: 'Transportes SA',
+          logoBytes: undefined,
+          taxLine: 'CNPJ 1',
+        },
+        outputPath,
+        readImage: async () => createPng(),
+      })
+      expect((await readFile(outputPath)).toString('latin1')).toContain('%%EOF')
     } finally {
       await rm(directory, { force: true, recursive: true })
     }

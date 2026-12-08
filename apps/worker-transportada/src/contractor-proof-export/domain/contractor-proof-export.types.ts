@@ -35,6 +35,8 @@ export type PeriodProof = {
 }
 
 export type ProofLetterhead = {
+  /** Telefones (e e-mail) de atendimento cadastrados da transportada, já formatados; vazio quando não há. */
+  readonly contactLine?: string | undefined
   readonly legalName: string
   readonly logoBytes: Uint8Array | undefined
   readonly taxLine: string
