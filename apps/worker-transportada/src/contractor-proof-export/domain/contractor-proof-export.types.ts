@@ -39,6 +39,9 @@ export type ProofPdfBlock = {
 
 /** O recorte gravado no pedido: o worker não resolve vínculo nem período, só repete o que foi pedido. */
 export type ProofExportFilter = {
+  /** Lote (1, 2, …) de `batchSize` comprovantes na ordem do filtro; ausente = o filtro inteiro, com o teto de sempre. */
+  readonly batch?: number | undefined
+  readonly batchSize?: number | undefined
   readonly from: Date
   readonly search: string | undefined
   readonly status: string | undefined

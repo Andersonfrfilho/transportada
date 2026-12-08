@@ -1,0 +1,120 @@
+/* Copyright (c) 2026 Ada Technology. MIT License. */
+
+/* Abaixo do painel do seletor (z-index 60), para o seletor abrir por cima do modal. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-asphalt) 72%, transparent);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--space-4);
+  background: var(--color-graphite);
+  border: 1px solid color-mix(in srgb, var(--color-slate) 45%, transparent);
+  color: var(--color-fog);
+}
+
+@media (min-width: 40rem) {
+  .backdrop {
+    align-items: center;
+    padding: var(--space-4);
+  }
+
+  .dialog {
+    width: 36rem;
+    max-height: calc(100vh - var(--space-6));
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-slate);
+  font-size: var(--field-font-size);
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.total {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 40rem) {
+  .fields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.sample {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+}
+
+.sampleRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--field-font-size);
+}
+
+.sampleRow + .sampleRow {
+  border-top: 1px solid color-mix(in srgb, var(--color-slate) 18%, transparent);
+}
+
+.sampleName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sampleCount {
+  flex: none;
+  color: var(--color-slate);
+}
+
+.alert {
+  margin: 0;
+  color: var(--color-copper-ink);
+  font-size: var(--field-font-size);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

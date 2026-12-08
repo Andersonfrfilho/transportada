@@ -164,12 +164,40 @@ export type ProofExport = Readonly<{
   createdAt: string
   expiresAt: string | null
   failureCode: string | null
-  filter: Readonly<{ from: string | null; until: string | null }>
+  filter: Readonly<{
+    /** Lote (1, 2, …) quando o pedido é uma fatia do filtro; `null` = o filtro inteiro. */
+    batch: number | null
+    batchSize: number | null
+    from: string | null
+    until: string | null
+  }>
   id: string
   proofCount: number | null
   readyAt: string | null
   status: ProofExportStatus
 }>
+
+/** Uma nota da amostra da prévia: o que o contratante reconhece, nunca id interno. */
+export type ProofExportPreviewNote = Readonly<{
+  number: string
+  proofCount: number
+  recipientName: string | null
+  series: string
+}>
+
+/** A conta que o portal mostra antes de pedir qualquer PDF: o filtro atual, quantos comprovantes e em quantos lotes. */
+export type ProofExportPreview = Readonly<{
+  batchCount: number
+  batchSize: number
+  maxBatchSize: number
+  noteCount: number
+  proofCount: number
+  sample: readonly ProofExportPreviewNote[]
+  /** O filtro passou do que o servidor conta de uma vez: os totais são "pelo menos". */
+  truncated: boolean
+}>
+
+export type ProofExportBatch = Readonly<{ index: number; size: number }>
 
 export type ProofExportLink = Readonly<{ expiresAt: string; url: string }>
 

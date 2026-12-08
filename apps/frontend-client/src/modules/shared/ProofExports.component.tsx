@@ -7,6 +7,7 @@ import {
   canRetryProofExport,
   PROOF_EXPORT_STATUS_LABELS,
   proofExportFailureMessage,
+  proofExportItemBatchLabel,
   proofExportPeriodLabel,
 } from '@/modules/deliveries/shared/proofExport.service'
 import type { ProofExport, ProofExportStatus } from './portal.types'
@@ -66,7 +67,10 @@ function ProofExportRow({ isRetrying, item, onDownload, onRetry }: ProofExportRo
   return (
     <li className="proof-exports__item">
       <div className="proof-exports__info">
-        <span className="proof-exports__period">{proofExportPeriodLabel(item)}</span>
+        <span className="proof-exports__period">
+          {proofExportPeriodLabel(item)}
+          {proofExportItemBatchLabel(item) !== null && ` · ${proofExportItemBatchLabel(item)}`}
+        </span>
         <span className="proof-exports__meta">
           Pedido em {formatShortDateTime(item.createdAt)}
           {item.proofCount !== null && ` · ${item.proofCount} comprovantes`}
