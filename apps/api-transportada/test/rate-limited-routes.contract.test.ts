@@ -925,6 +925,7 @@ describe('rotas com teto no Postgres (spec 150 T406)', () => {
       'contractor-portal/presentation/contractor-occurrence.routes.ts',
       'contractor-portal/presentation/contractor-proof-export.routes.ts',
       'contractor-portal/presentation/contractor-recommendation.routes.ts',
+      'contractor-portal/presentation/contractor-saved-proof-filters.routes.ts',
       'identity/presentation/login-hint.routes.ts',
       'identity/presentation/password-reset.routes.ts',
       'identity/presentation/user-activation.routes.ts',
