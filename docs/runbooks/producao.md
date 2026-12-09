@@ -1294,6 +1294,13 @@ CNPJ do remetente e perfil NFS-e "Transporte municipal - Ribeirão Preto - INTER
 `tmp/ops/cadastrar-perfis-inter-atacadista.sh <ambiente> [--apply]`. Na emissão da NFS-e o operador escolhe o perfil da INTER:
 o perfil de NFS-e não casa por CNPJ, é a regra dele que dá o valor.
 
+**"Sem regra de frete vigente — N notas bloqueadas" (04/12/2026, INTER ATACADISTA, NF 22182 a 22190).** O perfil casa, mas a vigência da regra de frete
+(`freight_rule_versions.valid_from`) é comparada com a **data de emissão da nota** (`isFreightRuleInForce`, `cte-batch-eligibility.policy.ts`), não com hoje.
+A regra da INTER foi criada em 26/11 01:10 UTC com início de vigência igual ao instante do cadastro, depois da emissão das notas (26/11 00:04 UTC): todas
+bloqueadas. Regra cadastrada para notas já emitidas precisa começar **antes** da emissão mais antiga. Diagnóstico: `tmp/ops/producao-inter-regra-frete-v2.sh`
+(leitura). Correção: `tmp/ops/producao-inter-corrige-vigencia-v2.sh` (simula; `--confirm` grava `valid_from = 2026-01-01` na versão 1 e no `snapshot`).
+Ao clonar regra para um contratante novo (`cadastrar-perfis-*.sh`), use início de vigência retroativo.
+
 ## Entrada de XML por e-mail e WhatsApp: domínio liberado e emitente contratante (specs 311–313)
 
 - **Domínio liberado** (tela de NF-e, bloco "E-mails liberados a enviar XML"): cada domínio fica amarrado a um contratante. Nota de remetente daquele domínio só entra se o emitente (CNPJ da chave) for o contratante amarrado; senão a recusa é `NFE_IMPORT_ISSUER_NOT_CONTRACTOR`. Coluna `nfe_imports.restricted_contractor_id`.
@@ -2106,6 +2113,37 @@ serviços `evolution-*-production`. É drift anterior, não desta mudança: decl
 production` para conferir, gravar, redeployar e conferir; o `*.up.railway.app` só sai do `FRONTEND_ORIGIN` depois do
 login. O worker (`KEYCLOAK_TOKEN_URL`) e o `staging-refresh` não estão no arquivo como literal: conferir à mão.
 
+## 5.33 Portal da contratante mostra 0 ocorrências (04/12/2026) — leitura em produção, nada alterado
+
+Sintoma: "Ocorrências por tipo: 0 no período" e lista vazia para qualquer usuário do portal. Conferência (somente leitura):
+`bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-ocorrencias-spani-confere.sh` — mesmo caminho da API
+(contratante, CNPJ, nota como emitente/destinatário, ocorrência, tratativa); saída em `tmp/ops/saidas/`.
+
+Medido: 74 ocorrências de nota na empresa e **nenhuma com tratativa** (tipo com `redelivery_policy = unset` não abre
+tratativa). O portal só contava ocorrência com tratativa visível, então dava 0. Correção (PR #1070): o portal passa a
+mostrar toda ocorrência de **tipo ativo**, com ou sem tratativa (`caseStatus: 'none'` = só consulta); tratativa em fase
+interna (`recorded`, `under_review`…) continua escondida. Também: o admin sem vínculo não derruba mais a listagem.
+
+**Etapas do relatório saem do fluxo real (04/12/2026, leitura).** `bash /home/miyazaki/Documents/personal/transportada/tmp/ops/producao-fluxo-ocorrencia-v3.sh`
+(somente leitura, saída em `tmp/ops/saidas/`). Medido nas 73 "Prorrogação do boleto": 73 com aviso à contratante (mensagem de
+**saída automática** da conversa `contractor`, ~0,2 s depois do registro), 73 com resposta dela (mensagem de **entrada** da mesma
+conversa, minutos depois) e 68 com o retorno entregue ao motorista (evento `resolved` com `contractor_reply_id`, ~2 min após a
+resposta). Mensagem de saída **não automática** da contratante: zero (por isso "1ª resposta" ficava "—"). Por isso as etapas
+passaram a ser: Contratante respondeu (primeira entrada), Entregue ao motorista (primeiro `resolved` com `contractor_reply_id`),
+Tratativa decidida (só tipo com tratativa) e Resolvida.
+
+**Regra de script de produção:** todo `.sh` entra na pasta do transportada (`cd "$REPO"`) e fixa o projeto do Railway pelo id
+(`railway ssh -p <id> -s api -e production`); rodado de outra pasta (ex.: `adatechnology-game-kit`) o Railway responde
+`Service 'api' not found`. Ao regravar um script na máquina do Anderson, confira pelo tamanho que o arquivo novo chegou (a
+regravação com o mesmo nome não sobrescreveu uma vez): use nome novo (`-v2`, `-v3`).
+
+## 5.75 Telefone do perfil do portal (04/12/2026)
+
+O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhone`: `identity_user_profiles.phone` e,
+sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferência de leitura, com telefone mascarado:
+`tmp/ops/producao-perfil-anderson-confere.sh` e `tmp/ops/producao-perfil-gleidson-confere.sh` (saída em
+`tmp/ops/saidas/`). Nada é gravado.
+
 ## 5.76 Gerar fatura com vencimento de hoje: `BILLING_INVOICE_INVALID_STATE` (04/12/2026)
 
 **Sintoma:** o diálogo "Gerar fatura" mostra 100% e "10 de 10 CT-e(s) faturado(s)", mas "0 fatura(s) gerada(s) · 1 com erro" e
@@ -2121,12 +2159,36 @@ para os CT-es).
 **Correção:** compara o dia (emissão no fuso de Brasília contra o vencimento); o progresso conta como faturado só o que virou fatura
 e a barra mede os processados. Até a correção chegar à `main`, contornar gerando com vencimento de amanhã em diante.
 
-## 5.75 Telefone do perfil do portal (04/12/2026)
+## 5.77 Staging desligado e o serviço `cron` redeployando a cada 5 minutos (05/12/2026) — staging
 
-O campo "Telefone com WhatsApp" do portal é pré-preenchido com `registeredPhone`: `identity_user_profiles.phone` e,
-sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferência de leitura, com telefone mascarado:
-`tmp/ops/producao-perfil-anderson-confere.sh` e `tmp/ops/producao-perfil-gleidson-confere.sh` (saída em
-`tmp/ops/saidas/`). Nada é gravado.
+**Sintoma:** com o staging desligado pelo painel (Infra > Ambientes), o serviço `cron` do staging recebia um deploy novo com
+`reason: "redeploy"` a cada ~5 min, criado com o token do Anderson, e o Railway mandava e-mail de "implantação falhou" (a
+RabbitMQ estava parada: `ETIMEDOUT` na porta 5672). Não era automação nem o `staging-refresh`.
+
+**Causa:** o `cron` tem agenda do próprio Railway (`cronSchedule = */5 * * * *`). Parar o deployment não cancela a agenda: cada
+disparo cria um deployment novo. O Desligar do painel só parava o deployment.
+
+**O que foi feito no Railway (projeto `transportada`, ambiente `staging`, serviço `cron`):** `cronSchedule` trocado para
+`0 0 29 2 *` (só dispara em 29 de fevereiro; o Railway recusa agenda vazia, que faria o serviço rodar direto, e recusa dia 31/02).
+**A agenda original é `*/5 * * * *`.** Se o staging for ligado à mão, devolver esse valor (Railway > serviço `cron` > Settings >
+Cron Schedule) ou pelo MCP `update-service` com `cronSchedule`.
+
+**Correção definitiva:** `@adatechnology/infra-module` 0.5.6 (adatechnology-packages#114): o Desligar guarda a agenda cron de cada
+serviço (cache, chave `infra:cron-schedule:<ambiente>:<serviço>`) e troca por `0 0 29 2 *`; o Ligar devolve a original. No painel
+(ada-technology#35) a versão já está em uso. Se o staging foi desligado antes do deploy do painel, a agenda guardada não existe: o
+Ligar não a restaura, então conferir e devolver `*/5 * * * *` à mão.
+
+**Conferir que parou:** `list-deployments` do `cron` no staging não deve ganhar deploy novo; o último some em ~5 min.
+
+## 5.78 NFS-e rejeitada com `E0008` (data de emissão da DPS posterior ao processamento) (08/12/2026)
+
+**Sintoma:** nota em "Rejeitada" no painel, 1 tentativa, sem próxima tentativa, `Última falha: E0008 — A data de emissão da DPS não pode ser posterior à data do seu processamento` (caso: 18 NF-e da Zaragoza, criada 08/12 09:30).
+
+**Causa:** o worker mandava a `dhEmi` da DPS no relógio exato dele; o Sistema Nacional a viu no futuro (relógio adiantado de alguns segundos). O fuso (`-03:00`) estava certo. O E0008 era tratado como recusa definitiva, então não havia nova tentativa.
+
+**Correção:** `nfse-nacional.client.ts` passa `dataEmissao` com 2 minutos de margem para trás e trata `E0008` como erro tentável (backoff 30s/2min/10min/30min), com nova `dhEmi` a cada tentativa. Contrato em `test/nfse-nacional/nfse-nacional-client.contract.ts`. Hotfix: PR #1096 (main) e #1095 (staging).
+
+**Reemitir a nota rejeitada:** depois do deploy do worker, no painel use "Reemitir" na nota (mesmo payload congelado, `POST /service-invoices/:id/reissue`). Nada a fazer no banco.
 
 ## 5.79 PDF de comprovantes em lotes, faixa de nota e filtros do portal (08/12/2026)
 
@@ -2145,3 +2207,10 @@ sem ele, `contractor_contacts.phone` do mesmo e-mail na mesma empresa. Conferên
 - **Sem migration e sem passo manual.** O PDF de comprovantes do portal passa a trazer, acima de cada foto, um cartão com título, selo do tipo, destinatário, destino (cidade/UF), emitente, valor da nota, data de emissão, anexado em, entregue/devolvida em e a chave de acesso. Nunca motorista, placa nem frete (regra do PDF do portal). Cada bloco ficou mais alto (3,7 cm de cabeçalho): cabem 2 comprovantes por página, não mais 3. A consulta do worker lê esses dados de `nfe_documents`, `nfe_participants` e `nfe_addresses` (somente leitura).
 
 - Cabeçalho do PDF: abaixo do CNPJ saem até três telefones e o primeiro e-mail de `company_contacts` da transportada (ordem do cadastro). Topo: logo cadastrado em Configurações da empresa (`company_logos`), senão o logo padrão da Transportada. Rodapé: logo simplificado da AdaTechnology, "Transportada · Sistema de gestão de transporte" e "© ano AdaTechnology. Todos os direitos reservados." (`PROOF_FOOTER_TEXT`, dona do sistema); a razão social da transportada fica só no topo.
+
+## 5.82 "Baixar todos" os PDFs de comprovantes em um ZIP (08/12/2026)
+
+O portal da contratante baixa os PDFs prontos de uma vez, em ZIP, por `POST /client/me/delivery-proof-exports/archive` (corpo `{ ids }`, de 1 a 12 PDFs; permissão `deliveries.track`; limite de 10 pedidos por 5 minutos). O servidor confere cada id pela mesma regra do link (dono, pronto, não expirado, mesmo recorte) e, se qualquer um falhar, responde 404 sem abrir arquivo. Os PDFs vão em ordem de lote (`comprovantes-lote-N-AAAAMMDD.pdf`), em fluxo, sem montar o ZIP inteiro na memória da API (modo "store", leitura sequencial do bucket).
+
+- Mais de 12 PDFs: o portal baixa vários ZIPs (`comprovantes-AAAAMMDD-parte-N-de-M.zip`). O navegador guarda cada ZIP em memória (blob) até salvar.
+- Sintoma de "Baixar todos" falhando: ver na API o status de `POST .../archive` (404 = algum PDF expirou ou não está pronto; 429 = limite). Nada novo a configurar em produção, sem variável nem migration.

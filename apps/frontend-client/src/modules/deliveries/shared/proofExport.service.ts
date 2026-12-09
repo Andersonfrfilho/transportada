@@ -49,12 +49,25 @@ function formatDay(value: string): string {
     : `${day}/${month}/${year}`
 }
 
+/** Ordem de "Meus PDFs": lote do menor para o maior (pedido sem lote por último); no mesmo lote, o mais novo primeiro. */
+export function sortProofExportsByBatch(items: readonly ProofExport[]): readonly ProofExport[] {
+  return [...items].sort((a, b) => {
+    const left = a.filter.batch ?? Number.POSITIVE_INFINITY
+    const right = b.filter.batch ?? Number.POSITIVE_INFINITY
+    if (left !== right) return left < right ? -1 : 1
+    return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0
+  })
+}
+
 /** "01/11/2026 a 30/11/2026"; sem datas, o pedido cobriu todo o período. */
-export function proofExportPeriodLabel(item: ProofExport): string {
-  const { from, until } = item.filter
+export function proofExportRangeLabel(from: string | null, until: string | null): string {
   if (from === null && until === null) return 'Todo o período'
   if (from !== null && until !== null) return `${formatDay(from)} a ${formatDay(until)}`
   return from !== null ? `A partir de ${formatDay(from)}` : `Até ${formatDay(until ?? '')}`
+}
+
+export function proofExportPeriodLabel(item: ProofExport): string {
+  return proofExportRangeLabel(item.filter.from, item.filter.until)
 }
 
 export function proofExportRequestedMessage(): string {
@@ -217,4 +230,113 @@ export function noteNumberRangeSummary(range: NoteNumberRange['range']): string 
   if (numberFrom !== undefined) return `notas a partir de ${numberFrom}`
   if (numberTo !== undefined) return `notas até ${numberTo}`
   return null
+}
+
+export type ProofExportRunRow = Readonly<{
+  batchIndex: number
+  /** Título igual ao da linha de um pedido real ("período · Lote N de M · comprovantes a a b"); vazio se não houver. */
+  title?: string
+  /** Texto do estado: o do servidor para o que já foi pedido; "Aguardando vaga"/"Ainda não pedido" para o resto. */
+  label: string
+  tone: 'info' | 'secondary' | 'success' | 'warning'
+}>
+
+const RUN_ROW_TONES: Readonly<Record<ProofExportStatus, ProofExportRunRow['tone']>> = {
+  expired: 'secondary',
+  failed: 'warning',
+  generating: 'info',
+  pending: 'info',
+  ready: 'success',
+}
+
+/**
+ * Uma linha por lote do pedido, em ordem de lote, para o usuário ver todos de uma vez: os já pedidos mostram o estado
+ * do servidor; o próximo mostra por que espera (vaga ou limite por minuto); os demais, "Ainda não pedido".
+ */
+export function buildProofExportRunRows(input: {
+  readonly batchIndexes: readonly number[]
+  readonly batchTitles?: Readonly<Record<number, string>>
+  readonly exports: readonly ProofExport[]
+  readonly requestedBatches: readonly Readonly<{ batchIndex: number; id: string }>[]
+  readonly status: 'done' | 'idle' | 'running' | 'stopped'
+  readonly waiting: 'rate' | 'slots' | null
+}): readonly ProofExportRunRow[] {
+  const idByBatch = new Map(input.requestedBatches.map((entry) => [entry.batchIndex, entry.id]))
+  const exportById = new Map(input.exports.map((item) => [item.id, item]))
+  const pending = [...input.batchIndexes]
+    .sort((a, b) => a - b)
+    .filter((index) => !idByBatch.has(index))
+  const nextIndex = input.batchIndexes.find((index) => !idByBatch.has(index))
+  return [...input.batchIndexes]
+    .sort((a, b) => a - b)
+    .map((batchIndex): ProofExportRunRow => {
+      const id = idByBatch.get(batchIndex)
+      if (id !== undefined) {
+        const item = exportById.get(id)
+        return item === undefined
+          ? { batchIndex, label: 'Pedido feito', tone: 'info' }
+          : {
+              batchIndex,
+              label: PROOF_EXPORT_STATUS_LABELS[item.status],
+              tone: RUN_ROW_TONES[item.status],
+            }
+      }
+      if (input.status === 'stopped') return { batchIndex, label: 'Não pedido', tone: 'secondary' }
+      if (batchIndex === nextIndex && input.waiting !== null && pending.length > 0) {
+        return {
+          batchIndex,
+          label: input.waiting === 'rate' ? 'Aguardando (limite por minuto)' : 'Aguardando vaga',
+          tone: 'warning',
+        }
+      }
+      return { batchIndex, label: 'Ainda não pedido', tone: 'secondary' }
+    })
+    .map((row) => {
+      const title = input.batchTitles?.[row.batchIndex]
+      return title === undefined ? row : { ...row, title }
+    })
+}
+
+/**
+ * Junta, na ordem de lote, os pedidos do servidor com os lotes ainda não pedidos: cada placeholder entra antes do
+ * primeiro pedido de lote maior (ou sem lote), depois dos que têm o mesmo número.
+ */
+export function mergeProofExportPlaceholders(
+  items: readonly ProofExport[],
+  placeholders: readonly ProofExportRunRow[],
+): readonly (ProofExport | ProofExportRunRow)[] {
+  const merged: (ProofExport | ProofExportRunRow)[] = [...items]
+  for (const placeholder of [...placeholders].sort((a, b) => a.batchIndex - b.batchIndex)) {
+    const position = merged.findIndex((entry) => {
+      const batch =
+        'batchIndex' in entry ? entry.batchIndex : (entry.filter.batch ?? Number.POSITIVE_INFINITY)
+      return batch > placeholder.batchIndex
+    })
+    merged.splice(position === -1 ? merged.length : position, 0, placeholder)
+  }
+  return merged
+}
+
+/** O servidor aceita até 12 PDFs por ZIP; mais que isso sai em mais de um arquivo. */
+export const PROOF_EXPORT_ARCHIVE_MAX_FILES = 12
+
+/** Reparte os ids na ordem recebida em grupos de até `PROOF_EXPORT_ARCHIVE_MAX_FILES`. */
+export function chunkProofExportIds(ids: readonly string[]): readonly (readonly string[])[] {
+  const groups: string[][] = []
+  for (let start = 0; start < ids.length; start += PROOF_EXPORT_ARCHIVE_MAX_FILES) {
+    groups.push(ids.slice(start, start + PROOF_EXPORT_ARCHIVE_MAX_FILES))
+  }
+  return groups
+}
+
+/** "comprovantes-20261208.zip"; com mais de um arquivo, "comprovantes-20261208-parte-1-de-2.zip". */
+export function proofExportArchiveFileName(input: {
+  readonly day: Date
+  readonly part: number
+  readonly parts: number
+}): string {
+  const stamp = input.day.toISOString().slice(0, 10).replaceAll('-', '')
+  return input.parts <= 1
+    ? `comprovantes-${stamp}.zip`
+    : `comprovantes-${stamp}-parte-${input.part}-de-${input.parts}.zip`
 }

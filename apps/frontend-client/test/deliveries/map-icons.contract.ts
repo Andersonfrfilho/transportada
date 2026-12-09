@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'bun:test'
 
 import { ICON_PATHS } from '../../src/components/ui/icon'
+import { VEHICLE_GLYPH } from '../../src/modules/deliveries/shared/mapIcons.constant'
 import type { MapMarker } from '../../src/modules/deliveries/shared/mapBounds.service'
 import {
   groupMarkers,
@@ -13,7 +14,9 @@ import {
   MAP_STATUS_GLYPH,
   MAP_STATUS_LABEL,
   MAP_STATUS_ORDER,
+  MAP_VEHICLE_LABEL,
   MAP_VEHICLE_LEGEND_NOTE,
+  MAP_VEHICLE_ORDER,
   mapStatusGlyph,
   resolveMapVehicleCategory,
   type MapStatus,
@@ -74,6 +77,16 @@ describe('ícone por status do mapa (spec 354 RF-B3)', () => {
   test('a legenda de "a caminho" diz que o ícone segue o veículo', () => {
     expect(MAP_STATUS_LABEL.transit).toBe('Despachada / a caminho')
     expect(MAP_VEHICLE_LEGEND_NOTE).toContain('segue o tipo do veículo')
+  })
+})
+
+describe('legenda dos ícones de veículo', () => {
+  test('toda categoria com ícone próprio tem nome na legenda, com van e Fiorino explícitas', () => {
+    const drawn = Object.keys(VEHICLE_GLYPH).filter((category) => category !== 'unknown')
+    expect([...MAP_VEHICLE_ORDER].map(String).sort()).toEqual(drawn.sort())
+    for (const category of MAP_VEHICLE_ORDER) expect(MAP_VEHICLE_LABEL[category]).not.toBe('')
+    expect(MAP_VEHICLE_LABEL.van).toBe('Van')
+    expect(MAP_VEHICLE_LABEL.utility).toContain('Fiorino')
   })
 })
 

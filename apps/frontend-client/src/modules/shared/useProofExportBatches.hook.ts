@@ -12,9 +12,15 @@ import type { DeliveryPeriodQuery, ProofExportBatch, ProofExportFilter } from '.
 import type { PortalClient } from './portalClient.service'
 
 export type ProofExportBatchRun = Readonly<{
+  /** Título de cada lote para a lista da página (período · Lote N de M · comprovantes a a b). */
+  batchTitles: Readonly<Record<number, string>>
+  /** Número de cada lote do pedido, na ordem em que serão pedidos (inclui os que ainda não foram pedidos). */
+  batchIndexes: readonly number[]
   error: string | null
   /** Ids dos pedidos já aceitos pelo servidor, na ordem dos lotes. */
   requestedIds: readonly string[]
+  /** Quais lotes já foram aceitos pelo servidor e com que id de pedido. */
+  requestedBatches: readonly Readonly<{ batchIndex: number; id: string }>[]
   status: 'done' | 'idle' | 'running' | 'stopped'
   total: number
   /** Por que espera para pedir o próximo lote: vaga cheia (3 PDFs por vez) ou excesso de pedidos por minuto. */
@@ -22,7 +28,10 @@ export type ProofExportBatchRun = Readonly<{
 }>
 
 const IDLE: ProofExportBatchRun = {
+  batchTitles: {},
+  batchIndexes: [],
   error: null,
+  requestedBatches: [],
   requestedIds: [],
   status: 'idle',
   total: 0,
@@ -30,6 +39,7 @@ const IDLE: ProofExportBatchRun = {
 }
 
 type StartInput = Readonly<{
+  batchTitles?: Readonly<Record<number, string>>
   batches: readonly ProofExportBatch[]
   filter: ProofExportFilter | undefined
   period: DeliveryPeriodQuery
@@ -62,7 +72,14 @@ export function useProofExportBatches(client: PortalClient) {
       const mine = generation.current
       const isCurrent = () => generation.current === mine
       const requestedIds: string[] = []
-      setRun({ ...IDLE, status: 'running', total: input.batches.length })
+      const requestedBatches: { batchIndex: number; id: string }[] = []
+      setRun({
+        ...IDLE,
+        batchIndexes: input.batches.map((batch) => batch.index),
+        batchTitles: input.batchTitles ?? {},
+        status: 'running',
+        total: input.batches.length,
+      })
 
       for (const batch of input.batches) {
         let isAccepted = false
@@ -70,10 +87,12 @@ export function useProofExportBatches(client: PortalClient) {
           try {
             const created = await client.requestProofExport(input.period, input.filter, batch)
             requestedIds.push(created.id)
+            requestedBatches.push({ batchIndex: batch.index, id: created.id })
             isAccepted = true
             if (isCurrent()) {
               setRun((current) => ({
                 ...current,
+                requestedBatches: [...requestedBatches],
                 requestedIds: [...requestedIds],
                 waiting: null,
               }))

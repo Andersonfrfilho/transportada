@@ -38,6 +38,11 @@ import {
   proofExportErrorMessage,
   proofExportFailureMessage,
   proofExportPeriodLabel,
+  buildProofExportRunRows,
+  chunkProofExportIds,
+  mergeProofExportPlaceholders,
+  proofExportArchiveFileName,
+  sortProofExportsByBatch,
   noteNumberRangeSummary,
   parseNoteNumberRange,
   proofExportStageProgress,
@@ -348,6 +353,143 @@ describe('comprovantes em lotes (prévia, escolha e fila)', () => {
     expect(proofExportItemBatchLabel(item(3))).toBe('Lote 3 · comprovantes 201 a 300')
     expect(proofExportItemBatchLabel(item(null))).toBeNull()
   })
+
+  test('o pedido mostra todos os lotes, cada um com seu estado, em ordem de lote', () => {
+    const exp = (id: string, status: ProofExport['status']): ProofExport => ({
+      createdAt: '2026-12-08T22:37:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch: 1, batchSize: 100, from: null, until: null },
+      id,
+      proofCount: 100,
+      readyAt: null,
+      status,
+    })
+    const rows = buildProofExportRunRows({
+      batchIndexes: [1, 2, 3, 4, 5],
+      exports: [exp('a', 'ready'), exp('b', 'generating')],
+      requestedBatches: [
+        { batchIndex: 2, id: 'b' },
+        { batchIndex: 1, id: 'a' },
+        { batchIndex: 3, id: 'c' },
+      ],
+      status: 'running',
+      waiting: 'slots',
+    })
+    expect(rows.map((row) => `${row.batchIndex}:${row.label}`)).toEqual([
+      '1:Pronto',
+      '2:Gerando',
+      '3:Pedido feito',
+      '4:Aguardando vaga',
+      '5:Ainda não pedido',
+    ])
+    const stopped = buildProofExportRunRows({
+      batchIndexes: [1, 2],
+      exports: [],
+      requestedBatches: [{ batchIndex: 1, id: 'a' }],
+      status: 'stopped',
+      waiting: null,
+    })
+    expect(stopped.map((row) => row.label)).toEqual(['Pedido feito', 'Não pedido'])
+  })
+
+  test('os lotes ainda não pedidos entram em "Meus PDFs" na ordem de lote', () => {
+    const exp = (id: string, batch: number | null): ProofExport => ({
+      createdAt: '2026-12-08T22:37:00Z',
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch, batchSize: 100, from: null, until: null },
+      id,
+      proofCount: 100,
+      readyAt: null,
+      status: 'ready',
+    })
+    const row = (batchIndex: number) => ({
+      batchIndex,
+      label: 'Ainda não pedido',
+      tone: 'secondary' as const,
+    })
+    const merged = mergeProofExportPlaceholders(
+      [exp('a', 1), exp('b', 2), exp('sem', null)],
+      [row(5), row(3), row(4)],
+    )
+    expect(
+      merged.map((entry) => ('batchIndex' in entry ? `p${entry.batchIndex}` : entry.id)),
+    ).toEqual(['a', 'b', 'p3', 'p4', 'p5', 'sem'])
+  })
+
+  test('"Meus PDFs" lista os lotes em ordem crescente, sem lote por último e o mais novo primeiro no empate', () => {
+    const item = (id: string, batch: number | null, createdAt: string): ProofExport => ({
+      createdAt,
+      expiresAt: null,
+      failureCode: null,
+      filter: { batch, batchSize: batch === null ? null : 100, from: null, until: null },
+      id,
+      proofCount: 100,
+      readyAt: null,
+      status: 'ready',
+    })
+    const sorted = sortProofExportsByBatch([
+      item('l3', 3, '2026-12-08T22:37:00Z'),
+      item('l2', 2, '2026-12-08T22:37:00Z'),
+      item('l1', 1, '2026-12-08T22:37:00Z'),
+      item('l9', 9, '2026-12-08T18:39:00Z'),
+      item('todos', null, '2026-12-08T23:00:00Z'),
+      item('l1-novo', 1, '2026-12-08T23:10:00Z'),
+    ])
+    expect(sorted.map((entry) => entry.id)).toEqual(['l1-novo', 'l1', 'l2', 'l3', 'l9', 'todos'])
+  })
+})
+
+describe('ZIP de "Baixar todos"', () => {
+  test('os ids saem em grupos de até 12, na ordem recebida', () => {
+    const ids = Array.from({ length: 25 }, (_, index) => `id-${index}`)
+    const groups = chunkProofExportIds(ids)
+    expect(groups.map((group) => group.length)).toEqual([12, 12, 1])
+    expect(groups.flat()).toEqual(ids)
+    expect(chunkProofExportIds([])).toEqual([])
+  })
+
+  test('o nome do arquivo leva a data e, com mais de um ZIP, a parte', () => {
+    const day = new Date('2026-12-08T23:10:00Z')
+    expect(proofExportArchiveFileName({ day, part: 1, parts: 1 })).toBe('comprovantes-20261208.zip')
+    expect(proofExportArchiveFileName({ day, part: 2, parts: 3 })).toBe(
+      'comprovantes-20261208-parte-2-de-3.zip',
+    )
+  })
+
+  test('o cliente posta os ids em JSON e devolve o arquivo; recusa vira erro com o código', async () => {
+    const calls: { body: string; method: string; url: string }[] = []
+    const responses = [
+      new Response(new Blob(['zip']), { status: 200 }),
+      new Response(JSON.stringify({ error: { code: 'PORTAL_PROOF_EXPORT_NOT_FOUND' } }), {
+        status: 404,
+      }),
+    ]
+    const client = createPortalClient({
+      apiUrl: 'https://api.test',
+      fetch: (input, init) => {
+        calls.push({
+          body: typeof init?.body === 'string' ? init.body : '',
+          method: init?.method ?? 'GET',
+          url: input instanceof Request ? input.url : input.toString(),
+        })
+        return Promise.resolve(responses[calls.length - 1] ?? new Response(null, { status: 500 }))
+      },
+      getAccessToken: () => Promise.resolve('token'),
+    })
+
+    const archive = await client.downloadProofExportsArchive(['a', 'b'])
+    const failure = await client.downloadProofExportsArchive(['x']).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(PortalRequestError)
+
+    expect(await new Response(archive).text()).toBe('zip')
+    expect(calls[0]).toEqual({
+      body: '{"ids":["a","b"]}',
+      method: 'POST',
+      url: 'https://api.test/client/me/delivery-proof-exports/archive',
+    })
+  })
 })
 
 describe('baixar todos os PDFs prontos', () => {
@@ -356,11 +498,18 @@ describe('baixar todos os PDFs prontos', () => {
     'utf8',
   )
 
-  test('o botão só aparece com mais de um PDF pronto, baixa um link por vez e conta as falhas', () => {
+  test('o botão só aparece com mais de um PDF pronto, baixa um ZIP por grupo de até 12 e conta as falhas', () => {
     expect(source).toContain('readyItems.length > 1')
-    expect(source).toContain('readProofExportLink(item.id)')
+    expect(source).toContain('downloadProofExportsArchive(ids)')
+    expect(source).not.toContain('readProofExportLink(item.id)')
     expect(source).toContain('PROOF_EXPORT_DOWNLOAD_GAP_MS')
     expect(source).toContain('bulk.failed')
+  })
+
+  test('falha de download tem tom de aviso, não o de sucesso, e o link por linha avisa quando falha', () => {
+    expect(source).toContain("'proofs-pdf__notice proof-exports__failure'")
+    expect(source).toContain('setLinkFailed(true)')
+    expect(source).toContain('document.body.append(anchor)')
   })
 })
 

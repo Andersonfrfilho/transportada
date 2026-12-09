@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
@@ -35,7 +36,9 @@ import { useProfile } from '@/modules/profile/queries/profile.query'
 import {
   proofExportBatchesToRequest,
   proofExportSingleBatchNotice,
+  buildProofExportRunRows,
   proofExportBatchLabel,
+  proofExportRangeLabel,
   proofExportBatchProgressText,
   proofExportBatchSizeOptions,
   noteNumberRangeSummary,
@@ -164,9 +167,23 @@ export function ProofsExportDialog({
 
   const requested = new Set(run.requestedIds)
   const mine = (exportsQuery.data ?? []).filter((item) => requested.has(item.id))
+  const runRows = buildProofExportRunRows({
+    batchIndexes: run.batchIndexes,
+    batchTitles: run.batchTitles,
+    exports: exportsQuery.data ?? [],
+    requestedBatches: run.requestedBatches,
+    status: run.status,
+    waiting: run.waiting,
+  })
   const readyCount = mine.filter((item) => item.status === 'ready').length
   const failedCount = mine.filter((item) => item.status === 'failed').length
   const batches = data === undefined ? [] : proofExportBatchesToRequest(data, chosen)
+  const batchTitles: Record<number, string> = {}
+  for (const batch of batches) {
+    if (data === undefined) break
+    batchTitles[batch.index] =
+      `${proofExportRangeLabel(period.from ?? null, period.to ?? null)} · ${proofExportBatchLabel(batch, data)}`
+  }
   const singleBatchNotice = data === undefined ? null : proofExportSingleBatchNotice(data, chosen)
   const batchOptions =
     data === undefined
@@ -241,8 +258,8 @@ export function ProofsExportDialog({
           <h2 className={styles.title} id="proofs-export-title">
             Gerar comprovantes (PDF)
           </h2>
-          <Button aria-label="Fechar" onClick={onClose} size="sm" type="button" variant="ghost">
-            <Icon name="close" />
+          <Button aria-label="Minimizar" onClick={onClose} size="sm" type="button" variant="ghost">
+            <Icon name="minus" />
           </Button>
         </header>
         {!hasStarted && (
@@ -426,6 +443,22 @@ export function ProofsExportDialog({
                   : 'Aguardando vaga: o portal gera até 3 PDFs por vez. O próximo lote sai sozinho.'}
               </p>
             )}
+            <ul aria-label="Lotes deste pedido" className={styles.runList}>
+              {runRows.map((row) => (
+                <li className={styles.runRow} key={row.batchIndex}>
+                  <span>
+                    Lote {row.batchIndex} de {data?.batchCount ?? run.total}
+                  </span>
+                  <Badge variant={row.tone}>{row.label}</Badge>
+                </li>
+              ))}
+            </ul>
+            {run.status === 'running' && (
+              <p className={styles.hint}>
+                Minimizar não interrompe: os lotes continuam sendo pedidos e o andamento fica no
+                canto da tela. Para parar, use &quot;Parar de pedir&quot;.
+              </p>
+            )}
             {run.status === 'done' && (
               <p className={styles.muted}>Baixe cada PDF pronto em &quot;Meus PDFs&quot;.</p>
             )}
@@ -455,7 +488,7 @@ export function ProofsExportDialog({
           {!hasStarted && data !== undefined && data.proofCount > 0 && (
             <Button
               disabled={batches.length === 0 || data.truncated || filterError !== null}
-              onClick={() => void start({ batches, filter, period })}
+              onClick={() => void start({ batchTitles, batches, filter, period })}
               type="button"
             >
               <Icon name="download" size="sm" />
@@ -464,7 +497,7 @@ export function ProofsExportDialog({
           )}
           {hasStarted && (
             <Button onClick={onClose} type="button">
-              Fechar
+              Minimizar
             </Button>
           )}
         </div>

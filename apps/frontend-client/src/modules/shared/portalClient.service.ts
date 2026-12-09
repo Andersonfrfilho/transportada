@@ -202,6 +202,8 @@ export type PortalClient = Readonly<{
     filters: readonly SavedProofFilter[],
   ) => Promise<readonly SavedProofFilter[]>
   /** Link assinado de vida curta do PDF pronto. */
+  /** Os PDFs prontos escolhidos num ZIP só (o servidor monta; no máximo 12 por arquivo). */
+  downloadProofExportsArchive: (ids: readonly string[]) => Promise<Blob>
   readProofExportLink: (id: string) => Promise<ProofExportLink>
   retryProofExport: (id: string) => Promise<ProofExport>
   readLocation: (accessKey: string) => Promise<DeliveryLocation | null>
@@ -276,14 +278,19 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
   /** Corpo que não é JSON (a foto, em bytes e em formulário): só o token e a resposta crua. */
   async function rawRequest(input: {
     readonly body?: FormData
+    readonly jsonBody?: unknown
     readonly method: string
     readonly path: string
   }): Promise<Response> {
     const token = await dependencies.getAccessToken()
     return dependencies.fetch(`${dependencies.apiUrl}${input.path}`, {
       ...(input.body === undefined ? {} : { body: input.body }),
+      ...(input.jsonBody === undefined ? {} : { body: JSON.stringify(input.jsonBody) }),
       cache: 'no-store',
-      headers: { authorization: `Bearer ${token}` },
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(input.jsonBody === undefined ? {} : { 'content-type': 'application/json' }),
+      },
       method: input.method,
     })
   }
@@ -557,6 +564,17 @@ export function createPortalClient(dependencies: ClientDependencies): PortalClie
     },
     async listProofExports() {
       return toProofExports(await request({ method: 'GET', path: PROOF_EXPORTS_PATH }))
+    },
+    async downloadProofExportsArchive(ids) {
+      const response = await rawRequest({
+        jsonBody: { ids },
+        method: 'POST',
+        path: `${PROOF_EXPORTS_PATH}/archive`,
+      })
+      if (!response.ok) {
+        throw new PortalRequestError(await readErrorCode(response), response.status)
+      }
+      return response.blob()
     },
     async readProofExportLink(id) {
       const link = toProofExportLink(

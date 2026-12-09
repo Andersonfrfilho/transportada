@@ -11,15 +11,27 @@ import {
   PROOF_EXPORT_STATUS_LABELS,
   proofExportFailureMessage,
   proofExportItemBatchLabel,
+  chunkProofExportIds,
+  PROOF_EXPORT_ARCHIVE_MAX_FILES,
+  proofExportArchiveFileName,
   proofExportPeriodLabel,
   proofExportStageProgress,
+  buildProofExportRunRows,
+  mergeProofExportPlaceholders,
+  sortProofExportsByBatch,
 } from '@/modules/deliveries/shared/proofExport.service'
 import type { ProofExport, ProofExportStatus } from './portal.types'
+import { useProofExportQueue } from './ProofExportQueue.context'
 import type { PortalClient } from './portalClient.service'
 import { formatShortDateTime } from './reportFormat.service'
 
-/** Pausa entre um download e o próximo: o navegador trata rajada de arquivos como bloqueio de pop-up. */
+/** Pausa entre um arquivo e o próximo: o navegador trata rajada de downloads como bloqueio de pop-up. */
 const PROOF_EXPORT_DOWNLOAD_GAP_MS = 800
+
+function archiveCountLabel(total: number): string {
+  const archives = Math.ceil(total / PROOF_EXPORT_ARCHIVE_MAX_FILES)
+  return archives === 1 ? 'um arquivo ZIP' : `${archives} arquivos ZIP`
+}
 
 type BulkDownload = Readonly<{ done: number; failed: number; running: boolean; total: number }>
 
@@ -39,6 +51,7 @@ const BADGE_VARIANTS: Readonly<
 export function ProofExports({ client }: ProofExportsProps) {
   const exports = useProofExports(client)
   const [bulk, setBulk] = useState<BulkDownload | null>(null)
+  const [linkFailed, setLinkFailed] = useState(false)
   const isMounted = useRef(true)
   const isRunning = useRef(false)
   useEffect(() => {
@@ -48,41 +61,71 @@ export function ProofExports({ client }: ProofExportsProps) {
     }
   }, [])
   const retry = useRetryProofExport(client)
-  const items = exports.data ?? []
-  if (items.length === 0) return null
+  const { run } = useProofExportQueue()
+  const items = sortProofExportsByBatch(exports.data ?? [])
+  // Pedido de lotes em andamento: os que ainda não foram pedidos aparecem na lista, cada um com o motivo da espera.
+  const requestedIndexes = new Set(run.requestedBatches.map((entry) => entry.batchIndex))
+  const placeholders =
+    run.status === 'running'
+      ? buildProofExportRunRows({
+          batchIndexes: run.batchIndexes,
+          batchTitles: run.batchTitles,
+          exports: [],
+          requestedBatches: run.requestedBatches,
+          status: run.status,
+          waiting: run.waiting,
+        }).filter((row) => !requestedIndexes.has(row.batchIndex))
+      : []
+  if (items.length === 0 && placeholders.length === 0) return null
 
   async function handleDownload(id: string): Promise<void> {
-    const link = await client.readProofExportLink(id)
-    window.location.assign(link.url)
+    setLinkFailed(false)
+    try {
+      const link = await client.readProofExportLink(id)
+      window.location.assign(link.url)
+    } catch {
+      setLinkFailed(true)
+    }
   }
 
   const readyItems = items.filter(canDownloadProofExport)
 
-  /** Um link assinado por vez (vida de 5 min); o navegador baixa cada um e pode pedir licença para vários arquivos. */
+  /** Um ZIP por grupo de até 12 PDFs, montado no servidor: o navegador baixa um arquivo só, sem rajada de downloads. */
   async function handleDownloadAll(): Promise<void> {
     if (isRunning.current) return
     isRunning.current = true
     setBulk({ done: 0, failed: 0, running: true, total: readyItems.length })
+    const groups = chunkProofExportIds(sortProofExportsByBatch(readyItems).map((item) => item.id))
+    let done = 0
     let failed = 0
-    for (const [index, item] of readyItems.entries()) {
+    for (const [index, ids] of groups.entries()) {
       if (!isMounted.current) break
       try {
-        const link = await client.readProofExportLink(item.id)
+        const archive = await client.downloadProofExportsArchive(ids)
+        const url = URL.createObjectURL(archive)
         const anchor = document.createElement('a')
-        anchor.href = link.url
-        anchor.download = ''
+        anchor.href = url
+        anchor.download = proofExportArchiveFileName({
+          day: new Date(),
+          part: index + 1,
+          parts: groups.length,
+        })
+        document.body.append(anchor)
         anchor.click()
+        anchor.remove()
+        setTimeout(() => URL.revokeObjectURL(url), PROOF_EXPORT_DOWNLOAD_GAP_MS * 10)
+        done += ids.length
       } catch {
-        failed += 1
+        failed += ids.length
       }
       if (isMounted.current) {
-        setBulk({ done: index + 1, failed, running: true, total: readyItems.length })
+        setBulk({ done: done + failed, failed, running: true, total: readyItems.length })
       }
       await new Promise((resolve) => setTimeout(resolve, PROOF_EXPORT_DOWNLOAD_GAP_MS))
     }
     isRunning.current = false
     if (isMounted.current) {
-      setBulk({ done: readyItems.length, failed, running: false, total: readyItems.length })
+      setBulk({ done: done + failed, failed, running: false, total: readyItems.length })
     }
   }
 
@@ -107,22 +150,44 @@ export function ProofExports({ client }: ProofExportsProps) {
         {bulk?.running === true ? `Baixando ${bulk.done} de ${bulk.total}` : ''}
       </p>
       {bulk !== null && !bulk.running && (
-        <p className="proofs-pdf__notice" role="status">
+        <p
+          className={
+            bulk.failed === 0 ? 'proofs-pdf__notice' : 'proofs-pdf__notice proof-exports__failure'
+          }
+          role="status"
+        >
           {bulk.failed === 0
-            ? `${bulk.total} PDFs enviados para o download.`
-            : `${bulk.total - bulk.failed} de ${bulk.total} PDFs enviados; ${bulk.failed} falharam. Baixe esses pelo botão de cada linha.`}
+            ? `${bulk.total} PDFs baixados em ${archiveCountLabel(bulk.total)}.`
+            : `${bulk.total - bulk.failed} de ${bulk.total} PDFs baixados; ${bulk.failed} falharam. Baixe esses pelo botão de cada linha.`}
+        </p>
+      )}
+      {linkFailed && (
+        <p className="proof-exports__failure" role="alert">
+          Não foi possível abrir esse PDF agora. Tente de novo em instantes.
         </p>
       )}
       <ul className="proof-exports__list">
-        {items.map((item) => (
-          <ProofExportRow
-            key={item.id}
-            item={item}
-            onDownload={() => void handleDownload(item.id)}
-            onRetry={() => retry.mutate(item.id)}
-            isRetrying={retry.isPending}
-          />
-        ))}
+        {mergeProofExportPlaceholders(items, placeholders).map((entry) =>
+          'batchIndex' in entry ? (
+            <li className="proof-exports__item" key={`pending-${entry.batchIndex}`}>
+              <div className="proof-exports__info">
+                <span className="proof-exports__period">
+                  {entry.title ?? `Lote ${entry.batchIndex}`}
+                </span>
+                <span className="proof-exports__meta">Pedido ainda não feito</span>
+              </div>
+              <Badge variant={entry.tone}>{entry.label}</Badge>
+            </li>
+          ) : (
+            <ProofExportRow
+              key={entry.id}
+              item={entry}
+              onDownload={() => void handleDownload(entry.id)}
+              onRetry={() => retry.mutate(entry.id)}
+              isRetrying={retry.isPending}
+            />
+          ),
+        )}
       </ul>
     </section>
   )
