@@ -2190,3 +2190,11 @@ O portal da contratante baixa os PDFs prontos de uma vez, em ZIP, por `POST /cli
 
 - Mais de 12 PDFs: o portal baixa vários ZIPs (`comprovantes-AAAAMMDD-parte-N-de-M.zip`). O navegador guarda cada ZIP em memória (blob) até salvar.
 - Sintoma de "Baixar todos" falhando: ver na API o status de `POST .../archive` (404 = algum PDF expirou ou não está pronto; 429 = limite). Nada novo a configurar em produção, sem variável nem migration.
+
+## 5.83 Promoção staging → main (09/12/2026): três armadilhas
+
+Promoção de 09/12 (PR #1116, 30 PRs, sem migration) mostrou três coisas que atrasaram o merge:
+
+- **Staging desligado derruba o `deploy-api` de staging.** Com o Keycloak do staging parado (runbook 5.77), o passo "Reconciliar realm" espera 300 s e falha. Os gates de teste rodam à parte e continuam valendo; o vermelho é de infra, não de código. Ligar o staging (ou aceitar o vermelho) é decisão do Anderson.
+- **O PR de promoção não roda o gate sozinho.** Para `staging`→`main` o `deploy.yml` pula o gate no evento `pull_request`; `gate / quality` e `gate / integration` vêm do run de **push** de staging para o mesmo SHA. Esse run entra na fila de concorrência atrás do deploy de staging anterior (que pode levar 5 min a falhar por Keycloak) e depois leva ~15 min de gate. Só então o merge fica liberado (`2 of 2 required status checks are expected` até lá).
+- **Cherry-pick para a main gera conflito na promoção.** Os hotfixes foram para a main por cherry-pick, então `staging`→`main` conflitava nos arquivos de PDF. Resolução usada: abrir PR para o staging que faz merge de `origin/main` e fica com a versão do staging (superconjunto) nos arquivos em conflito (#1118). Conferir antes que `git diff origin/staging` fica só no runbook.
