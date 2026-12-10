@@ -15,7 +15,9 @@ const BATCH_ID = '00000000-0000-4000-8000-000000000501'
 const BASE_BATCH = {
   correlationId: 'cte-batch-smoke-correlation',
   createdAt: '2026-07-22T20:00:00.000Z',
+  hasUnbilledCtes: false,
   id: BATCH_ID,
+  invoices: [],
   itemCount: 1,
   name: 'Lote CT-e julho',
   status: 'draft',
@@ -99,6 +101,9 @@ type BatchStatus = 'cancelled' | 'done' | 'draft' | 'error' | 'in_flight' | 'sub
 
 type MockState = {
   batchCreations: number
+  hasUnbilledCtes: boolean
+  batchInvoices: readonly Readonly<{ id: string; number: string }>[]
+  documentRequests: string[]
   batchStatus: BatchStatus
   cancellations: number
   exportBodies: string[]
@@ -137,8 +142,12 @@ async function fulfillOptions(route: Route): Promise<void> {
   })
 }
 
-function batchWithStatus(status: BatchStatus) {
-  return { ...BASE_BATCH, status }
+function batchWithStatus(
+  status: BatchStatus,
+  invoices: MockState['batchInvoices'] = [],
+  hasUnbilledCtes = false,
+) {
+  return { ...BASE_BATCH, hasUnbilledCtes, invoices, status }
 }
 
 /**
@@ -213,7 +222,13 @@ async function registerCteBatchMocks(
       return
     }
     await fulfillJson(route, {
-      data: [batchWithStatus(input.state.batchStatus)],
+      data: [
+        batchWithStatus(
+          input.state.batchStatus,
+          input.state.batchInvoices,
+          input.state.hasUnbilledCtes,
+        ),
+      ],
       page: { nextCursor: null },
     })
   })
@@ -253,12 +268,49 @@ async function registerCteBatchMocks(
     }
     await fulfillJson(route, { data: [EVENT], page: { nextCursor: null } })
   })
+  await input.page.route(/\/cte-batches\/[^/]+\/items(?:\?.*)?$/, async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await fulfillOptions(route)
+      return
+    }
+    await fulfillJson(route, { data: [], page: { nextCursor: null } })
+  })
   await input.page.route(/\/cte-batches\/[^/]+$/, async (route) => {
     if (route.request().method() === 'OPTIONS') {
       await fulfillOptions(route)
       return
     }
-    await fulfillJson(route, { data: batchWithStatus(input.state.batchStatus) })
+    await fulfillJson(route, {
+      data: batchWithStatus(
+        input.state.batchStatus,
+        input.state.batchInvoices,
+        input.state.hasUnbilledCtes,
+      ),
+    })
+  })
+}
+
+/** O PDF da fatura sai do mesmo endpoint da tela de Faturas: devolve o link que a tela abre. */
+async function registerInvoiceDocumentMock(
+  input: Readonly<{ delayMs: number; page: Page; state: MockState }>,
+): Promise<void> {
+  await input.page.route(/\/billing\/invoices\/[^/]+\/documents$/, async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await fulfillOptions(route)
+      return
+    }
+    input.state.documentRequests.push(route.request().url())
+    if (input.delayMs > 0) await new Promise((resolve) => setTimeout(resolve, input.delayMs))
+    await fulfillJson(route, {
+      data: {
+        contentType: 'application/pdf',
+        documentId: '00000000-0000-4000-8000-0000000005a1',
+        documentType: 'invoice_pdf',
+        downloadUrl: 'http://localhost:53000/fatura-smoke.pdf',
+        expiresAt: '2026-07-22T22:00:00.000Z',
+        sha256: 'a'.repeat(64),
+      },
+    })
   })
 }
 
@@ -305,6 +357,9 @@ async function registerCteItemMocks(
 export async function mockCteBatchWorkspaceApi(
   input: Readonly<{
     initialStatus?: BatchStatus
+    documentDelayMs?: number
+    hasUnbilledCtes?: boolean
+    invoices?: MockState['batchInvoices']
     page: Page
     permissions: MockPermissions
   }>,
@@ -312,6 +367,7 @@ export async function mockCteBatchWorkspaceApi(
   Readonly<{
     batchCreations: () => number
     cancellations: () => number
+    documentRequests: () => readonly string[]
     exportBodies: () => readonly string[]
     failures: () => readonly string[]
     itemListRequests: () => number
@@ -321,7 +377,10 @@ export async function mockCteBatchWorkspaceApi(
 > {
   const state: MockState = {
     batchCreations: 0,
+    batchInvoices: input.invoices ?? [],
+    hasUnbilledCtes: input.hasUnbilledCtes ?? false,
     batchStatus: input.initialStatus ?? 'draft',
+    documentRequests: [],
     cancellations: 0,
     exportBodies: [],
     failures: [],
@@ -345,10 +404,12 @@ export async function mockCteBatchWorkspaceApi(
       state,
     }),
     registerCteItemMocks({ page: input.page, state }),
+    registerInvoiceDocumentMock({ delayMs: input.documentDelayMs ?? 0, page: input.page, state }),
   ])
   return {
     batchCreations: () => state.batchCreations,
     cancellations: () => state.cancellations,
+    documentRequests: () => state.documentRequests,
     exportBodies: () => state.exportBodies,
     failures: () => state.failures,
     itemListRequests: () => state.itemListRequests,

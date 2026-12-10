@@ -3,8 +3,9 @@
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import type { SQL } from 'drizzle-orm'
-import { and, count, desc, eq, ilike, lt, ne, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, isNull, lt, ne, or, sql } from 'drizzle-orm'
 
+import { billingInvoiceItems, billingInvoices } from '../../database/billing.schema.js'
 import {
   CTE_BATCH_ITEM_CHARGE_CALCULATIONS,
   cteBatchEvents,
@@ -12,6 +13,7 @@ import {
   cteBatchItemDocuments,
   cteBatchItems,
   cteBatches,
+  cteFiscalDocuments,
   cteSubmissionRecords,
   freightCalculations,
   freightRuleVersions,
@@ -203,7 +205,11 @@ class DrizzleCteBatchTransaction {
       )
       .limit(1)
     if (record === undefined) return null
-    return mapBatch(record, await this.countItems(record.companyId, record.id))
+    return mapBatch(
+      record,
+      await this.countItems(record.companyId, record.id),
+      await this.describeBatchBilling(record.companyId, record.id),
+    )
   }
 
   public async findBatchByIdempotency(
@@ -221,7 +227,11 @@ class DrizzleCteBatchTransaction {
       .limit(1)
     if (record === undefined) return null
     return {
-      batch: mapBatch(record, await this.countItems(record.companyId, record.id)),
+      batch: mapBatch(
+        record,
+        await this.countItems(record.companyId, record.id),
+        await this.describeBatchBilling(record.companyId, record.id),
+      ),
       idempotencyFingerprint: record.idempotencyFingerprint,
     }
   }
@@ -329,7 +339,11 @@ class DrizzleCteBatchTransaction {
     const pageRows = rows.slice(0, input.limit)
     const items = await Promise.all(
       pageRows.map(async (record) =>
-        mapBatch(record, await this.countItems(record.companyId, record.id)),
+        mapBatch(
+          record,
+          await this.countItems(record.companyId, record.id),
+          await this.describeBatchBilling(record.companyId, record.id),
+        ),
       ),
     )
     const last = pageRows.at(-1)
@@ -435,7 +449,92 @@ class DrizzleCteBatchTransaction {
         status: 409,
       })
     }
-    return mapBatch(record, await this.countItems(record.companyId, record.id))
+    return mapBatch(
+      record,
+      await this.countItems(record.companyId, record.id),
+      await this.describeBatchBilling(record.companyId, record.id),
+    )
+  }
+
+  /**
+   * Faturas ativas que cobrem CT-es do lote. A tela troca "Faturar" por "Baixar fatura" a partir
+   * daqui; o item já mostrava o número, mas o lote não tinha como saber que estava faturado.
+   */
+  private async describeBatchBilling(companyId: string, batchId: string): Promise<BatchBilling> {
+    const [invoices, hasUnbilledCtes] = await Promise.all([
+      this.listBatchInvoices(companyId, batchId),
+      this.hasUnbilledAuthorizedCtes(companyId, batchId),
+    ])
+    return { hasUnbilledCtes, invoices }
+  }
+
+  /** Lote parcialmente faturado: sobra CT-e autorizado sem fatura ativa, então "Gerar fatura" continua valendo. */
+  private async hasUnbilledAuthorizedCtes(companyId: string, batchId: string): Promise<boolean> {
+    const [row] = await this.database
+      .select({ id: cteFiscalDocuments.id })
+      .from(cteFiscalDocuments)
+      .innerJoin(
+        cteBatchItems,
+        and(
+          eq(cteBatchItems.companyId, cteFiscalDocuments.companyId),
+          eq(cteBatchItems.id, cteFiscalDocuments.batchItemId),
+        ),
+      )
+      .where(
+        and(
+          eq(cteFiscalDocuments.companyId, companyId),
+          eq(cteBatchItems.batchId, batchId),
+          eq(cteFiscalDocuments.status, 'authorized'),
+          sql`not exists (select 1 from ${billingInvoiceItems} where ${eq(
+            billingInvoiceItems.companyId,
+            cteFiscalDocuments.companyId,
+          )} and ${eq(billingInvoiceItems.cteDocumentId, cteFiscalDocuments.id)} and ${
+            billingInvoiceItems.cancelledAt
+          } is null)`,
+        ),
+      )
+      .limit(1)
+    return row !== undefined
+  }
+
+  private async listBatchInvoices(
+    companyId: string,
+    batchId: string,
+  ): Promise<BatchBilling['invoices']> {
+    const rows = await this.database
+      .selectDistinct({ id: billingInvoices.id, number: billingInvoices.invoiceNumber })
+      .from(billingInvoiceItems)
+      .innerJoin(
+        billingInvoices,
+        and(
+          eq(billingInvoices.companyId, billingInvoiceItems.companyId),
+          eq(billingInvoices.id, billingInvoiceItems.invoiceId),
+        ),
+      )
+      .innerJoin(
+        cteFiscalDocuments,
+        and(
+          eq(cteFiscalDocuments.companyId, billingInvoiceItems.companyId),
+          eq(cteFiscalDocuments.id, billingInvoiceItems.cteDocumentId),
+        ),
+      )
+      .innerJoin(
+        cteBatchItems,
+        and(
+          eq(cteBatchItems.companyId, cteFiscalDocuments.companyId),
+          eq(cteBatchItems.id, cteFiscalDocuments.batchItemId),
+        ),
+      )
+      .where(
+        and(
+          eq(billingInvoiceItems.companyId, companyId),
+          eq(cteBatchItems.batchId, batchId),
+          isNull(billingInvoiceItems.cancelledAt),
+          ne(billingInvoices.status, 'cancelled'),
+        ),
+      )
+      .orderBy(billingInvoices.invoiceNumber)
+    return rows.map((row) => ({ id: row.id, number: row.number.toString() }))
   }
 
   /** Conta no banco: a fatia seguinte de uma seleção grande lê esta contagem a cada requisição. */
@@ -584,12 +683,23 @@ function decodeCursor(
   return Number.isNaN(createdAt.getTime()) || id.length === 0 ? null : { createdAt, id }
 }
 
-function mapBatch(record: BatchRecord, itemCount: number): Record<string, unknown> {
+type BatchBilling = {
+  readonly hasUnbilledCtes: boolean
+  readonly invoices: readonly { readonly id: string; readonly number: string }[]
+}
+
+function mapBatch(
+  record: BatchRecord,
+  itemCount: number,
+  billing: BatchBilling = { hasUnbilledCtes: false, invoices: [] },
+): Record<string, unknown> {
   return {
     companyId: record.companyId,
     correlationId: record.correlationId,
     createdAt: record.createdAt.toISOString(),
     id: record.id,
+    hasUnbilledCtes: billing.hasUnbilledCtes,
+    invoices: billing.invoices,
     itemCount,
     name: record.name,
     operatorUserId: record.operatorUserId,

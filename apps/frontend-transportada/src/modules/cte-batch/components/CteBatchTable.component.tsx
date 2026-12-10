@@ -10,6 +10,7 @@ import { formatCalendarDate } from '@/modules/shared/calendarDate.service'
 import { SELECTION_SEPARATOR } from '@/modules/shared/filterPill.service'
 import { useMomentFormatter } from '@/modules/shared/useMomentFormatter.hook'
 
+import type { CteBatchInvoiceDownloadController } from '../hooks/useCteBatchInvoiceDownload.hook'
 import type { CteBatchSubmissionController } from '../hooks/useCteBatchSubmission.hook'
 import type { CteBatchTableController } from '../hooks/useCteBatchTable.hook'
 import type { CteBatchStatus, CteBatchSummary } from '../shared/cteBatchClient.service'
@@ -35,6 +36,7 @@ export type CteBatchTableActions = Readonly<{
 
 type CteBatchTableProps = Readonly<{
   actions: CteBatchTableActions
+  invoiceDownload: CteBatchInvoiceDownloadController
   openBatchId?: string
   permissions: readonly string[]
   submission: CteBatchSubmissionController
@@ -49,6 +51,7 @@ function statusClassName(status: CteBatchStatus): string {
 
 export function CteBatchTable({
   actions,
+  invoiceDownload,
   openBatchId,
   permissions,
   submission,
@@ -222,6 +225,7 @@ export function CteBatchTable({
                 <td>
                   <CteBatchRowActions
                     batch={batch}
+                    invoiceDownload={invoiceDownload}
                     isOpen={openBatchId === batch.id}
                     onBill={actions.onBill}
                     onCancel={actions.onCancel}
