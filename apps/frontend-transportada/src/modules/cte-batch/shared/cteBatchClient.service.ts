@@ -17,6 +17,7 @@ export type CteBatchInvoice = Readonly<{ id: string; number: string }>
 export type CteBatchSummary = Readonly<{
   correlationId: string
   createdAt: string
+  hasUnbilledCtes: boolean
   id: string
   invoices: readonly CteBatchInvoice[]
   itemCount: number

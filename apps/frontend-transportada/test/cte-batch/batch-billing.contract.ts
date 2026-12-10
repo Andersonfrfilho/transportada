@@ -26,6 +26,7 @@ const DONE_BATCH = {
   correlationId: 'cte-batch-http-correlation',
   createdAt: '2026-07-22T20:00:00.000Z',
   id: CTE_BATCH_ID,
+  hasUnbilledCtes: false,
   invoices: [],
   itemCount: 12,
   name: 'Lote CT-e julho',
@@ -108,10 +109,8 @@ describe('cte batch billing contract', () => {
 
     expect(canDownloadBatchInvoice({ permissions: [BILLING_CREATE_PERMISSION] })).toBeTrue()
     expect(canDownloadBatchInvoice({ permissions: [CTE_SUBMIT_PERMISSION] })).toBeFalse()
-    /** A ramificação das faturas vem antes do "Gerar fatura": lote faturado nunca oferece os dois. */
-    expect(invoiceAction.indexOf('batch.invoices.length > 0')).toBeLessThan(
-      invoiceAction.indexOf('actions.bill'),
-    )
+    /** Lote faturado só oferece "Gerar fatura" de novo se sobrar CT-e autorizado sem fatura. */
+    expect(invoiceAction).toContain('batch.hasUnbilledCtes')
     expect(invoiceAction).toContain('actions.downloadInvoice')
     expect(invoiceAction).toContain('actions.downloadInvoiceNumber')
   })

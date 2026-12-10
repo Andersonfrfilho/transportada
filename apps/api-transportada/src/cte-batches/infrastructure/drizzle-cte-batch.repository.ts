@@ -208,7 +208,7 @@ class DrizzleCteBatchTransaction {
     return mapBatch(
       record,
       await this.countItems(record.companyId, record.id),
-      await this.listBatchInvoices(record.companyId, record.id),
+      await this.describeBatchBilling(record.companyId, record.id),
     )
   }
 
@@ -227,7 +227,11 @@ class DrizzleCteBatchTransaction {
       .limit(1)
     if (record === undefined) return null
     return {
-      batch: mapBatch(record, await this.countItems(record.companyId, record.id)),
+      batch: mapBatch(
+        record,
+        await this.countItems(record.companyId, record.id),
+        await this.describeBatchBilling(record.companyId, record.id),
+      ),
       idempotencyFingerprint: record.idempotencyFingerprint,
     }
   }
@@ -338,7 +342,7 @@ class DrizzleCteBatchTransaction {
         mapBatch(
           record,
           await this.countItems(record.companyId, record.id),
-          await this.listBatchInvoices(record.companyId, record.id),
+          await this.describeBatchBilling(record.companyId, record.id),
         ),
       ),
     )
@@ -445,17 +449,58 @@ class DrizzleCteBatchTransaction {
         status: 409,
       })
     }
-    return mapBatch(record, await this.countItems(record.companyId, record.id))
+    return mapBatch(
+      record,
+      await this.countItems(record.companyId, record.id),
+      await this.describeBatchBilling(record.companyId, record.id),
+    )
   }
 
   /**
    * Faturas ativas que cobrem CT-es do lote. A tela troca "Faturar" por "Baixar fatura" a partir
    * daqui; o item já mostrava o número, mas o lote não tinha como saber que estava faturado.
    */
+  private async describeBatchBilling(companyId: string, batchId: string): Promise<BatchBilling> {
+    const [invoices, hasUnbilledCtes] = await Promise.all([
+      this.listBatchInvoices(companyId, batchId),
+      this.hasUnbilledAuthorizedCtes(companyId, batchId),
+    ])
+    return { hasUnbilledCtes, invoices }
+  }
+
+  /** Lote parcialmente faturado: sobra CT-e autorizado sem fatura ativa, então "Gerar fatura" continua valendo. */
+  private async hasUnbilledAuthorizedCtes(companyId: string, batchId: string): Promise<boolean> {
+    const [row] = await this.database
+      .select({ id: cteFiscalDocuments.id })
+      .from(cteFiscalDocuments)
+      .innerJoin(
+        cteBatchItems,
+        and(
+          eq(cteBatchItems.companyId, cteFiscalDocuments.companyId),
+          eq(cteBatchItems.id, cteFiscalDocuments.batchItemId),
+        ),
+      )
+      .where(
+        and(
+          eq(cteFiscalDocuments.companyId, companyId),
+          eq(cteBatchItems.batchId, batchId),
+          eq(cteFiscalDocuments.status, 'authorized'),
+          sql`not exists (select 1 from ${billingInvoiceItems} where ${eq(
+            billingInvoiceItems.companyId,
+            cteFiscalDocuments.companyId,
+          )} and ${eq(billingInvoiceItems.cteDocumentId, cteFiscalDocuments.id)} and ${
+            billingInvoiceItems.cancelledAt
+          } is null)`,
+        ),
+      )
+      .limit(1)
+    return row !== undefined
+  }
+
   private async listBatchInvoices(
     companyId: string,
     batchId: string,
-  ): Promise<readonly { readonly id: string; readonly number: string }[]> {
+  ): Promise<BatchBilling['invoices']> {
     const rows = await this.database
       .selectDistinct({ id: billingInvoices.id, number: billingInvoices.invoiceNumber })
       .from(billingInvoiceItems)
@@ -638,17 +683,23 @@ function decodeCursor(
   return Number.isNaN(createdAt.getTime()) || id.length === 0 ? null : { createdAt, id }
 }
 
+type BatchBilling = {
+  readonly hasUnbilledCtes: boolean
+  readonly invoices: readonly { readonly id: string; readonly number: string }[]
+}
+
 function mapBatch(
   record: BatchRecord,
   itemCount: number,
-  invoices: readonly { readonly id: string; readonly number: string }[] = [],
+  billing: BatchBilling = { hasUnbilledCtes: false, invoices: [] },
 ): Record<string, unknown> {
   return {
     companyId: record.companyId,
     correlationId: record.correlationId,
     createdAt: record.createdAt.toISOString(),
     id: record.id,
-    invoices,
+    hasUnbilledCtes: billing.hasUnbilledCtes,
+    invoices: billing.invoices,
     itemCount,
     name: record.name,
     operatorUserId: record.operatorUserId,

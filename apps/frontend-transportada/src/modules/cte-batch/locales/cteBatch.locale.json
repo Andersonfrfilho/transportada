@@ -73,7 +73,6 @@
   },
   "actions": {
     "transmit": "Transmitir",
-    "billBatch": "Gerar fatura do lote",
     "downloadInvoice": "Baixar fatura",
     "downloadInvoiceLoading": "Gerando...",
     "downloadInvoiceNumber": "Baixar fatura nº {{number}}",

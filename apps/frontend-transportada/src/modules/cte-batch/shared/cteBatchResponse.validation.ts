@@ -67,6 +67,7 @@ export function createCteBatchResponseAdapters() {
         [
           'correlationId',
           'createdAt',
+          'hasUnbilledCtes',
           'id',
           'invoices',
           'itemCount',
@@ -81,6 +82,7 @@ export function createCteBatchResponseAdapters() {
         !isString(input.correlationId) ||
         !isString(input.createdAt) ||
         !isString(input.id) ||
+        typeof input.hasUnbilledCtes !== 'boolean' ||
         !isInvoiceList(input.invoices) ||
         typeof input.itemCount !== 'number' ||
         !Number.isInteger(input.itemCount) ||
@@ -95,6 +97,7 @@ export function createCteBatchResponseAdapters() {
         correlationId: input.correlationId,
         createdAt: input.createdAt,
         id: input.id,
+        hasUnbilledCtes: input.hasUnbilledCtes,
         invoices: input.invoices,
         itemCount: input.itemCount,
         name: input.name,

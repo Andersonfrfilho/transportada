@@ -103,6 +103,7 @@ export const MANAGE_ONLY_CONTEXT: CompanyContext = {
 export const BATCH_SUMMARY = {
   correlationId: 'cte-batch-http-correlation',
   createdAt: '2026-07-22T20:00:00.000Z',
+  hasUnbilledCtes: false,
   id: BATCH_ID,
   invoices: [],
   itemCount: 1,
