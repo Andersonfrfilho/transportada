@@ -98,7 +98,7 @@ for (const theme of THEMES) {
           })
           await popup
           expect(api.documentRequests()).toHaveLength(1)
-          expect(api.documentRequests()[0]).toContain(invoices[0]?.id ?? "")
+          expect(api.documentRequests()[0]).toContain(invoices[0]?.id ?? '')
         }
         expect(api.failures()).toEqual([])
       })
