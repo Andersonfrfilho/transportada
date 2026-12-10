@@ -104,6 +104,7 @@ export const BATCH_SUMMARY = {
   correlationId: 'cte-batch-http-correlation',
   createdAt: '2026-07-22T20:00:00.000Z',
   id: BATCH_ID,
+  invoices: [],
   itemCount: 1,
   name: 'Lote CT-e julho',
   status: 'draft',

@@ -26,6 +26,13 @@ function isBatchStatus(value: unknown): value is CteBatchStatus {
   )
 }
 
+function isInvoiceList(value: unknown): value is CteBatchSummary['invoices'] {
+  return (
+    Array.isArray(value) &&
+    value.every((entry) => isRecord(entry) && isString(entry.id) && isString(entry.number))
+  )
+}
+
 function isEventName(value: unknown): value is CteBatchEvent['eventName'] {
   return (
     isString(value) &&
@@ -57,13 +64,24 @@ export function createCteBatchResponseAdapters() {
       if (!isRecord(input)) throw validationError('CTE_BATCH_INVALID_RESPONSE')
       rejectExtraKeys(
         input,
-        ['correlationId', 'createdAt', 'id', 'itemCount', 'name', 'status', 'updatedAt', 'version'],
+        [
+          'correlationId',
+          'createdAt',
+          'id',
+          'invoices',
+          'itemCount',
+          'name',
+          'status',
+          'updatedAt',
+          'version',
+        ],
         'CTE_BATCH_INVALID_RESPONSE',
       )
       if (
         !isString(input.correlationId) ||
         !isString(input.createdAt) ||
         !isString(input.id) ||
+        !isInvoiceList(input.invoices) ||
         typeof input.itemCount !== 'number' ||
         !Number.isInteger(input.itemCount) ||
         !isString(input.name) ||
@@ -77,6 +95,7 @@ export function createCteBatchResponseAdapters() {
         correlationId: input.correlationId,
         createdAt: input.createdAt,
         id: input.id,
+        invoices: input.invoices,
         itemCount: input.itemCount,
         name: input.name,
         status: input.status,

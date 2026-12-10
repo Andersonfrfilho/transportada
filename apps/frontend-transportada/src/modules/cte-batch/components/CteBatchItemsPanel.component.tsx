@@ -6,8 +6,8 @@ import { Icon } from '@/components/ui/icon'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
 import { CteIssuanceStatusPanel } from '@/modules/cte-issuance/components/CteIssuanceStatusPanel.component'
 
+import type { CteBatchInvoiceDownloadController } from '../hooks/useCteBatchInvoiceDownload.hook'
 import type { CteBatchItemsController } from '../hooks/useCteBatchItems.hook'
-import { canBillBatch } from '../shared/cteBatchBilling.service'
 import type { CteBatchSummary } from '../shared/cteBatchClient.service'
 import {
   canCancelItem,
@@ -20,6 +20,7 @@ import {
 } from '../shared/cteBatchItemActions.service'
 import { CTE_BATCH_ITEM_STATUS, type CteBatchItem } from '../shared/cteBatchItem.types'
 import styles from '../styles/cteBatch.module.css'
+import { CteBatchInvoiceAction } from './CteBatchInvoiceAction.component'
 
 const JUSTIFICATION_MAX_LENGTH = 255
 const ITEM_SKELETON_ROW_COUNT = 4
@@ -46,6 +47,7 @@ const ALERT_ITEM_STATUSES: readonly string[] = [
 type CteBatchItemsPanelProps = Readonly<{
   batch: CteBatchSummary
   controller: CteBatchItemsController
+  invoiceDownload: CteBatchInvoiceDownloadController
   onBill: () => void
   permissions: readonly string[]
 }>
@@ -66,6 +68,7 @@ function itemStatusLabel(status: string, translate: (key: string) => string): st
 export function CteBatchItemsPanel({
   batch,
   controller,
+  invoiceDownload,
   onBill,
   permissions,
 }: CteBatchItemsPanelProps) {
@@ -207,12 +210,12 @@ export function CteBatchItemsPanel({
       <div className={styles.panelHead}>
         <h2 id="cte-batch-items-title">{t('items.title', { name: batch.name })}</h2>
         <div className={styles.rowActions}>
-          {canBillBatch({ batch, permissions }) ? (
-            <Button onClick={onBill} size="sm" type="button" variant="ghost">
-              <Icon name="invoice" />
-              {t('actions.billBatch')}
-            </Button>
-          ) : null}
+          <CteBatchInvoiceAction
+            batch={batch}
+            invoiceDownload={invoiceDownload}
+            onBill={onBill}
+            permissions={permissions}
+          />
           {canTransmitBatch({ batch, permissions }) ? (
             <Button
               disabled={controller.issueMutation.isPending}

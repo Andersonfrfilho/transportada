@@ -11,10 +11,14 @@ import { createCteBatchResponseAdapters } from './cteBatchResponse.validation'
 
 export type CteBatchStatus = 'cancelled' | 'done' | 'draft' | 'error' | 'in_flight' | 'submitted'
 
+/** Fatura ativa que cobre CT-es do lote — o lote pode ter mais de uma (uma por tomador). */
+export type CteBatchInvoice = Readonly<{ id: string; number: string }>
+
 export type CteBatchSummary = Readonly<{
   correlationId: string
   createdAt: string
   id: string
+  invoices: readonly CteBatchInvoice[]
   itemCount: number
   name: string
   status: CteBatchStatus

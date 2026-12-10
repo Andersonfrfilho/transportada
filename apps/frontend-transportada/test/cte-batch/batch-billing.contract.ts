@@ -10,6 +10,7 @@ const APPLICATION_ROOT = new URL('../..', import.meta.url)
 const BILLING_MODULE = '../../src/modules/cte-batch/shared/cteBatchBilling.service'
 
 const ROW_ACTIONS = 'src/modules/cte-batch/components/CteBatchRowActions.component.tsx'
+const INVOICE_ACTION = 'src/modules/cte-batch/components/CteBatchInvoiceAction.component.tsx'
 const SELECTION_BAR = 'src/modules/cte-batch/components/CteBatchSelectionBar.component.tsx'
 const BILLING_DIALOG = 'src/modules/cte-batch/components/CteBillingDialog.component.tsx'
 const BILLING_HOOK = 'src/modules/cte-batch/hooks/useCteBillingDialog.hook.ts'
@@ -25,6 +26,7 @@ const DONE_BATCH = {
   correlationId: 'cte-batch-http-correlation',
   createdAt: '2026-07-22T20:00:00.000Z',
   id: CTE_BATCH_ID,
+  invoices: [],
   itemCount: 12,
   name: 'Lote CT-e julho',
   status: 'done',
@@ -99,15 +101,32 @@ describe('cte batch billing contract', () => {
     expect(events).toEqual([{ completed: 1, customerDocument: '11222333000181', total: 1 }])
   })
 
+  test('an already invoiced batch swaps the bill button for the invoice download', async () => {
+    const { canDownloadBatchInvoice } =
+      await loadFutureModule<CteBatchBillingModule>(BILLING_MODULE)
+    const invoiceAction = await readModule(INVOICE_ACTION)
+
+    expect(canDownloadBatchInvoice({ permissions: [BILLING_CREATE_PERMISSION] })).toBeTrue()
+    expect(canDownloadBatchInvoice({ permissions: [CTE_SUBMIT_PERMISSION] })).toBeFalse()
+    /** A ramificação das faturas vem antes do "Gerar fatura": lote faturado nunca oferece os dois. */
+    expect(invoiceAction.indexOf('batch.invoices.length > 0')).toBeLessThan(
+      invoiceAction.indexOf('actions.bill'),
+    )
+    expect(invoiceAction).toContain('actions.downloadInvoice')
+    expect(invoiceAction).toContain('actions.downloadInvoiceNumber')
+  })
+
   test('the batch row and the bulk bar both offer the invoice action', async () => {
-    const [rowActions, selectionBar] = await Promise.all([
+    const [rowActions, selectionBar, invoiceAction] = await Promise.all([
       readModule(ROW_ACTIONS),
       readModule(SELECTION_BAR),
+      readModule(INVOICE_ACTION),
     ])
 
-    expect(rowActions).toContain('canBillBatch')
+    expect(rowActions).toContain('CteBatchInvoiceAction')
     expect(rowActions).toContain('onBill')
-    expect(rowActions).toContain('actions.bill')
+    expect(invoiceAction).toContain('canBillBatch')
+    expect(invoiceAction).toContain('actions.bill')
     expect(selectionBar).toContain('collectBillableBatches')
     expect(selectionBar).toContain('onBill')
     expect(selectionBar).toContain('actions.bill')
@@ -176,8 +195,10 @@ describe('cte batch billing contract', () => {
   test('the batch panel offers billing the whole batch, gated by the same permission', async () => {
     const [panel, page] = await Promise.all([readModule(ITEMS_PANEL), readModule(WORKSPACE_PAGE)])
 
-    expect(panel).toContain('canBillBatch')
-    expect(panel).toContain('actions.billBatch')
+    const invoiceAction = await readModule(INVOICE_ACTION)
+
+    expect(panel).toContain('CteBatchInvoiceAction')
+    expect(invoiceAction).toContain('canBillBatch')
     expect(panel).toContain('onBill')
     /** O painel não abre o modal sozinho: quem guarda `billingBatchIds` é a página. */
     expect(panel).not.toContain('useCteBillingDialog')
@@ -206,6 +227,7 @@ type CteBatchBillingModule = {
   readonly canBillBatch: (
     input: Readonly<{ batch: CteBatchSummary; permissions: readonly string[] }>,
   ) => boolean
+  readonly canDownloadBatchInvoice: (input: Readonly<{ permissions: readonly string[] }>) => boolean
   readonly collectBillableBatches: (
     input: Readonly<{ batches: readonly CteBatchSummary[]; permissions: readonly string[] }>,
   ) => readonly CteBatchSummary[]

@@ -3,8 +3,9 @@
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import type { SQL } from 'drizzle-orm'
-import { and, count, desc, eq, ilike, lt, ne, or, sql } from 'drizzle-orm'
+import { and, count, desc, eq, ilike, isNull, lt, ne, or, sql } from 'drizzle-orm'
 
+import { billingInvoiceItems, billingInvoices } from '../../database/billing.schema.js'
 import {
   CTE_BATCH_ITEM_CHARGE_CALCULATIONS,
   cteBatchEvents,
@@ -12,6 +13,7 @@ import {
   cteBatchItemDocuments,
   cteBatchItems,
   cteBatches,
+  cteFiscalDocuments,
   cteSubmissionRecords,
   freightCalculations,
   freightRuleVersions,
@@ -203,7 +205,11 @@ class DrizzleCteBatchTransaction {
       )
       .limit(1)
     if (record === undefined) return null
-    return mapBatch(record, await this.countItems(record.companyId, record.id))
+    return mapBatch(
+      record,
+      await this.countItems(record.companyId, record.id),
+      await this.listBatchInvoices(record.companyId, record.id),
+    )
   }
 
   public async findBatchByIdempotency(
@@ -329,7 +335,11 @@ class DrizzleCteBatchTransaction {
     const pageRows = rows.slice(0, input.limit)
     const items = await Promise.all(
       pageRows.map(async (record) =>
-        mapBatch(record, await this.countItems(record.companyId, record.id)),
+        mapBatch(
+          record,
+          await this.countItems(record.companyId, record.id),
+          await this.listBatchInvoices(record.companyId, record.id),
+        ),
       ),
     )
     const last = pageRows.at(-1)
@@ -436,6 +446,50 @@ class DrizzleCteBatchTransaction {
       })
     }
     return mapBatch(record, await this.countItems(record.companyId, record.id))
+  }
+
+  /**
+   * Faturas ativas que cobrem CT-es do lote. A tela troca "Faturar" por "Baixar fatura" a partir
+   * daqui; o item já mostrava o número, mas o lote não tinha como saber que estava faturado.
+   */
+  private async listBatchInvoices(
+    companyId: string,
+    batchId: string,
+  ): Promise<readonly { readonly id: string; readonly number: string }[]> {
+    const rows = await this.database
+      .selectDistinct({ id: billingInvoices.id, number: billingInvoices.invoiceNumber })
+      .from(billingInvoiceItems)
+      .innerJoin(
+        billingInvoices,
+        and(
+          eq(billingInvoices.companyId, billingInvoiceItems.companyId),
+          eq(billingInvoices.id, billingInvoiceItems.invoiceId),
+        ),
+      )
+      .innerJoin(
+        cteFiscalDocuments,
+        and(
+          eq(cteFiscalDocuments.companyId, billingInvoiceItems.companyId),
+          eq(cteFiscalDocuments.id, billingInvoiceItems.cteDocumentId),
+        ),
+      )
+      .innerJoin(
+        cteBatchItems,
+        and(
+          eq(cteBatchItems.companyId, cteFiscalDocuments.companyId),
+          eq(cteBatchItems.id, cteFiscalDocuments.batchItemId),
+        ),
+      )
+      .where(
+        and(
+          eq(billingInvoiceItems.companyId, companyId),
+          eq(cteBatchItems.batchId, batchId),
+          isNull(billingInvoiceItems.cancelledAt),
+          ne(billingInvoices.status, 'cancelled'),
+        ),
+      )
+      .orderBy(billingInvoices.invoiceNumber)
+    return rows.map((row) => ({ id: row.id, number: row.number.toString() }))
   }
 
   /** Conta no banco: a fatia seguinte de uma seleção grande lê esta contagem a cada requisição. */
@@ -584,12 +638,17 @@ function decodeCursor(
   return Number.isNaN(createdAt.getTime()) || id.length === 0 ? null : { createdAt, id }
 }
 
-function mapBatch(record: BatchRecord, itemCount: number): Record<string, unknown> {
+function mapBatch(
+  record: BatchRecord,
+  itemCount: number,
+  invoices: readonly { readonly id: string; readonly number: string }[] = [],
+): Record<string, unknown> {
   return {
     companyId: record.companyId,
     correlationId: record.correlationId,
     createdAt: record.createdAt.toISOString(),
     id: record.id,
+    invoices,
     itemCount,
     name: record.name,
     operatorUserId: record.operatorUserId,

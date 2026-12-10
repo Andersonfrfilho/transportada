@@ -74,6 +74,9 @@
   "actions": {
     "transmit": "Transmit",
     "billBatch": "Generate batch invoice",
+    "downloadInvoice": "Download invoice",
+    "downloadInvoiceLoading": "Generating...",
+    "downloadInvoiceNumber": "Download invoice #{{number}}",
     "bill": "Generate invoice",
     "cancel": "Cancel batch",
     "reprocess": "Reprocess",
