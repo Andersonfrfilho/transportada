@@ -62,3 +62,26 @@
   "planilha hostil", fora da lista do script e sem o banco do `.env.test`); nenhum toca esta task.
 - Integração completa (`test:integration`) não rodou aqui: o `.env.test` aponta para a infra dedicada (65432, imagem
   privada do MinIO) e a suíte inteira leva horas na máquina carregada; a CI a roda em 8 shards.
+
+## T2.1 — Contratos do cadastro do grupo do escritório
+
+- Arquivos: `apps/api-transportada/test/office-whatsapp-groups.contract.test.ts` (entrypoint fino),
+  `test/office-whatsapp-groups/office-whatsapp-group.{routes,use-case}.contract.ts` e o dublê
+  `test/fixtures/office-whatsapp-groups.fixture.ts` (repositório em memória com duas empresas, auditoria gravada, roteador
+  que pode recusar a autenticação).
+- Cobertura: 401 e 403 (`settings.manage`) nas cinco rotas sem tocar nada; `.strict()` (inclui `companyId` no corpo) → 400;
+  `groupJid` fora de `@g.us` → 400; 201 no POST com `companyId`/`createdByUserId` do contexto; 409 com dono motorista,
+  contratante ou outro escritório; 422 `OFFICE_GROUP_RESPONSIBLE_INVALID` no POST e no PATCH; PATCH `enabled:false` desliga sem
+  apagar; DELETE 204; tenant negativo (PATCH/DELETE de grupo de outra empresa e de id inexistente → 404 sem vazar o `@g.us`);
+  auditoria `office_whatsapp_group.created|updated|deleted` com ator/empresa/linha e sem telefone; leitura e recusa não auditam.
+- **Contrato que a T2.2 deve honrar (nomes)**: `src/office-whatsapp-groups/application/office-whatsapp-group.use-case.ts`
+  exporta `createOfficeWhatsappGroupUseCase({ audit: { record }, listEvolutionGroups, repository })` (métodos `list`,
+  `listAvailable`, `create`, `update`, `remove`) e os tipos `OfficeWhatsappGroupRepositoryPort` (`create`, `findOwner` →
+  `'driver'|'contractor'|'office'|null`, `isEligibleResponsible`, `list`, `remove`/`update` → view ou `null`),
+  `OfficeWhatsappGroupView` e `OfficeWhatsappGroupAuditEvent` (`action`, `actorUserId`, `companyId`, `entityId`);
+  `presentation/office-whatsapp-group.routes.ts` exporta `createOfficeWhatsappGroupRoutes({ useCase })`.
+- Falha esperada (módulo de produção ausente): `bun test ./test/office-whatsapp-groups.contract.test.ts` →
+  `Cannot find module '../../src/office-whatsapp-groups/application/office-whatsapp-group.use-case.js'`, 0 pass, 1 error.
+  `bun run typecheck` falha só por esses imports ausentes (esperado).
+- Lista do `package.json`: **não** alterada. O entrypoint vermelho de propósito quebraria o script `test` inteiro; a T2.2
+  o adiciona à lista no mesmo commit que o deixa verde.

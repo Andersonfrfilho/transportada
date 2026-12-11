@@ -26,7 +26,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 
 > 🤖 Modelo: `haiku` (T2.1 → `sonnet`)
 
-- [ ] T2.1 Contratos das rotas `/v1/office-whatsapp-groups*`: permissão `settings.manage`, `.strict()`, 409 de grupo com
+- [x] T2.1 Contratos das rotas `/v1/office-whatsapp-groups*`: permissão `settings.manage`, `.strict()`, 409 de grupo com
       outro dono, 422 de responsável inválido, tenant negativo.
 - [ ] T2.2 Domínio, repositório `drizzle-office-whatsapp-group.repository.ts`, use cases `create*` e rotas, seguindo o
       molde de `contractor-occurrence-channel.routes.ts`; `GET …/available` reusa `fetchAllGroups`.
