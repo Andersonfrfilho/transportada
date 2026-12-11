@@ -129,3 +129,64 @@ whatsappEvolution.listGroups, repository: new DrizzleOfficeWhatsappGroupReposito
 - Contrato T2.1 (auditoria do caso de uso, sem telefone, leitura e recusa sem auditoria): 31 pass, 0 fail.
 - Gates: `bun --env-file=../../.env test --timeout 120000 ./test/integration/whatsapp-group-identity.integration.ts` → 4 pass,
   0 fail. `bun run typecheck` → exit 0. `bun run lint` (api) → exit 0. Prettier aplicado nos arquivos alterados.
+
+## T3.1 🧠 — Desenho do despachante (architect, opus, 11/12/2026)
+
+Decisões herdadas pelas T3.2–T4.4. Caminhos relativos a `apps/api-transportada/src/` salvo indicação.
+
+1. **Entrada:** em `whatsapp/application/evolution-group-inbound.service.ts` (~752–755), depois de `groupJid === null` e
+   **antes** de `findGroupDriver`, porta nova `findOfficeGroup({ companyId, groupJid })` → `{ enabled, responsibleUserId } | null`.
+   Achou, segue por `receiveOffice(...)`; o grupo de motorista não é tocado. Extrair a identificação (bot, `@lid`,
+   remetente, ~l.887–911) para função interna comum. **`decideGroupMessage` não muda** (`groupRegistered: true` já é
+   passado). `requestOwner = sender` se há pedido aberto do escritório daquele remetente (`previewed` dentro do TTL, ou
+   `billing_offer_status = 'offered'` dentro do prazo), senão `null`. Grupo desligado: `requestOwner = null`; só menção
+   que o leitor entende responde "desligada". Mídia e áudio viram `no_text`.
+2. **Reaproveitamento da 144:** sem critério novo em `DocumentSelection`. A T3.4 resolve número → id de documento (com
+   emitente e série) e o despachante chama `classifySelectedDocuments(documentIds)` + `freezeIssuancePreview`, sem
+   `resolveSelection`. **Não usar** `concludePreview` (exige `dueDays` com CT-e). `FreezeIssuancePreviewInput` ganha
+   `origin?: { channel: 'evolution_group', groupJid, requesterPhone }` (Meta não passa e segue `meta_direct`). Antes de
+   congelar, tirar as entradas `output === 'nfse'` e listá-las em "fora — NFS-e pelo painel"; `blocked` ficam. Prévia
+   congela `dueDate: undefined`; em `supersede`, `channel === 'evolution_group'` devolve `restart` explícito. Não
+   reaproveitar `issuance-answer`, `issuance-flow-context`, `register-issuance-flow-actions` (acoplados à sessão Meta).
+3. **Ator:** `resolveHumanActor(tenantContext.resolveCompanyForUser({ companyId, userId: responsibleUserId, channel: 'whatsapp' }))`
+   (molde de `settle-whatsapp-command.use-case.ts:373–383`; exportar). Revalidar em cada passo: prévia (o despachante
+   autoriza `requiredIssuancePermissions`), confirmação (`canIssue`, l.103), retomada (l.182), fatura (`revalidateActor`, l.386).
+   `ConfirmDocumentSelectionInput` ganha `requester?: { groupJid, phone }`; `findOwnRequest` (l.175–182) exige
+   `actorUserId === userId` **e**, se `channel === 'evolution_group'`, o mesmo `groupJid` e `requesterPhone`; `requester`
+   num pedido `meta_direct` → `not_found` (e o inverso). Ordem do `sim <código>`: grupo `enabled` → responsável resolvido →
+   busca por `(company, group_jid, short_code)` (mais recente, qualquer status) → telefone diferente ("só quem pediu",
+   pedido segue aberto) → `expired`/`superseded` ("prévia expirada") → `confirm`.
+4. **Liquidação:** `settleDispatched` com `channel === 'evolution_group'` **nunca** chama `billAuthorizedCtes` (hoje
+   lançaria `WHATSAPP_COMMAND_DUE_DATE_MISSING`, l.413); só oferece a fatura se há CT-e autorizado, o grupo existe e está
+   `enabled` e o responsável tem `billing.create`; `markSettled` ganha `billingOffer?: { expiresAt: now + 24 h }` no mesmo
+   UPDATE. A rota de liquidação (`whatsapp-command-settlement.routes.ts:54`) devolve `delivery: 'actor_meta' | 'none' | { group: groupJid }`;
+   o worker (`whatsapp-command-settlement.routine.ts:156–170`) envia ao grupo pelo sender Evolution com pacer da 289 e
+   **nunca** cai para a Meta. O worker precisa das colunas novas no espelho `worker-transportada/src/database/whatsapp-command.schema.ts` (T4.4).
+   `faturar`: UPDATE condicional `offered → accepted` gravando `due_date = resolveDueDate(dias)` (dentro do prazo, mesmo
+   telefone e grupo, `due_date is null`); fatura com as chaves `…:billing:<taker>`; repetição em `accepted` reexecuta com o
+   `due_date` gravado e responde "já faturado". Exportar `readSnapshot` e `billAuthorizedCtes` com `dueDate` como parâmetro.
+5. **Idempotência:** o webhook não deduplica; quem deduplica é `claimMessage` (`whatsapp-group-request.service.ts:348`,
+   `whatsapp_group_request_messages (company_id, provider_message_id)`, `onConflictDoNothing`). Usar o mesmo `claimMessage`
+   como primeira coisa do `receiveOffice` admitido. Substituir a prévia anterior numa transação em `createPreview` com
+   `origin`: `pg_advisory_xact_lock(hashtext(company|group|phone))` → `UPDATE … SET status = 'expired' WHERE channel = 'evolution_group'
+AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT com `short_code`. Código curto: 4 caracteres de
+   `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, `crypto.getRandomValues` com gerador injetável, até 5 tentativas em 23505 no índice parcial.
+   O índice é por empresa, então a busca por código filtra também o grupo.
+6. **Defeitos achados e correções:**
+   - **D-a (corrigir primeiro):** o cadastro confere só `cte.submit` (`office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group.repository.ts:128`),
+     mas a confirmação exige `CTE_ISSUANCE_PERMISSIONS = ['cte.manage', 'cte.submit']` (`domain/issuance-confirmation.policy.ts:40`).
+     Cadastro passa a conferir `CTE_ISSUANCE_PERMISSIONS`, com contrato. (Corrige a spec D2/plan, que diziam só `cte.submit`.)
+   - **D-b:** a liquidação mandaria o resumo do grupo ao chat Meta pessoal do responsável → `delivery` acima.
+   - **D-c:** a liquidação tentaria faturar sem vencimento → item 4.
+   - **D-d (emitente por índice):** comando só com números ambíguos não abre pedido, então não há onde gravar o índice.
+     Decisão: índice **determinístico** (emitentes dos números do comando, ordenados por CNPJ, mostrados com nome + 4 últimos
+     dígitos) e recalculado no comando seguinte; `emitente`/`série` valem para o comando inteiro; ambiguidade = mais de uma
+     candidata **pendente** (nota com CT-e não gera ambiguidade). **Default assumido; pede veto do Anderson.**
+   - Ignorar eventos de edição/protocolo no `receiveOffice` (confirmar no payload); limitar prévias por remetente em memória
+     (molde `takeTagHint`, l.351); `@lid` traduzido fora de 10–15 dígitos → `identity_unavailable` antes da prévia; o telefone em
+     `whatsapp_group_request_messages.sender_number` é prática existente.
+   - **Ordem de deploy:** a confirmação (T3.6) não liga em `main.ts` antes da T4.2.
+7. **Ordem:** (1) correção D-a com contrato; (2) T3.2 → T3.3 → T3.4; (3) T3.5 (freeze com `origin`, lock, código curto) — **validar de
+   novo com o architect** (transação única, digital sem NFS-e/`dueDate` vazio batendo na reclassificação da confirmação em
+   teste de integração, "fora" igual ao que saiu das `entries`); (4) T3.6 sem ligar em `main.ts`; (5) T3.7; (6) T4.1–T4.2 antes de ligar o despachante;
+   (7) T4.3 → T4.4.

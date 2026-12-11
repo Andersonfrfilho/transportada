@@ -65,7 +65,7 @@ Painel (`frontend-transportada`):
 | `DELETE /v1/office-whatsapp-groups/:id`        | `settings.manage`            | 204                                                                                     |
 | `GET /v1/whatsapp-command-origins?documentId=` | `cte.read` ou `billing.read` | `{ channel, groupName, requesterPhone, requestedAt }` ou 404                            |
 
-- `responsibleUserId` precisa ser membro ativo da empresa com `cte.submit`. Sem isso, 422 `OFFICE_GROUP_RESPONSIBLE_INVALID`.
+- `responsibleUserId` precisa ser membro ativo da empresa com `cte.manage` e `cte.submit` (`CTE_ISSUANCE_PERMISSIONS`). Sem isso, 422 `OFFICE_GROUP_RESPONSIBLE_INVALID`.
   `billing.create` não é exigido no cadastro: sem ele, o grupo emite e a oferta de fatura responde que o responsável não
   fatura.
 - Eventos de auditoria: `office_whatsapp_group.created|updated|deleted` e `whatsapp_command.requested|confirmed|billed`

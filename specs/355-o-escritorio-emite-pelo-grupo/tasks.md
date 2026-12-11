@@ -36,9 +36,10 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 
 > 🤖 Modelo: `sonnet` (T3.1 e T3.5 são 🧠 — validar com `architect` em `opus` antes de implementar)
 
-- [ ] T3.1 🧠 Desenho do despachante: ponto de entrada em `evolution-group-inbound.service.ts`, mudança em
+- [x] T3.1 🧠 Desenho do despachante: ponto de entrada em `evolution-group-inbound.service.ts`, mudança em
       `decideGroupMessage`, como o pedido de canal `evolution_group` reaproveita preview/confirm da 144 sem o motor de
       grafo. Registrar a decisão em `evidence.md` antes do código.
+- [ ] T3.1b Corrigir o cadastro do grupo para exigir `CTE_ISSUANCE_PERMISSIONS` (`cte.manage` + `cte.submit`) no responsável, contrato primeiro (defeito D-a do T3.1 em `evidence.md`; vale também para a spec D2).
 - [ ] T3.2 Contratos das policies: `office-number-list.policy.ts` (números, faixas, separadores, limite 500, faixa
       invertida, zero, lixo) e `office-group-command.policy.ts` (`emitir`, `série`, `emitente`, `sim <código>`,
       `faturar <código> <dias>`, ajuda).
