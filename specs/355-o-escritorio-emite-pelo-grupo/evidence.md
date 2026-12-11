@@ -190,3 +190,15 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
    novo com o architect** (transação única, digital sem NFS-e/`dueDate` vazio batendo na reclassificação da confirmação em
    teste de integração, "fora" igual ao que saiu das `entries`); (4) T3.6 sem ligar em `main.ts`; (5) T3.7; (6) T4.1–T4.2 antes de ligar o despachante;
    (7) T4.3 → T4.4.
+
+## T3.1b — Responsável do grupo exige `CTE_ISSUANCE_PERMISSIONS` (11/12/2026)
+
+- Defeito D-a corrigido: `canBeOfficeResponsible` (`office-whatsapp-groups/domain/office-responsible.policy.ts`) cobra todas as
+  permissões de `CTE_ISSUANCE_PERMISSIONS`; o repositório Drizzle a usa em `isEligibleResponsible`. A constante foi para
+  `shared/cte-issuance-permissions.constant.ts` e a policy da 144 a reexporta (sem importar `whatsapp-commands` de fora).
+- Contrato `test/office-whatsapp-groups/office-responsible.policy.contract.ts` (na lista via `office-whatsapp-groups.contract.test.ts`):
+  só `cte.submit` → recusa; só `cte.manage` → recusa; as duas → aceita. Com a policy no comportamento antigo (`has('cte.submit')`)
+  falhou 3 testes; com a correção, 37 pass, 0 fail. O 422 `OFFICE_GROUP_RESPONSIBLE_INVALID` já era coberto no contrato de rotas
+  (o dublê do repositório decide a elegibilidade; a regra real é a policy).
+- Gates: `bun run typecheck` exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16874 pass, 35 skip, 0 fail (sem as falhas
+  de toll booth nesta execução); integração `whatsapp-group-identity.integration.ts` contra o Postgres local (`.env`): 4 pass, 0 fail.

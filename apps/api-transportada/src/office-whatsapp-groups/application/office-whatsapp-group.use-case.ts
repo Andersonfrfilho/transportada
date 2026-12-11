@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Spec 355 T2.2: o cadastro do grupo de WhatsApp do escritório. O grupo age por procuração do responsável (D2), então
- * a membership dele com `cte.submit` é conferida antes de gravar (a trava do repositório confere de novo, na mesma
+ * a membership dele com `cte.manage` e `cte.submit` é conferida antes de gravar (a trava do repositório confere de novo, na mesma
  * transação do insert). Toda escrita audita `office_whatsapp_group.*` sem telefone.
  */
 import type { EvolutionGroup } from '../../whatsapp/application/whatsapp-evolution.port.js'

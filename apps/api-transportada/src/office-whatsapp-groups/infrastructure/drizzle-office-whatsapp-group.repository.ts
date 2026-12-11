@@ -18,6 +18,7 @@ import {
 import { resolveCompanyPermissions } from '../../identity/domain/authorization.policy.js'
 import { DrizzleMembershipRepository } from '../../identity/infrastructure/drizzle-membership.repository.js'
 import { OfficeWhatsappGroupTakenError } from '../domain/office-whatsapp-group.error.js'
+import { canBeOfficeResponsible } from '../domain/office-responsible.policy.js'
 import type {
   OfficeWhatsappGroupOwnerKind,
   OfficeWhatsappGroupRepositoryPort,
@@ -122,10 +123,12 @@ export class DrizzleOfficeWhatsappGroupRepository implements OfficeWhatsappGroup
       userId: input.userId,
     })
     if (membership === null) return false
-    return resolveCompanyPermissions({
-      granted: membership.grantedPermissions,
-      roles: membership.roles,
-    }).has('cte.submit')
+    return canBeOfficeResponsible(
+      resolveCompanyPermissions({
+        granted: membership.grantedPermissions,
+        roles: membership.roles,
+      }),
+    )
   }
 
   public async list(input: {

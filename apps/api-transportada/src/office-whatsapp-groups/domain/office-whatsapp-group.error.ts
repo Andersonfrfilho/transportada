@@ -28,12 +28,12 @@ export class OfficeWhatsappGroupTakenError extends ApiError {
   }
 }
 
-/** Spec 355 D2: o responsável por procuração precisa ser membro ativo da empresa com `cte.submit`. */
+/** Spec 355 D2: o responsável por procuração precisa ser membro ativo da empresa com `cte.manage` e `cte.submit`. */
 export class OfficeWhatsappGroupResponsibleInvalidError extends ApiError {
   public constructor() {
     super({
       code: 'OFFICE_GROUP_RESPONSIBLE_INVALID',
-      message: 'The responsible user must be an active member with cte.submit',
+      message: 'The responsible user must be an active member with cte.manage and cte.submit',
       status: 422,
     })
   }
