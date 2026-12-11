@@ -44,7 +44,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       invertida, zero, lixo) e `office-group-command.policy.ts` (`emitir`, `série`, `emitente`, `sim <código>`,
       `faturar <código> <dias>`, ajuda).
 - [x] T3.3 Implementar as duas policies (aceite pelos contratos da T3.2).
-- [ ] T3.4 Integração primeiro e depois o repositório `drizzle-office-number-resolution.repository.ts`: número → nota da
+- [x] T3.4 Integração primeiro e depois o repositório `drizzle-office-number-resolution.repository.ts`: número → nota da
       empresa sem CT-e autorizado. Ambíguo, inexistente e já emitido separados.
 - [ ] T3.5 🧠 Prévia e pedido pelo grupo: filtrar a classificação para CT-e (NFS-e vai em "fora"), gravar canal, grupo,
       telefone, `short_code` e índice de emitentes; expirar a prévia anterior da mesma pessoa. Contratos primeiro.

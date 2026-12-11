@@ -223,3 +223,19 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
 - Contrato da T3.2 verde: `bun test ./test/whatsapp-commands.contract.test.ts` → 1020 pass, 0 fail (era 1 error de módulo ausente).
 - Gates: `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16934 pass, 35 skip, 0 fail (nenhuma
   falha de toll booth nesta execução). Prettier aplicado.
+
+## T3.4 — Resolução de números em notas do escritório (11/12/2026)
+
+- Integração primeiro: `test/integration/office-number-resolution.integration.ts` (na lista `test:integration`) falhou com
+  `Cannot find module '.../drizzle-office-number-resolution.repository.js'` (0 pass, 1 error). Commit vermelho separado.
+- Depois do repositório: `bun --env-file=../../.env test --timeout 120000 ./test/integration/office-number-resolution.integration.ts`
+  contra o Postgres local -> 10 pass, 0 fail, 0 skip (banco descartável por teste).
+- Cenários: único pendente; dois emitentes -> `ambiguous` com opções; `emitterIndex` e `series` desfazem; um dos dois com CT-e ->
+  não ambíguo; inexistente e NF-e cancelada -> `notFound`; lote não cancelado -> `alreadyIssued` (lote cancelado volta a pendente);
+  outra empresa com o mesmo número ignorada (nem ambígua nem em `emitters`); ordem dos emitentes estável por documento e sem
+  CNPJ/CPF inteiro na resposta; `emitterIndex` 0 ou fora da lista -> `OfficeEmitterIndexOutOfRangeError` (`emitter_index_out_of_range`).
+- Decisões: uma consulta por comando (`nNF in (...)`, pendência calculada com `buildPendingDocumentFilters` da 144, agora
+  também exportando `NUMERIC_DOCUMENT_NUMBER`); `emitters` = emitentes das NF-e autorizadas com os números do comando,
+  antes do filtro de série, ordenados pelo documento normalizado; só NF-e `authorized` entra (cancelada/denegada = `notFound`);
+  duas pendentes do mesmo emitente em séries diferentes também são ambíguas (candidatas trazem `series`).
+- Gates: `bun run typecheck` (raiz) limpo; `bun run lint` (api) limpo; `bun run test` (api) 16934 pass, 35 skip pré-existentes, 0 fail.
