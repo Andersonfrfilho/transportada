@@ -48,7 +48,7 @@ As três travas abaixo (D2, D3, D4) são o preço dessa decisão e não são opc
 - O grupo do escritório é cadastrado em Configurações, por quem tem `settings.manage`. Grupo não cadastrado é ignorado
   em silêncio (`unknown_group`, como hoje).
 - O cadastro escolhe um **usuário responsável**, e tudo o que o grupo faz é **por procuração em nome dele**. É o molde do
-  D6 da 144, com a mesma revalidação: a membership do responsável tem de estar ativa e ter `cte.submit` na prévia e na
+  D6 da 144, com a mesma revalidação: a membership do responsável tem de estar ativa e ter `cte.manage` e `cte.submit` na prévia e na
   confirmação, e `billing.create` na fatura. Responsável suspenso ou sem permissão faz o grupo responder "grupo sem
   responsável ativo, avise o administrador" e não emite nada.
 - Motivo: todo o produto registra o autor por `actor_user_id` (`cte_batches.operator_user_id`,
@@ -129,7 +129,7 @@ As três travas abaixo (D2, D3, D4) são o preço dessa decisão e não são opc
 
 ### P1 — Emitir por números
 
-**Given** o grupo "Escritório" está cadastrado e ligado, com responsável ativo que tem `cte.submit`
+**Given** o grupo "Escritório" está cadastrado e ligado, com responsável ativo que tem `cte.manage` e `cte.submit`
 **When** alguém do grupo manda `@bot emitir 1520-1525, 1601`
 **Then** o bot responde no grupo com a prévia (6 notas viram 2 lotes de CT-e, 1 fora "já tem CT-e") e o código do pedido.
 **When** a mesma pessoa responde `sim 4F7K` em até 15 minutos
