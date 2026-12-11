@@ -360,6 +360,24 @@ export class DrizzleWhatsAppCommandRepository implements WhatsAppCommandReposito
     return accepted.length > 0
   }
 
+  public async expireBillingOffers(input: {
+    readonly companyId: string
+    readonly now: Date
+  }): Promise<number> {
+    const expired = await this.database
+      .update(requests)
+      .set({ billingOfferStatus: 'expired', updatedAt: input.now })
+      .where(
+        and(
+          eq(requests.companyId, input.companyId),
+          eq(requests.billingOfferStatus, 'offered'),
+          lt(requests.billingOfferExpiresAt, input.now),
+        ),
+      )
+      .returning({ id: requests.id })
+    return expired.length
+  }
+
   public async findById(input: {
     readonly companyId: string
     readonly id: string

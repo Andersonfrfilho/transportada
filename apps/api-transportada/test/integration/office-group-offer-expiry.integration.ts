@@ -29,7 +29,7 @@ const testWithPostgres = databaseUrl === undefined ? test.skip : test
 const HOUR_MS = 3_600_000
 const GROUP_JID = '120363000000000355@g.us'
 
-type OfferStatus = 'accepted' | 'expired' | 'offered' | null
+type OfferStatus = 'accepted' | 'declined' | 'expired' | 'offered' | null
 
 describe('expirar ofertas de fatura vencidas (spec 355 T4.4)', () => {
   testWithPostgres('só a oferta offered vencida vira expired; o resto fica como está', async () => {

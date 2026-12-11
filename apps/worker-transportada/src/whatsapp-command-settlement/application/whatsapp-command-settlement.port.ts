@@ -27,6 +27,11 @@ export type SettlementCandidateSourcePort = Readonly<{
     readonly now: Date
     readonly stuckConfirmingBefore: Date
   }): Promise<readonly SettlementCandidate[]>
+  /** Spec 355 T4.4: empresas com ao menos uma oferta de fatura `offered` já vencida em `now`. */
+  listCompaniesWithExpiredOffers(input: {
+    readonly limit: number
+    readonly now: Date
+  }): Promise<readonly string[]>
 }>
 
 /**
@@ -44,6 +49,8 @@ export type SettlementApiResult = Readonly<{
 }>
 
 export type WhatsAppCommandSettlementApiPort = Readonly<{
+  /** Spec 355 T4.4: a API expira as ofertas vencidas da empresa (UPDATE condicional, repetível) e devolve quantas. */
+  expireBillingOffers(input: { readonly companyId: string }): Promise<{ readonly expired: number }>
   settle(input: {
     readonly companyId: string
     readonly hint: WhatsAppCommandSettlementVerdict

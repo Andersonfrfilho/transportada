@@ -182,7 +182,7 @@ describeDatabase('liquidação dos pedidos de WhatsApp (integration)', () => {
 
       const listed = await repository.listCompaniesWithExpiredOffers({ limit: 1000, now })
 
-      const ours = new Set(Object.values(companiesByCase))
+      const ours = new Set<string>(Object.values(companiesByCase))
       expect(listed.filter((id) => ours.has(id))).toEqual([companiesByCase.stale])
     } finally {
       for (const offerCompanyId of Object.values(companiesByCase)) {

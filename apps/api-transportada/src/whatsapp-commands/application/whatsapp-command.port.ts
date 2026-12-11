@@ -191,6 +191,11 @@ export type WhatsAppCommandRepositoryPort = Readonly<{
       phone: string
     }>,
   ): Promise<boolean>
+  /**
+   * Spec 355 T4.4: `offered -> expired` nas ofertas da empresa cujo prazo já passou (`billing_offer_expires_at < now`). UPDATE
+   * condicional, então repetir devolve 0 e `accepted`/`expired` nunca mudam. Devolve quantas expiraram; não há mensagem.
+   */
+  expireBillingOffers(input: Readonly<{ companyId: string; now: Date }>): Promise<number>
   markSuperseded(input: RequestReference): Promise<boolean>
   markExpired(input: RequestReference & Readonly<{ now: Date }>): Promise<boolean>
   listJournal(

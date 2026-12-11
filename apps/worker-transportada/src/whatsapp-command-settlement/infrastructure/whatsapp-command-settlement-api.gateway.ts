@@ -59,6 +59,25 @@ export function createWhatsAppCommandSettlementApiGateway(
   }
 
   return {
+    async expireBillingOffers({ companyId }) {
+      const response = await httpFetch(
+        `${input.configuration.apiBaseUrl.replace(/\/$/, '')}/whatsapp-command-requests/billing-offers/expire`,
+        {
+          headers: {
+            authorization: `Bearer ${await accessToken()}`,
+            // ADR-0047 §3: o tenant do serviço viaja aqui, e a API o valida contra a membership.
+            'x-company-id': companyId,
+          },
+          method: 'POST',
+        },
+      )
+      if (!response.ok) {
+        throw new Error(`whatsapp_command_offer_expiry_failed:${response.status}`)
+      }
+      const body = (await response.json()) as { data?: { expired?: unknown } }
+      return { expired: typeof body.data?.expired === 'number' ? body.data.expired : 0 }
+    },
+
     async settle({ companyId, hint, requestId }) {
       const response = await httpFetch(
         `${input.configuration.apiBaseUrl.replace(/\/$/, '')}/whatsapp-command-requests/${requestId}/settlement`,

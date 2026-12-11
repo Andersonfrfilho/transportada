@@ -40,6 +40,7 @@ export type WhatsAppCommandSettlementRoutineDependencies = {
 type Counters = {
   candidates: number
   failed: number
+  offersExpired: number
   requested: number
   summariesSent: number
   summariesUndelivered: number
@@ -75,6 +76,7 @@ async function runCycle(input: {
   const counters: Counters = {
     candidates: candidates.length,
     failed: 0,
+    offersExpired: 0,
     requested: 0,
     summariesSent: 0,
     summariesUndelivered: 0,
@@ -86,6 +88,7 @@ async function runCycle(input: {
     if (context.isStopRequested()) break
     await processCandidate({ candidate, context, counters, dependencies, now })
   }
+  if (!context.isStopRequested()) await expireOffers({ context, counters, dependencies, now })
 
   safeLogInfo({
     logger: dependencies.logger,
@@ -99,6 +102,41 @@ async function runCycle(input: {
   return {
     counters: { ...counters },
     outcome: counters.failed > 0 ? 'settlement_request_failed' : 'succeeded',
+  }
+}
+
+/**
+ * Spec 355 T4.4: a oferta de fatura do grupo vale 24 h; passado o prazo, vira `expired`. Sem mensagem a ninguém. A fonte lista as
+ * empresas (varredura da instalação) e a API expira por empresa, no contexto da máquina; uma falhando não segura as outras.
+ */
+async function expireOffers(input: {
+  readonly context: JobRoutineContext
+  readonly counters: Counters
+  readonly dependencies: WhatsAppCommandSettlementRoutineDependencies
+  readonly now: Date
+}): Promise<void> {
+  const { context, counters, dependencies } = input
+  const companyIds = await dependencies.candidates.listCompaniesWithExpiredOffers({
+    limit: WHATSAPP_COMMAND_SETTLEMENT_CANDIDATE_LIMIT,
+    now: input.now,
+  })
+  for (const companyId of companyIds) {
+    if (context.isStopRequested()) break
+    try {
+      const { expired } = await dependencies.api.expireBillingOffers({ companyId })
+      counters.offersExpired += expired
+    } catch (error) {
+      counters.failed += 1
+      safeLogError({
+        logger: dependencies.logger,
+        message: 'whatsapp_command_offer_expiry_failed',
+        metadata: {
+          companyId,
+          correlationId: context.correlationId,
+          reason: error instanceof Error ? error.message : 'UnknownError',
+        },
+      })
+    }
   }
 }
 

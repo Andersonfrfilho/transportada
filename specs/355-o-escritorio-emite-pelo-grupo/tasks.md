@@ -71,7 +71,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       Contrato e integração do worker primeiro (molde: `worker main.ts` ~1478 e `whatsapp-command-settlement.routine.ts`).
 - [x] T4.3 Contratos + `office-group-billing.use-case.ts`: `faturar <código> <dias>`, mesma pessoa, oferta válida,
       `billing.create` do responsável revalidado, uma fatura por tomador, idempotente, "já faturado" na repetição.
-- [ ] T4.4 Expirar ofertas vencidas (`offered → expired`) na rotina que já liquida pedidos, sem mensagem no grupo.
+- [x] T4.4 Expirar ofertas vencidas (`offered → expired`) na rotina que já liquida pedidos, sem mensagem no grupo.
 
 - [ ] T4.5 Ligar tudo em `main.ts` (cadastro já ligado na T2.3): `officeGroups` no inbound do Evolution com o mesmo sender
       de grupo do pacer da 289, `bill` do T4.3, a confirmação, a liquidação do T4.2. Só depois de T4.1–T4.4 verdes. Contrato de

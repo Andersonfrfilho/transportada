@@ -401,3 +401,21 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
 - Espelho `whatsapp-command.schema.ts` do worker: **nenhuma coluna nova na T4.2b** — a rotina lê só a resposta da API. (As colunas de oferta entram na T4.4.)
 - Gates (worker): `tsc --noEmit` 0 erros; `bun run lint` limpo; `bun run test` 3373 pass, 5 fail — os 5 são `threaded canhoto barcode decoder`/`leitura do canhoto contra o original`
   (`canhoto decode thread exited with 13`, decodificador nativo em worker_thread desta máquina), arquivos que esta task não tocou; os 38 da liquidação passam.
+
+## T4.4 — expirar ofertas de fatura vencidas (11/12/2026)
+
+- Vermelho primeiro (commit `f46b78d6d`): worker 39 pass, 8 fail (rotina, gateway); API `settlement-routes.contract.ts` 3 fail e a integração `office-group-offer-expiry.integration.ts`
+  `expireBillingOffers is not a function` (0 pass, 3 fail).
+- Onde mora: **na rotina `whatsapp.command.settle` do worker** (mesma varredura, depois de liquidar; não roda se a parada foi pedida). A fonte lista as empresas com oferta `offered` vencida
+  (`listCompaniesWithExpiredOffers`, espelho do worker ganha só `billing_offer_status` e `billing_offer_expires_at`) e a rotina chama a API **uma vez por empresa**:
+  `POST /whatsapp-command-requests/billing-offers/expire`, token de máquina, `x-company-id`, permissão `whatsapp.settle` (só `automation`; admin leva 403). A empresa vem do contexto, nunca do corpo.
+- API: `DrizzleWhatsAppCommandRepository.expireBillingOffers({ companyId, now })` — UPDATE único `offered -> expired` com `company_id`, `billing_offer_status = 'offered'` e
+  `billing_offer_expires_at < now` (estrito: no limite exato a oferta ainda vale); `accepted`, `expired` e `meta_direct` (status nulo) não casam. Devolve a contagem; repetir devolve 0 e não mexe
+  em `updated_at`. Sem mensagem a ninguém (contrato: nenhum sender é chamado). Efeito colateral bom: libera o código curto (o índice único parcial só vale para `offered`).
+- Falha numa empresa: conta em `failed`, log só com `companyId`/`correlationId`/motivo do gateway (`whatsapp_command_offer_expiry_failed:<status>`), as outras seguem.
+- Integração API (Postgres local, `.env`): `office-group-offer-expiry.integration.ts` 3 pass, 0 fail, 0 skip — vencida vira expired, viva/limite/accepted/expired/meta_direct intactas, pedido segue `settled`,
+  segunda passada 0, tenant A não toca B. Integração do worker (`whatsapp-command-settlement.integration.test.ts`, Postgres local) 4 pass, incl. a fonte só devolver a empresa com `offered` vencida.
+- Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` api e worker limpos; api `bun run test` 17124 pass, 35 skip pré-existentes, 0 fail; worker `bun run test` 3381 pass, 5 fail
+  pré-existentes (decodificador de canhoto em worker_thread, `exited with 13`, arquivos não tocados) e o contrato do espelho de schema atualizado (`whatsapp-command-schema.contract.test.ts`);
+  integrações API 144 + T3.x + T4.x (11 arquivos): 52 pass, 0 fail.
+- Nada ligado em `main.ts` do despachante (T4.5); o `main.ts` da API só ganhou o dep `expireBillingOffers` da rota nova.

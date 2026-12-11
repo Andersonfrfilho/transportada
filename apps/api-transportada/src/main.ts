@@ -2933,7 +2933,15 @@ export function bootstrap(): Bun.Server<undefined> {
         routeOptimizationQueue,
         vehicleCatalog: config.vehicleCatalog,
       }),
-      ...createWhatsAppCommandSettlementRoutes({ settle: whatsappSettlement }),
+      ...createWhatsAppCommandSettlementRoutes({
+        expireBillingOffers: async ({ companyId }) => ({
+          expired: await new DrizzleWhatsAppCommandRepository(database.db).expireBillingOffers({
+            companyId,
+            now: new Date(),
+          }),
+        }),
+        settle: whatsappSettlement,
+      }),
       ...createDriverStopReminderRoutes({
         deliverDriverStopReminder,
         reconcileDriverStopReminders: combineStopReminderReconciliations([
