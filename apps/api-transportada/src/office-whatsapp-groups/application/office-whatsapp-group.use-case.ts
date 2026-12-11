@@ -1,0 +1,182 @@
+/**
+ * Copyright (c) 2026 Ada Technology. MIT License.
+ *
+ * Spec 355 T2.2: o cadastro do grupo de WhatsApp do escritório. O grupo age por procuração do responsável (D2), então
+ * a membership dele com `cte.submit` é conferida antes de gravar (a trava do repositório confere de novo, na mesma
+ * transação do insert). Toda escrita audita `office_whatsapp_group.*` sem telefone.
+ */
+import type { EvolutionGroup } from '../../whatsapp/application/whatsapp-evolution.port.js'
+import {
+  OfficeWhatsappGroupNotFoundError,
+  OfficeWhatsappGroupResponsibleInvalidError,
+  OfficeWhatsappGroupTakenError,
+} from '../domain/office-whatsapp-group.error.js'
+
+/** Sem `readonly`: o dublê da T2.1 atualiza `enabled` e o responsável nas linhas em memória. */
+export type OfficeWhatsappGroupView = {
+  createdAt: string
+  enabled: boolean
+  groupJid: string
+  groupName: string
+  id: string
+  responsibleUserId: string
+  updatedAt: string
+}
+
+export type OfficeWhatsappGroupOwnerKind = 'contractor' | 'driver' | 'office'
+
+export type OfficeWhatsappGroupAuditEvent = {
+  readonly action:
+    | 'office_whatsapp_group.created'
+    | 'office_whatsapp_group.deleted'
+    | 'office_whatsapp_group.updated'
+  readonly actorUserId: string
+  readonly companyId: string
+  readonly correlationId: string
+  readonly entityId: string
+}
+
+export type OfficeWhatsappGroupRepositoryPort = {
+  /** `OfficeWhatsappGroupTakenError` se outro dono aparecer sob concorrência (trava na transação). */
+  create(input: {
+    readonly companyId: string
+    readonly createdByUserId: string
+    readonly groupJid: string
+    readonly groupName: string
+    readonly responsibleUserId: string
+  }): Promise<OfficeWhatsappGroupView>
+  findOwner(input: {
+    readonly companyId: string
+    readonly groupJid: string
+  }): Promise<OfficeWhatsappGroupOwnerKind | null>
+  isEligibleResponsible(input: {
+    readonly companyId: string
+    readonly userId: string
+  }): Promise<boolean>
+  list(input: { readonly companyId: string }): Promise<readonly OfficeWhatsappGroupView[]>
+  remove(input: {
+    readonly companyId: string
+    readonly id: string
+  }): Promise<OfficeWhatsappGroupView | null>
+  update(input: {
+    readonly companyId: string
+    readonly enabled: boolean | undefined
+    readonly id: string
+    readonly responsibleUserId: string | undefined
+  }): Promise<OfficeWhatsappGroupView | null>
+}
+
+export type OfficeWhatsappGroupActor = {
+  readonly actorUserId: string
+  readonly companyId: string
+  readonly correlationId: string
+}
+
+export function createOfficeWhatsappGroupUseCase(dependencies: {
+  readonly audit: { readonly record: (event: OfficeWhatsappGroupAuditEvent) => Promise<void> }
+  readonly listEvolutionGroups: (input: {
+    readonly companyId: string
+  }) => Promise<readonly EvolutionGroup[]>
+  readonly repository: OfficeWhatsappGroupRepositoryPort
+}) {
+  const { audit, repository } = dependencies
+
+  async function assertResponsibleEligible(companyId: string, userId: string): Promise<void> {
+    if (!(await repository.isEligibleResponsible({ companyId, userId }))) {
+      throw new OfficeWhatsappGroupResponsibleInvalidError()
+    }
+  }
+
+  return {
+    list: (input: { readonly companyId: string }) => repository.list(input),
+
+    /** Os grupos da instância, cada um com o dono atual (`null` se livre). */
+    async listAvailable(input: { readonly companyId: string }) {
+      const groups = await dependencies.listEvolutionGroups(input)
+      return Promise.all(
+        groups.map(async (group) => {
+          const kind = await repository.findOwner({
+            companyId: input.companyId,
+            groupJid: group.groupJid,
+          })
+          return {
+            groupJid: group.groupJid,
+            name: group.name,
+            owner: kind === null ? null : { kind },
+          }
+        }),
+      )
+    },
+
+    async create(
+      input: OfficeWhatsappGroupActor & {
+        readonly groupJid: string
+        readonly groupName: string
+        readonly responsibleUserId: string
+      },
+    ): Promise<OfficeWhatsappGroupView> {
+      const owner = await repository.findOwner({
+        companyId: input.companyId,
+        groupJid: input.groupJid,
+      })
+      if (owner !== null) throw new OfficeWhatsappGroupTakenError(owner)
+      await assertResponsibleEligible(input.companyId, input.responsibleUserId)
+      const view = await repository.create({
+        companyId: input.companyId,
+        createdByUserId: input.actorUserId,
+        groupJid: input.groupJid,
+        groupName: input.groupName,
+        responsibleUserId: input.responsibleUserId,
+      })
+      await audit.record({
+        action: 'office_whatsapp_group.created',
+        actorUserId: input.actorUserId,
+        companyId: input.companyId,
+        correlationId: input.correlationId,
+        entityId: view.id,
+      })
+      return view
+    },
+
+    async update(
+      input: OfficeWhatsappGroupActor & {
+        readonly enabled: boolean | undefined
+        readonly id: string
+        readonly responsibleUserId: string | undefined
+      },
+    ): Promise<OfficeWhatsappGroupView> {
+      if (input.responsibleUserId !== undefined) {
+        await assertResponsibleEligible(input.companyId, input.responsibleUserId)
+      }
+      const view = await repository.update({
+        companyId: input.companyId,
+        enabled: input.enabled,
+        id: input.id,
+        responsibleUserId: input.responsibleUserId,
+      })
+      if (view === null) throw new OfficeWhatsappGroupNotFoundError()
+      await audit.record({
+        action: 'office_whatsapp_group.updated',
+        actorUserId: input.actorUserId,
+        companyId: input.companyId,
+        correlationId: input.correlationId,
+        entityId: input.id,
+      })
+      return view
+    },
+
+    async remove(input: OfficeWhatsappGroupActor & { readonly id: string }): Promise<void> {
+      const view = await repository.remove({ companyId: input.companyId, id: input.id })
+      if (view === null) throw new OfficeWhatsappGroupNotFoundError()
+      await audit.record({
+        action: 'office_whatsapp_group.deleted',
+        actorUserId: input.actorUserId,
+        companyId: input.companyId,
+        correlationId: input.correlationId,
+        entityId: input.id,
+      })
+    },
+  }
+}
+
+export type OfficeWhatsappGroupUseCase = ReturnType<typeof createOfficeWhatsappGroupUseCase>

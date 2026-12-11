@@ -1,26 +1,23 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 355 T1.3, contra Postgres real: o grupo de WhatsApp tem um dono só entre as três tabelas — motorista,
- * contratante e escritório. Os dois cadastros que já existem recusam o grupo do escritório; o cadastro do escritório
- * (que chega na T2.2) vai usar a mesma trava e `findWhatsappGroupNonOfficeOwner`, aqui exercitados numa transação
- * igual à dele, também sob concorrência.
+ * Spec 355 T1.3 e T2.2, contra Postgres real: o grupo de WhatsApp tem um dono só entre as três tabelas — motorista,
+ * contratante e escritório. Os dois cadastros que já existem recusam o grupo do escritório, e o cadastro do escritório
+ * é o `DrizzleOfficeWhatsappGroupRepository` de verdade (não uma cópia da transação), também sob concorrência.
  */
 import { describe, expect } from 'bun:test'
 import { eq } from 'drizzle-orm'
 
 import { contractors, officeWhatsappGroups } from '../../src/database/database.schema.js'
-import {
-  findWhatsappGroupNonOfficeOwner,
-  findWhatsappGroupOfficeOwner,
-  lockWhatsappGroupIdentity,
-} from '../../src/database/whatsapp-group-identity.support.js'
+import { findWhatsappGroupOfficeOwner } from '../../src/database/whatsapp-group-identity.support.js'
 import {
   FleetDriverWhatsappGroupTakenByContractorError,
   FleetDriverWhatsappGroupTakenByOfficeError,
 } from '../../src/fleet/domain/fleet.error.js'
 import { DrizzleDriverWhatsappGroupRepository } from '../../src/fleet/infrastructure/drizzle-driver-whatsapp-group.repository.js'
 import { DrizzleFleetDriverRepository } from '../../src/fleet/infrastructure/drizzle-fleet-driver.repository.js'
+import { DrizzleOfficeWhatsappGroupRepository } from '../../src/office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group.repository.js'
+import { OfficeWhatsappGroupTakenError } from '../../src/office-whatsapp-groups/domain/office-whatsapp-group.error.js'
 import { ContractorOccurrenceGroupTakenError } from '../../src/occurrence-conversation/domain/contractor-occurrence-channel.error.js'
 import { DrizzleContractorOccurrenceChannelRepository } from '../../src/occurrence-conversation/infrastructure/drizzle-contractor-occurrence-channel.repository.js'
 import { DRIVER_FIELDS } from '../fixtures/fleet-http-payload.fixture.js'
@@ -34,7 +31,7 @@ import type { TestDatabase } from '../fixtures/trip-field-office-database.fixtur
 const GROUP_JID = '120363000000000355@g.us'
 const MENTION_PHONE = '5516999990355'
 
-type RegisterOutcome = 'contractor' | 'driver' | 'ok'
+type RegisterOutcome = 'contractor' | 'driver' | 'ok' | 'office'
 
 async function setUp(database: TestDatabase) {
   const seeded = await seedMailScenario(database)
@@ -56,6 +53,7 @@ async function setUp(database: TestDatabase) {
   })
   const channels = new DrizzleContractorOccurrenceChannelRepository(database.db)
   const driverGroups = new DrizzleDriverWhatsappGroupRepository(database.db)
+  const officeGroups = new DrizzleOfficeWhatsappGroupRepository(database.db)
 
   const saveContractor = () =>
     channels.save({
@@ -78,24 +76,21 @@ async function setUp(database: TestDatabase) {
       groupJid: GROUP_JID,
       groupName: '',
     })
-  /** A transação do cadastro do escritório: trava, confere as outras duas tabelas e grava. */
+  /** O cadastro do escritório de verdade: o repositório toma a trava e confere motorista e contratante. */
   const registerOffice = (): Promise<RegisterOutcome> =>
-    database.db.transaction(async (transaction) => {
-      await lockWhatsappGroupIdentity(transaction, { companyId, groupJid: GROUP_JID })
-      const other = await findWhatsappGroupNonOfficeOwner(transaction, {
-        companyId,
-        groupJid: GROUP_JID,
-      })
-      if (other !== null) return other
-      await transaction.insert(officeWhatsappGroups).values({
+    officeGroups
+      .create({
         companyId,
         createdByUserId: userId,
         groupJid: GROUP_JID,
         groupName: 'Escritório',
         responsibleUserId: userId,
       })
-      return 'ok'
-    })
+      .then((): RegisterOutcome => 'ok')
+      .catch((error: unknown): RegisterOutcome => {
+        if (error instanceof OfficeWhatsappGroupTakenError) return error.owner
+        throw error
+      })
   const removeOffice = () =>
     database.db.delete(officeWhatsappGroups).where(eq(officeWhatsappGroups.companyId, companyId))
 

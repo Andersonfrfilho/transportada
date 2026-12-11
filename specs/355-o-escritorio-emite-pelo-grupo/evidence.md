@@ -85,3 +85,32 @@
   `bun run typecheck` falha só por esses imports ausentes (esperado).
 - Lista do `package.json`: **não** alterada. O entrypoint vermelho de propósito quebraria o script `test` inteiro; a T2.2
   o adiciona à lista no mesmo commit que o deixa verde.
+
+## T2.2 — Cadastro do grupo do escritório (domínio, repositório, casos de uso e rotas)
+
+- Módulo `apps/api-transportada/src/office-whatsapp-groups/`: `domain/office-whatsapp-group.error.ts` (409
+  `OFFICE_WHATSAPP_GROUP_TAKEN` com `owner`, 422 `OFFICE_GROUP_RESPONSIBLE_INVALID`, 404 `OFFICE_WHATSAPP_GROUP_NOT_FOUND`),
+  `application/office-whatsapp-group.use-case.ts` (`createOfficeWhatsappGroupUseCase`: `list`, `listAvailable`, `create`,
+  `update`, `remove`), `infrastructure/drizzle-office-whatsapp-group.repository.ts` (`DrizzleOfficeWhatsappGroupRepository`:
+  trava de identidade, motorista/contratante e `unique` na mesma transação do insert; `cte.submit` via
+  `DrizzleMembershipRepository` + `resolveCompanyPermissions`), `presentation/office-whatsapp-group.{routes,schema}.ts`.
+- Rotas em `/v1/office-whatsapp-groups*` (o contrato da T2.1 e o plan usam o prefixo `/v1`; as rotas do `main.ts` ainda não o
+  usam, ver nota abaixo). Itens `:id` com `pathParameterFormat: 'raw'`, senão o roteador responde 404 para id que não é uuid em
+  vez do 400 que o contrato pede.
+- Contrato da T2.1 verde: `bun test ./test/office-whatsapp-groups.contract.test.ts` → 31 pass, 0 fail (antes: módulo ausente).
+  Entrypoint incluído na lista `test` do `package.json`.
+- Teste de integração contra o Postgres real (`test/integration/whatsapp-group-identity.integration.ts`, na lista): o
+  `registerOffice` deixou de ser uma cópia da transação e passa a chamar `DrizzleOfficeWhatsappGroupRepository.create`. Cobre
+  escritório→motorista, escritório→contratante, motorista→escritório, contratante→escritório, remover libera e disputa simultânea
+  (`['ok','taken','taken']`).
+  `bun --env-file=../../.env test --timeout 120000` nos 3 arquivos de grupo (whatsapp-group-identity,
+  driver-whatsapp-group-repository, contractor-occurrence-group) → 14 pass, 0 fail, 0 skip. Postgres: container
+  `transportada-local-postgres-1` (127.0.0.1:55432), tabela `office_whatsapp_groups` presente.
+- Ajustes no dublê da T2.1 (sem mudar nenhum caso): `OfficeWhatsappGroupView` sem `readonly` (o dublê atualiza `enabled` e
+  `responsibleUserId` nas linhas em memória; erro de tipo `TS2540`); `strip` sem variável não usada (lint
+  `no-unused-vars`).
+- Gates: `bun run typecheck` (raiz) → exit 0. `bun run lint` (api) → exit 0. `bunx prettier --write` nos arquivos alterados.
+  `bun run test` (api, script do `package.json`) → 16903 tests em 239 arquivos, 9 fail, todos em "toll booth catalog repository
+  (spec 154, T201)", o mesmo grupo alheio de T1.3 (depende do banco do `.env.test`, não tocado aqui).
+- Pendência para a T4 (painel): o contrato fixa `/v1/office-whatsapp-groups`. Nenhuma outra rota do `main.ts` tem `/v1`, e o
+  cliente do painel monta a base sem ele: a tela de cadastro precisa chamar com `/v1` (ou o prefixo sai do contrato).

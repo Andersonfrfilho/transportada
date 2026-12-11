@@ -76,7 +76,11 @@ export function createFakeOfficeGroupRepository(
     ]),
   ]
   const calls = { create: [] as unknown[], remove: [] as unknown[], update: [] as unknown[] }
-  const strip = ({ companyId: _companyId, ...view }: (typeof rows)[number]) => view
+  const strip = (row: (typeof rows)[number]): OfficeWhatsappGroupView => {
+    const view = { ...row }
+    Reflect.deleteProperty(view, 'companyId')
+    return view
+  }
   const repository: OfficeWhatsappGroupRepositoryPort = {
     async create(value) {
       calls.create.push(value)
