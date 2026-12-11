@@ -11,10 +11,7 @@ import { createDrizzleProvider } from '@adatechnology/drizzle-provider'
 import { eq } from 'drizzle-orm'
 
 import { runAllDatabaseMigrations } from '../../src/database/database-migration.service.js'
-import {
-  whatsAppCommandRequests,
-  whatsappGroupRequestMessages,
-} from '../../src/database/database.schema.js'
+import { whatsappGroupRequestMessages } from '../../src/database/database.schema.js'
 import {
   createEvolutionGroupIdentity,
   type EvolutionGroupDirectoryGatewayPort,
@@ -113,8 +110,9 @@ describe('grupo do escritório pelo inbound, ciclo real (spec 355 T3.8)', () => 
       expect(office.replies).toHaveLength(3)
       expect(office.replies[2]?.text).toContain('Enviado')
 
-      // Reentrega do Evolution: sem efeito algum.
-      expect(await office.send('M3', PHONE_ANA, `sim ${code}`)).toBe('duplicate')
+      // Reentrega do Evolution: sem efeito algum (a marcada é duplicada; a sem marca já não tem pedido aberto).
+      expect(await office.send('M1', PHONE_ANA, `@${BOT} emitir 1300-1301`)).toBe('duplicate')
+      expect(await office.send('M3', PHONE_ANA, `sim ${code}`)).toBe('not_addressed')
       expect(office.scenario.batches.size).toBe(1)
       expect(office.replies).toHaveLength(3)
       const claimed = await db

@@ -160,6 +160,19 @@ export type WhatsAppCommandRepositoryPort = Readonly<{
   findOpenOfficeRequestByRequester(
     input: Readonly<{ companyId: string; groupJid: string; now: Date; phone: string }>,
   ): Promise<WhatsAppCommandRequest | undefined>
+  /**
+   * `cancelar` do grupo do escritório: expira a prévia `previewed` (dentro do TTL) do PRÓPRIO telefone naquele grupo, só ela;
+   * com `code`, só a daquele código. `false` quando não há nenhuma: nada de outra pessoa nem de outro estado é tocado.
+   */
+  cancelOfficePreview(
+    input: Readonly<{
+      code?: string
+      companyId: string
+      groupJid: string
+      now: Date
+      phone: string
+    }>,
+  ): Promise<boolean>
   /** Quem não pega a linha recebe `undefined` e responde com o estado atual; nada do diário é gravado. */
   claimForConfirmation(
     input: ClaimWhatsAppCommandInput,

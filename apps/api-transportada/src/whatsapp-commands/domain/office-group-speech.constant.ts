@@ -40,6 +40,7 @@ export const OFFICE_SPEECH = {
     '🤔 *Vencimento inválido.* Escolha 7, 15 ou 30 dias.',
     next('responda `faturar CÓDIGO 15`, por exemplo.'),
   ].join('\n'),
+  cancelled: '🛑 *Pedido cancelado.*',
   codeNotFound: [
     '🤔 *Não achei esse código.*',
     next('confira o código da prévia, ou mande o comando `emitir` de novo.'),
@@ -124,6 +125,11 @@ export const OFFICE_SPEECH = {
   needsEmitterNumbers: 'Números: {{numbers}}',
   needsEmitterPlural: '🤔 *Esses números existem em mais de um emitente.*',
   needsEmitterSingular: '🤔 *Esse número existe em mais de um emitente.*',
+  nothingToCancel: '🤔 *Não há pedido aberto seu aqui.*',
+  rateLimited: [
+    '⏳ *Calma.* Muitos pedidos seguidos.',
+    next('espere 1 minuto e mande `emitir` de novo.'),
+  ].join('\n'),
   notRequester: [
     '🔒 *Só quem pediu a emissão pode confirmar.*',
     next('peça a quem mandou o `emitir`, ou mande o seu.'),

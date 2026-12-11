@@ -19,6 +19,7 @@ import type { EvolutionWebhookEvent } from '@adatechnology/evolution-whatsapp-pr
 import { interpretWhatsAppDriverEventCommand } from '../../whatsapp-commands/domain/whatsapp-driver-event-command.policy.js'
 import { normalizeDriverCommandText } from '../../whatsapp-commands/domain/whatsapp-driver-command.policy.js'
 
+import type { OfficeGroupCommandService } from '../../whatsapp-commands/application/office-group-command.service.js'
 import { matchWakePhrase } from '../domain/bot-wake-phrase.policy.js'
 import { BOT_AUDIO_SPEECH, botAudioQuickAnswer } from './whatsapp-bot-audio.service.js'
 import type { WhatsAppTurnReplies } from '../../whatsapp-commands/application/whatsapp-turn-replies.service.js'
@@ -167,7 +168,50 @@ export type EvolutionGroupAudioPorts = {
   }): void
 }
 
+/**
+ * Spec 355 T3.8: o grupo do escritório. Ausente, o inbound é o de sempre (grupo do escritório = grupo desconhecido). Presente,
+ * `findOfficeGroup` roda ANTES de `findGroupDriver` e o grupo achado nunca cai no caminho do motorista.
+ */
+export type EvolutionGroupOfficePorts = {
+  /** Grava a mensagem admitida uma vez só pelo id do provedor; `false` quando já tinha chegado (reentrega). */
+  claimMessage(input: {
+    readonly companyId: string
+    readonly providerMessageId: string
+    readonly senderNumber: string
+    readonly via: 'mention' | 'owner_reply'
+  }): Promise<boolean>
+  readonly command: OfficeGroupCommandService
+  /** O grupo cadastrado como do escritório desta empresa, ou `null`. */
+  findOfficeGroup(input: {
+    readonly companyId: string
+    readonly groupJid: string
+  }): Promise<null | {
+    readonly enabled: boolean
+    readonly groupName?: null | string | undefined
+    readonly responsibleUserId: string
+  }>
+  /**
+   * O pedido aberto deste telefone naquele grupo (prévia dentro do TTL ou oferta de fatura): quem o tem responde sem marcar
+   * o bot. Ausente, ninguém responde sem marcar.
+   */
+  findOpenOfficeRequestByRequester?: (input: {
+    readonly companyId: string
+    readonly groupJid: string
+    readonly now: Date
+    readonly phone: string
+  }) => Promise<object | undefined>
+  /** A resposta do bot: uma mensagem pelo ritmo do número (spec 289), marcando `mentionNumber` quando vier. */
+  reply(input: {
+    readonly companyId: string
+    readonly groupJid: string
+    readonly mentionNumber?: string
+    readonly texts: readonly string[]
+  }): void
+}
+
 export type EvolutionGroupInboundPorts = {
+  /** Spec 355 T3.8: o grupo do escritório (comando de emitir e faturar). Ausente, nada muda. */
+  readonly officeGroups?: EvolutionGroupOfficePorts
   /**
    * Spec 292 T9: o áudio de quem tem o pedido aberto no grupo (o bot está esperando a resposta dele)
    * ou que responde (cita) uma mensagem do bot. Áudio entre as pessoas do grupo continua ignorado.
@@ -262,6 +306,8 @@ export type EvolutionGroupInboundOutcome =
   | 'audio'
   | 'audio_answer'
   | 'audio_listening'
+  /** Spec 355 T3.8: o Evolution reentregou a mensagem do grupo do escritório; já tinha sido tratada. */
+  | 'duplicate'
   | 'media'
   | 'not_driver'
   /** Spec 319 T3: o chat está com um atendente; a mensagem só foi gravada. */
@@ -733,6 +779,128 @@ export function createEvolutionGroupInbound(
     }
   }
 
+  /**
+   * Quem é o bot e quem escreveu (só dígitos; vazio quando nem o `@lid` foi traduzido). `null` quando o Evolution não
+   * responde ou não sabe o número do bot: nunca aceita sem saber quem escreveu. Comum ao grupo do motorista e ao do escritório.
+   */
+  async function identifyBotAndSender(input: {
+    readonly companyId: string
+    readonly connection: LazyEvolutionConnection
+    readonly event: EvolutionMessageEvent
+    readonly groupJid: string
+    readonly senderLid: null | string
+  }): Promise<null | {
+    readonly botLids: ReadonlySet<string>
+    readonly botNumber: string
+    readonly sender: string
+  }> {
+    const { companyId, connection, event, groupJid, senderLid } = input
+    let botLids: ReadonlySet<string> = new Set()
+    let sender = event.participant
+    try {
+      const botNumber = await identity.botNumber({ companyId, connection })
+      if (botNumber === null) return null
+
+      const mentionedLids = lidDigits(event.mentionedJids)
+      const needsSender = sender === '' && senderLid !== null
+      if (mentionedLids.length > 0 || needsSender) {
+        const directory = await identity.lidDirectory({
+          companyId,
+          connection,
+          groupJid,
+          lids: [...mentionedLids, ...(needsSender ? [senderLid] : [])],
+        })
+        botLids = new Set(
+          [...directory].filter(([, value]) => value === botNumber).map(([lid]) => lid),
+        )
+        if (needsSender) sender = directory.get(senderLid) ?? ''
+      }
+      return { botLids, botNumber, sender }
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Spec 355 T3.8: a mensagem do grupo cadastrado como do escritório. Nunca passa pelo motorista. A ordem é a do desenho:
+   * texto -> identidade (10 a 15 dígitos) -> decisão da 292 (sem alterá-la) -> claim da mensagem admitida -> despachante -> resposta.
+   * Mídia, áudio, edição e protocolo chegam sem texto e viram `no_text` antes de qualquer chamada ao Evolution.
+   */
+  async function receiveOffice(input: {
+    readonly audio: GroupAudio | null
+    readonly companyId: string
+    readonly connection: LazyEvolutionConnection
+    readonly event: EvolutionMessageEvent
+    readonly group: { readonly enabled: boolean; readonly groupName?: null | string | undefined }
+    readonly groupJid: string
+    readonly media: GroupMedia | null
+    readonly ports: EvolutionGroupOfficePorts
+    readonly senderLid: null | string
+  }): Promise<EvolutionGroupInboundOutcome> {
+    const { audio, companyId, connection, event, group, groupJid, media, ports, senderLid } = input
+    if (audio !== null || media !== null || event.text === null || event.text.trim() === '')
+      return 'no_text'
+    const identified = await identifyBotAndSender({
+      companyId,
+      connection,
+      event,
+      groupJid,
+      senderLid,
+    })
+    if (identified === null || !OFFICE_SENDER_PATTERN.test(identified.sender))
+      return 'identity_unavailable'
+    const { botLids, botNumber, sender } = identified
+
+    const hasOpenRequest =
+      group.enabled &&
+      ports.findOpenOfficeRequestByRequester !== undefined &&
+      (await ports.findOpenOfficeRequestByRequester({
+        companyId,
+        groupJid,
+        now: new Date(now()),
+        phone: sender,
+      })) !== undefined
+    const decision = decideGroupMessage({
+      botLids,
+      botNumber,
+      fromMe: event.fromMe,
+      groupRegistered: true,
+      mentionedJids: event.mentionedJids,
+      requestOwner: hasOpenRequest ? sender : null,
+      sender,
+      text: event.text,
+    })
+    if (!decision.admitted) return decision.reason
+
+    const claimed = await ports.claimMessage({
+      companyId,
+      providerMessageId: event.externalMessageId,
+      senderNumber: decision.sender,
+      via: decision.via,
+    })
+    if (!claimed) return 'duplicate'
+
+    const { reply } = await ports.command.handle({
+      companyId,
+      groupJid,
+      ...(group.groupName === null || group.groupName === undefined
+        ? {}
+        : { groupName: group.groupName }),
+      now: new Date(now()),
+      requesterPhone: decision.sender,
+      text: decision.text,
+    })
+    if (reply !== null) {
+      ports.reply({
+        companyId,
+        groupJid,
+        ...(reply.mentionRequester ? { mentionNumber: decision.sender } : {}),
+        texts: [reply.text],
+      })
+    }
+    return 'admitted'
+  }
+
   const { findDirectDriver, findDirectExpenseLauncher, findDirectImporter } = dependencies
   const inbound: EvolutionGroupInbound &
     Required<Pick<EvolutionGroupInbound, 'receiveDirect' | 'receiveDirectImporter'>> = {
@@ -751,6 +919,23 @@ export function createEvolutionGroupInbound(
       if (event.fromMe) return 'from_me'
       const groupJid = event.groupJid
       if (groupJid === null) return 'unknown_group'
+      // Spec 355 T3.8: o grupo cadastrado como do escritório segue por `receiveOffice`, antes do motorista.
+      if (dependencies.officeGroups !== undefined) {
+        const group = await dependencies.officeGroups.findOfficeGroup({ companyId, groupJid })
+        if (group !== null) {
+          return receiveOffice({
+            audio,
+            companyId,
+            connection,
+            event,
+            group,
+            groupJid,
+            media,
+            ports: dependencies.officeGroups,
+            senderLid,
+          })
+        }
+      }
       const owner = await dependencies.findGroupDriver({ companyId, groupJid })
       if (owner === null) return 'unknown_group'
       // Spec 319 T3: grupo assumido não chega ao bot (nem a "1"/"2" do áudio nem ao pedido aberto).
@@ -884,31 +1069,15 @@ export function createEvolutionGroupInbound(
       }
       if (event.text === null) return 'no_text'
 
-      let botNumber: null | string
-      let botLids: ReadonlySet<string> = new Set()
-      let sender = event.participant
-      try {
-        botNumber = await identity.botNumber({ companyId, connection })
-        if (botNumber === null) return 'identity_unavailable'
-
-        const mentionedLids = lidDigits(event.mentionedJids)
-        const needsSender = sender === '' && senderLid !== null
-        if (mentionedLids.length > 0 || needsSender) {
-          const directory = await identity.lidDirectory({
-            companyId,
-            connection,
-            groupJid,
-            lids: [...mentionedLids, ...(needsSender ? [senderLid] : [])],
-          })
-          const number = botNumber
-          botLids = new Set(
-            [...directory].filter(([, value]) => value === number).map(([lid]) => lid),
-          )
-          if (needsSender) sender = directory.get(senderLid) ?? ''
-        }
-      } catch {
-        return 'identity_unavailable'
-      }
+      const identified = await identifyBotAndSender({
+        companyId,
+        connection,
+        event,
+        groupJid,
+        senderLid,
+      })
+      if (identified === null) return 'identity_unavailable'
+      const { botLids, botNumber, sender } = identified
 
       // Spec 292 T9: "1"/"2" de quem tem um áudio esperando confirmação vale antes de tudo.
       const audioPorts = dependencies.audio
@@ -1189,6 +1358,9 @@ function isShortRouteCommand(text: string): boolean {
   if (words.length === 0 || words.length > ROUTE_COMMAND_MAX_WORDS) return false
   return interpretWhatsAppDriverEventCommand(text) !== undefined
 }
+
+/** Spec 355 T3.8: o telefone de quem comanda o escritório vem do WhatsApp (10 a 15 dígitos); outro formato é identidade que não se confirma. */
+const OFFICE_SENDER_PATTERN = /^\d{10,15}$/u
 
 /** O número do chat direto, como o Evolution manda (só dígitos, com o DDI). */
 const DIRECT_SENDER_PATTERN = /^\d{8,20}$/u

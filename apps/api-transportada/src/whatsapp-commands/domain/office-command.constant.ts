@@ -14,3 +14,7 @@ export const OFFICE_SHORT_CODE_LENGTH = 4
 /** Prazos de vencimento que `faturar` aceita, em dias. */
 export const OFFICE_BILLING_DUE_DAYS = [7, 15, 30] as const
 export type OfficeBillingDueDays = (typeof OFFICE_BILLING_DUE_DAYS)[number]
+
+/** Limite de `emitir` por remetente: 5 por janela de 1 minuto; o resto da janela fica em silêncio. */
+export const OFFICE_GROUP_PREVIEWS_PER_WINDOW = 5
+export const OFFICE_GROUP_PREVIEW_WINDOW_MS = 60_000

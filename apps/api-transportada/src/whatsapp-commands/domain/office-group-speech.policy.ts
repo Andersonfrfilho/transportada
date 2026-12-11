@@ -348,6 +348,14 @@ export function speakOfficeGroupCommandHint(command: OfficeGroupCommandHint): Of
   }
 }
 
+export function speakOfficeGroupCancel(cancelled: boolean): OfficeGroupSpeech {
+  return reply(cancelled ? OFFICE_SPEECH.cancelled : OFFICE_SPEECH.nothingToCancel)
+}
+
+export function speakOfficeGroupRateLimited(): OfficeGroupSpeech {
+  return reply(OFFICE_SPEECH.rateLimited)
+}
+
 function limited<T>(items: readonly T[], line: (item: T) => string): string[] {
   const shown = items.slice(0, OFFICE_SPEECH_ITEMS_SHOWN).map(line)
   const rest = items.length - shown.length

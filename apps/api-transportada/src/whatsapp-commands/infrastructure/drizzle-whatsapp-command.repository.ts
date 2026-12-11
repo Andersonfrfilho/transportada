@@ -308,6 +308,31 @@ export class DrizzleWhatsAppCommandRepository implements WhatsAppCommandReposito
     return row === undefined ? undefined : toRequest(row)
   }
 
+  public async cancelOfficePreview(input: {
+    readonly code?: string
+    readonly companyId: string
+    readonly groupJid: string
+    readonly now: Date
+    readonly phone: string
+  }): Promise<boolean> {
+    const cancelled = await this.database
+      .update(requests)
+      .set({ status: 'expired', updatedAt: input.now })
+      .where(
+        and(
+          eq(requests.companyId, input.companyId),
+          eq(requests.channel, 'evolution_group'),
+          eq(requests.groupJid, input.groupJid),
+          eq(requests.requesterPhone, input.phone),
+          eq(requests.status, 'previewed'),
+          gt(requests.expiresAt, input.now),
+          ...(input.code === undefined ? [] : [eq(requests.shortCode, input.code)]),
+        ),
+      )
+      .returning({ id: requests.id })
+    return cancelled.length > 0
+  }
+
   public async findById(input: {
     readonly companyId: string
     readonly id: string

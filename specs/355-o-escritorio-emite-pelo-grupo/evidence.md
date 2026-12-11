@@ -317,3 +317,23 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
 - Contrato `office-group-speech.contract.ts` (43 casos, textos esperados à mão + propriedades: sem `+55`/`@lid`/11+ dígitos/`Error`/stack/UUID, <= 1500, "e mais K"):
   `whatsapp-commands.contract.test.ts` 1102 pass, 0 fail.
 - Gates: `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 17016 pass, 35 skip pré-existentes, 0 fail; prettier ok.
+
+## T3.8 — Despachante e entrada do grupo do escritório (11/12/2026)
+
+- Vermelho primeiro (commit `test(355): T3.8 …`): `whatsapp-commands.contract.test.ts` -> `Cannot find module '.../office-group-command.service.js'`
+  (0 pass, 1 error); `whatsapp.contract.test.ts` -> 14 fail (o inbound ignorava `officeGroups`); integração -> 0 pass, 1 error.
+  A fixture `test/fixtures/office-group-world.fixture.ts` foi extraída da integração da T3.6 sem mudar seus testes (5 pass antes e depois).
+- `application/office-group-command.service.ts` (`createOfficeGroupCommandService`): emitir/sim/cancelar/faturar (`bill?` opcional, ausente = ajuda)/ajuda;
+  grupo desligado só responde a comando reconhecido; limite de 5 `emitir` por remetente por minuto (resposta de "calma" uma vez, silêncio no resto);
+  erro inesperado -> `reply: null` e log só com `errorName`. `cancelOfficePreview` novo no repositório de pedidos (update condicional `previewed`,
+  mesmo telefone e grupo, dentro do TTL, com `code` opcional); falas `speakOfficeGroupCancel` e `speakOfficeGroupRateLimited` com contrato.
+- `evolution-group-inbound.service.ts`: `officeGroups?` (`findOfficeGroup`, `claimMessage`, `command`, `findOpenOfficeRequestByRequester?`, `reply`) roda ANTES
+  de `findGroupDriver`; a identificação de bot/`@lid`/remetente foi extraída para `identifyBotAndSender` (o caminho do motorista a usa, comportamento igual).
+  `receiveOffice`: sem texto (mídia, áudio, edição e protocolo chegam sem texto no SDK) -> `no_text` sem chamar o Evolution; remetente fora de 10-15 dígitos ->
+  `identity_unavailable`; `decideGroupMessage` inalterada; `claimMessage` só depois de admitida (conversa solta não vira linha); repetida -> novo desfecho
+  `duplicate`. Nada ligado em `main.ts` (T4.5).
+- Contratos: `whatsapp-commands.contract.test.ts` 1118 pass, `whatsapp.contract.test.ts` 1169 pass, 0 fail.
+- Integração `office-group-inbound.integration.ts` (Postgres local, `.env`): 2 pass, 0 fail — ciclo `@bot emitir` -> prévia -> outro telefone recusado ->
+  `sim` sem marca por quem pediu -> 1 lote, pedido com `channel`/`groupJid`/`requesterPhone` no banco, reentrega ignorada, claims M1..M3; cancelar só do dono.
+- Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` (api) limpo; `bun run test` (api) 17050 pass, 35 skip pré-existentes, 0 fail; integrações 144
+  (repository, settlement, issuance-preview/confirm) + T3.4-T3.6 + T3.8 + claim do grupo: 51 pass, 0 fail, 9 arquivos. Hooks do commit rodaram.
