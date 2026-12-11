@@ -94,7 +94,8 @@ export function createOfficeGroupPreviewUseCase(
       companyId: input.companyId,
       userId: input.responsibleUserId,
     })
-    if (actor === null || !canIssueCte(deps, actor)) return { kind: 'responsible_invalid' }
+    if (actor === null || !canIssueCte(deps.authorization, actor))
+      return { kind: 'responsible_invalid' }
 
     const resolution = await resolveNumbers(deps, input)
     if (resolution.kind === 'invalid_emitter_index') return resolution
@@ -159,13 +160,13 @@ export function createOfficeGroupPreviewUseCase(
 }
 
 /** As mesmas permissões que a confirmação cobra (`canIssue`): quem não as tem não abre prévia. */
-function canIssueCte(
-  deps: OfficeGroupPreviewDependencies,
+export function canIssueCte(
+  authorization: OfficeGroupPreviewDependencies['authorization'],
   actor: Parameters<OfficeGroupPreviewDependencies['authorization']['authorize']>[0],
 ): boolean {
   return CTE_ISSUANCE_PERMISSIONS.every((permission) => {
     try {
-      deps.authorization.authorize(actor, { permission, scope: 'company' })
+      authorization.authorize(actor, { permission, scope: 'company' })
       return true
     } catch {
       return false

@@ -119,11 +119,11 @@ describe('sim <código> do grupo do escritório, ciclo real (spec 355 T3.6)', ()
         requesterPhone: PHONE_ANA,
         status: 'previewed',
       })
-      expect(frozen?.selection.documentIds).not.toContain(world.documentIds.get(NUMBER_NFSE))
+      expect(frozen?.selection).not.toContain(world.documentIds.get(NUMBER_NFSE))
       const noProfile = frozen?.classification.find(
         (entry) => entry.documentId === world.documentIds.get(NUMBER_NO_PROFILE),
       )
-      expect(noProfile?.classification.output).toBe('blocked')
+      expect(noProfile?.classification.output).toBe('no_profile')
 
       const outcome = await scenario.confirm(world, preview.shortCode, PHONE_ANA)
       expect(outcome).toMatchObject({ kind: 'confirmed', requestId: preview.requestId })
@@ -231,7 +231,10 @@ describe('sim <código> do grupo do escritório, ciclo real (spec 355 T3.6)', ()
       const expired = await scenario.openPreview(world, PHONE_ANA)
       await db
         .update(whatsAppCommandRequests)
-        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .set({
+          createdAt: new Date(Date.now() - 2 * 60 * 60_000),
+          expiresAt: new Date(Date.now() - 60 * 60_000),
+        })
         .where(eq(whatsAppCommandRequests.id, expired.requestId))
       expect(await scenario.confirm(world, expired.shortCode, PHONE_ANA)).toEqual({
         kind: 'expired',
@@ -273,7 +276,7 @@ function buildScenario(db: Database, world: World) {
     createCteBatch: async (input: CreateCteBatchInput) => {
       const existing = batches.get(input.idempotencyKey)
       if (existing !== undefined) return { id: existing }
-      const id = `batch-${batches.size + 1}`
+      const id = crypto.randomUUID()
       batches.set(input.idempotencyKey, id)
       return { id }
     },

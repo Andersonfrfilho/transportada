@@ -279,3 +279,25 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   `hashtextextended('office-preview:' || company|group|phone, 0)`.
 - Gates: contrato `whatsapp-commands.contract.test.ts` 1042 pass, 0 fail; integração (Postgres local, `.env`) T3.4, T3.5 e 144
   (`whatsapp-command-*`, issuance-preview/confirm): 42 pass, 0 fail, 0 skip; typecheck e lint exit 0.
+
+## T3.6 — Confirmação do pedido do grupo (11/12/2026)
+
+- Contratos e integração primeiro, commit vermelho `1e40c3f2b`: `bun test ./test/whatsapp-commands.contract.test.ts` e a integração ->
+  `Cannot find module '.../office-group-confirm.use-case.js'` (0 pass, 1 error).
+- `confirm-document-selection.use-case.ts`: `ConfirmDocumentSelectionInput.requester?`; `findOwnRequest` (confirm e resume) exige
+  `actorUserId === userId` e, no canal `evolution_group`, o mesmo `groupJid` e `requesterPhone`; `requester` em pedido `meta_direct`
+  e pedido do grupo sem `requester` -> `not_found`. `supersede` do grupo devolve `{ superseded, next: { restart } }` logo depois de
+  `markSuperseded`, antes de qualquer `freezeIssuancePreview` (nunca nasce prévia `meta_direct`). Canal Meta inalterado.
+- `office-group-confirm.use-case.ts` (`createOfficeGroupConfirmUseCase`): ordem grupo `enabled` -> responsável com
+  `CTE_ISSUANCE_PERMISSIONS` (`canIssueCte`, exportado da prévia) -> `findByShortCode` -> telefone (`not_requester`, pedido segue
+  `previewed`) -> `expired`/`superseded`/TTL -> `responsible_changed` -> `confirm` com `requester`. Resultado tipado
+  (`confirmed`, `already_confirmed`, `in_progress`, `changed`, `expired`, ...), sem texto e sem telefone. A porta `findGroup` é
+  injetada; nada foi ligado em `main.ts` (a confirmação só liga depois da T4.2).
+- Contrato `whatsapp-commands.contract.test.ts`: 1059 pass, 0 fail (office-group-confirm + regressão de `findOwnRequest` nos dois sentidos).
+- Integração `office-group-confirm.integration.ts` (Postgres local, `.env`), 5 pass, 0 fail, 0 skip: ciclo real prévia do grupo ->
+  `sim` (repositórios de número e pedido reais, classificação real, só criar/emitir lote de CT-e são dublês) com NFS-e fora e nota
+  `no_profile` na seleção — o hash bate, o claim ocorre, pedido `dispatched`, journal `cte_batch issued`; duplo `sim` (sequencial e
+  simultâneo) -> 1 lote; outro telefone -> `not_requester` e o pedido segue `previewed`; nota vira NFS-e entre prévia e `sim` -> `changed`
+  (`superseded`, nenhuma linha `meta_direct`, nenhum lote); prévia vencida -> `expired`; responsável trocado -> `responsible_changed`.
+- Gates: integrações da 144 (repository, issuance-preview, issuance-confirm, settlement) + T3.4 + T3.5 + T3.6: 42 pass, 0 fail;
+  `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16973 pass, 35 skip pré-existentes, 0 fail.

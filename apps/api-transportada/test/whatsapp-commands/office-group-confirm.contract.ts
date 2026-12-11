@@ -19,6 +19,7 @@ import type {
 } from '../../src/whatsapp-commands/application/confirm-document-selection.use-case.js'
 import {
   createOfficeGroupConfirmUseCase,
+  type OfficeGroupConfirmOutcome,
   type OfficeGroupConfirmDependencies,
 } from '../../src/whatsapp-commands/application/office-group-confirm.use-case.js'
 import type { WhatsAppCommandRequest } from '../../src/whatsapp-commands/application/whatsapp-command.port.js'
@@ -221,7 +222,7 @@ describe('sim <código> do grupo do escritório — a ordem das conferências (s
   })
 
   test('mapeia os resultados da 144 sem telefone nem texto', async () => {
-    const cases: readonly [ConfirmDocumentSelectionOutcome, string][] = [
+    const cases: readonly [ConfirmDocumentSelectionOutcome, OfficeGroupConfirmOutcome['kind']][] = [
       [{ kind: 'already_dispatched' }, 'already_confirmed'],
       [{ kind: 'in_progress' }, 'in_progress'],
       [{ kind: 'forbidden' }, 'responsible_invalid'],

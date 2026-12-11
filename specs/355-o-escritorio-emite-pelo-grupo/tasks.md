@@ -48,7 +48,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       empresa sem CT-e autorizado. Ambíguo, inexistente e já emitido separados.
 - [x] T3.5 🧠 Prévia e pedido pelo grupo: filtrar a classificação para CT-e (NFS-e vai em "fora"), gravar canal, grupo,
       telefone, `short_code` e índice de emitentes; expirar a prévia anterior da mesma pessoa. Contratos primeiro.
-- [ ] T3.6 Confirmação: conferência de `requesterPhone`, `short_code`, TTL, grupo ligado e responsável válido;
+- [x] T3.6 Confirmação: conferência de `requesterPhone`, `short_code`, TTL, grupo ligado e responsável válido;
       respostas "só quem pediu", "prévia expirada", "grupo desligado", "sem responsável ativo". Contratos primeiro.
 - [ ] T3.7 Textos do bot no padrão da spec 300 (`whatsapp-bot-speech`), uma mensagem por turno e sem telefone no texto.
 
