@@ -258,7 +258,7 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   (`markSuperseded`). Os dois liberam o código no índice parcial; a T3.6 trata ambos como "prévia expirada".
 - Decisões: só `ambiguous` não vazio vira `needs_emitter` (emitentes >1 sem ambiguidade segue, D-d); índice de emitente fora da lista
   vira `invalid_emitter_index` tipado; NFS-e (depois de `classifySelectedDocuments`) vira `outside.nfse` com `reason:
-  'nfse_via_panel'`; bloqueada fica; sem CT-e depois do filtro → `nothing_to_issue` sem abrir pedido. `dueDate` e `period` vazios.
+'nfse_via_panel'`; bloqueada fica; sem CT-e depois do filtro → `nothing_to_issue` sem abrir pedido. `dueDate` e `period` vazios.
 - Contrato: 1041 pass, 0 fail (`whatsapp-commands.contract.test.ts`). Integração
   `office-group-preview-request.integration.ts` (Postgres local, `.env`): 13 pass, 0 fail, 0 skip — expira a anterior; outra
   pessoa/grupo e pedido confirmado intactos; 6 comandos simultâneos → 1 `previewed`; colisão com retry; 5 colisões → erro tipado
