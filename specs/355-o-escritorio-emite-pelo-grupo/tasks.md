@@ -81,7 +81,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 
 > 🤖 Modelo: `sonnet` (T5.3 → `haiku`)
 
-- [ ] T5.1 Configurações → "Grupo do escritório no WhatsApp" com componentes `shadcn/ui` existentes: lista, seletor de
+- [x] T5.1 Configurações → "Grupo do escritório no WhatsApp" com componentes `shadcn/ui` existentes: lista, seletor de
       grupo, responsável, ligar/desligar e remover. Inclui o aviso do D1 no próprio bloco ("quem estiver no grupo emite
       CT-e").
 - [ ] T5.2 Rota de origem `GET /whatsapp-command-origins` (contrato primeiro) e a linha "Pedido pelo WhatsApp…" no

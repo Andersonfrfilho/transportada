@@ -97,7 +97,11 @@ describe('aba Grupo do escritório (spec 355 T5.1)', () => {
   test('a lista da instância traz o dono de cada grupo', async () => {
     const available = [
       { groupJid: JID, name: 'Escritório Fiscal', owner: null },
-      { groupJid: '120363000000000002@g.us', name: 'Motoristas', owner: { kind: 'driver' } },
+      {
+        groupJid: '120363000000000002@g.us',
+        name: 'Motoristas',
+        owner: { kind: 'driver' as const },
+      },
     ]
     const { client, requests } = recordingClient(Response.json({ data: available }))
     expect(await client.listAvailable()).toEqual(available)

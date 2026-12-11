@@ -441,3 +441,23 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   Integrações da 144 + T3.x + T4.x + a nova (14 arquivos, `--timeout 120000`): 72 pass, 0 fail, 0 skip. O script `test:integration` inteiro tem 408 arquivos e não termina em 30 min com a máquina carregada;
   a única falha vista antes de interromper foi `canhoto-pickup-schedule` (spec 321, não tocado). Worker não alterado.
 - Dívida de ligação, não é desta task: o `claimMessage` e o `findOfficeGroup` somam uma consulta ao banco por mensagem de grupo; medir antes de ligar em produção se o volume de grupos for alto.
+
+## T5.1 — Configurações → "Grupo do escritório" (painel)
+
+- Vermelho (commit `test(355): T5.1 …`): `bun test ./test/company-settings.contract.test.ts` e `bun run test:hooks` caíam em
+  `Cannot find module '…/officeWhatsappGroupClient.service'` (1 fail, 1 error em cada), pois o módulo não existia.
+- Verde: aba nova `officeWhatsappGroup` (módulo `company-settings`, `settings.manage`), painel autocontido
+  `OfficeWhatsappGroupPanel` + diálogo de remoção, cliente `officeWhatsappGroupClient.service.ts` (`/office-whatsapp-groups*`),
+  locales pt e en. Aviso do D1 fixo em `role="note"`. JID só vai para a API (nunca renderizado; contrato lê o fonte).
+- Testes: contrato (cliente, caminhos contra `api.constant.ts`, locales pt/en, aviso do D1) em
+  `test/company-settings/office-whatsapp-group-panel.contract.ts` (lista `company-settings.contract.test.ts`, já no script `test`);
+  tela montada (11 casos: lista vazia/cheia, PATCH ao ligar/desligar, remover com confirmação e DELETE, cadastrar, grupo com dono,
+  409, 422, erro de leitura, sem `settings.manage`) em `test/trip-hooks/office-whatsapp-group-panel.contract.ts` (lista
+  `trip-hooks.contract.test.ts`, rodada por `test:hooks`, parte do script `test`).
+- Gates (cwd `apps/frontend-transportada`, exceto typecheck na raiz): `bun run typecheck` 0 erros; `bun run lint` 0 erros (17 avisos
+  antigos, nenhum em arquivo novo); `bun run test` → 9145 pass / 0 fail + hooks 1513 pass / 0 fail; `bun run build` ok.
+- Decisões/limites: (1) responsável escolhido na lista de `GET /company-settings/occurrence-watchers/candidates` (`settings.manage`,
+  e-mail mascarado) — não há listagem de `settings.manage` filtrada por `cte.manage`+`cte.submit`; a API recusa com 422 e a tela mostra
+  o texto. Lista de `/company-users` exige `users.manage`, por isso não foi usada. (2) O design system não tem `Switch`; o
+  liga/desliga usa o `Checkbox` do DS (como a transcrição de áudios). (3) Trocar o responsável de um grupo já cadastrado (PATCH
+  `responsibleUserId`) não tem UI: remover e cadastrar de novo. (4) Sem prints (decisão do dono); prova visual fica para o fim.
