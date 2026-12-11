@@ -14,9 +14,11 @@ import type { IssuanceVolumetry } from '../../src/whatsapp-commands/domain/issua
 import {
   speakOfficeGroupBilled,
   speakOfficeGroupBillingRefusal,
+  speakOfficeGroupCancel,
   speakOfficeGroupCommandHint,
   speakOfficeGroupConfirm,
   speakOfficeGroupPreview,
+  speakOfficeGroupRateLimited,
   speakOfficeGroupSettlement,
 } from '../../src/whatsapp-commands/domain/office-group-speech.policy.js'
 
@@ -668,5 +670,28 @@ describe('Spec 355 T3.7 — propriedades de todo texto do grupo', () => {
       expect(text).not.toMatch(/\bError\b|\bat run\b|\.ts:\d/)
       expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)
     }
+  })
+})
+
+describe('Spec 355 T3.8 — cancelar e limite de pedidos', () => {
+  test('cancelar um pedido aberto: texto curto, marca quem pediu', () => {
+    expect(speakOfficeGroupCancel(true)).toEqual({
+      mentionRequester: true,
+      text: '🛑 *Pedido cancelado.*',
+    })
+  })
+
+  test('cancelar sem pedido aberto seu: texto curto, marca quem pediu', () => {
+    expect(speakOfficeGroupCancel(false)).toEqual({
+      mentionRequester: true,
+      text: '🤔 *Não há pedido aberto seu aqui.*',
+    })
+  })
+
+  test('limite de prévias por minuto: pede calma e diz o que fazer', () => {
+    expect(speakOfficeGroupRateLimited()).toEqual({
+      mentionRequester: true,
+      text: '⏳ *Calma.* Muitos pedidos seguidos.\n➡️ _Próximo passo:_ espere 1 minuto e mande `emitir` de novo.',
+    })
   })
 })
