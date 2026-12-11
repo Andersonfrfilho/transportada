@@ -118,6 +118,7 @@ const NFSE_PREVIEW: NfseInvoicePreview = {
 type Harness = {
   readonly created: CreateWhatsAppCommandPreviewInput[]
   readonly deps: OfficeGroupPreviewDependencies
+  readonly nfsePreviewCalls: string[]
   readonly order: string[]
   readonly resolved: OfficeNumberResolutionInput[]
 }
@@ -125,12 +126,14 @@ type Harness = {
 function buildHarness(
   options: {
     readonly actor?: AuthenticatedContext<CompanyContext> | null
+    readonly credentialGap?: string
     readonly descriptions?: ReadonlyMap<string, DocumentOutputDescription>
     readonly resolution?: OfficeNumberResolution
     readonly resolveError?: Error
   } = {},
 ): Harness {
   const created: CreateWhatsAppCommandPreviewInput[] = []
+  const nfsePreviewCalls: string[] = []
   const order: string[] = []
   const resolved: OfficeNumberResolutionInput[] = []
   const actor = 'actor' in options ? options.actor : buildActor(ISSUER)
@@ -180,9 +183,12 @@ function buildHarness(
           return { id: input.id, shortCode: 'K7M2' } as never
         },
       },
-      findNfseCredentialGap: async () => undefined,
+      findNfseCredentialGap: async () => options.credentialGap,
       generateId: () => REQUEST_ID,
-      previewNfseInvoices: async () => NFSE_PREVIEW,
+      previewNfseInvoices: async () => {
+        nfsePreviewCalls.push('previewNfseInvoices')
+        return NFSE_PREVIEW
+      },
       selection: {
         findCteProfileNames: async () => new Map([[CTE_PROFILE_ID, 'Perfil CT-e']]),
         findNfseProfileVersions: async () => new Map([[NFSE_PROFILE_ID, '5']]),
@@ -196,7 +202,7 @@ function buildHarness(
       return actor
     },
   }
-  return { created, deps, order, resolved }
+  return { created, deps, nfsePreviewCalls, order, resolved }
 }
 
 function run(
@@ -338,6 +344,20 @@ describe('prévia do grupo do escritório — o pedido congelado', () => {
       'blocked',
       'cte',
     ])
+  })
+
+  test('falta credencial da Nota RP: a NFS-e continua "fora", nunca entra na seleção e a prévia da NFS-e não é chamada', async () => {
+    const harness = buildHarness({ credentialGap: 'NFSE_CREDENTIAL_MISSING' })
+    const outcome = await run(harness)
+
+    expect(outcome.kind).toBe('preview')
+    if (outcome.kind !== 'preview') return
+    expect(outcome.outside.nfse).toEqual([{ number: '1602', reason: 'nfse_via_panel' }])
+    expect(outcome.volumetry.blockedCount).toBe(1)
+    expect(harness.nfsePreviewCalls).toEqual([])
+    const [created] = harness.created
+    expect(created?.selection).toEqual([DOC_CTE, DOC_BLOCKED].toSorted())
+    expect(created?.classification.map((entry) => entry.documentId)).not.toContain(DOC_NFSE)
   })
 
   test('origem do grupo é repassada ao repositório; sem vencimento nem período', async () => {
