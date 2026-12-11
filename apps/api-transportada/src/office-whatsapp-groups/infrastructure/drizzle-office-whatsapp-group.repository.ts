@@ -106,6 +106,35 @@ export class DrizzleOfficeWhatsappGroupRepository implements OfficeWhatsappGroup
     }
   }
 
+  /**
+   * O grupo do escritório cadastrado (ligado ou não) com o responsável, ou `null`. Spec 355 T4.5: é o que o inbound do
+   * Evolution, o despachante e a liquidação consultam; o `companyId` é sempre o do contexto, nunca o do payload.
+   */
+  public async findByGroup(input: {
+    readonly companyId: string
+    readonly groupJid: string
+  }): Promise<{
+    readonly enabled: boolean
+    readonly groupName: string
+    readonly responsibleUserId: string
+  } | null> {
+    const [row] = await this.database
+      .select({
+        enabled: officeWhatsappGroups.enabled,
+        groupName: officeWhatsappGroups.groupName,
+        responsibleUserId: officeWhatsappGroups.responsibleUserId,
+      })
+      .from(officeWhatsappGroups)
+      .where(
+        and(
+          eq(officeWhatsappGroups.companyId, input.companyId),
+          eq(officeWhatsappGroups.groupJid, input.groupJid),
+        ),
+      )
+      .limit(1)
+    return row ?? null
+  }
+
   public async findOwner(input: {
     readonly companyId: string
     readonly groupJid: string

@@ -73,7 +73,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       `billing.create` do responsável revalidado, uma fatura por tomador, idempotente, "já faturado" na repetição.
 - [x] T4.4 Expirar ofertas vencidas (`offered → expired`) na rotina que já liquida pedidos, sem mensagem no grupo.
 
-- [ ] T4.5 Ligar tudo em `main.ts` (cadastro já ligado na T2.3): `officeGroups` no inbound do Evolution com o mesmo sender
+- [x] T4.5 Ligar tudo em `main.ts` (cadastro já ligado na T2.3): `officeGroups` no inbound do Evolution com o mesmo sender
       de grupo do pacer da 289, `bill` do T4.3, a confirmação, a liquidação do T4.2. Só depois de T4.1–T4.4 verdes. Contrato de
       que o Evolution sem `officeGroups` segue igual e prova de ponta (integração) com o `main` montado quando houver molde.
 

@@ -574,6 +574,12 @@ import { createUnbindWhatsAppPhoneUseCase } from './whatsapp-commands/applicatio
 import { createVerifyWhatsAppPhoneUseCase } from './whatsapp-commands/application/verify-whatsapp-phone.use-case.js'
 import { createWhatsAppPhoneRoutes } from './whatsapp-commands/presentation/whatsapp-phone.routes.js'
 import { createNfseCallbackRoutes } from './nfse-callbacks/presentation/nfse-callbacks.routes.js'
+import {
+  composeOfficeGroup,
+  createOfficeGroupInboundPorts,
+  type OfficeGroupComposition,
+} from './whatsapp-commands/application/office-group-composition.js'
+import { DrizzleOfficeNumberResolutionRepository } from './whatsapp-commands/infrastructure/drizzle-office-number-resolution.repository.js'
 import { createSettleWhatsAppCommandUseCase } from './whatsapp-commands/application/settle-whatsapp-command.use-case.js'
 import { DrizzleWhatsAppCommandSettlementRepository } from './whatsapp-commands/infrastructure/drizzle-whatsapp-command-settlement.repository.js'
 import { createWhatsAppCommandSettlementRoutes } from './whatsapp-commands/presentation/whatsapp-command-settlement.routes.js'
@@ -2618,18 +2624,41 @@ export function bootstrap(): Bun.Server<undefined> {
    * Spec 144 T014 — a liquidação, chamada pelo worker. Fatura pelo **mesmo** caso de uso da rota
    * `POST /billing-invoices`, em nome de quem confirmou, revalidado pelo mesmo caminho do canal.
    */
+  const whatsappBilling = createBillingUseCase({
+    clock: { now: () => new Date().toISOString() },
+    fingerprintService: whatsappFingerprints,
+    unitOfWork: new DrizzleBillingRepository(database.db),
+  })
+  const whatsappCommandSettlementDocuments = new DrizzleWhatsAppCommandSettlementRepository(
+    database.db,
+  )
+  const whatsappTenantContext = (input: { readonly companyId: string; readonly userId: string }) =>
+    tenantContext.resolveCompanyForUser({ ...input, channel: 'whatsapp' })
+  /**
+   * Spec 355 T4.5 — o grupo do escritório: os MESMOS casos de uso da 144 (a confirmação, o faturamento e as dependências de
+   * prévia do canal Meta; nenhum segundo caminho de emissão). Sem grupo cadastrado e ligado no painel, nada muda.
+   */
+  const whatsappOfficeGroup = composeOfficeGroup({
+    authorization: new AuthorizationService(),
+    billing: whatsappBilling,
+    commands: new DrizzleWhatsAppCommandRepository(database.db),
+    confirmation: whatsappSelectionConfirmation,
+    documents: whatsappCommandSettlementDocuments,
+    groups: new DrizzleOfficeWhatsappGroupRepository(database.db),
+    logger,
+    numbers: new DrizzleOfficeNumberResolutionRepository(database.db),
+    preview: whatsappPreviewDependencies,
+    resolveActor: whatsappTenantContext,
+  })
   const whatsappSettlement = createSettleWhatsAppCommandUseCase({
     authorization: new AuthorizationService(),
-    billing: createBillingUseCase({
-      clock: { now: () => new Date().toISOString() },
-      fingerprintService: whatsappFingerprints,
-      unitOfWork: new DrizzleBillingRepository(database.db),
-    }),
+    billing: whatsappBilling,
     clock: () => new Date(),
     commands: new DrizzleWhatsAppCommandRepository(database.db),
-    documents: new DrizzleWhatsAppCommandSettlementRepository(database.db),
+    documents: whatsappCommandSettlementDocuments,
     logger,
-    resolveActor: (input) => tenantContext.resolveCompanyForUser({ ...input, channel: 'whatsapp' }),
+    officeGroups: whatsappOfficeGroup,
+    resolveActor: whatsappTenantContext,
     resume: (input) => whatsappSelectionConfirmation.resume(input),
   })
   const issuanceWhatsAppFlowActions = createIssuanceWhatsAppFlowActions({
@@ -2833,6 +2862,7 @@ export function bootstrap(): Bun.Server<undefined> {
       whatsappGroupStop,
       whatsappGroupTripClose,
       whatsappGroupTurns,
+      whatsappOfficeGroup,
     }),
     authentication,
     authorization: new AuthorizationService(),
@@ -3065,6 +3095,8 @@ type CreateAnonymousRoutesParams = {
   readonly whatsappGroupTripClose: GroupTripCloseFlowPorts
   readonly whatsappGroupAudio: WhatsAppBotAudio<GroupAudioContext>
   readonly whatsappGroupTurns: WhatsAppTurnReplies
+  /** Spec 355 T4.5: o grupo do escritório (comando de emitir e faturar pelo grupo do Evolution). */
+  readonly whatsappOfficeGroup: OfficeGroupComposition
   /** Spec 293 T15: a entrega em preparo no grupo; ausente, "entreguei" e as fotos não são atendidos. */
   readonly whatsappGroupDelivery: GroupDeliveryWiring
   /** Spec 292 T7: "pedir boleto de novo" no grupo. */
@@ -3113,6 +3145,8 @@ function createEvolutionWebhook(input: {
   readonly groupCorrectionLetter?: GroupCorrectionLetterPorts
   /** Spec 299: o áudio do grupo, criado na composição; usado só pela instância que atende o grupo. */
   readonly groupAudio?: WhatsAppBotAudio<GroupAudioContext>
+  /** Spec 355 T4.5: o grupo do escritório; ausente (a rota do dono), o grupo cadastrado segue como desconhecido. */
+  readonly officeGroup?: OfficeGroupComposition
   /** Spec 299: o turno do grupo, criado na composição; ausente, a instância cria o próprio. */
   readonly groupTurns?: WhatsAppTurnReplies
   readonly logger: ApiLogger
@@ -3402,6 +3436,15 @@ function createEvolutionWebhook(input: {
             },
           }),
       findGroupDriver: (lookup) => driverGroups.findDriverByGroup(lookup),
+      // Spec 355 T4.5: antes do motorista; a resposta sai pelo MESMO sender de grupo do pacer da 289.
+      ...(input.officeGroup === undefined
+        ? {}
+        : {
+            officeGroups: createOfficeGroupInboundPorts(input.officeGroup, {
+              claimMessage: (claim) => groupRequests.claimMessage(claim),
+              reply: (reply) => groupReplies.send(reply),
+            }),
+          }),
       ...(input.resolveActor === undefined
         ? {}
         : {
@@ -3566,6 +3609,7 @@ function createAnonymousRoutes({
   whatsappGroupStop,
   whatsappGroupTripClose,
   whatsappGroupTurns,
+  whatsappOfficeGroup,
 }: CreateAnonymousRoutesParams): readonly RegisteredAnonymousRoute[] {
   // O callback de NFS-e não depende da empresa de ambiente: quem diz a empresa é o token opaco.
   /**
@@ -3687,6 +3731,7 @@ function createAnonymousRoutes({
       directAssistant: evolutionAssistantFactory,
       groupAudio: whatsappGroupAudio,
       groupTurns: whatsappGroupTurns,
+      officeGroup: whatsappOfficeGroup,
       contractorQueries: { portalUrl: config.contractorPortalUrl },
       logger,
       // Sem o ator o desvio do 1:1 (`findDirectExpenseLauncher`) nunca existia: o financeiro que também é motorista

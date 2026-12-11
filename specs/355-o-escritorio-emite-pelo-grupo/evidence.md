@@ -419,3 +419,25 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   pré-existentes (decodificador de canhoto em worker_thread, `exited with 13`, arquivos não tocados) e o contrato do espelho de schema atualizado (`whatsapp-command-schema.contract.test.ts`);
   integrações API 144 + T3.x + T4.x (11 arquivos): 52 pass, 0 fail.
 - Nada ligado em `main.ts` do despachante (T4.5); o `main.ts` da API só ganhou o dep `expireBillingOffers` da rota nova.
+
+## T4.5 — ligar o grupo do escritório em `main.ts` (11/12/2026)
+
+- Passo 0 (commit `72c3c3aaf`): as rotas do cadastro saíram em `/v1/office-whatsapp-groups*` e nenhuma outra rota do repo usa `/v1`. Agora `/office-whatsapp-groups*`
+  (constantes em `api.constant.ts`, contratos, `plan.md`, `tasks.md`); a rota de origem da T5.2 será `/whatsapp-command-origins`. As menções a `/v1` mais acima neste arquivo (T2.2) são o histórico
+  e ficam como foram escritas. Painel: nenhum cliente chamava a rota ainda.
+- Vermelho primeiro (commit `d8867a3fc`): `composition.contract.test.ts` 3 fail (fiação em `main.ts` ausente) e `office-group-composition.integration.ts` não carregava (módulo `office-group-composition` ausente).
+- Composição fora do `main.ts`: `whatsapp-commands/application/office-group-composition.ts` (`composeOfficeGroup` + `createOfficeGroupInboundPorts`), para o teste montar o mesmo que a produção.
+  `main.ts` só a chama: `confirmation: whatsappSelectionConfirmation` (a MESMA instância do `confirm` da 144 / canal Meta), `preview: whatsappPreviewDependencies`, `billing: whatsappBilling`
+  (o mesmo `createBillingUseCase` da liquidação, antes duplicado inline), `documents` e `resolveActor` iguais aos da liquidação. Nenhum segundo caminho de emissão.
+- Ligações: (1) inbound do Evolution (`createEvolutionWebhook`, nova entrada `officeGroup`, só a instância anônima a recebe; a da rota do dono não): `officeGroups` com `claimMessage` do repositório de pedidos de
+  grupo e `reply: groupReplies.send`, o MESMO sender de grupo com pacer da 289 do motorista; (2) `createSettleWhatsAppCommandUseCase({ officeGroups: whatsappOfficeGroup })`; (3) nenhuma chave de ambiente nova
+  (o contrato `office-group-wiring.contract.ts` falha se surgir `OFFICE_GROUP*ENABLED`).
+- Cadastro: `DrizzleOfficeWhatsappGroupRepository.findByGroup({ companyId, groupJid })` -> `{ enabled, groupName, responsibleUserId } | null`, sempre por `company_id` do contexto.
+- Integração ponta a ponta (Postgres local, `.env`): `office-group-composition.integration.ts` 3 pass, 0 skip. `@bot emitir 1300-1301` -> pedido `evolution_group`/grupo/telefone/`previewed`, resposta marcando quem pediu; outra
+  pessoa não confirma (segue `previewed`, 0 lotes); `sim CÓDIGO` do autor -> `dispatched`, 1 lote; liquidação -> `billing_offer_status = offered`; outra pessoa não fatura; `faturar CÓDIGO 15` do autor -> 1 fatura,
+  `accepted`. Grupo desligado: só comando reconhecido ouve "desligada", nada é aberto; religado volta a valer. **Sem cadastro: `unknown_group`, `findGroupDriver` é consultado, nenhuma resposta, nenhum pedido.**
+- Gates: `bun run typecheck` (raiz) 0 erros; api `bun run lint` limpo; `bunx prettier --check src test package.json` limpo; api `bun run test` 17098 pass, 26 skip pré-existentes, 4 fail, todos
+  `toll booth catalog repository (spec 154)` por timeout de 5 s com a máquina em carga 28 (alheios; o arquivo, rodado com `--timeout 120000`, dá 9 pass).
+  Integrações da 144 + T3.x + T4.x + a nova (14 arquivos, `--timeout 120000`): 72 pass, 0 fail, 0 skip. O script `test:integration` inteiro tem 408 arquivos e não termina em 30 min com a máquina carregada;
+  a única falha vista antes de interromper foi `canhoto-pickup-schedule` (spec 321, não tocado). Worker não alterado.
+- Dívida de ligação, não é desta task: o `claimMessage` e o `findOfficeGroup` somam uma consulta ao banco por mensagem de grupo; medir antes de ligar em produção se o volume de grupos for alto.
