@@ -153,6 +153,11 @@ export type BillingResult = Readonly<{
   invoices: readonly SettlementInvoice[]
 }>
 
+/** O que a fatura precisa: o caso de uso de faturamento e o diário. O `faturar` do grupo (T4.3) monta só isto. */
+export type BillingDeps = Pick<Deps, 'billing'> & {
+  readonly commands: Pick<Deps['commands'], 'recordJournalStep'>
+}
+
 const NO_BILLING: BillingResult = { failures: [], invoices: [] }
 
 export function createSettleWhatsAppCommandUseCase(deps: Deps): SettleWhatsAppCommand {
@@ -336,7 +341,7 @@ async function settleDispatched(
 }
 
 export async function readSnapshot(
-  deps: Deps,
+  deps: Pick<Deps, 'documents'> & { readonly commands: Pick<Deps['commands'], 'listJournal'> },
   request: WhatsAppCommandRequest,
 ): Promise<SettlementSnapshot> {
   const { companyId } = request
@@ -424,7 +429,10 @@ async function revalidateActor(deps: Deps, request: WhatsAppCommandRequest): Pro
   return actor !== null && canBillAs(deps, actor)
 }
 
-function canBillAs(deps: Deps, actor: AuthenticatedContext<CompanyContext>): boolean {
+export function canBillAs(
+  deps: Pick<Deps, 'authorization'>,
+  actor: AuthenticatedContext<CompanyContext>,
+): boolean {
   try {
     deps.authorization.authorize(actor, BILLING_CREATE_POLICY)
     return true
@@ -435,7 +443,7 @@ function canBillAs(deps: Deps, actor: AuthenticatedContext<CompanyContext>): boo
 
 /** O vencimento é parâmetro: a Meta passa o do pedido; o `faturar` do grupo passa o que o responsável escolheu (T4.3). */
 export async function billAuthorizedCtes(
-  deps: Deps,
+  deps: BillingDeps,
   input: {
     readonly correlationId: string
     readonly dueDate: string | undefined
@@ -498,7 +506,7 @@ function groupAuthorizedByTaker(
 
 /** Erro de domínio fica no diário com o código e não derruba o outro tomador; o resto sobe. */
 async function billTaker(
-  deps: Deps,
+  deps: BillingDeps,
   input: {
     readonly correlationId: string
     readonly cteDocumentIds: readonly string[]

@@ -69,7 +69,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 - [ ] T4.2b Worker: `deliverSummary` envia ao grupo pelo sender Evolution com o pacer da 289 quando a rota devolve
       `delivery: { group }`, nunca à Meta; colunas novas no espelho `worker-transportada/src/database/whatsapp-command.schema.ts`.
       Contrato e integração do worker primeiro (molde: `worker main.ts` ~1478 e `whatsapp-command-settlement.routine.ts`).
-- [ ] T4.3 Contratos + `office-group-billing.use-case.ts`: `faturar <código> <dias>`, mesma pessoa, oferta válida,
+- [x] T4.3 Contratos + `office-group-billing.use-case.ts`: `faturar <código> <dias>`, mesma pessoa, oferta válida,
       `billing.create` do responsável revalidado, uma fatura por tomador, idempotente, "já faturado" na repetição.
 - [ ] T4.4 Expirar ofertas vencidas (`offered → expired`) na rotina que já liquida pedidos, sem mensagem no grupo.
 

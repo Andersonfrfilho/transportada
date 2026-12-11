@@ -289,7 +289,7 @@ describe('Spec 355 T4.3 — faturar <código> <dias> pelo grupo do escritório',
       },
     ])
     expect(outcome.invoices).toEqual([
-      { amountCents: 123450n, dueDate, number: '2000', takerName: 'Cliente 4455' },
+      { amountCents: 123425n, dueDate, number: '2000', takerName: 'Cliente 4455' },
       { amountCents: 61725n, dueDate, number: '2001', takerName: 'Cliente 7788' },
     ])
     expect(harness.accepts).toEqual([

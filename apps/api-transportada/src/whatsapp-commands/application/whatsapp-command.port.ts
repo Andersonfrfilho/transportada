@@ -177,6 +177,20 @@ export type WhatsAppCommandRepositoryPort = Readonly<{
   claimForConfirmation(
     input: ClaimWhatsAppCommandInput,
   ): Promise<WhatsAppCommandRequest | undefined>
+  /**
+   * Spec 355 (`faturar`): UPDATE atômico `offered -> accepted` gravando `due_date`, só se a oferta ainda está `offered`, dentro do
+   * prazo, sem vencimento, do mesmo telefone e grupo. `false` quando qualquer condição falhou (outro aceitou, venceu, outra pessoa).
+   */
+  acceptBillingOffer(
+    input: Readonly<{
+      companyId: string
+      dueDate: string
+      groupJid: string
+      id: string
+      now: Date
+      phone: string
+    }>,
+  ): Promise<boolean>
   markSuperseded(input: RequestReference): Promise<boolean>
   markExpired(input: RequestReference & Readonly<{ now: Date }>): Promise<boolean>
   listJournal(

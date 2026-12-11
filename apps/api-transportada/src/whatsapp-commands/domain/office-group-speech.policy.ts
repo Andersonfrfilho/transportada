@@ -10,6 +10,7 @@
  * Os tipos `OfficeGroupSettlementInput`, `OfficeGroupBilledInput` e `OfficeGroupBillingRefusal` são da Fase 4 (T4.1–T4.3)
  * e não dependem de código que ainda não existe: a liquidação e a fatura só precisam preencher estes dados simples.
  */
+import type { OfficeGroupBillingOutcome } from '../application/office-group-billing.use-case.js'
 import type { OfficeGroupConfirmOutcome } from '../application/office-group-confirm.use-case.js'
 import type {
   OfficeGroupPreviewOutcome,
@@ -443,5 +444,36 @@ export function speakOfficeGroupBillingRefusal(kind: OfficeGroupBillingRefusal):
       return reply(OFFICE_SPEECH.billingForbidden)
     case 'offer_expired':
       return reply(OFFICE_SPEECH.billingOfferExpired)
+  }
+}
+
+/** O resultado do `faturar` (T4.3): as recusas de conferência reaproveitam a fala do `sim`; o que é da fatura é daqui. */
+export function speakOfficeGroupBill(outcome: OfficeGroupBillingOutcome): OfficeGroupSpeech {
+  switch (outcome.kind) {
+    case 'billed':
+      return speakOfficeGroupBilled(outcome)
+    case 'already_billed':
+      return speakOfficeGroupBillingRefusal('already_billed')
+    case 'offer_expired':
+      return speakOfficeGroupBillingRefusal('offer_expired')
+    case 'no_billing_permission':
+      return speakOfficeGroupBillingRefusal('forbidden')
+    case 'partial': {
+      const billed = speakOfficeGroupBilled(outcome)
+      const lines = billed.text.split('\n')
+      const warning = say('billedFailures', {
+        count: outcome.failed,
+        noun: plural(outcome.failed, 'tomador não foi faturado', 'tomadores não foram faturados'),
+      })
+      // O aviso entra antes do "próximo passo", que fecha a mensagem.
+      return reply([...lines.slice(0, -1), warning, ...lines.slice(-1)].join('\n'))
+    }
+    case 'failed':
+      return reply(OFFICE_SPEECH.billingFailed)
+    case 'code_not_found':
+    case 'group_disabled':
+    case 'not_requester':
+    case 'responsible_changed':
+      return speakOfficeGroupConfirm(outcome)
   }
 }

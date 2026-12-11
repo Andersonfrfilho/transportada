@@ -16,16 +16,17 @@ import {
   OFFICE_GROUP_PREVIEWS_PER_WINDOW,
   OFFICE_GROUP_PREVIEW_WINDOW_MS,
 } from '../domain/office-command.constant.js'
-import type { OfficeBillingDueDays } from '../domain/office-command.constant.js'
 import { parseOfficeGroupCommand } from '../domain/office-group-command.policy.js'
 import {
   type OfficeGroupSpeech,
+  speakOfficeGroupBill,
   speakOfficeGroupCancel,
   speakOfficeGroupCommandHint,
   speakOfficeGroupConfirm,
   speakOfficeGroupPreview,
   speakOfficeGroupRateLimited,
 } from '../domain/office-group-speech.policy.js'
+import type { OfficeGroupBilling } from './office-group-billing.use-case.js'
 import type { OfficeGroupConfirm } from './office-group-confirm.use-case.js'
 import type { OfficeGroupPreview } from './office-group-preview.use-case.js'
 
@@ -40,21 +41,9 @@ export type OfficeGroupCommandInput = Readonly<{
   text: string
 }>
 
-/** `faturar <código> <dias>` (T4.3): ausente, o comando responde a ajuda. */
-export type OfficeGroupBillHandler = (
-  input: Readonly<{
-    code: string
-    companyId: string
-    dueDays: OfficeBillingDueDays
-    groupJid: string
-    now: Date
-    requesterPhone: string
-    responsibleUserId: string
-  }>,
-) => Promise<OfficeGroupSpeech>
-
 export type OfficeGroupCommandDependencies = Readonly<{
-  bill?: OfficeGroupBillHandler | undefined
+  /** `faturar <código> <dias>` (T4.3): ausente, o comando responde a ajuda. */
+  bill?: OfficeGroupBilling | undefined
   cancel(
     input: Readonly<{
       code?: string
@@ -149,15 +138,16 @@ export function createOfficeGroupCommandService(
         )
       case 'bill':
         if (deps.bill === undefined) return speakOfficeGroupCommandHint({ kind: 'help' })
-        return deps.bill({
-          code: command.code,
-          companyId,
-          dueDays: command.dueDays,
-          groupJid,
-          now,
-          requesterPhone,
-          responsibleUserId: group.responsibleUserId,
-        })
+        return speakOfficeGroupBill(
+          await deps.bill({
+            code: command.code,
+            companyId,
+            dueDays: command.dueDays,
+            groupJid,
+            now,
+            requesterPhone,
+          }),
+        )
       case 'bill_invalid_days':
       case 'confirm_without_code':
       case 'emit_invalid':

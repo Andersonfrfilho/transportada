@@ -30,7 +30,12 @@ export const OFFICE_SPEECH = {
   alreadyConfirmed: '👍 *Esse pedido já foi enviado.*',
   billedHeader: '🧾 *Faturado.*',
   billedInvoice: '• Fatura `{{number}}` · {{taker}} · R$ {{amount}} · vence em {{dueDate}}',
+  billedFailures: '⚠️ {{count}} {{noun}}. Confira no painel.',
   billedNext: next('confira as faturas no painel.'),
+  billingFailed: [
+    '🚫 *Nenhuma fatura saiu.*',
+    next('confira no painel, ou mande `faturar` de novo.'),
+  ].join('\n'),
   billingForbidden: [
     '🔒 *O responsável do grupo não tem permissão para faturar.*',
     next('fature pelo painel, ou avise o administrador.'),

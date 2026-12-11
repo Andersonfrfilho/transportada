@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { createDrizzleProvider } from '@adatechnology/drizzle-provider'
-import { and, asc, desc, eq, gt, lt, lte, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm'
 
 import {
   userCompanyMemberships,
@@ -331,6 +331,33 @@ export class DrizzleWhatsAppCommandRepository implements WhatsAppCommandReposito
       )
       .returning({ id: requests.id })
     return cancelled.length > 0
+  }
+
+  public async acceptBillingOffer(input: {
+    readonly companyId: string
+    readonly dueDate: string
+    readonly groupJid: string
+    readonly id: string
+    readonly now: Date
+    readonly phone: string
+  }): Promise<boolean> {
+    const accepted = await this.database
+      .update(requests)
+      .set({ billingOfferStatus: 'accepted', dueDate: input.dueDate, updatedAt: input.now })
+      .where(
+        and(
+          eq(requests.companyId, input.companyId),
+          eq(requests.id, input.id),
+          eq(requests.channel, 'evolution_group'),
+          eq(requests.groupJid, input.groupJid),
+          eq(requests.requesterPhone, input.phone),
+          eq(requests.billingOfferStatus, 'offered'),
+          gt(requests.billingOfferExpiresAt, input.now),
+          isNull(requests.dueDate),
+        ),
+      )
+      .returning({ id: requests.id })
+    return accepted.length > 0
   }
 
   public async findById(input: {

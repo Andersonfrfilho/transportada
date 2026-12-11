@@ -359,3 +359,30 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
 - Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` (api) limpo; `bun run test` (api) 17065 pass, 35 skip pré-existentes, 0 fail; integrações 144 (repository 6,
   settlement 4, issuance-preview 1, issuance-confirm 3) + T3.x (number-resolution 10, preview-request 13, confirm 5, inbound 2) + settlement do grupo 2: 0 fail.
 - Nada ligado em `main.ts` (T4.5) e o worker não foi tocado (T4.2b): o campo novo é aditivo.
+
+## T4.3 — `faturar <código> <dias>` do grupo do escritório (11/12/2026)
+
+- Vermelho primeiro (commit `bb408bc28`): `whatsapp-commands.contract.test.ts` e a integração `office-group-billing.integration.ts` ->
+  `Cannot find module '.../office-group-billing.use-case.js'` (0 pass, 1 error cada).
+- `application/office-group-billing.use-case.ts` (`createOfficeGroupBillingUseCase`): ordem grupo `enabled` -> responsável do cadastro com
+  `billing.create` (`resolveHumanActorForUser` + `canBillAs`, mesmo caminho da liquidação) -> `findByShortCode` -> telefone (`not_requester`) ->
+  oferta viva (`offer_expired`) -> responsável igual (`responsible_changed`) -> `acceptBillingOffer` -> fatura. Devolve resultado tipado
+  (`billed`/`already_billed`/`partial`/`failed` + recusas); sem texto, sem telefone/jid/documento no resultado nem no log (`mode`, `invoices`, `failed`, ids).
+- `acceptBillingOffer` (porta + `DrizzleWhatsAppCommandRepository`): UPDATE único `offered -> accepted` com `due_date`, condicionado a canal do grupo,
+  mesmo grupo e telefone, `offered`, `billing_offer_expires_at > now` e `due_date is null`. Quem perde a corrida relê: se o outro aceitou, converge
+  como repetição com o vencimento gravado; senão `offer_expired`.
+- Repetição (`accepted`): reexecuta `billAuthorizedCtes` com o `due_date` JÁ gravado (ignora os dias novos); as chaves `…:billing:<tomador>` devolvem as
+  faturas existentes -> `already_billed`. Convergência do crash entre aceitar e faturar coberta (pedido já `accepted` sem faturas).
+- `settle-whatsapp-command.use-case.ts`: `readSnapshot`/`billAuthorizedCtes`/`billTaker` passam a pedir só o que usam (`BillingDeps`, `Pick`) e `canBillAs`
+  é exportado; a liquidação da 144 não mudou (contratos dela verdes).
+- Fala: `speakOfficeGroupBill` (billed, already_billed, partial com aviso "N tomadores não foram faturados", failed, recusas; as de conferência reaproveitam a do `sim`).
+  O despachante chama `deps.bill` (agora `OfficeGroupBilling`, sem `responsibleUserId`) e fala o resultado; sem `bill` segue a ajuda. Nada ligado em `main.ts` (T4.5).
+- Contratos (`office-group-billing.contract.ts` 16 casos: uma fatura por tomador, ordem, repetição não duplica e ignora dias novos, converge pós-crash, outra pessoa,
+  oferta ausente/vencida/expirada/recusada, sem `billing.create`/suspenso, grupo desligado, código, responsável trocado, precedências, corrida, partial, failed,
+  erro inesperado sobe sem telefone no log, sem dado pessoal no resultado) + fala + despachante: `whatsapp-commands.contract.test.ts` 1154 pass, 0 fail.
+- Integração (Postgres local, `.env`) `office-group-billing.integration.ts`: 3 pass, 0 fail, nada skipped — do pedido liquidado com oferta até `faturar CÓDIGO 15`:
+  UMA fatura para o tomador com os 2 CT-e autorizados e vencimento em 15 dias, banco com `billing_offer_status='accepted'` e `due_date`; `faturar CÓDIGO 30` ->
+  `already_billed`, ainda 1 fatura e o mesmo `due_date`; outro telefone -> `not_requester` com a oferta `offered` e `due_date` nulo; oferta vencida -> `offer_expired`.
+  Dublê só do caso de uso de faturamento (CT-e do mundo semeado não existem em `cte_documents`), idempotente pela chave como o real.
+- Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` (api) limpo; `bun run test` (api) 17086 pass, 35 skip pré-existentes, 0 fail; integrações 144 (repository,
+  settlement) + T3.x (number-resolution, preview-request, confirm, inbound) + settlement do grupo + billing: 49 pass, 0 fail, 0 skip, 10 arquivos. `prettier --check` limpo.
