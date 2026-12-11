@@ -42,3 +42,23 @@
   whatsapp-command-settlement, whatsapp-command-driver, driver-whatsapp-group-repository,
   contractor-occurrence-group, migration-completeness → 30 pass, 3 skip (já skipados), 0 fail. A suíte inteira fica para a CI
   (8 shards).
+
+## 11/12/2026 — T1.3 um grupo, um dono, três tabelas
+
+- A trava `lockWhatsappGroupIdentity` já é por `(empresa, grupo)` e vale para qualquer escritor; o "um dono" mora nos
+  `find…Owner` que cada escritor chama depois dela. Novo: `findWhatsappGroupOfficeOwner` e `findWhatsappGroupNonOfficeOwner`
+  (motorista ou contratante; é o que o cadastro do escritório da T2.2 chama depois da trava). O cadastro de motorista
+  (`FleetDriverWhatsappGroupTakenByOfficeError`, 409 `FLEET_DRIVER_WHATSAPP_GROUP_TAKEN_BY_OFFICE`) e o canal da contratante
+  (`ContractorOccurrenceGroupTakenError('office')`, mesmo código `CONTRACTOR_OCCURRENCE_GROUP_TAKEN`) passam a recusar o
+  grupo do escritório. Texto do locale do painel (pt/en) cita o escritório.
+- Teste: `test/integration/whatsapp-group-identity.integration.ts` (na lista do `package.json`): escritório→motorista e
+  →contratante recusados; motorista e contratante→escritório recusados; remover libera; disputa simultânea dos três
+  (`['ok','taken','taken']`). ⚠️ Escritório→outros usa uma transação de teste idêntica à do futuro cadastro (o repositório
+  só nasce na T2.2): o teste do repositório real (`drizzle-office-whatsapp-group.repository`) precisa repetir os dois sentidos.
+- `bun --env-file=… test` nos 3 arquivos de grupo (whatsapp-group-identity, driver-whatsapp-group-repository,
+  contractor-occurrence-group), contra o Postgres local com `.env`: 14 pass, 0 fail (os 3 novos rodaram, não foram skipped).
+- `bun run typecheck`: exit 0. `bun run lint` (api): exit 0. `bun run test` (api): 16837 pass, 35 skip, 0 fail. O comando
+  cru `bun --env-file=../../.env.test test --timeout 120000` dá 10 fail alheios (9 de "toll booth catalog repository" e 1 de
+  "planilha hostil", fora da lista do script e sem o banco do `.env.test`); nenhum toca esta task.
+- Integração completa (`test:integration`) não rodou aqui: o `.env.test` aponta para a infra dedicada (65432, imagem
+  privada do MinIO) e a suíte inteira leva horas na máquina carregada; a CI a roda em 8 shards.

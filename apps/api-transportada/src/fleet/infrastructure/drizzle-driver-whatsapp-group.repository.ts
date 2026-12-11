@@ -12,6 +12,7 @@ import {
 import { violatedUniqueConstraint } from '../../database/postgres-error.support.js'
 import {
   findWhatsappGroupContractorOwner,
+  findWhatsappGroupOfficeOwner,
   lockWhatsappGroupIdentity,
 } from '../../database/whatsapp-group-identity.support.js'
 import type {
@@ -23,6 +24,7 @@ import type {
 import {
   FleetDriverNotFoundError,
   FleetDriverWhatsappGroupTakenByContractorError,
+  FleetDriverWhatsappGroupTakenByOfficeError,
   FleetDriverWhatsappGroupTakenError,
 } from '../domain/fleet.error.js'
 
@@ -149,6 +151,10 @@ export class DrizzleDriverWhatsappGroupRepository implements DriverWhatsappGroup
         await lockWhatsappGroupIdentity(transaction, input)
         if ((await findWhatsappGroupContractorOwner(transaction, input)) !== null) {
           throw new FleetDriverWhatsappGroupTakenByContractorError()
+        }
+        // Spec 355: o grupo do escritório também é identidade, e a mesma trava serializa com o cadastro dele.
+        if ((await findWhatsappGroupOfficeOwner(transaction, input)) !== null) {
+          throw new FleetDriverWhatsappGroupTakenByOfficeError()
         }
 
         const [owner] = await transaction
