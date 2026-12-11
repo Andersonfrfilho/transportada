@@ -120,7 +120,10 @@ export function buildScenario(db: Database, world: World) {
     batches,
     commands,
     confirmUseCase,
+    /** As dependências do preview/confirmação da 144 (só os casos de uso de CT-e são dublês), para a composição real. */
+    deps,
     previewUseCase,
+    resolveActor,
     confirm: (current: World, code: string, phone: string) =>
       confirmUseCase({
         code,
