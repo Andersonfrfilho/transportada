@@ -301,3 +301,19 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   (`superseded`, nenhuma linha `meta_direct`, nenhum lote); prévia vencida -> `expired`; responsável trocado -> `responsible_changed`.
 - Gates: integrações da 144 (repository, issuance-preview, issuance-confirm, settlement) + T3.4 + T3.5 + T3.6: 42 pass, 0 fail;
   `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16973 pass, 35 skip pré-existentes, 0 fail.
+
+## T3.7 — Textos do bot no grupo do escritório (11/12/2026)
+
+- Contrato primeiro, commit vermelho `aa71f956b`: `bun test ./test/whatsapp-commands.contract.test.ts` -> `Cannot find module '.../office-group-speech.policy.js'` (0 pass, 1 error).
+- `domain/office-group-speech.policy.ts` + `.constant.ts`: funções puras `speakOfficeGroupPreview` (preview, needs_emitter, nothing_to_issue,
+  invalid_emitter_index, responsible_invalid), `speakOfficeGroupConfirm` (confirmed e as 9 recusas), `speakOfficeGroupCommandHint` (help,
+  confirm_without_code, bill_invalid_days, emit_invalid por razão) e, para a Fase 4, `speakOfficeGroupSettlement`, `speakOfficeGroupBilled`,
+  `speakOfficeGroupBillingRefusal` (tipos simples `OfficeGroupSettlementInput`/`OfficeGroupBilledInput`/`OfficeGroupBillingRefusal` documentados no
+  arquivo; dinheiro em centavos `bigint` via `formatBrazilianAmount`). Todas devolvem `{ text, mentionRequester }` (só a `help` não marca).
+- Reuso: `formatNextStep` (padrão 300), `interpolateBotSpeech`, rótulos de `whatsapp-issuance-labels.constant.ts`, TTL 15 min e corte de 10 números por motivo
+  da 144. Falas ficam fora de `BOT_SPEECH_DEFAULTS` (grafo editável) de propósito: são contrato com o comando fechado do grupo.
+- Dado de terceiro (nome do emitente, motivo da SEFAZ, trecho digitado, tomador) passa por `cleanThirdParty`: sem marcador, sem token com `@`, número de 9+ dígitos vira `…`, corte de tamanho.
+  Passou de 1500 caracteres, a lista cai 10 -> 5 -> 3 -> 1 -> 0 números e, por fim, vira contagem; nunca duas mensagens.
+- Contrato `office-group-speech.contract.ts` (43 casos, textos esperados à mão + propriedades: sem `+55`/`@lid`/11+ dígitos/`Error`/stack/UUID, <= 1500, "e mais K"):
+  `whatsapp-commands.contract.test.ts` 1102 pass, 0 fail.
+- Gates: `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 17016 pass, 35 skip pré-existentes, 0 fail; prettier ok.

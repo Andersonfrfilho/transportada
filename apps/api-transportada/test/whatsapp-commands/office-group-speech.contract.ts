@@ -532,7 +532,8 @@ describe('Spec 355 T3.7 (Fase 4) — resumo, fatura e recusas', () => {
 })
 
 describe('Spec 355 T3.7 — propriedades de todo texto do grupo', () => {
-  const HOSTILE = 'Error: boom\n    at run (/app/src/x.ts:1:1) +5511987654321 12345678000190 @lid'
+  const HOSTILE = 'Fulano +5511987654321 12345678000190 @lid'
+  const TECHNICAL = 'Error: boom\n    at run (/app/src/x.ts:1:1)'
   const bigVolumetry: IssuanceVolumetry = {
     blocked: Object.keys({
       CTE_BATCH_DOCUMENT_ALREADY_LINKED: 1,
@@ -599,7 +600,7 @@ describe('Spec 355 T3.7 — propriedades de todo texto do grupo', () => {
     ]
     const confirms: OfficeGroupConfirmOutcome[] = [
       {
-        failures: [{ documentKind: 'cte_batch', label: 'L', reason: HOSTILE }],
+        failures: [{ documentKind: 'cte_batch', label: 'L', reason: TECHNICAL }],
         issued: 1,
         kind: 'confirmed',
         requestId: 'r',
