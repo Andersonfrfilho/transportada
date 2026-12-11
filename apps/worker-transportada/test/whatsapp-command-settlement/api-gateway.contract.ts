@@ -100,4 +100,79 @@ describe('gateway da liquidação (spec 144 T014)', () => {
     expect((failure as Error).message).toBe('whatsapp_command_settlement_request_failed:403')
     expect((failure as Error).message).not.toContain(CONFIGURATION.clientSecret)
   })
+
+  test('spec 355: a entrega do grupo, a mensagem do grupo e a oferta chegam do corpo da resposta', async () => {
+    const { fetch } = fakeFetch({
+      body: {
+        data: {
+          billingOffer: { count: 2, shortCode: 'AB3K' },
+          delivery: { group: '120363025555555555@g.us' },
+          groupMessage: { mentionRequester: true, text: 'Pedido AB3K' },
+          outcome: 'settled',
+        },
+      },
+    })
+    const gateway = createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch,
+    })
+    expect(
+      await gateway.settle({ companyId: COMPANY_ID, hint: 'settle', requestId: REQUEST_ID }),
+    ).toEqual({
+      delivery: { group: '120363025555555555@g.us' },
+      groupMessage: { mentionRequester: true, text: 'Pedido AB3K' },
+      message: undefined,
+      outcome: 'settled',
+    })
+  })
+
+  test("spec 355: 'actor_meta' e 'none' passam como vieram; resposta de API antiga não traz delivery", async () => {
+    for (const delivery of ['actor_meta', 'none'] as const) {
+      const { fetch } = fakeFetch({
+        body: { data: { delivery, message: 'x', outcome: 'settled' } },
+      })
+      const gateway = createWhatsAppCommandSettlementApiGateway({
+        configuration: CONFIGURATION,
+        fetch,
+      })
+      const result = await gateway.settle({
+        companyId: COMPANY_ID,
+        hint: 'settle',
+        requestId: REQUEST_ID,
+      })
+      expect(result.delivery).toBe(delivery)
+    }
+  })
+
+  test('spec 355: delivery desconhecido ou malformado vira none, nunca Meta', async () => {
+    for (const delivery of ['whatsapp', 42, { group: '' }, { group: 7 }, {}]) {
+      const { fetch } = fakeFetch({
+        body: { data: { delivery, message: 'x', outcome: 'settled' } },
+      })
+      const gateway = createWhatsAppCommandSettlementApiGateway({
+        configuration: CONFIGURATION,
+        fetch,
+      })
+      expect(
+        (await gateway.settle({ companyId: COMPANY_ID, hint: 'settle', requestId: REQUEST_ID }))
+          .delivery,
+      ).toBe('none')
+    }
+  })
+
+  test('spec 355: groupMessage malformado é descartado', async () => {
+    const { fetch } = fakeFetch({
+      body: {
+        data: { delivery: { group: 'a@g.us' }, groupMessage: { text: 3 }, outcome: 'settled' },
+      },
+    })
+    const gateway = createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch,
+    })
+    expect(
+      (await gateway.settle({ companyId: COMPANY_ID, hint: 'settle', requestId: REQUEST_ID }))
+        .groupMessage,
+    ).toBeUndefined()
+  })
 })

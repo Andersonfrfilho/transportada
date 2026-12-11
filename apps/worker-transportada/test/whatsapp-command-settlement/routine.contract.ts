@@ -54,12 +54,14 @@ function createScenario(options: {
     readonly userId: string
     readonly verifiedSince: Date
   }) => Promise<string | undefined>
+  readonly groupSendFails?: boolean
   readonly result?: SettlementApiResult
   readonly sendFails?: boolean
 }) {
   const calls: Record<string, string>[] = []
   const listed: Record<string, unknown>[] = []
   const sent: Record<string, string>[] = []
+  const groupSent: Record<string, string>[] = []
   const logs: unknown[] = []
   const routine = createWhatsAppCommandSettlementRoutine({
     api: {
@@ -80,6 +82,14 @@ function createScenario(options: {
       info: (...args: unknown[]) => logs.push(args),
       warn: (...args: unknown[]) => logs.push(args),
     },
+    groupSender: {
+      async sendText(input) {
+        groupSent.push(input)
+        if (options.groupSendFails === true) {
+          throw new Error(`Evolution send failed 120363025555555555@g.us ${PHONE}`)
+        }
+      },
+    },
     now: () => NOW,
     recipients: {
       async findVerifiedPhone(input) {
@@ -94,7 +104,7 @@ function createScenario(options: {
       },
     },
   })
-  return { calls, listed, logs, routine, sent }
+  return { calls, groupSent, listed, logs, routine, sent }
 }
 
 describe('rotina whatsapp.command.settle (spec 144 T014)', () => {
@@ -281,6 +291,157 @@ describe('rotina whatsapp.command.settle (spec 144 T014)', () => {
     const logged = JSON.stringify(scenario.logs)
     expect(scenario.logs.length).toBeGreaterThan(0)
     for (const secret of [SUMMARY, PHONE, '1201', 'Re-engagement']) {
+      expect(logged).not.toContain(secret)
+    }
+  })
+})
+
+/** Spec 355 T4.2b — o resumo do pedido do grupo do escritório vai ao grupo, nunca ao chat Meta do responsável. */
+describe('entrega do resumo conforme a rota de liquidação (spec 355 T4.2b)', () => {
+  const GROUP_JID = '120363025555555555@g.us'
+  const GROUP_TEXT = 'Pedido AB3K: 2 CT-e autorizados. Para faturar: faturar AB3K 15'
+  const groupResult = (overrides: Partial<SettlementApiResult> = {}): SettlementApiResult => ({
+    delivery: { group: GROUP_JID },
+    groupMessage: { mentionRequester: true, text: GROUP_TEXT },
+    message: undefined,
+    outcome: 'settled',
+    ...overrides,
+  })
+
+  test('delivery { group }: uma mensagem ao @g.us pelo sender do grupo, na empresa do pedido, e nada à Meta', async () => {
+    const scenario = createScenario({ candidates: [candidate('final')], result: groupResult() })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.groupSent).toEqual([
+      { body: GROUP_TEXT, companyId: COMPANY_A, number: GROUP_JID },
+    ])
+    expect(scenario.sent).toEqual([])
+    expect(result.counters.summariesSent).toBe(1)
+  })
+
+  test('o grupo não consulta o telefone vinculado do responsável', async () => {
+    let asked = 0
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      recipients: async () => {
+        asked += 1
+        return PHONE
+      },
+      result: groupResult(),
+    })
+
+    await scenario.routine.run(context())
+
+    expect(asked).toBe(0)
+  })
+
+  test('delivery { group } com mensagem da Meta no corpo (API antiga): só o grupo recebe', async () => {
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      result: groupResult({ message: SUMMARY }),
+    })
+
+    await scenario.routine.run(context())
+
+    expect(scenario.groupSent).toHaveLength(1)
+    expect(scenario.sent).toEqual([])
+  })
+
+  test("delivery 'none': nada é enviado, em canal nenhum, e o número nem é procurado", async () => {
+    let asked = 0
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      recipients: async () => {
+        asked += 1
+        return PHONE
+      },
+      result: { delivery: 'none', message: SUMMARY, outcome: 'settled' },
+    })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.sent).toEqual([])
+    expect(scenario.groupSent).toEqual([])
+    expect(asked).toBe(0)
+    expect(result.counters.summariesSent).toBe(0)
+    expect(result.counters.summariesWithoutPhone).toBe(0)
+    expect(result.outcome).toBe('succeeded')
+  })
+
+  test("delivery 'actor_meta' segue como antes: Meta ao número verificado, grupo intocado", async () => {
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      result: { delivery: 'actor_meta', message: SUMMARY, outcome: 'settled' },
+    })
+
+    await scenario.routine.run(context())
+
+    expect(scenario.sent).toEqual([{ body: SUMMARY, companyId: COMPANY_A, to: PHONE }])
+    expect(scenario.groupSent).toEqual([])
+  })
+
+  test('delivery { group } sem groupMessage: não envia a lugar nenhum, nem cai para a Meta', async () => {
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      result: groupResult({ groupMessage: undefined, message: SUMMARY }),
+    })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.groupSent).toEqual([])
+    expect(scenario.sent).toEqual([])
+    expect(result.outcome).toBe('succeeded')
+  })
+
+  test('destino que não é um grupo (@g.us) não recebe nada: nem o sender do grupo, nem a Meta', async () => {
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      result: groupResult({ delivery: { group: `${PHONE}@s.whatsapp.net` } }),
+    })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.groupSent).toEqual([])
+    expect(scenario.sent).toEqual([])
+    expect(result.counters.summariesUndelivered).toBe(1)
+  })
+
+  test('falha do envio ao grupo: conta, não cai para a Meta, não derruba o ciclo e os outros pedidos seguem', async () => {
+    const scenario = createScenario({
+      candidates: [candidate('first'), candidate('second')],
+      groupSendFails: true,
+      result: groupResult(),
+    })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.calls).toHaveLength(2)
+    expect(scenario.groupSent).toHaveLength(2)
+    expect(scenario.sent).toEqual([])
+    expect(result.counters.summariesUndelivered).toBe(2)
+    expect(result.outcome).toBe('succeeded')
+  })
+
+  test('o log do grupo leva só ids e o nome do erro: nunca texto, telefone, jid nem a mensagem do provedor', async () => {
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      groupSendFails: true,
+      result: groupResult(),
+    })
+
+    await scenario.routine.run(context())
+
+    const logged = JSON.stringify(scenario.logs)
+    expect(logged).toContain('whatsapp_command_settlement_group_summary_undelivered')
+    expect(logged).toContain('"reason":"Error"')
+    for (const secret of [
+      GROUP_TEXT,
+      PHONE,
+      GROUP_JID,
+      '120363025555555555',
+      'Evolution send failed',
+    ]) {
       expect(logged).not.toContain(secret)
     }
   })
