@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -38,6 +39,26 @@ export const WHATSAPP_COMMAND_STATUSES = [
   'superseded',
 ] as const
 export type WhatsAppCommandStatus = (typeof WHATSAPP_COMMAND_STATUSES)[number]
+
+/** Spec 355: de onde o pedido veio. `meta_direct` é o número da Meta (144); `evolution_group` é o grupo do escritório. */
+export const WHATSAPP_COMMAND_CHANNELS = ['meta_direct', 'evolution_group'] as const
+export type WhatsAppCommandChannel = (typeof WHATSAPP_COMMAND_CHANNELS)[number]
+
+/** Spec 355: a oferta de fatura depois da emissão pelo grupo. `null` é "sem oferta" (todo pedido da 144). */
+export const WHATSAPP_COMMAND_BILLING_OFFER_STATUSES = [
+  'offered',
+  'accepted',
+  'expired',
+  'declined',
+] as const
+export type WhatsAppCommandBillingOfferStatus =
+  (typeof WHATSAPP_COMMAND_BILLING_OFFER_STATUSES)[number]
+
+/**
+ * Pedido "aberto" para o código curto (spec 355): a prévia que ainda aceita `sim <código>`, a confirmação em curso e a
+ * oferta de fatura vigente. Fora disso o código volta a ficar livre. É o predicado do índice único parcial.
+ */
+const SHORT_CODE_OPEN_STATUSES = ['previewed', 'confirming', 'dispatched'] as const
 
 export const WHATSAPP_COMMAND_DOCUMENT_KINDS = [
   'cte_batch',
@@ -115,6 +136,14 @@ export const whatsAppCommandRequests = pgTable(
     period: text(),
     groupingMode: text('grouping_mode').$type<CteEmissionGroupingMode>(),
     status: text().$type<WhatsAppCommandStatus>().notNull().default('previewed'),
+    /** Spec 355, todas aditivas: o pedido do grupo do escritório carrega canal, grupo, quem pediu e o código curto. */
+    channel: text().$type<WhatsAppCommandChannel>().notNull().default('meta_direct'),
+    groupJid: text('group_jid'),
+    /** Só dígitos com DDI (10–15). Dado pessoal: nunca vai para log, Sentry nem métrica. */
+    requesterPhone: text('requester_phone'),
+    shortCode: text('short_code'),
+    billingOfferStatus: text('billing_offer_status').$type<WhatsAppCommandBillingOfferStatus>(),
+    billingOfferExpiresAt: timestamp('billing_offer_expires_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
     settledAt: timestamp('settled_at', { withTimezone: true }),
@@ -154,6 +183,39 @@ export const whatsAppCommandRequests = pgTable(
     index('whatsapp_command_requests_in_flight_idx')
       .on(table.status, table.confirmedAt)
       .where(sql`${table.status} in ('dispatched', 'confirming')`),
+    uniqueIndex('whatsapp_command_requests_open_short_code_idx')
+      .on(table.companyId, table.shortCode)
+      .where(
+        sql`${table.shortCode} is not null and (${table.status} in (${sql.raw(inList(SHORT_CODE_OPEN_STATUSES))}) or ${table.billingOfferStatus} = 'offered')`,
+      ),
+    check(
+      'whatsapp_command_requests_channel_check',
+      sql`${table.channel} in (${sql.raw(inList(WHATSAPP_COMMAND_CHANNELS))})`,
+    ),
+    check(
+      'whatsapp_command_requests_group_jid_check',
+      sql`${table.groupJid} is null or ${table.groupJid} ~ '^[0-9]+(-[0-9]+)?@g\\.us$'`,
+    ),
+    check(
+      'whatsapp_command_requests_requester_phone_check',
+      sql`${table.requesterPhone} is null or ${table.requesterPhone} ~ '^[0-9]{10,15}$'`,
+    ),
+    check(
+      'whatsapp_command_requests_short_code_check',
+      sql`${table.shortCode} is null or char_length(${table.shortCode}) = 4`,
+    ),
+    check(
+      'whatsapp_command_requests_billing_offer_status_check',
+      sql`${table.billingOfferStatus} is null or ${table.billingOfferStatus} in (${sql.raw(inList(WHATSAPP_COMMAND_BILLING_OFFER_STATUSES))})`,
+    ),
+    check(
+      'whatsapp_command_requests_billing_offer_expiry_check',
+      sql`${table.billingOfferStatus} is distinct from 'offered' or ${table.billingOfferExpiresAt} is not null`,
+    ),
+    check(
+      'whatsapp_command_requests_group_channel_check',
+      sql`${table.channel} <> 'evolution_group' or (${table.groupJid} is not null and ${table.requesterPhone} is not null)`,
+    ),
     check(
       'whatsapp_command_requests_kind_check',
       sql`${table.kind} in (${sql.raw(inList(WHATSAPP_COMMAND_KINDS))})`,
