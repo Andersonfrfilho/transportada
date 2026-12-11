@@ -58,7 +58,12 @@ describe('emitir <lista> [série N] [emitente K]', () => {
   })
 
   test('série e emitente, nas duas ordens', () => {
-    const expected = { emitterIndex: 2, kind: 'emit', numbers: [1601, 1602], series: '1' }
+    const expected = {
+      emitterIndex: 2,
+      kind: 'emit' as const,
+      numbers: [1601, 1602],
+      series: '1',
+    }
     expect(parseOfficeGroupCommand('emitir 1601 1602 série 1 emitente 2')).toEqual(expected)
     expect(parseOfficeGroupCommand('emitir 1601 1602 emitente 2 série 1')).toEqual(expected)
   })

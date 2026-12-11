@@ -9,7 +9,7 @@ import { describe, expect, test } from 'bun:test'
 import { OFFICE_COMMAND_MAX_NUMBERS } from '../../src/whatsapp-commands/domain/office-command.constant.js'
 import { parseOfficeNumberList } from '../../src/whatsapp-commands/domain/office-number-list.policy.js'
 
-const ok = (numbers: number[]) => ({ numbers, ok: true })
+const ok = (numbers: number[]) => ({ numbers, ok: true as const })
 
 describe('parseOfficeNumberList — números e separadores', () => {
   test('um número', () => {

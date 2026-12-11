@@ -214,3 +214,12 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
 - Decisões que o contrato fixa (a T3.7 usa): `sim` com código ausente/malformado → `confirm_without_code`; `faturar`/`cancelar` com
   código malformado → `help` (nunca age); `emitente` é índice de 1; razões extras de `emit_invalid`: `invalid_series`,
   `invalid_emitter`, `duplicate_keyword`.
+
+## T3.3 — Policies do escritório implementadas (11/12/2026)
+
+- `src/whatsapp-commands/domain/office-command.constant.ts` (`OFFICE_COMMAND_MAX_NUMBERS = 500`, alfabeto e tamanho do código,
+  prazos 7/15/30), `office-number-list.policy.ts` (`parseOfficeNumberList`) e `office-group-command.policy.ts`
+  (`parseOfficeGroupCommand`). Puras, sem rede nem banco; a faixa é contada antes de expandir (`1-999999999` não aloca).
+- Contrato da T3.2 verde: `bun test ./test/whatsapp-commands.contract.test.ts` → 1020 pass, 0 fail (era 1 error de módulo ausente).
+- Gates: `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16934 pass, 35 skip, 0 fail (nenhuma
+  falha de toll booth nesta execução). Prettier aplicado.
