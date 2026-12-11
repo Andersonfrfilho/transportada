@@ -49,6 +49,8 @@ function context(overrides: Partial<JobRoutineContext> = {}): JobRoutineContext 
 function createScenario(options: {
   readonly apiFailsFor?: readonly string[]
   readonly candidates: readonly SettlementCandidate[]
+  readonly expireFailsFor?: readonly string[]
+  readonly expiredCompanies?: readonly string[]
   readonly phone?: string | undefined
   readonly recipients?: (input: {
     readonly userId: string
@@ -59,6 +61,8 @@ function createScenario(options: {
   readonly sendFails?: boolean
 }) {
   const calls: Record<string, string>[] = []
+  const expireCalls: Record<string, string>[] = []
+  const expiryListed: Date[] = []
   const listed: Record<string, unknown>[] = []
   const sent: Record<string, string>[] = []
   const groupSent: Record<string, string>[] = []
@@ -70,11 +74,20 @@ function createScenario(options: {
         if (options.apiFailsFor?.includes(input.requestId)) throw new Error('api_down:503')
         return options.result ?? { message: undefined, outcome: 'waiting' }
       },
+      async expireBillingOffers(input) {
+        expireCalls.push(input)
+        if (options.expireFailsFor?.includes(input.companyId)) throw new Error('api_down:503')
+        return { expired: 2 }
+      },
     },
     candidates: {
       async listCandidates(input) {
         listed.push(input)
         return options.candidates
+      },
+      async listCompaniesWithExpiredOffers(input) {
+        expiryListed.push(input.now)
+        return options.expiredCompanies ?? []
       },
     },
     logger: {
@@ -104,7 +117,7 @@ function createScenario(options: {
       },
     },
   })
-  return { calls, groupSent, listed, logs, routine, sent }
+  return { calls, expireCalls, expiryListed, groupSent, listed, logs, routine, sent }
 }
 
 describe('rotina whatsapp.command.settle (spec 144 T014)', () => {
@@ -146,6 +159,7 @@ describe('rotina whatsapp.command.settle (spec 144 T014)', () => {
       counters: {
         candidates: 5,
         failed: 0,
+        offersExpired: 0,
         requested: 3,
         summariesSent: 0,
         summariesUndelivered: 0,
@@ -444,5 +458,90 @@ describe('entrega do resumo conforme a rota de liquidação (spec 355 T4.2b)', (
     ]) {
       expect(logged).not.toContain(secret)
     }
+  })
+})
+
+/** Spec 355 T4.4 — a oferta de fatura vencida vira `expired` na mesma varredura, sem mensagem no grupo. */
+describe('expirar ofertas de fatura vencidas (spec 355 T4.4)', () => {
+  test('pede à fonte as empresas com oferta vencida agora e chama a API uma vez por empresa', async () => {
+    const scenario = createScenario({
+      candidates: [],
+      expiredCompanies: [COMPANY_A, COMPANY_B],
+    })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.expiryListed).toEqual([NOW])
+    expect(scenario.expireCalls).toEqual([{ companyId: COMPANY_A }, { companyId: COMPANY_B }])
+    expect(result.counters.offersExpired).toBe(4)
+    expect(result.outcome).toBe('succeeded')
+  })
+
+  test('sem oferta vencida a API de expirar nem é chamada', async () => {
+    const scenario = createScenario({ candidates: [] })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.expireCalls).toEqual([])
+    expect(result.counters.offersExpired).toBe(0)
+  })
+
+  test('expirar não manda mensagem a ninguém, em canal nenhum', async () => {
+    const scenario = createScenario({ candidates: [], expiredCompanies: [COMPANY_A] })
+
+    await scenario.routine.run(context())
+
+    expect(scenario.sent).toEqual([])
+    expect(scenario.groupSent).toEqual([])
+  })
+
+  test('uma empresa falhando não impede as outras; o ciclo fecha com a falha nomeada', async () => {
+    const scenario = createScenario({
+      candidates: [],
+      expireFailsFor: [COMPANY_A],
+      expiredCompanies: [COMPANY_A, COMPANY_B],
+    })
+
+    const result = await scenario.routine.run(context())
+
+    expect(scenario.expireCalls).toEqual([{ companyId: COMPANY_A }, { companyId: COMPANY_B }])
+    expect(result.counters.failed).toBe(1)
+    expect(result.counters.offersExpired).toBe(2)
+    expect(result.outcome).toBe('settlement_request_failed')
+  })
+
+  test('parada pedida antes: não expira nada neste ciclo', async () => {
+    const scenario = createScenario({ candidates: [], expiredCompanies: [COMPANY_A] })
+
+    await scenario.routine.run(context({ isStopRequested: () => true }))
+
+    expect(scenario.expireCalls).toEqual([])
+  })
+
+  test('liquidar e expirar convivem: a liquidação roda e a expiração vem depois', async () => {
+    const scenario = createScenario({
+      candidates: [candidate('final')],
+      expiredCompanies: [COMPANY_B],
+    })
+
+    await scenario.routine.run(context())
+
+    expect(scenario.calls.map((call) => call.requestId)).toEqual(['final'])
+    expect(scenario.expireCalls).toEqual([{ companyId: COMPANY_B }])
+  })
+
+  test('o log da expiração leva só ids: nunca telefone, jid nem texto', async () => {
+    const scenario = createScenario({
+      candidates: [],
+      expireFailsFor: [COMPANY_A],
+      expiredCompanies: [COMPANY_A],
+    })
+
+    await scenario.routine.run(context())
+
+    const logged = JSON.stringify(scenario.logs)
+    expect(logged).toContain('whatsapp_command_offer_expiry_failed')
+    expect(logged).toContain(COMPANY_A)
+    for (const secret of [PHONE, '@g.us', SUMMARY]) expect(logged).not.toContain(secret)
   })
 })

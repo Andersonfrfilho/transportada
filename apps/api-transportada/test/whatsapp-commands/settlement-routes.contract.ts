@@ -65,7 +65,12 @@ function createScenario(
   outcome: SettleWhatsAppCommandOutcome = { kind: 'waiting' },
 ) {
   const calls: SettleWhatsAppCommandInput[] = []
+  const expireCalls: { readonly companyId: string }[] = []
   const routes = createWhatsAppCommandSettlementRoutes({
+    async expireBillingOffers(input) {
+      expireCalls.push(input)
+      return { expired: 3 }
+    },
     async settle(input) {
       calls.push(input)
       return outcome
@@ -81,6 +86,15 @@ function createScenario(
   })
   return {
     calls,
+    expireCalls,
+    postExpire: () =>
+      handleRequest(
+        new Request(`${ORIGIN}/whatsapp-command-requests/billing-offers/expire`, {
+          headers: { origin: ORIGIN },
+          method: 'POST',
+        }),
+        { timeout() {} },
+      ),
     post: (requestId: string) =>
       handleRequest(
         new Request(`${ORIGIN}/whatsapp-command-requests/${requestId}/settlement`, {
@@ -105,6 +119,7 @@ describe('whatsapp.settle é só do papel automation (spec 144 T014)', () => {
 
   test('a rota declara a política whatsapp.settle, escopo company', () => {
     const [route] = createWhatsAppCommandSettlementRoutes({
+      expireBillingOffers: async () => ({ expired: 0 }),
       settle: async () => ({ kind: 'waiting' }),
     })
     expect(route?.method).toBe('POST')
@@ -199,6 +214,38 @@ describe('whatsapp.settle é só do papel automation (spec 144 T014)', () => {
         status: 'settled',
       },
     })
+  })
+
+  /** Spec 355 T4.4: expirar as ofertas vencidas é do worker e só dele, com a mesma permissão da liquidação. */
+  test('a rota de expirar ofertas declara a política whatsapp.settle, escopo company', () => {
+    const route = createWhatsAppCommandSettlementRoutes({
+      expireBillingOffers: async () => ({ expired: 0 }),
+      settle: async () => ({ kind: 'waiting' }),
+    }).find((candidate) => candidate.pathname.endsWith('/billing-offers/expire'))
+    expect(route?.method).toBe('POST')
+    expect(route?.pathname).toBe('/whatsapp-command-requests/billing-offers/expire')
+    expect(route?.policy).toEqual({ permission: 'whatsapp.settle', scope: 'company' })
+  })
+
+  test('expirar ofertas: administrador da empresa recebe 403 e nada expira', async () => {
+    const admin = resolveCompanyPermissions(['company-admin'])
+    const scenario = createScenario(context([...admin], false))
+
+    const response = await scenario.postExpire()
+
+    expect(response.status).toBe(403)
+    expect(scenario.expireCalls).toEqual([])
+  })
+
+  test('expirar ofertas: o token de máquina expira só na empresa do contexto e a resposta é só a contagem', async () => {
+    const scenario = createScenario(context(['whatsapp.settle'], true))
+
+    const response = await scenario.postExpire()
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ data: { expired: 3 } })
+    expect(scenario.expireCalls).toEqual([{ companyId: COMPANY_ID }])
+    expect(scenario.calls).toEqual([])
   })
 
   test('id que não é UUID é recusado antes de chegar ao caso de uso', async () => {

@@ -175,4 +175,45 @@ describe('gateway da liquidação (spec 144 T014)', () => {
         .groupMessage,
     ).toBeUndefined()
   })
+
+  test('spec 355 T4.4: expirar ofertas é POST na rota própria, com bearer e a empresa no cabeçalho', async () => {
+    const { captured, fetch } = fakeFetch({ body: { data: { expired: 3 } } })
+    const gateway = createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch,
+    })
+
+    expect(await gateway.expireBillingOffers({ companyId: COMPANY_ID })).toEqual({ expired: 3 })
+
+    const call = captured.at(-1)
+    expect(call?.url).toBe(
+      'https://api.example.test/whatsapp-command-requests/billing-offers/expire',
+    )
+    expect(call?.init?.method).toBe('POST')
+    const headers = call?.init?.headers as Record<string, string>
+    expect(headers.authorization).toBe('Bearer token-de-maquina')
+    expect(headers['x-company-id']).toBe(COMPANY_ID)
+  })
+
+  test('spec 355 T4.4: resposta sem contagem vale zero; recusa vira erro só com o status', async () => {
+    const empty = fakeFetch({ body: { data: {} } })
+    expect(
+      await createWhatsAppCommandSettlementApiGateway({
+        configuration: CONFIGURATION,
+        fetch: empty.fetch,
+      }).expireBillingOffers({ companyId: COMPANY_ID }),
+    ).toEqual({ expired: 0 })
+
+    const refused = fakeFetch({ apiStatus: 403, body: { secret: CONFIGURATION.clientSecret } })
+    const failure = await createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch: refused.fetch,
+    })
+      .expireBillingOffers({ companyId: COMPANY_ID })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      )
+    expect((failure as Error).message).toBe('whatsapp_command_offer_expiry_failed:403')
+  })
 })

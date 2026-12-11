@@ -65,8 +65,14 @@ describe('a retomada corre em série (spec 144 T014)', () => {
           await new Promise((resolve) => setTimeout(resolve, 5))
           return { message: undefined, outcome: 'resumed' }
         },
+        async expireBillingOffers() {
+          return { expired: 0 }
+        },
       },
       candidates: {
+        async listCompaniesWithExpiredOffers() {
+          return []
+        },
         async listCandidates() {
           return [
             {

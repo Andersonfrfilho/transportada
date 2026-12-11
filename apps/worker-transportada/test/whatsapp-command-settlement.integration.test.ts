@@ -136,6 +136,67 @@ describeDatabase('liquidação dos pedidos de WhatsApp (integration)', () => {
     ).toBeUndefined()
   })
 
+  /** Spec 355 T4.4: a fonte lista as empresas com oferta `offered` vencida; viva, `accepted`, `expired` e `meta_direct` não entram. */
+  test('empresas com oferta de fatura vencida: só a offered com prazo no passado', async () => {
+    const repository = new DrizzleSettlementCandidateRepository(db)
+    const past = new Date(now.getTime() - 60 * MINUTE_MS).toISOString()
+    const future = new Date(now.getTime() + 60 * MINUTE_MS).toISOString()
+    const companiesByCase = {
+      accepted: crypto.randomUUID(),
+      alive: crypto.randomUUID(),
+      expiredAlready: crypto.randomUUID(),
+      metaDirect: crypto.randomUUID(),
+      stale: crypto.randomUUID(),
+    }
+    async function seedOffer(
+      offerCompanyId: string,
+      offer: { readonly expiresAt: string; readonly status: string } | undefined,
+    ): Promise<void> {
+      const offerMembershipId = crypto.randomUUID()
+      await db.execute(sql`insert into companies (id, status) values (${offerCompanyId}, 'active')`)
+      await db.execute(sql`
+        insert into user_company_memberships (id, user_id, company_id, status)
+        values (${offerMembershipId}, ${userId}, ${offerCompanyId}, 'active')
+      `)
+      await db.execute(sql`
+        insert into whatsapp_command_requests
+          (company_id, actor_user_id, membership_id, kind, selection, classification,
+           preview_sha256, status, expires_at, confirmed_at, settled_at, channel, group_jid,
+           requester_phone, billing_offer_status, billing_offer_expires_at)
+        values (
+          ${offerCompanyId}, ${userId}, ${offerMembershipId}, 'document_issuance', '[]'::jsonb,
+          '[]'::jsonb, ${'d'.repeat(64)}, 'settled', ${future}, ${past}, ${past},
+          ${offer === undefined ? 'meta_direct' : 'evolution_group'},
+          ${offer === undefined ? null : '120363000000000355@g.us'},
+          ${offer === undefined ? null : '5516999991234'},
+          ${offer?.status ?? null}, ${offer?.expiresAt ?? null}
+        )
+      `)
+    }
+    try {
+      await seedOffer(companiesByCase.stale, { expiresAt: past, status: 'offered' })
+      await seedOffer(companiesByCase.alive, { expiresAt: future, status: 'offered' })
+      await seedOffer(companiesByCase.accepted, { expiresAt: past, status: 'accepted' })
+      await seedOffer(companiesByCase.expiredAlready, { expiresAt: past, status: 'expired' })
+      await seedOffer(companiesByCase.metaDirect, undefined)
+
+      const listed = await repository.listCompaniesWithExpiredOffers({ limit: 1000, now })
+
+      const ours = new Set(Object.values(companiesByCase))
+      expect(listed.filter((id) => ours.has(id))).toEqual([companiesByCase.stale])
+    } finally {
+      for (const offerCompanyId of Object.values(companiesByCase)) {
+        await db.execute(
+          sql`delete from whatsapp_command_requests where company_id = ${offerCompanyId}`,
+        )
+        await db.execute(
+          sql`delete from user_company_memberships where company_id = ${offerCompanyId}`,
+        )
+        await db.execute(sql`delete from companies where id = ${offerCompanyId}`)
+      }
+    }
+  })
+
   /**
    * T020 (B2): 200 pedidos em recuo, mais antigos que tudo, ocupariam o teto inteiro de uma batida
    * ordenada por `confirmed_at asc`. O 201º, pronto para liquidar, precisa chegar à API mesmo assim.
@@ -199,6 +260,9 @@ describeDatabase('liquidação dos pedidos de WhatsApp (integration)', () => {
           return input.requestId === ids.failedFinal
             ? { message: 'Resultado do pedido', outcome: 'settled' }
             : { message: undefined, outcome: 'waiting' }
+        },
+        async expireBillingOffers() {
+          return { expired: 0 }
         },
       },
       candidates: repository,
