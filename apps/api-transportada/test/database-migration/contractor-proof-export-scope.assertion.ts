@@ -7,6 +7,7 @@
 import type { SQL } from 'bun'
 import { join } from 'node:path'
 
+import { rollbackOfficeWhatsappGroupsIfApplied } from './office-whatsapp-groups.assertion.js'
 import { migrationsDirectory, readMigrationNames } from './support.js'
 
 export const CONTRACTOR_PROOF_EXPORT_SCOPE_MIGRATION_SUFFIX =
@@ -16,6 +17,7 @@ export async function rollbackContractorProofExportScopeIfApplied(
   database: SQL,
   directories: readonly string[],
 ): Promise<void> {
+  await rollbackOfficeWhatsappGroupsIfApplied(database, directories)
   const directory = directories.find((name) =>
     name.endsWith(CONTRACTOR_PROOF_EXPORT_SCOPE_MIGRATION_SUFFIX),
   )

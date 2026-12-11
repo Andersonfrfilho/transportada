@@ -15,7 +15,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 
 > 🤖 Modelo: `sonnet`
 
-- [ ] T1.1 Teste de migration primeiro: `office_whatsapp_groups` (CHECK `@g.us`, único `(company_id, group_jid)`, FK do
+- [x] T1.1 Teste de migration primeiro: `office_whatsapp_groups` (CHECK `@g.us`, único `(company_id, group_jid)`, FK do
       responsável) e colunas novas de `whatsapp_command_requests` (CHECK de canal, telefone só dígitos, índice parcial de
       `short_code`) — `test/integration/` — falha antes, passa depois.
 - [ ] T1.2 Migration aditiva + schema Drizzle; `make migration-test` (migration + rollback).

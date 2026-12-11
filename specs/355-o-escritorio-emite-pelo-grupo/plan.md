@@ -77,16 +77,24 @@ Migration **aditiva**:
 
 1. `office_whatsapp_groups`: `id`, `company_id`, `group_jid` (CHECK `@g.us`, mesmo padrão de `fleet.schema.ts:776`),
    `group_name`, `responsible_user_id`, `enabled` (padrão `true`), `created_by_user_id`, `created_at`, `updated_at`.
-   Únicos: `(company_id, group_jid)`. FK do responsável para a membership com `onDelete restrict`.
+   Únicos: `(company_id, group_jid)`. FK composta `(responsible_user_id, company_id)` e `(created_by_user_id, company_id)`
+   para `user_company_memberships (user_id, company_id)` com `onDelete restrict` (mesmo molde do `actor_user_id` de
+   `whatsapp_command_requests`). Fica fora do refresh de staging (`deploy/staging-refresh/prune-source.sql`, política
+   `empty`): grupo de produção nunca vira comando em staging.
 2. `whatsapp_command_requests` + colunas anuláveis: `channel` (`meta_direct` padrão, CHECK), `group_jid`,
-   `requester_phone` (CHECK só dígitos, 10–15), `short_code` (4 caracteres, único por empresa entre pedidos abertos,
-   índice parcial), `billing_offer_status` (`null|offered|accepted|expired|declined`), `billing_offer_expires_at`.
-   CHECK: `channel = 'evolution_group'` exige `group_jid` e `requester_phone`.
+   `requester_phone` (CHECK só dígitos, 10–15), `short_code` (4 caracteres; índice único parcial
+   `whatsapp_command_requests_open_short_code_idx` por `(company_id, short_code)` só para pedido **aberto**: `status` em
+   `previewed|confirming|dispatched` ou `billing_offer_status = 'offered'`; `settled`, `settled_partial`, `expired` e
+   `superseded` sem oferta vigente liberam o código), `billing_offer_status` (`null|offered|accepted|expired|declined`), `billing_offer_expires_at`.
+   CHECK: `channel = 'evolution_group'` exige `group_jid` e `requester_phone`; `group_jid` do pedido tem a forma `@g.us`;
+   `billing_offer_status = 'offered'` exige `billing_offer_expires_at`.
 3. A identidade do grupo é dividida com `lockWhatsappGroupIdentity`. O insert confere as outras duas tabelas de grupo na
    mesma transação.
 
-Rollback: `drop table office_whatsapp_groups` e `drop column` das colunas novas. Só depois de desligar o despachante, e
-fica registrado como passo manual com aprovação (é destrutivo). Os pedidos antigos da 144 seguem com `channel =
+Rollback (`rollback.sql` da migration, manual, nunca aplicado na subida): recusa com grupo cadastrado ou pedido de canal de
+grupo gravado, depois `drop index`, `drop column` das colunas novas e `drop table office_whatsapp_groups`. Só depois de
+desligar o despachante, e fica registrado como passo manual com aprovação (é destrutivo). A cadeia de rollback do teste
+de migration (`office-whatsapp-groups.assertion.ts`) é a cabeça: sai antes do "bound only" da 354. Os pedidos antigos da 144 seguem com `channel =
 'meta_direct'`.
 
 ## Segurança e tenant
