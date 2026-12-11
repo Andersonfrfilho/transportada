@@ -202,3 +202,15 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   (o dublê do repositório decide a elegibilidade; a regra real é a policy).
 - Gates: `bun run typecheck` exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16874 pass, 35 skip, 0 fail (sem as falhas
   de toll booth nesta execução); integração `whatsapp-group-identity.integration.ts` contra o Postgres local (`.env`): 4 pass, 0 fail.
+
+## T3.2 — Contratos das policies do escritório (11/12/2026)
+
+- `test/whatsapp-commands/office-number-list-policy.contract.ts` (números, separadores, duplicatas, zeros, 9 dígitos, faixas inclusive
+  com espaços e en/em dash, invertida, 500/501, total, vazio, token inválido, injeção) e `office-group-command-policy.contract.ts`
+  (`emitir` com `série`/`emitente` em qualquer ordem e caixa, `sim`, `faturar` 7/15/30, `cancelar`, ajuda, texto livre, `emitir`
+  repetido, injeção). Entram pela lista explícita via `test/whatsapp-commands.contract.test.ts`.
+- Antes da implementação o contrato falha: `bun test ./test/whatsapp-commands.contract.test.ts` →
+  `Cannot find module '../../src/whatsapp-commands/domain/office-command.constant.js'` (0 pass, 1 fail, 1 error).
+- Decisões que o contrato fixa (a T3.7 usa): `sim` com código ausente/malformado → `confirm_without_code`; `faturar`/`cancelar` com
+  código malformado → `help` (nunca age); `emitente` é índice de 1; razões extras de `emit_invalid`: `invalid_series`,
+  `invalid_emitter`, `duplicate_keyword`.
