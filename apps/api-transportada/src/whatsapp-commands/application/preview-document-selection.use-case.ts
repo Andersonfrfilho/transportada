@@ -123,6 +123,19 @@ export function createPreviewDocumentSelectionUseCase(
   }
 }
 
+/** Classificação da listagem, sem os bloqueios de NFS-e (o grupo do escritório não emite NFS-e). */
+export async function describeSelectedDocuments(input: {
+  readonly context: CompanyContext
+  readonly deps: Pick<PreviewDocumentSelectionDependencies, 'classifier'>
+  readonly documentIds: readonly string[]
+}): Promise<PreviewEntry[]> {
+  const described = await input.deps.classifier.describeDocumentOutputs({
+    companyId: input.context.companyId,
+    documentIds: input.documentIds,
+  })
+  return toEntries(input.documentIds, described)
+}
+
 /** Classificação da listagem mais os bloqueios que derrubariam a NFS-e depois (D3, D5). */
 export async function classifySelectedDocuments(input: {
   readonly context: CompanyContext
@@ -134,11 +147,7 @@ export async function classifySelectedDocuments(input: {
   readonly period: string | undefined
 }): Promise<readonly PreviewEntry[]> {
   const { companyId, userId } = input.context
-  const described = await input.deps.classifier.describeDocumentOutputs({
-    companyId: input.context.companyId,
-    documentIds: input.documentIds,
-  })
-  const entries = toEntries(input.documentIds, described)
+  const entries = await describeSelectedDocuments(input)
   const scope = { companyId, period: input.period, userId }
   return applyNfseBlocks({ deps: input.deps, entries, scope })
 }

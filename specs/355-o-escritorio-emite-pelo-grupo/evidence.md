@@ -267,3 +267,15 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
 - Gates: `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16955 pass, 35 skip pré-existentes, 0 fail.
 - Fora desta task (T3.6): `confirm-document-selection.use-case.ts` não mudou; a reclassificação da confirmação sobre uma
   seleção sem NFS-e e `dueDate` vazio ainda precisa de teste de integração com o hash (pedido do architect no T3.1 item 7).
+
+### T3.5 — reparo do architect: NFS-e fora da classificação com bloqueio (11/12/2026)
+
+- Defeito: `classifySelectedDocuments` roda `applyNfseBlocks`; sem credencial da Nota RP, com `ApiError` na prévia da NFS-e ou
+  com a nota em `preview.blocked`, a NFS-e virava `block` e ficava em `entries`/`selection`/volumetria, fora de `outside.nfse`.
+- Vermelho `test(355): T3.5 NFS-e com credencial faltando…`: dublê com `findNfseCredentialGap` devolvendo código ->
+  `outside.nfse` recebido `[]` (14 pass, 1 fail).
+- Correção: `describeSelectedDocuments` (classifica sem `applyNfseBlocks`); `classifySelectedDocuments` = ela + `applyNfseBlocks`
+  (144 inalterada); o grupo usa a primeira e `previewNfseInvoices` nunca é chamada. Lock do `createPreview` agora
+  `hashtextextended('office-preview:' || company|group|phone, 0)`.
+- Gates: contrato `whatsapp-commands.contract.test.ts` 1042 pass, 0 fail; integração (Postgres local, `.env`) T3.4, T3.5 e 144
+  (`whatsapp-command-*`, issuance-preview/confirm): 42 pass, 0 fail, 0 skip; typecheck e lint exit 0.

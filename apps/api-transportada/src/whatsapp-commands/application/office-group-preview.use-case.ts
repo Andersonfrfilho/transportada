@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Spec 355 T3.5 (D2–D6) — o comando `emitir` do grupo do escritório vira a prévia congelada da 144. Reaproveita a
- * classificação e o congelamento (`classifySelectedDocuments` + `freezeIssuancePreview`) sem o motor de grafo e sem
+ * classificação e o congelamento (`describeSelectedDocuments` + `freezeIssuancePreview`) sem o motor de grafo e sem
  * `dueDays`: o grupo só emite CT-e (NFS-e vai para "fora") e o vencimento só nasce na oferta de fatura (T4.3).
  *
  * Devolve dados estruturados; os textos do bot são da T3.7. O responsável é autorizado antes de qualquer consulta e o
@@ -21,7 +21,7 @@ import type {
   OfficeNumberResolutionRepositoryPort,
 } from './office-number-resolution.port.js'
 import {
-  classifySelectedDocuments,
+  describeSelectedDocuments,
   freezeIssuancePreview,
   type PreviewDocumentSelectionDependencies,
 } from './preview-document-selection.use-case.js'
@@ -115,11 +115,10 @@ export function createOfficeGroupPreviewUseCase(
       }
     }
 
-    const classified = await classifySelectedDocuments({
+    const classified = await describeSelectedDocuments({
       context: actor.scope,
       deps: deps.preview,
       documentIds: resolved.resolved.map((item) => item.candidate.documentId),
-      period: undefined,
     })
     const entries = classified.filter((entry) => entry.classification.output !== 'nfse')
     const nfse = classified

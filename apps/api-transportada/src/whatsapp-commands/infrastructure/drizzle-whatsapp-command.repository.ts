@@ -203,8 +203,8 @@ export class DrizzleWhatsAppCommandRepository implements WhatsAppCommandReposito
     membershipId: string,
   ): Promise<WhatsAppCommandRequest | undefined> {
     return this.database.transaction(async (transaction) => {
-      const lockKey = [input.companyId, origin.groupJid, origin.requesterPhone].join('|')
-      await transaction.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`)
+      const lockKey = `office-preview:${[input.companyId, origin.groupJid, origin.requesterPhone].join('|')}`
+      await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`)
       await transaction
         .update(requests)
         .set({ status: 'expired', updatedAt: new Date() })
