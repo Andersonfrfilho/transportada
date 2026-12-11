@@ -16,7 +16,7 @@ import {
   RESPONSIBLE_USER_ID,
 } from '../fixtures/office-whatsapp-groups.fixture'
 
-const BASE = '/v1/office-whatsapp-groups'
+const BASE = '/office-whatsapp-groups'
 const PHONE_LIKE = /\+?55\d{10,11}|phone|telefone|@s\.whatsapp\.net/i
 
 async function createGroup(fixture: ReturnType<typeof createOfficeGroupFixture>) {

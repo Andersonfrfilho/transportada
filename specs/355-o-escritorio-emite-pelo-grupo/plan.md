@@ -56,14 +56,14 @@ Painel (`frontend-transportada`):
 
 ## Contratos/API/eventos
 
-| rota                                           | permissão                    | corpo / resposta                                                                        |
-| ---------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `GET /v1/office-whatsapp-groups`               | `settings.manage`            | grupos cadastrados                                                                      |
-| `GET /v1/office-whatsapp-groups/available`     | `settings.manage`            | grupos da instância (mesma fonte de `fetchAllGroups`)                                   |
-| `POST /v1/office-whatsapp-groups`              | `settings.manage`            | `{ groupJid, groupName, responsibleUserId }` `.strict()`; 409 se o grupo tem outro dono |
-| `PATCH /v1/office-whatsapp-groups/:id`         | `settings.manage`            | `{ enabled?, responsibleUserId? }`                                                      |
-| `DELETE /v1/office-whatsapp-groups/:id`        | `settings.manage`            | 204                                                                                     |
-| `GET /v1/whatsapp-command-origins?documentId=` | `cte.read` ou `billing.read` | `{ channel, groupName, requesterPhone, requestedAt }` ou 404                            |
+| rota                                        | permissão                    | corpo / resposta                                                                        |
+| ------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------- |
+| `GET /office-whatsapp-groups`               | `settings.manage`            | grupos cadastrados                                                                      |
+| `GET /office-whatsapp-groups/available`     | `settings.manage`            | grupos da instância (mesma fonte de `fetchAllGroups`)                                   |
+| `POST /office-whatsapp-groups`              | `settings.manage`            | `{ groupJid, groupName, responsibleUserId }` `.strict()`; 409 se o grupo tem outro dono |
+| `PATCH /office-whatsapp-groups/:id`         | `settings.manage`            | `{ enabled?, responsibleUserId? }`                                                      |
+| `DELETE /office-whatsapp-groups/:id`        | `settings.manage`            | 204                                                                                     |
+| `GET /whatsapp-command-origins?documentId=` | `cte.read` ou `billing.read` | `{ channel, groupName, requesterPhone, requestedAt }` ou 404                            |
 
 - `responsibleUserId` precisa ser membro ativo da empresa com `cte.manage` e `cte.submit` (`CTE_ISSUANCE_PERMISSIONS`). Sem isso, 422 `OFFICE_GROUP_RESPONSIBLE_INVALID`.
   `billing.create` não é exigido no cadastro: sem ele, o grupo emite e a oferta de fatura responde que o responsável não

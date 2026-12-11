@@ -1,7 +1,7 @@
 /**
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
- * Spec 355 T2.1: as rotas `/v1/office-whatsapp-groups*`. Tudo é `settings.manage`; corpo `.strict()`; `companyId` só
+ * Spec 355 T2.1: as rotas `/office-whatsapp-groups*`. Tudo é `settings.manage`; corpo `.strict()`; `companyId` só
  * vem do contexto; grupo de outra empresa é 404 sem vazar; o grupo com outro dono é 409; responsável sem `cte.submit`
  * é 422.
  */
@@ -27,7 +27,7 @@ import {
   type GroupOwnerKind,
 } from '../fixtures/office-whatsapp-groups.fixture'
 
-const BASE = '/v1/office-whatsapp-groups'
+const BASE = '/office-whatsapp-groups'
 const CREATE_BODY = {
   groupJid: OTHER_GROUP_JID,
   groupName: 'Escritório — faturamento',

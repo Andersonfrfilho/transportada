@@ -129,9 +129,9 @@ export const API_CONTRACTOR_OCCURRENCE_CHANNEL_TEST_PATH =
 export const API_CONTRACTOR_OCCURRENCE_CHANNEL_GROUPS_PATH =
   '/contractor-occurrence-channels/whatsapp-groups'
 /** Spec 355 T2: o grupo de WhatsApp do escritório (cadastro em Configurações, `settings.manage`). */
-export const API_OFFICE_WHATSAPP_GROUPS_PATH = '/v1/office-whatsapp-groups'
-export const API_OFFICE_WHATSAPP_GROUPS_AVAILABLE_PATH = '/v1/office-whatsapp-groups/available'
-export const API_OFFICE_WHATSAPP_GROUP_PATH = '/v1/office-whatsapp-groups/:id'
+export const API_OFFICE_WHATSAPP_GROUPS_PATH = '/office-whatsapp-groups'
+export const API_OFFICE_WHATSAPP_GROUPS_AVAILABLE_PATH = '/office-whatsapp-groups/available'
+export const API_OFFICE_WHATSAPP_GROUP_PATH = '/office-whatsapp-groups/:id'
 /** Spec 237 T4.6b (ADR-0094 §10): a entrada da prévia por e-mail encaminhado, no perfil do contratante. */
 export const API_CONTRACTOR_PREVIEW_EMAIL_PATH = '/contractors/:id/receiving-profile/preview-email'
 export const API_CONTRACTOR_INBOUND_TOKEN_PATH = '/contractors/:id/receiving-profile/inbound-token'
