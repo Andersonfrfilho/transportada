@@ -51,6 +51,13 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 - [x] T3.6 Confirmação: conferência de `requesterPhone`, `short_code`, TTL, grupo ligado e responsável válido;
       respostas "só quem pediu", "prévia expirada", "grupo desligado", "sem responsável ativo". Contratos primeiro.
 - [ ] T3.7 Textos do bot no padrão da spec 300 (`whatsapp-bot-speech`), uma mensagem por turno e sem telefone no texto.
+- [ ] T3.8 Despachante e entrada do grupo (lacuna da primeira versão do `tasks.md`; desenho do architect, itens 1, 5 e 6 de
+      `evidence.md` § T3.1): `findOfficeGroup` + `receiveOffice` em `evolution-group-inbound.service.ts` (antes de
+      `findGroupDriver`; grupo de motorista intacto), `claimMessage` como primeira coisa, `requestOwner` pelo pedido aberto do
+      remetente, ignorar edição/protocolo, `@lid` fora de 10–15 dígitos → `identity_unavailable`, limite de prévias por
+      remetente em memória, log só com `error.name`/código (nunca `message`), `office-group-command.service.ts` ligando as
+      policies (T3.3), a prévia (T3.5), a confirmação (T3.6) e os textos (T3.7). **Fica atrás de uma chave desligada** e só
+      liga em `main.ts` depois da T4.2. Contratos e integração primeiro.
 
 ## Fase 4 — Resultado e fatura (API)
 
