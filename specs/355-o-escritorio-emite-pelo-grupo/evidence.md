@@ -239,3 +239,31 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   antes do filtro de série, ordenados pelo documento normalizado; só NF-e `authorized` entra (cancelada/denegada = `notFound`);
   duas pendentes do mesmo emitente em séries diferentes também são ambíguas (candidatas trazem `series`).
 - Gates: `bun run typecheck` (raiz) limpo; `bun run lint` (api) limpo; `bun run test` (api) 16934 pass, 35 skip pré-existentes, 0 fail.
+
+## T3.5 🧠 — Prévia e pedido pelo grupo (11/12/2026)
+
+- Contrato/integração primeiro, commit vermelho `15b7dd6b3`: `bun test ./test/whatsapp-commands.contract.test.ts` →
+  `Cannot find module '.../office-group-preview.use-case.js'` (0 pass, 1 error); integração →
+  `Cannot find module '.../office-short-code.error.js'` (0 pass, 1 error).
+- Peças: `domain/office-short-code.policy.ts` (gerador injetável com descarte de byte ≥ 248, sem viés de módulo; `normalize`),
+  `domain/office-short-code.error.ts` (`OfficeShortCodeExhaustedError`, 503, sem dado do pedido),
+  `application/office-group-preview.use-case.ts` (`createOfficeGroupPreviewUseCase`), `FreezeIssuancePreviewInput.origin`
+  repassado ao `createPreview`, `WhatsAppCommandRequest` com canal/grupo/telefone/código/oferta, repositório com
+  `createOfficePreview` (transação única: `pg_advisory_xact_lock(hashtext(company|group|phone))` → `UPDATE … status='expired'`
+  → `INSERT` com savepoint por tentativa, 5 tentativas em `23505` de `whatsapp_command_requests_open_short_code_idx`),
+  `findByShortCode` (mais recente, qualquer status, filtra o grupo) e `findOpenOfficeRequestByRequester`
+  (`previewed` dentro do TTL, ou `billing_offer_status = 'offered'` dentro do prazo). `resolveHumanActorForUser` exportado do settle
+  (a antiga `resolveHumanActor` delega a ele; comportamento igual).
+- Status da prévia anterior: `expired` (spec/plan: "expira a prévia aberta"); `superseded` é da 144 para "a nota mudou"
+  (`markSuperseded`). Os dois liberam o código no índice parcial; a T3.6 trata ambos como "prévia expirada".
+- Decisões: só `ambiguous` não vazio vira `needs_emitter` (emitentes >1 sem ambiguidade segue, D-d); índice de emitente fora da lista
+  vira `invalid_emitter_index` tipado; NFS-e (depois de `classifySelectedDocuments`) vira `outside.nfse` com `reason:
+  'nfse_via_panel'`; bloqueada fica; sem CT-e depois do filtro → `nothing_to_issue` sem abrir pedido. `dueDate` e `period` vazios.
+- Contrato: 1041 pass, 0 fail (`whatsapp-commands.contract.test.ts`). Integração
+  `office-group-preview-request.integration.ts` (Postgres local, `.env`): 13 pass, 0 fail, 0 skip — expira a anterior; outra
+  pessoa/grupo e pedido confirmado intactos; 6 comandos simultâneos → 1 `previewed`; colisão com retry; 5 colisões → erro tipado
+  sem telefone e a prévia anterior da pessoa segue aberta (transação desfeita); `findByShortCode` filtra o grupo; TTL e oferta;
+  sem `origin` → `meta_direct`. Integrações da 144 (repository, issuance-preview, issuance-confirm, settlement) + T3.4: 24 pass, 0 fail.
+- Gates: `bun run typecheck` (raiz) exit 0; `bun run lint` (api) exit 0; `bun run test` (api) 16955 pass, 35 skip pré-existentes, 0 fail.
+- Fora desta task (T3.6): `confirm-document-selection.use-case.ts` não mudou; a reclassificação da confirmação sobre uma
+  seleção sem NFS-e e `dueDate` vazio ainda precisa de teste de integração com o hash (pedido do architect no T3.1 item 7).

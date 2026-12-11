@@ -132,11 +132,15 @@ function buildCommandStore() {
     createPreview: async (input) => {
       const request: WhatsAppCommandRequest = {
         actorUserId: input.actorUserId,
+        billingOfferExpiresAt: undefined,
+        billingOfferStatus: undefined,
+        channel: 'meta_direct',
         classification: input.classification,
         companyId: input.companyId,
         confirmedAt: undefined,
         dueDate: input.dueDate,
         expiresAt: input.expiresAt,
+        groupJid: undefined,
         groupingMode: input.groupingMode,
         id: input.id,
         kind: input.kind,
@@ -144,10 +148,12 @@ function buildCommandStore() {
         membershipId: 'membership',
         period: input.period,
         previewSha256: input.previewSha256,
+        requesterPhone: undefined,
         selection: input.selection,
         settledAt: undefined,
         settlementAttempts: 0,
         settlementOutcome: undefined,
+        shortCode: undefined,
         status: 'previewed',
       }
       requests.set(input.id, request)

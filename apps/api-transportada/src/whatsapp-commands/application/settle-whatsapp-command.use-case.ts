@@ -374,10 +374,18 @@ async function resolveHumanActor(
   deps: Deps,
   request: WhatsAppCommandRequest,
 ): Promise<AuthenticatedContext<CompanyContext> | null> {
-  const actor = await deps.resolveActor({
+  return resolveHumanActorForUser(deps.resolveActor, {
     companyId: request.companyId,
     userId: request.actorUserId,
   })
+}
+
+/** O mesmo recorte para quem não tem pedido ainda: o responsável do grupo do escritório (spec 355). */
+export async function resolveHumanActorForUser(
+  resolveActor: SettleWhatsAppCommandDependencies['resolveActor'],
+  input: { readonly companyId: string; readonly userId: string },
+): Promise<AuthenticatedContext<CompanyContext> | null> {
+  const actor = await resolveActor(input)
   if (actor === null) return null
   return actor.scope.roles.some((role) => SERVICE_COMPANY_ROLES.includes(role)) ? null : actor
 }

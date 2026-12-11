@@ -38,7 +38,10 @@ import {
   type PreviewEntry,
   type PreviewNfseDependencies,
 } from './preview-nfse-blocks.service.js'
-import type { WhatsAppCommandRepositoryPort } from './whatsapp-command.port.js'
+import type {
+  WhatsAppCommandOrigin,
+  WhatsAppCommandRepositoryPort,
+} from './whatsapp-command.port.js'
 
 const MINUTE_MS = 60_000
 
@@ -74,6 +77,8 @@ export type PreviewDocumentSelectionOutcome =
       expiresAt: Date
       kind: 'previewed'
       requestId: string
+      /** Só no pedido do grupo do escritório (spec 355). */
+      shortCode?: string
       volumetry: IssuanceVolumetry
     }>
 
@@ -87,6 +92,8 @@ export type FreezeIssuancePreviewInput = Readonly<{
   deps: PreviewDocumentSelectionDependencies
   dueDate: string | undefined
   entries: readonly PreviewEntry[]
+  /** Spec 355: pedido do grupo do escritório; a Meta não passa e segue `meta_direct`. */
+  origin?: WhatsAppCommandOrigin | undefined
   period: string | undefined
 }>
 
@@ -230,13 +237,20 @@ export async function freezeIssuancePreview(
     expiresAt,
     id: requestId,
     kind: 'document_issuance',
+    origin: input.origin,
     period,
     previewSha256,
     selection: entries.map((entry) => entry.documentId),
   })
   if (request === undefined) return { kind: 'no_membership' }
   const volumetry = summarizeIssuanceVolumetry(entries)
-  return { expiresAt, kind: 'previewed', requestId, volumetry }
+  return {
+    expiresAt,
+    kind: 'previewed',
+    requestId,
+    ...(request.shortCode === undefined ? {} : { shortCode: request.shortCode }),
+    volumetry,
+  }
 }
 
 async function freezeClassification(

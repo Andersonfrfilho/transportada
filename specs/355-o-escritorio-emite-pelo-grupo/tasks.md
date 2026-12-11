@@ -46,7 +46,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 - [x] T3.3 Implementar as duas policies (aceite pelos contratos da T3.2).
 - [x] T3.4 Integração primeiro e depois o repositório `drizzle-office-number-resolution.repository.ts`: número → nota da
       empresa sem CT-e autorizado. Ambíguo, inexistente e já emitido separados.
-- [ ] T3.5 🧠 Prévia e pedido pelo grupo: filtrar a classificação para CT-e (NFS-e vai em "fora"), gravar canal, grupo,
+- [x] T3.5 🧠 Prévia e pedido pelo grupo: filtrar a classificação para CT-e (NFS-e vai em "fora"), gravar canal, grupo,
       telefone, `short_code` e índice de emitentes; expirar a prévia anterior da mesma pessoa. Contratos primeiro.
 - [ ] T3.6 Confirmação: conferência de `requesterPhone`, `short_code`, TTL, grupo ligado e responsável válido;
       respostas "só quem pediu", "prévia expirada", "grupo desligado", "sem responsável ativo". Contratos primeiro.

@@ -115,7 +115,7 @@ describe('pedido do grupo do escritório — uma prévia aberta por pessoa e gru
       })
       await db
         .update(whatsAppCommandRequests)
-        .set({ status: 'dispatched' })
+        .set({ confirmedAt: new Date(), status: 'dispatched' })
         .where(eq(whatsAppCommandRequests.id, first.id))
 
       await open(repository, { companyId, userId, groupJid: GROUP_A, phone: PHONE_ANA })
