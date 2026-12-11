@@ -16,10 +16,13 @@ import {
 import type {
   SettlementCandidate,
   SettlementCandidateSourcePort,
+  SettlementGroupSenderPort,
   SettlementRecipientPort,
   SettlementSummarySenderPort,
   WhatsAppCommandSettlementApiPort,
 } from './whatsapp-command-settlement.port.js'
+
+const GROUP_JID_SUFFIX = '@g.us'
 
 /** Teto por batida: o que sobrar volta na próxima, cinco minutos depois. */
 export const WHATSAPP_COMMAND_SETTLEMENT_CANDIDATE_LIMIT = 200
@@ -27,6 +30,7 @@ export const WHATSAPP_COMMAND_SETTLEMENT_CANDIDATE_LIMIT = 200
 export type WhatsAppCommandSettlementRoutineDependencies = {
   readonly api: WhatsAppCommandSettlementApiPort
   readonly candidates: SettlementCandidateSourcePort
+  readonly groupSender: SettlementGroupSenderPort
   readonly logger: WorkerLogger
   readonly now: () => Date
   readonly recipients: SettlementRecipientPort
@@ -135,7 +139,56 @@ async function processCandidate(input: {
     })
     return
   }
+  const delivery = result.delivery ?? 'actor_meta'
+  // Spec 355 T4.2b: o canal do grupo nunca cai para a Meta, e `none` não manda nada a ninguém.
+  if (delivery === 'none') return
+  if (delivery !== 'actor_meta') {
+    if (result.groupMessage !== undefined) {
+      await deliverGroupSummary({
+        ...input,
+        groupJid: delivery.group,
+        text: result.groupMessage.text,
+      })
+    }
+    return
+  }
   if (result.message !== undefined) await deliverSummary({ ...input, message: result.message })
+}
+
+/**
+ * Spec 355 T4.2b: o resumo do pedido do grupo do escritório vai ao `@g.us` pelo sender Evolution (pacer da 289). Mesma política do
+ * envio Meta: conveniência, a liquidação já está gravada, falha é contada e registrada, sem nova tentativa. Uma mensagem só; o
+ * worker não conhece o telefone do solicitante, então `mentionRequester` não vira marcação.
+ */
+async function deliverGroupSummary(input: {
+  readonly candidate: SettlementCandidate
+  readonly context: JobRoutineContext
+  readonly counters: Counters
+  readonly dependencies: WhatsAppCommandSettlementRoutineDependencies
+  readonly groupJid: string
+  readonly text: string
+}): Promise<void> {
+  const { candidate, counters, dependencies } = input
+  try {
+    if (!input.groupJid.endsWith(GROUP_JID_SUFFIX)) throw new TypeError('NotAGroup')
+    await dependencies.groupSender.sendText({
+      body: input.text,
+      companyId: candidate.companyId,
+      number: input.groupJid,
+    })
+    counters.summariesSent += 1
+  } catch (error) {
+    counters.summariesUndelivered += 1
+    // Só o nome do erro: a mensagem do Evolution pode ecoar o jid, o número ou o corpo.
+    safeLogError({
+      logger: dependencies.logger,
+      message: 'whatsapp_command_settlement_group_summary_undelivered',
+      metadata: {
+        ...candidateMetadata(input),
+        reason: error instanceof Error ? error.name : 'UnknownError',
+      },
+    })
+  }
 }
 
 /**

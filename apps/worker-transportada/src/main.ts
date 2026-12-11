@@ -1698,6 +1698,17 @@ export async function startWorkerRuntime(
                   candidates: new DrizzleSettlementCandidateRepository(
                     database.db as ReturnType<typeof createDrizzleProvider>['db'],
                   ),
+                  /** Spec 355 T4.2b: o resumo do pedido do grupo do escritório, pelo Evolution da empresa e o pacer da 289. */
+                  groupSender: createEvolutionClientDocumentSender({
+                    envelopeProvider: createSecretEnvelopeProvider(cryptography.envelopeKeyRing),
+                    pacer: createEvolutionSendPacer({
+                      claimSlot: createDrizzleEvolutionSendSlotClaimer(
+                        database.db as ReturnType<typeof createDrizzleProvider>['db'],
+                      ),
+                      maxWaitMs: 120_000,
+                    }),
+                    runner: database.db as ReturnType<typeof createDrizzleProvider>['db'],
+                  }),
                   logger,
                   now: () => new Date(),
                   recipients: new DrizzleSettlementCandidateRepository(

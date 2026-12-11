@@ -66,7 +66,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 - [x] T4.1 Contratos: a liquidação do canal `evolution_group` não fatura, posta o resumo no grupo e grava
       `billing_offer_status = offered` com 24 h; sem CT-e autorizado, não há oferta.
 - [x] T4.2 Implementar em `settle-whatsapp-command.use-case.ts` e resposta pelo gateway de grupo.
-- [ ] T4.2b Worker: `deliverSummary` envia ao grupo pelo sender Evolution com o pacer da 289 quando a rota devolve
+- [x] T4.2b Worker: `deliverSummary` envia ao grupo pelo sender Evolution com o pacer da 289 quando a rota devolve
       `delivery: { group }`, nunca à Meta; colunas novas no espelho `worker-transportada/src/database/whatsapp-command.schema.ts`.
       Contrato e integração do worker primeiro (molde: `worker main.ts` ~1478 e `whatsapp-command-settlement.routine.ts`).
 - [x] T4.3 Contratos + `office-group-billing.use-case.ts`: `faturar <código> <dias>`, mesma pessoa, oferta válida,

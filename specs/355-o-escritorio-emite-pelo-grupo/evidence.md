@@ -386,3 +386,18 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   Dublê só do caso de uso de faturamento (CT-e do mundo semeado não existem em `cte_documents`), idempotente pela chave como o real.
 - Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` (api) limpo; `bun run test` (api) 17086 pass, 35 skip pré-existentes, 0 fail; integrações 144 (repository,
   settlement) + T3.x (number-resolution, preview-request, confirm, inbound) + settlement do grupo + billing: 49 pass, 0 fail, 0 skip, 10 arquivos. `prettier --check` limpo.
+
+## T4.2b — o worker entrega o resumo no grupo (11/12/2026)
+
+- Vermelho primeiro (commit `e339763d6`): `bun test ./test/whatsapp-command-settlement.contract.test.ts` no worker -> 28 pass, 10 fail (sete da rotina, três do gateway).
+- Rotina (`whatsapp-command-settlement.routine.ts`): `delivery` ausente ou `actor_meta` segue idêntico (Meta, número verificado); `none` não envia e nem procura o número;
+  `{ group }` envia `groupMessage.text` ao `@g.us` pelo sender Evolution (`createEvolutionClientDocumentSender` com o pacer da 289, montado em `main.ts` igual aos outros
+  envios do worker) e **nunca** cai para a Meta; sem `groupMessage` não envia; destino que não termina em `@g.us` conta como não entregue e não sai.
+- Falha de envio ao grupo: a política que a rotina já tem para o envio Meta (a liquidação já está gravada; conta em `summariesUndelivered`, loga e segue, sem nova tentativa) — não reinventei.
+  Log só com `companyId`/`correlationId`/`requestId` e `error.name` (contrato: sem texto, telefone, jid nem mensagem do provedor).
+- Gateway (`whatsapp-command-settlement-api.gateway.ts`): lê `delivery` e `groupMessage`; `delivery` presente e irreconhecível vira `none` (na dúvida ninguém recebe); ausente (API antiga) fica ausente.
+- **Marcação do solicitante: não feita.** O sender Evolution do worker só tem `sendText(number, body)` (sem menções) e a resposta da rota não traz o telefone do solicitante;
+  `mentionRequester` é lido e ignorado, o grupo recebe o texto sem marcação. Para marcar, a API teria de devolver o telefone e o sender ganhar `mentions` (decisão a tomar, fora desta task).
+- Espelho `whatsapp-command.schema.ts` do worker: **nenhuma coluna nova na T4.2b** — a rotina lê só a resposta da API. (As colunas de oferta entram na T4.4.)
+- Gates (worker): `tsc --noEmit` 0 erros; `bun run lint` limpo; `bun run test` 3373 pass, 5 fail — os 5 são `threaded canhoto barcode decoder`/`leitura do canhoto contra o original`
+  (`canhoto decode thread exited with 13`, decodificador nativo em worker_thread desta máquina), arquivos que esta task não tocou; os 38 da liquidação passam.

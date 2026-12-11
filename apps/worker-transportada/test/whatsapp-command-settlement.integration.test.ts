@@ -202,6 +202,7 @@ describeDatabase('liquidação dos pedidos de WhatsApp (integration)', () => {
         },
       },
       candidates: repository,
+      groupSender: { sendText: async () => undefined },
       logger: SILENT_LOGGER,
       now: () => now,
       recipients: repository,

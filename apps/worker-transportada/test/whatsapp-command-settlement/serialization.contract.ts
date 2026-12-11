@@ -80,6 +80,7 @@ describe('a retomada corre em série (spec 144 T014)', () => {
           ]
         },
       },
+      groupSender: { sendText: async () => undefined },
       logger: { error() {}, info() {}, warn() {} },
       now: () => NOW,
       recipients: { findVerifiedPhone: async () => undefined },

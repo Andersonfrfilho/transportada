@@ -29,7 +29,19 @@ export type SettlementCandidateSourcePort = Readonly<{
   }): Promise<readonly SettlementCandidate[]>
 }>
 
-export type SettlementApiResult = Readonly<{ message: string | undefined; outcome: string }>
+/**
+ * Spec 355 T4.2b: para onde vai o resumo. `actor_meta` é o canal de sempre (chat Meta de quem confirmou); `{ group }` é o
+ * `@g.us` do escritório (Evolution); `none` é nada. Ausente (API antiga) vale `actor_meta`.
+ */
+export type SettlementDelivery = 'actor_meta' | 'none' | Readonly<{ group: string }>
+
+export type SettlementApiResult = Readonly<{
+  delivery?: SettlementDelivery
+  /** O texto do grupo; a marcação do solicitante (`mentionRequester`) o worker ainda não sabe fazer. */
+  groupMessage?: Readonly<{ mentionRequester: boolean; text: string }> | undefined
+  message: string | undefined
+  outcome: string
+}>
 
 export type WhatsAppCommandSettlementApiPort = Readonly<{
   settle(input: {
@@ -57,4 +69,13 @@ export type SettlementSummarySenderPort = Readonly<{
     readonly companyId: string
     readonly to: string
   }): Promise<void>
+}>
+
+/** Spec 355 T4.2b: o sender Evolution do grupo, com o pacer da 289; `number` é o `@g.us`. */
+export type SettlementGroupSenderPort = Readonly<{
+  sendText(input: {
+    readonly body: string
+    readonly companyId: string
+    readonly number: string
+  }): Promise<unknown>
 }>
