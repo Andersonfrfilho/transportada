@@ -114,3 +114,18 @@
   (spec 154, T201)", o mesmo grupo alheio de T1.3 (depende do banco do `.env.test`, não tocado aqui).
 - Pendência para a T4 (painel): o contrato fixa `/v1/office-whatsapp-groups`. Nenhuma outra rota do `main.ts` tem `/v1`, e o
   cliente do painel monta a base sem ele: a tela de cadastro precisa chamar com `/v1` (ou o prefixo sai do contrato).
+
+## T2.3 — Injeção em `main.ts` e auditoria `office_whatsapp_group.*`
+
+- `main.ts`: `createOfficeWhatsappGroupRoutes({ useCase: createOfficeWhatsappGroupUseCase({ audit, listEvolutionGroups:
+whatsappEvolution.listGroups, repository: new DrizzleOfficeWhatsappGroupRepository(database) }) })`, ao lado do canal da
+  contratante (mesma fonte de grupos do Evolution).
+- Auditoria: `infrastructure/drizzle-office-whatsapp-group-audit.gateway.ts` grava em `audit_logs` com
+  `action` = `office_whatsapp_group.created|updated|deleted`, `entityType`/`targetType` = `office_whatsapp_group`,
+  `permission` = `settings.manage`, ator, empresa, correlation id e a linha. Sem telefone, sem `groupJid`. A auditoria é
+  gravada depois do commit do repositório (não na mesma transação): um corte entre os dois perde o registro, não o grupo.
+- Teste: `whatsapp-group-identity.integration.ts` → "a auditoria do escritório grava office_whatsapp_group.\* ..." (grava e lê
+  a linha de `audit_logs` do Postgres).
+- Contrato T2.1 (auditoria do caso de uso, sem telefone, leitura e recusa sem auditoria): 31 pass, 0 fail.
+- Gates: `bun --env-file=../../.env test --timeout 120000 ./test/integration/whatsapp-group-identity.integration.ts` → 4 pass,
+  0 fail. `bun run typecheck` → exit 0. `bun run lint` (api) → exit 0. Prettier aplicado nos arquivos alterados.

@@ -30,7 +30,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       outro dono, 422 de responsável inválido, tenant negativo.
 - [x] T2.2 Domínio, repositório `drizzle-office-whatsapp-group.repository.ts`, use cases `create*` e rotas, seguindo o
       molde de `contractor-occurrence-channel.routes.ts`; `GET …/available` reusa `fetchAllGroups`.
-- [ ] T2.3 Injeção em `main.ts` + auditoria `office_whatsapp_group.*`.
+- [x] T2.3 Injeção em `main.ts` + auditoria `office_whatsapp_group.*`.
 
 ## Fase 3 — Comando no grupo (API)
 

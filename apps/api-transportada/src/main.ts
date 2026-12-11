@@ -1016,6 +1016,10 @@ import { createContractorManualNoticeRepository } from './occurrence-conversatio
 import { createContractorOccurrenceChannelUseCase } from './occurrence-conversation/application/contractor-occurrence-channel.use-case.js'
 import { DrizzleContractorOccurrenceChannelRepository } from './occurrence-conversation/infrastructure/drizzle-contractor-occurrence-channel.repository.js'
 import { createContractorOccurrenceChannelRoutes } from './occurrence-conversation/presentation/contractor-occurrence-channel.routes.js'
+import { createOfficeWhatsappGroupUseCase } from './office-whatsapp-groups/application/office-whatsapp-group.use-case.js'
+import { createDrizzleOfficeWhatsappGroupAudit } from './office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group-audit.gateway.js'
+import { DrizzleOfficeWhatsappGroupRepository } from './office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group.repository.js'
+import { createOfficeWhatsappGroupRoutes } from './office-whatsapp-groups/presentation/office-whatsapp-group.routes.js'
 import {
   createDrizzleOccurrenceConversationUnassignedDismisser,
   createDrizzleOccurrenceConversationUnassignedReader,
@@ -5828,6 +5832,14 @@ function createApplicationRoutes({
             repository: whatsappEvolutionRepository,
             secrets: whatsappEvolutionSecrets,
           }).sendText({ body, companyId, mentionNumber, number: groupJid }),
+      }),
+    }),
+    /** Spec 355 T2: o grupo de WhatsApp do escritório (cadastro em Configurações; o grupo age por procuração do responsável). */
+    ...createOfficeWhatsappGroupRoutes({
+      useCase: createOfficeWhatsappGroupUseCase({
+        audit: createDrizzleOfficeWhatsappGroupAudit(database),
+        listEvolutionGroups: (input) => whatsappEvolution.listGroups(input),
+        repository: new DrizzleOfficeWhatsappGroupRepository(database),
       }),
     }),
     ...createFleetDriverAttachmentRoutes({

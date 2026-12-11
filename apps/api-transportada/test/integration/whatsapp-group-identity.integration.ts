@@ -6,9 +6,9 @@
  * é o `DrizzleOfficeWhatsappGroupRepository` de verdade (não uma cópia da transação), também sob concorrência.
  */
 import { describe, expect } from 'bun:test'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
-import { contractors, officeWhatsappGroups } from '../../src/database/database.schema.js'
+import { auditLogs, contractors, officeWhatsappGroups } from '../../src/database/database.schema.js'
 import { findWhatsappGroupOfficeOwner } from '../../src/database/whatsapp-group-identity.support.js'
 import {
   FleetDriverWhatsappGroupTakenByContractorError,
@@ -16,6 +16,7 @@ import {
 } from '../../src/fleet/domain/fleet.error.js'
 import { DrizzleDriverWhatsappGroupRepository } from '../../src/fleet/infrastructure/drizzle-driver-whatsapp-group.repository.js'
 import { DrizzleFleetDriverRepository } from '../../src/fleet/infrastructure/drizzle-fleet-driver.repository.js'
+import { createDrizzleOfficeWhatsappGroupAudit } from '../../src/office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group-audit.gateway.js'
 import { DrizzleOfficeWhatsappGroupRepository } from '../../src/office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group.repository.js'
 import { OfficeWhatsappGroupTakenError } from '../../src/office-whatsapp-groups/domain/office-whatsapp-group.error.js'
 import { ContractorOccurrenceGroupTakenError } from '../../src/occurrence-conversation/domain/contractor-occurrence-channel.error.js'
@@ -185,6 +186,47 @@ describe('o grupo tem um dono só entre motorista, contratante e escritório (sp
         ])
 
         expect(results.toSorted()).toEqual(['ok', 'taken', 'taken'])
+      })
+    },
+    60_000,
+  )
+
+  testWithPostgres(
+    'a auditoria do escritório grava office_whatsapp_group.* sem telefone na tabela de auditoria (spec 355 T2.3)',
+    async () => {
+      await withConversationDatabase(async (database) => {
+        const { userId, companyId } = await setUp(database)
+        const entityId = '00000000-0000-4000-8000-0000000355c1'
+        await createDrizzleOfficeWhatsappGroupAudit(database.db).record({
+          action: 'office_whatsapp_group.created',
+          actorUserId: userId,
+          companyId,
+          correlationId: 'c',
+          entityId,
+        })
+
+        const rows = await database.db
+          .select({
+            action: auditLogs.action,
+            entityId: auditLogs.entityId,
+            entityType: auditLogs.entityType,
+            permission: auditLogs.permission,
+          })
+          .from(auditLogs)
+          .where(
+            and(
+              eq(auditLogs.companyId, companyId),
+              eq(auditLogs.action, 'office_whatsapp_group.created'),
+            ),
+          )
+        expect(rows).toEqual([
+          {
+            action: 'office_whatsapp_group.created',
+            entityId,
+            entityType: 'office_whatsapp_group',
+            permission: 'settings.manage',
+          },
+        ])
       })
     },
     60_000,
