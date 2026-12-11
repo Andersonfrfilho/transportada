@@ -20,6 +20,7 @@ import {
   type OfficeGroupCommandInput,
 } from '../../src/whatsapp-commands/application/office-group-command.service.js'
 import {
+  speakOfficeGroupBill,
   speakOfficeGroupCancel,
   speakOfficeGroupCommandHint,
   speakOfficeGroupConfirm,
@@ -88,7 +89,7 @@ function harness(
       ? {
           bill: async (input: unknown) => {
             calls.bill.push(input)
-            return { mentionRequester: true, text: 'fatura feita' }
+            return { kind: 'offer_expired' as const }
           },
         }
       : {}),
@@ -184,10 +185,9 @@ describe('Spec 355 T3.8 — despachante do comando do grupo do escritório', () 
         groupJid: GROUP,
         now: NOW,
         requesterPhone: PHONE,
-        responsibleUserId: RESPONSIBLE_ID,
       },
     ])
-    expect(reply).toEqual({ mentionRequester: true, text: 'fatura feita' })
+    expect(reply).toEqual(speakOfficeGroupBill({ kind: 'offer_expired' }))
   })
 
   test('cancelar: expira só o pedido do próprio remetente; com e sem pedido, fala curto', async () => {

@@ -8,10 +8,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { OfficeGroupCommand } from '../../src/whatsapp-commands/domain/office-group-command.policy.js'
+import type { OfficeGroupBillingOutcome } from '../../src/whatsapp-commands/application/office-group-billing.use-case.js'
 import type { OfficeGroupConfirmOutcome } from '../../src/whatsapp-commands/application/office-group-confirm.use-case.js'
 import type { OfficeGroupPreviewOutcome } from '../../src/whatsapp-commands/application/office-group-preview.use-case.js'
 import type { IssuanceVolumetry } from '../../src/whatsapp-commands/domain/issuance-volumetry.policy.js'
 import {
+  speakOfficeGroupBill,
   speakOfficeGroupBilled,
   speakOfficeGroupBillingRefusal,
   speakOfficeGroupCancel,
@@ -693,5 +695,68 @@ describe('Spec 355 T3.8 — cancelar e limite de pedidos', () => {
       mentionRequester: true,
       text: '⏳ *Calma.* Muitos pedidos seguidos.\n➡️ _Próximo passo:_ espere 1 minuto e mande `emitir` de novo.',
     })
+  })
+})
+
+describe('Spec 355 T4.3 — a fala do resultado do `faturar`', () => {
+  const invoice = {
+    amountCents: 784064n,
+    dueDate: '2026-12-26',
+    number: '123',
+    takerName: 'Cliente A',
+  }
+
+  test('billed fala as faturas; already_billed e as recusas reaproveitam a fala fixa', () => {
+    expect(speakOfficeGroupBill({ invoices: [invoice], kind: 'billed' })).toEqual(
+      speakOfficeGroupBilled({ invoices: [invoice] }),
+    )
+    expect(speakOfficeGroupBill({ invoices: [invoice], kind: 'already_billed' })).toEqual(
+      speakOfficeGroupBillingRefusal('already_billed'),
+    )
+    expect(speakOfficeGroupBill({ kind: 'offer_expired' })).toEqual(
+      speakOfficeGroupBillingRefusal('offer_expired'),
+    )
+    expect(speakOfficeGroupBill({ kind: 'no_billing_permission' })).toEqual(
+      speakOfficeGroupBillingRefusal('forbidden'),
+    )
+  })
+
+  test('as recusas de conferência usam a mesma fala do `sim`', () => {
+    for (const kind of [
+      'code_not_found',
+      'group_disabled',
+      'not_requester',
+      'responsible_changed',
+    ] as const) {
+      expect(speakOfficeGroupBill({ kind })).toEqual(speakOfficeGroupConfirm({ kind }))
+    }
+  })
+
+  test('partial lista o que saiu e diz quantos tomadores não; failed diz que nada saiu', () => {
+    const partial = speakOfficeGroupBill({ failed: 2, invoices: [invoice], kind: 'partial' })
+    expect(partial.text).toContain('• Fatura `123` · Cliente A · R$ 7.840,64 · vence em 26/12/2026')
+    expect(partial.text).toContain('⚠️ 2 tomadores não foram faturados. Confira no painel.')
+    expect(
+      speakOfficeGroupBill({ failed: 1, invoices: [invoice], kind: 'partial' }).text,
+    ).toContain('⚠️ 1 tomador não foi faturado. Confira no painel.')
+    expect(speakOfficeGroupBill({ failed: 2, kind: 'failed' })).toEqual({
+      mentionRequester: true,
+      text: '🚫 *Nenhuma fatura saiu.*\n➡️ _Próximo passo:_ confira no painel, ou mande `faturar` de novo.',
+    })
+  })
+
+  test('toda saída marca quem pediu, cabe no limite e não traz telefone nem jid', () => {
+    const outcomes: OfficeGroupBillingOutcome[] = [
+      { invoices: [invoice], kind: 'billed' },
+      { failed: 1, invoices: [invoice], kind: 'partial' },
+      { failed: 1, kind: 'failed' },
+      { kind: 'offer_expired' },
+    ]
+    for (const outcome of outcomes) {
+      const speech = speakOfficeGroupBill(outcome)
+      expect(speech.mentionRequester).toBe(true)
+      expect(speech.text.length).toBeLessThanOrEqual(1500)
+      expect(speech.text).not.toContain('@g.us')
+    }
   })
 })
