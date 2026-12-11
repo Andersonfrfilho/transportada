@@ -463,6 +463,7 @@ export class DrizzleWhatsAppCommandRepository implements WhatsAppCommandReposito
 
   /** `where status = <de onde sai>` torna a repetição da liquidação inofensiva. */
   public async markSettled(input: {
+    readonly billingOffer?: Readonly<{ expiresAt: Date }>
     readonly companyId: string
     readonly fromStatus?: WhatsAppCommandSettlingStatus
     readonly id: string
@@ -473,6 +474,9 @@ export class DrizzleWhatsAppCommandRepository implements WhatsAppCommandReposito
     const updated = await this.database
       .update(requests)
       .set({
+        ...(input.billingOffer === undefined
+          ? {}
+          : { billingOfferExpiresAt: input.billingOffer.expiresAt, billingOfferStatus: 'offered' }),
         nextSettlementAt: null,
         settledAt: input.now,
         settlementOutcome: input.settlementOutcome,

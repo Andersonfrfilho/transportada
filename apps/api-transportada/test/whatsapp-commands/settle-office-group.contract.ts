@@ -255,8 +255,8 @@ describe('liquidação do pedido do grupo do escritório (spec 355 T4.1)', () =>
     // O texto Meta pessoal fica ausente: um worker antigo não pode mandar o resumo do grupo ao chat do responsável.
     expect(outcome.message).toBeUndefined()
     expect(outcome.groupMessage?.mentionRequester).toBe(true)
-    expect(outcome.groupMessage?.text).toContain('2 CT-e autorizados')
-    expect(outcome.groupMessage?.text).toContain('1 CT-e rejeitado')
+    expect(outcome.groupMessage?.text).toContain('2 autorizados')
+    expect(outcome.groupMessage?.text).toContain('1 rejeitado')
     expect(outcome.groupMessage?.text).toContain('1003')
     expect(outcome.groupMessage?.text).toContain('539')
     expect(outcome.groupMessage?.text).toContain(`faturar ${SHORT_CODE}`)

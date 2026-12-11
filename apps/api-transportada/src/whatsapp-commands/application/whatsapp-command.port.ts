@@ -194,6 +194,8 @@ export type WhatsAppCommandRepositoryPort = Readonly<{
   markSettled(
     input: RequestReference &
       Readonly<{
+        /** Spec 355: a oferta de fatura do grupo, gravada no mesmo UPDATE (`offered` até `expiresAt`). */
+        billingOffer?: Readonly<{ expiresAt: Date }>
         fromStatus?: WhatsAppCommandSettlingStatus
         now: Date
         outcome: WhatsAppCommandSettlementOutcome

@@ -195,7 +195,7 @@ describe('a liquidação do pedido do grupo do escritório, contra Postgres (spe
       expect(outcome.delivery).toEqual({ group: GROUP_JID })
       expect(outcome.billingOffer).toEqual({ count: 1, shortCode })
       expect(outcome.message).toBeUndefined()
-      expect(outcome.groupMessage?.text).toContain('1 CT-e autorizado')
+      expect(outcome.groupMessage?.text).toContain('1 autorizado')
       expect(outcome.groupMessage?.text).toContain('539')
       const [row] = await db
         .select()

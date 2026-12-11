@@ -337,3 +337,25 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   `sim` sem marca por quem pediu -> 1 lote, pedido com `channel`/`groupJid`/`requesterPhone` no banco, reentrega ignorada, claims M1..M3; cancelar só do dono.
 - Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` (api) limpo; `bun run test` (api) 17050 pass, 35 skip pré-existentes, 0 fail; integrações 144
   (repository, settlement, issuance-preview/confirm) + T3.4-T3.6 + T3.8 + claim do grupo: 51 pass, 0 fail, 9 arquivos. Hooks do commit rodaram.
+
+## T4.1 e T4.2 — Liquidação do pedido do grupo (11/12/2026)
+
+- Vermelho primeiro (commit `d27e0947c`): `whatsapp-commands.contract.test.ts` -> `Export named 'billAuthorizedCtes' not found` (0 pass, 1 error);
+  integração `office-group-settlement.integration.ts` -> 0 pass, 2 fail com `esperava settled, veio deferred`, o defeito D-c real:
+  o pedido do grupo, sem vencimento congelado, lançava `WHATSAPP_COMMAND_DUE_DATE_MISSING` e entrava no recuo.
+- `settleDispatched` com `channel === 'evolution_group'` vai para `settleOfficeGroupRequest` e nunca chama `billAuthorizedCtes`. Mesmo critério
+  de estado final/2 h da 144 (`completed`/`timed_out`). Oferta (`billing_offer_status = 'offered'`, `billing_offer_expires_at = now + 24 h`) gravada
+  no MESMO UPDATE do `markSettled` (`billingOffer?: { expiresAt }`) só com CT-e autorizado, grupo existente e `enabled` (novo dep opcional `officeGroups.findOfficeGroup`),
+  responsável revalidado com `billing.create` e `shortCode`. Sem isso, o resumo diz "fatura pelo painel". Ator suspenso/de serviço: `actor_not_authorized`,
+  `delivery: 'none'`, nada no grupo (T014b M2).
+- Resposta da rota: `delivery: 'actor_meta' | 'none' | { group }` (sempre presente; `meta_direct` devolve `actor_meta` e o corpo antigo), `groupMessage { text, mentionRequester }`
+  (texto de `speakOfficeGroupSettlement`) e `billingOffer { shortCode, count }`. No grupo `message` fica ausente: um worker antigo não manda o resumo ao chat Meta do responsável.
+- Para a T4.3: `readSnapshot` e `billAuthorizedCtes` exportados; `billAuthorizedCtes` recebe `dueDate` como parâmetro (a Meta passa `request.dueDate`, mesma chamada de antes, coberto).
+- Contratos `settle-office-group.contract.ts` (grupo ativo, sem autorizado, pendente/timed_out, desligado, removido/sem leitor, sem `billing.create`, suspenso, sem recuo,
+  sem telefone/jid/número no texto e no log, `meta_direct` inalterado, `billAuthorizedCtes` com `dueDate` parâmetro) e três casos na `settlement-routes.contract.ts` (`actor_meta`, `{group}`, `none`):
+  `whatsapp-commands.contract.test.ts` 1133 pass, 0 fail.
+- Integração (Postgres local, `.env`): pedido do grupo com autorizado e rejeitado -> `settled`, `offered`, expira em 24 h, 0 faturas no banco, repetição `already_settled`;
+  grupo desligado -> `delivery: 'none'`, sem oferta, 0 faturas. `meta_direct` segue provado pela `whatsapp-command-settlement.integration.ts` da 144 (4 pass, 0 fail, sem mudança).
+- Gates: `bun run typecheck` (raiz) 0 erros; `bun run lint` (api) limpo; `bun run test` (api) 17065 pass, 35 skip pré-existentes, 0 fail; integrações 144 (repository 6,
+  settlement 4, issuance-preview 1, issuance-confirm 3) + T3.x (number-resolution 10, preview-request 13, confirm 5, inbound 2) + settlement do grupo 2: 0 fail.
+- Nada ligado em `main.ts` (T4.5) e o worker não foi tocado (T4.2b): o campo novo é aditivo.

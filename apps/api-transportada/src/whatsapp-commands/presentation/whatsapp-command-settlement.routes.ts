@@ -51,10 +51,14 @@ export function createWhatsAppCommandSettlementRoutes(
   ]
 }
 
-function toResponseBody(outcome: SettleWhatsAppCommandOutcome): Readonly<Record<string, string>> {
+function toResponseBody(outcome: SettleWhatsAppCommandOutcome): Readonly<Record<string, unknown>> {
   switch (outcome.kind) {
     case 'settled':
       return {
+        ...(outcome.billingOffer === undefined ? {} : { billingOffer: outcome.billingOffer }),
+        // O worker antigo ignora este campo; o novo só leva ao grupo quando ele é `{ group }` (spec 355 T4.2).
+        delivery: outcome.delivery ?? 'actor_meta',
+        ...(outcome.groupMessage === undefined ? {} : { groupMessage: outcome.groupMessage }),
         // Sem resumo para quem perdeu o acesso: a chave some, e o worker não envia nada (T014b).
         ...(outcome.message === undefined ? {} : { message: outcome.message }),
         outcome: outcome.kind,

@@ -25,6 +25,8 @@ import {
   describeIssuanceGroup,
 } from '../domain/issuance-confirmation.policy.js'
 import { buildBillingInvoiceIdempotencyKey } from '../domain/issuance-idempotency.policy.js'
+import { OFFICE_BILLING_OFFER_HOURS } from '../domain/office-group-speech.constant.js'
+import { speakOfficeGroupSettlement } from '../domain/office-group-speech.policy.js'
 import {
   computeNextSettlementAttemptAt,
   hasExhaustedSettlementAttempts,
@@ -63,6 +65,7 @@ const BILLING_CREATE_POLICY = { permission: 'billing.create', scope: 'company' }
 const TAKER_MISSING = 'WHATSAPP_COMMAND_TAKER_MISSING'
 const UNKNOWN_GROUP_LABEL = 'Grupo do pedido'
 const REQUEST_PREFIX_LENGTH = 8
+const HOUR_MS = 3_600_000
 /** Sem documento, nota nem motivo: não se sabe se quem confirmou ainda tem acesso (T014b M2). */
 const SETTLEMENT_FAILED_MESSAGE = (requestId: string): string =>
   `Não consegui concluir o pedido ${requestId.slice(0, REQUEST_PREFIX_LENGTH)}. Confira os documentos no painel.`
@@ -84,6 +87,16 @@ export type SettleWhatsAppCommandDependencies = Readonly<{
   >
   documents: WhatsAppCommandSettlementReaderPort
   logger: ApiLogger
+  /**
+   * Spec 355: o grupo do escritório do pedido `evolution_group`. Ausente (ou grupo apagado), o pedido liquida sem oferta e sem
+   * entrega: o resultado fica no painel.
+   */
+  officeGroups?: Readonly<{
+    findOfficeGroup(input: {
+      readonly companyId: string
+      readonly groupJid: string
+    }): Promise<null | { readonly enabled: boolean }>
+  }>
   /** Membership ativa + empresa ativa + permissões, pelo mesmo caminho do canal; `null` é recusa. */
   resolveActor(input: {
     readonly companyId: string
@@ -98,6 +111,9 @@ export type SettleWhatsAppCommandInput = Readonly<{
   requestId: string
 }>
 
+/** Para onde o worker leva o resumo: o chat do ator (Meta, 144), o grupo (jid) ou lugar nenhum (spec 355). */
+export type SettlementDelivery = 'actor_meta' | 'none' | Readonly<{ group: string }>
+
 export type SettleWhatsAppCommandOutcome =
   | Readonly<{ kind: 'already_settled' }>
   /** T020 (B2): lançou fora do domínio; a varredura só volta a ele depois do recuo. */
@@ -106,7 +122,13 @@ export type SettleWhatsAppCommandOutcome =
   | Readonly<{ kind: 'resumed'; result: ConfirmDocumentSelectionOutcome['kind'] }>
   | Readonly<{
       kind: 'settled'
-      /** Ausente quando o ator perdeu o acesso: o resumo não sai para ele (T014b). */
+      /** Só a oferta de fatura do grupo (T4.2): o código curto e quantos CT-e autorizados ela cobre. */
+      billingOffer?: Readonly<{ count: number; shortCode: string }> | undefined
+      /** Ausente no canal Meta (144): ele é `actor_meta`. No grupo, o worker lê `delivery`, nunca a `message`. */
+      delivery?: SettlementDelivery | undefined
+      /** O resumo do pedido do grupo, pronto para o worker enviar; só com `delivery = { group }`. */
+      groupMessage?: Readonly<{ mentionRequester: boolean; text: string }> | undefined
+      /** Ausente quando o ator perdeu o acesso: o resumo não sai para ele (T014b). Sempre ausente no grupo. */
       message: string | undefined
       settlementOutcome: WhatsAppCommandSettlementCode
       status: WhatsAppCommandSettlementOutcome
@@ -119,14 +141,14 @@ export type SettleWhatsAppCommand = (
 
 type Deps = SettleWhatsAppCommandDependencies
 
-type SettlementSnapshot = Readonly<{
+export type SettlementSnapshot = Readonly<{
   ctes: readonly SettlementCteDocument[]
   failedGroups: readonly SettlementFailedGroup[]
   nfse: readonly SettlementNfseInvoice[]
   outcomes: readonly WhatsAppCommandDocumentOutcome[]
 }>
 
-type BillingResult = Readonly<{
+export type BillingResult = Readonly<{
   failures: readonly SettlementBillingFailure[]
   invoices: readonly SettlementInvoice[]
 }>
@@ -300,14 +322,20 @@ async function settleDispatched(
     status: request.status,
   })
   if (verdict === 'wait') return { kind: 'waiting' }
+  // Spec 355: o pedido do grupo nunca fatura aqui (sem vencimento congelado); quem fatura é o `faturar <código> <dias>`.
+  if (request.channel === 'evolution_group') {
+    return settleOfficeGroupRequest(deps, { ...input, snapshot, verdict })
+  }
 
   const canBill = await revalidateActor(deps, request)
-  const billing = canBill ? await billAuthorizedCtes(deps, { ...input, snapshot }) : NO_BILLING
+  const billing = canBill
+    ? await billAuthorizedCtes(deps, { ...input, dueDate: request.dueDate, snapshot })
+    : NO_BILLING
   const settlementOutcome = resolveSettlementCode({ billing, canBill, verdict })
   return finish(deps, { ...input, billing, settlementOutcome, snapshot })
 }
 
-async function readSnapshot(
+export async function readSnapshot(
   deps: Deps,
   request: WhatsAppCommandRequest,
 ): Promise<SettlementSnapshot> {
@@ -393,7 +421,10 @@ export async function resolveHumanActorForUser(
 /** Pelo mesmo `authorize` do router: ativa, na empresa do pedido, e ainda com `billing.create`. */
 async function revalidateActor(deps: Deps, request: WhatsAppCommandRequest): Promise<boolean> {
   const actor = await resolveHumanActor(deps, request)
-  if (actor === null) return false
+  return actor !== null && canBillAs(deps, actor)
+}
+
+function canBillAs(deps: Deps, actor: AuthenticatedContext<CompanyContext>): boolean {
   try {
     deps.authorization.authorize(actor, BILLING_CREATE_POLICY)
     return true
@@ -402,10 +433,12 @@ async function revalidateActor(deps: Deps, request: WhatsAppCommandRequest): Pro
   }
 }
 
-async function billAuthorizedCtes(
+/** O vencimento é parâmetro: a Meta passa o do pedido; o `faturar` do grupo passa o que o responsável escolheu (T4.3). */
+export async function billAuthorizedCtes(
   deps: Deps,
   input: {
     readonly correlationId: string
+    readonly dueDate: string | undefined
     readonly request: WhatsAppCommandRequest
     readonly snapshot: SettlementSnapshot
   },
@@ -416,7 +449,7 @@ async function billAuthorizedCtes(
     missingTaker > 0 ? [{ code: TAKER_MISSING, takerTaxId: undefined }] : []
   if (groups.size === 0) return { failures: missing, invoices: [] }
 
-  const { dueDate } = request
+  const { dueDate } = input
   // A prévia não congela CT-e sem vencimento: pedido com CT-e e sem data não existe.
   if (dueDate === undefined) throw new Error('WHATSAPP_COMMAND_DUE_DATE_MISSING')
   const ordered = [...groups].toSorted(([left], [right]) => left.localeCompare(right))
@@ -508,6 +541,120 @@ function requireInvoiceId(invoice: Readonly<Record<string, unknown>>): string {
   const { id } = invoice
   if (typeof id !== 'string' || id.length === 0) throw new Error('BILLING_INVOICE_ID_MISSING')
   return id
+}
+
+type OfficeGroupSettlementWork = Readonly<{
+  correlationId: string
+  request: WhatsAppCommandRequest
+  snapshot: SettlementSnapshot
+  verdict: WhatsAppCommandSettlementVerdict
+}>
+
+/**
+ * Spec 355 (T3.1 item 4): liquida o pedido do grupo com o mesmo critério da 144 e nunca fatura. A oferta de 24 h é gravada no
+ * MESMO UPDATE do `markSettled`, e só com CT-e autorizado, grupo existente e ativo e responsável (revalidado) com `billing.create`.
+ * O resumo vai ao grupo, nunca ao chat Meta do responsável; sem grupo ativo o pedido fica liquidado e o resultado, no painel.
+ */
+async function settleOfficeGroupRequest(
+  deps: Deps,
+  input: OfficeGroupSettlementWork,
+): Promise<SettleWhatsAppCommandOutcome> {
+  const { request, snapshot } = input
+  const { groupJid } = request
+  const actor = await resolveHumanActor(deps, request)
+  const group =
+    groupJid === undefined
+      ? null
+      : ((await deps.officeGroups?.findOfficeGroup({ companyId: request.companyId, groupJid })) ??
+        null)
+  const groupOpen = group?.enabled === true && groupJid !== undefined
+  const authorized = snapshot.ctes.filter(
+    (document) =>
+      classifyWhatsAppCommandDocument(document.status) === 'success' &&
+      document.cteDocumentId !== undefined,
+  ).length
+  const now = deps.clock()
+  const offerable =
+    actor !== null &&
+    canBillAs(deps, actor) &&
+    groupOpen &&
+    authorized > 0 &&
+    request.shortCode !== undefined
+  const billingOffer =
+    offerable && request.shortCode !== undefined
+      ? { count: authorized, shortCode: request.shortCode }
+      : undefined
+  const settlementOutcome: WhatsAppCommandSettlementCode =
+    actor === null
+      ? 'actor_not_authorized'
+      : resolveSettlementCode({ billing: NO_BILLING, canBill: true, verdict: input.verdict })
+  const status = settlementOutcome === 'completed' ? 'settled' : 'settled_partial'
+  const marked = await deps.commands.markSettled({
+    ...(billingOffer === undefined
+      ? {}
+      : {
+          billingOffer: {
+            expiresAt: new Date(now.getTime() + OFFICE_BILLING_OFFER_HOURS * HOUR_MS),
+          },
+        }),
+    companyId: request.companyId,
+    id: request.id,
+    now,
+    outcome: status,
+    settlementOutcome,
+  })
+  if (!marked) return { kind: 'already_settled' }
+
+  safeLogInfo({
+    logger: deps.logger,
+    message: 'whatsapp.command.settled',
+    metadata: {
+      ...logMetadata(input),
+      ...countOutcomes(snapshot, NO_BILLING),
+      channel: request.channel,
+      offered: String(billingOffer !== undefined),
+      settlementOutcome,
+      status,
+    },
+  })
+  // Quem perdeu o acesso não recebe o que o pedido produziu (T014b M2), nem no grupo.
+  if (actor === null || !groupOpen) {
+    return { delivery: 'none', kind: 'settled', message: undefined, settlementOutcome, status }
+  }
+  const speech = speakOfficeGroupSettlement({
+    authorized,
+    billingOffer: billingOffer === undefined ? undefined : { code: billingOffer.shortCode },
+    pending: snapshot.outcomes.filter((outcome) => outcome === 'pending').length,
+    rejected: describeRejected(snapshot),
+  })
+  return {
+    billingOffer,
+    delivery: { group: groupJid },
+    groupMessage: speech,
+    kind: 'settled',
+    message: undefined,
+    settlementOutcome,
+    status,
+  }
+}
+
+/** Número da nota e motivo da SEFAZ; passo que não saiu entra pelo rótulo do grupo e o código. */
+function describeRejected(snapshot: SettlementSnapshot): { number: string; reason: string }[] {
+  const failed = snapshot.ctes
+    .filter((document) => classifyWhatsAppCommandDocument(document.status) === 'failure')
+    .map((document) => ({
+      number: document.nfeNumber,
+      reason:
+        document.status === 'cancelled'
+          ? 'CT-e cancelado'
+          : [document.errorCode, document.errorCause]
+              .filter((part) => part !== undefined)
+              .join(' — '),
+    }))
+  return [
+    ...failed,
+    ...snapshot.failedGroups.map((group) => ({ number: group.label, reason: group.reason })),
+  ]
 }
 
 function resolveSettlementCode(input: {
