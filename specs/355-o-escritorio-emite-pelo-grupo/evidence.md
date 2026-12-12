@@ -567,3 +567,8 @@ mesmo com a fatura criada). Agora a fatura ilegível é contada em `failed` (`pa
 
 - Testes: `office-group-billing.contract.ts` (2 casos novos: todos ruins vira `failed`; um ruim e um bom vira `partial`).
 - Vermelho: `error: BILLING_INVOICE_AMOUNT_INVALID` nos 2 (17 pass, 2 fail). Verde: 19 pass, 0 fail; typecheck limpo.
+
+### Item 7 (D3) — comentário de cabeçalho que prometia mais do que o código faz
+
+O cabeçalho de `office-whatsapp-group.use-case.ts` dizia que a trava do repositório reconfere o responsável na mesma transação. Não reconfere: `create` trava e reconfere só o dono do grupo (jid), e `update` não
+confere nada. Corrigido o COMENTÁRIO para dizer isso e apontar a revalidação em tempo de uso como a proteção real. Comportamento inalterado (sem teste novo; `bun run typecheck` limpo).

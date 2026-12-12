@@ -2,8 +2,10 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  *
  * Spec 355 T2.2: o cadastro do grupo de WhatsApp do escritório. O grupo age por procuração do responsável (D2), então
- * a membership dele com `cte.manage` e `cte.submit` é conferida antes de gravar (a trava do repositório confere de novo, na mesma
- * transação do insert). Toda escrita audita `office_whatsapp_group.*` sem telefone.
+ * a membership dele com `cte.manage` e `cte.submit` é conferida antes de gravar. A conferência é só do caso de uso: a trava do
+ * repositório reconfere o dono do grupo (`jid`) na transação do insert, mas NÃO a elegibilidade do responsável, nem em `update`.
+ * O que protege uma membership que perde as permissões depois é a revalidação em tempo de uso (preview, confirmação, liquidação e
+ * `faturar` resolvem o ator de novo). Toda escrita audita `office_whatsapp_group.*` sem telefone.
  */
 import type { CompanyPermission } from '../../identity/domain/authorization.policy.js'
 import { ApiError } from '../../shared/api.error.js'
