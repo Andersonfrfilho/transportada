@@ -96,7 +96,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       aceite e nota em **homologação**. Executado pelo Anderson.
       Roteiro escrito; execução pendente do Anderson.
 - [x] T6.2 Runbook (`docs/runbooks/evolution-staging.md`): cadastrar, desligar e ler o rastro; `bunx prettier --write`.
-- [ ] T6.3 Revisão final: `code-reviewer` + `security-reviewer` (foco em procuração, telefone e tenant).
+- [x] T6.3 Revisão final: `code-reviewer` + `security-reviewer` (foco em procuração, telefone e tenant).
 
 A ida a `main` segue a promoção normal de staging, com aprovação humana.
 

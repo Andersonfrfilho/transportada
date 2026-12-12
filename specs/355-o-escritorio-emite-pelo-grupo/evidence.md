@@ -583,3 +583,11 @@ painel/e-mail). Nenhum código mudou. Cobertura atual do comportamento: `settle-
 
 - **N1:** `normalizeOfficeShortCode` só é usado em teste. Mantido: remover é limpeza sem efeito no produto e fora do escopo desta correção.
 - **N2:** o valor `'declined'` no CHECK de `billing_offer_status` não é gravado por nenhum caminho. Mantido: tirar o valor exige migration (CHECK), que pede plano de rollback e aprovação; registrado como ressalva.
+
+## T6.3 — fechamento da revisão final
+
+Revisão de segurança e de código (sonnet) acharam 1 bloqueio (B1, retomada do grupo) e 6 itens a corrigir; todos
+corrigidos em `574bf4f6c`..`a21729010`. Revalidação por `code-reviewer`: aprovada, sem bloqueio. Ressalvas aceitas:
+409 de grupo tomado sai antes do 403 (sonda de jid por quem tem só `settings.manage`); fatura gravada com valor ilegível
+responde "falhou" ao grupo; leitura do responsável e `update enabled:true` não são atômicos. Typecheck 0 erros; contrato
+`whatsapp-commands`+`office-whatsapp-groups` 1206 pass; integrações settlement/billing/inbound passam.
