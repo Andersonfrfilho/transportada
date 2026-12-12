@@ -209,7 +209,18 @@ async function resumeStuck(
   const actor = await resolveHumanActor(deps, request)
   const metadata = logMetadata(input)
   if (actor === null) return closeDeniedResume(deps, input)
-  const result = await deps.resume({ actor, requestId: request.id })
+  // O pedido do grupo só abre com o mesmo grupo e telefone (spec 355): sai do próprio pedido, nunca de fora.
+  const requester =
+    request.channel === 'evolution_group' &&
+    request.groupJid !== undefined &&
+    request.requesterPhone !== undefined
+      ? { groupJid: request.groupJid, phone: request.requesterPhone }
+      : undefined
+  const result = await deps.resume({
+    actor,
+    requestId: request.id,
+    ...(requester === undefined ? {} : { requester }),
+  })
   safeLogInfo({
     logger: deps.logger,
     message: 'whatsapp.command.resumed',

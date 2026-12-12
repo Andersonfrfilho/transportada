@@ -15,6 +15,7 @@ import type {
   AuthenticatedContext,
   CompanyContext,
 } from '../../src/identity/domain/tenant-context.js'
+import { createConfirmDocumentSelectionUseCase } from '../../src/whatsapp-commands/application/confirm-document-selection.use-case.js'
 import {
   billAuthorizedCtes,
   createSettleWhatsAppCommandUseCase,
@@ -81,6 +82,9 @@ type ScenarioOptions = {
   readonly channel?: 'evolution_group' | 'meta_direct'
   readonly ctes?: readonly SettlementCteDocument[]
   readonly group?: 'disabled' | 'enabled' | 'missing'
+  /** Usa o `resume` real do caso de uso de confirmação (com a regra de `requester` do canal), não o dublê. */
+  readonly realResume?: boolean
+  readonly status?: 'confirming' | 'dispatched'
   readonly withoutGroupPort?: boolean
 }
 
@@ -133,7 +137,7 @@ function createScenario(options: ScenarioOptions = {}) {
     settlementAttempts: 0,
     settlementOutcome: undefined,
     shortCode: group ? undefined : SHORT_CODE,
-    status: 'dispatched',
+    status: options.status ?? 'dispatched',
   }
   const billed: CreateBillingInvoiceInput[] = []
   const settled: Record<string, unknown>[] = []
@@ -214,10 +218,21 @@ function createScenario(options: ScenarioOptions = {}) {
           : ALL_PERMISSIONS,
       )
     },
-    async resume() {
-      return { failures: [], issued: 1, kind: 'dispatched' }
+    async resume(input) {
+      if (options.realResume !== true) return { failures: [], issued: 1, kind: 'dispatched' }
+      return realConfirmation.resume(input)
     },
   }
+  const authorization = deps.authorization
+  const realConfirmation = createConfirmDocumentSelectionUseCase({
+    authorization,
+    clock: deps.clock,
+    commands: {
+      ...deps.commands,
+      async markDispatched() {},
+      async markJournalStep() {},
+    },
+  } as unknown as Parameters<typeof createConfirmDocumentSelectionUseCase>[0])
   return {
     billed,
     deferred,
@@ -364,6 +379,16 @@ describe('liquidação do pedido do grupo do escritório (spec 355 T4.1)', () =>
     await settleSettled(scenario)
 
     expect(scenario.deferred).toEqual([])
+  })
+})
+
+describe('retomada do pedido do grupo parado em confirming (spec 355, revisão final item 1)', () => {
+  test('com o resume REAL, o pedido evolution_group retoma como dispatched (o requester sai do próprio pedido)', async () => {
+    const scenario = createScenario({ realResume: true, status: 'confirming' })
+
+    const outcome = await scenario.settle(settleInput)
+
+    expect(outcome).toEqual({ kind: 'resumed', result: 'dispatched' })
   })
 })
 

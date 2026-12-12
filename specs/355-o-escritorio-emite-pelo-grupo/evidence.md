@@ -516,3 +516,14 @@ do Evolution e foi desenhado para staging). Sem segredo nem dado real.
 Checking formatting...
 All matched files use Prettier code style!
 ```
+
+## Revisão final
+
+### Item 1 — `resumeStuck` sem `requester` (bloqueante)
+
+`resumeStuck` chamava `deps.resume({ actor, requestId })`; `findOwnRequest` devolve `undefined` para `evolution_group` sem `requester`, então o
+pedido do grupo parado em `confirming` virava `not_found` para sempre. Agora o `requester` sai do próprio pedido (`groupJid` + `requesterPhone`).
+
+- Teste: `test/whatsapp-commands/settle-office-group.contract.ts` (entrypoint `whatsapp-commands.contract.test.ts`), com o `resume` REAL do caso de uso de confirmação.
+- Vermelho: `expect(...).toEqual({ kind: 'resumed', result: 'dispatched' })` recebeu `result: "not_found"` (12 pass, 1 fail).
+- Verde: `13 pass, 0 fail`.
