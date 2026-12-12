@@ -25,6 +25,7 @@ import {
   speakOfficeGroupCommandHint,
   speakOfficeGroupConfirm,
   speakOfficeGroupPreview,
+  speakOfficeGroupProcessingFailed,
   speakOfficeGroupRateLimited,
 } from '../../src/whatsapp-commands/domain/office-group-speech.policy.js'
 
@@ -267,14 +268,17 @@ describe('Spec 355 T3.8 — despachante do comando do grupo do escritório', () 
     expect((await fresh.send('emitir 1')).reply).toEqual(speakOfficeGroupPreview(PREVIEW))
   })
 
-  test('erro inesperado: sem resposta, sem lançar, e o log leva só o nome do erro (nunca a mensagem nem o telefone)', async () => {
+  test('erro inesperado: fala fixa de falha, sem lançar, e o log leva só o nome do erro (nunca a mensagem nem o telefone)', async () => {
     const boom = new Error(`Failed query: insert ... params: ${PHONE},${GROUP}`)
     boom.name = 'DrizzleQueryError'
     const { logs, send } = harness({ previewError: boom })
 
     const { reply } = await send('emitir 10')
 
-    expect(reply).toBeNull()
+    // Depois do claim a reentrega vira `duplicate`: o grupo recebe a fala fixa, nunca silêncio nem a mensagem do erro.
+    expect(reply).toEqual(speakOfficeGroupProcessingFailed())
+    expect(reply?.text).not.toContain(PHONE)
+    expect(reply?.text).not.toContain('Failed query')
     expect(logs).toHaveLength(1)
     expect(logs[0]?.fields).toEqual({ companyId: COMPANY_ID, errorName: 'DrizzleQueryError' })
     const serialized = JSON.stringify(logs)

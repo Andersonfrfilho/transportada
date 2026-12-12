@@ -551,3 +551,11 @@ Sem o claim, a reentrega do Evolution tenta de novo.
 
 - Teste: `test/whatsapp/evolution-group-inbound-office.contract.ts`, bloco "falha de banco na admissão" (2 casos: consulta e claim).
 - Vermelho: 18 pass, 2 fail (a exceção subia). Verde: 20 pass, 0 fail; `bun run typecheck` limpo.
+
+### Item 5 (D1) — falha inesperada depois do claim calava o grupo
+
+O `catch` do despachante devolvia `reply: null` depois do `claimMessage`; a reentrega do Evolution virava `duplicate` e o grupo ficava em silêncio. Agora responde a fala fixa
+`speakOfficeGroupProcessingFailed()` ("Não consegui processar agora. Próximo passo: tente de novo em instantes ou use o painel."), sem `error.message`; o log segue só com o nome do erro.
+
+- Testes: `office-group-command-service.contract.ts` (erro inesperado) e `office-group-speech.contract.ts` (texto fixo).
+- Vermelho: sem a função e sem a mudança, os dois arquivos falham (0 pass, 2 fail: módulo sem o export). Verde: 64 pass, 0 fail.

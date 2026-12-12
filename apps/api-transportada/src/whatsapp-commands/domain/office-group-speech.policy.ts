@@ -353,6 +353,11 @@ export function speakOfficeGroupCancel(cancelled: boolean): OfficeGroupSpeech {
   return reply(cancelled ? OFFICE_SPEECH.cancelled : OFFICE_SPEECH.nothingToCancel)
 }
 
+/** Fala fixa da falha inesperada: nunca carrega a mensagem do erro (a do Drizzle leva telefone e jid). */
+export function speakOfficeGroupProcessingFailed(): OfficeGroupSpeech {
+  return reply(OFFICE_SPEECH.processingFailed)
+}
+
 export function speakOfficeGroupRateLimited(): OfficeGroupSpeech {
   return reply(OFFICE_SPEECH.rateLimited)
 }

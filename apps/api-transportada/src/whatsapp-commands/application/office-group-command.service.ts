@@ -24,6 +24,7 @@ import {
   speakOfficeGroupCommandHint,
   speakOfficeGroupConfirm,
   speakOfficeGroupPreview,
+  speakOfficeGroupProcessingFailed,
   speakOfficeGroupRateLimited,
 } from '../domain/office-group-speech.policy.js'
 import type { OfficeGroupBilling } from './office-group-billing.use-case.js'
@@ -166,7 +167,8 @@ export function createOfficeGroupCommandService(
           companyId: input.companyId,
           errorName: error instanceof Error ? error.name : typeof error,
         })
-        return { reply: null }
+        // Depois do claim a reentrega vira `duplicate`: sem resposta o grupo ficaria em silêncio para sempre.
+        return { reply: speakOfficeGroupProcessingFailed() }
       }
     },
   }

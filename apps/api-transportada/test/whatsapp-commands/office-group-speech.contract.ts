@@ -20,6 +20,7 @@ import {
   speakOfficeGroupCommandHint,
   speakOfficeGroupConfirm,
   speakOfficeGroupPreview,
+  speakOfficeGroupProcessingFailed,
   speakOfficeGroupRateLimited,
   speakOfficeGroupSettlement,
 } from '../../src/whatsapp-commands/domain/office-group-speech.policy.js'
@@ -694,6 +695,15 @@ describe('Spec 355 T3.8 — cancelar e limite de pedidos', () => {
     expect(speakOfficeGroupRateLimited()).toEqual({
       mentionRequester: true,
       text: '⏳ *Calma.* Muitos pedidos seguidos.\n➡️ _Próximo passo:_ espere 1 minuto e mande `emitir` de novo.',
+    })
+  })
+})
+
+describe('Spec 355 revisão final item 5 — a fala da falha inesperada', () => {
+  test('texto fixo e tipado: diz para tentar de novo ou usar o painel, marca quem pediu', () => {
+    expect(speakOfficeGroupProcessingFailed()).toEqual({
+      mentionRequester: true,
+      text: '⚠️ *Não consegui processar agora.*\n➡️ _Próximo passo:_ tente de novo em instantes ou use o painel.',
     })
   })
 })

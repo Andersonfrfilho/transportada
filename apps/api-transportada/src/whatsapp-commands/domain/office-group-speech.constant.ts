@@ -131,6 +131,10 @@ export const OFFICE_SPEECH = {
   needsEmitterPlural: '🤔 *Esses números existem em mais de um emitente.*',
   needsEmitterSingular: '🤔 *Esse número existe em mais de um emitente.*',
   nothingToCancel: '🤔 *Não há pedido aberto seu aqui.*',
+  processingFailed: [
+    '⚠️ *Não consegui processar agora.*',
+    next('tente de novo em instantes ou use o painel.'),
+  ].join('\n'),
   rateLimited: [
     '⏳ *Calma.* Muitos pedidos seguidos.',
     next('espere 1 minuto e mande `emitir` de novo.'),
