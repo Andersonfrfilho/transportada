@@ -125,6 +125,8 @@ function buildRequest(overrides: Partial<WhatsAppCommandRequest> = {}): WhatsApp
 type Options = {
   readonly actor?: 'active' | 'no_billing' | 'suspended'
   readonly billingFails?: readonly string[]
+  /** Os tomadores cuja fatura volta com `totalAmount` fora do padrão. */
+  readonly badAmount?: readonly string[]
   readonly billingThrows?: boolean
   readonly group?: { enabled: boolean; responsibleUserId: string } | null
   readonly raceLost?: boolean
@@ -159,7 +161,10 @@ function buildHarness(options: Options = {}) {
           customerName: `Cliente ${taker.slice(0, 4)}`,
           id: `invoice-${invoicesByKey.size + 1}`,
           invoiceNumber: BigInt(2000 + invoicesByKey.size),
-          totalAmount: `${input.cteDocumentIds.length * 617}.25`,
+          totalAmount:
+            options.badAmount?.includes(taker) === true
+              ? 'R$ 617,25'
+              : `${input.cteDocumentIds.length * 617}.25`,
         }
         invoicesByKey.set(input.idempotencyKey, invoice)
         return invoice
@@ -448,6 +453,23 @@ describe('Spec 355 T4.3 — faturar <código> <dias> pelo grupo do escritório',
     expect(outcome.invoices).toHaveLength(1)
     expect(outcome.invoices[0]?.amountCents).toBe(61725n)
     expect(harness.journal.map((step) => step['status']).toSorted()).toEqual(['created', 'failed'])
+  })
+
+  test('totalAmount fora do padrão (a fatura já gravada): não lança e vira failed tipado', async () => {
+    const harness = buildHarness({ badAmount: [TAKER_A, TAKER_B] })
+
+    const outcome = expectKind(await harness.bill(), 'failed')
+
+    expect(outcome.failed).toBe(2)
+  })
+
+  test('um tomador com totalAmount ruim e o outro bom: partial com o que saiu e o ruim contado em failed', async () => {
+    const harness = buildHarness({ badAmount: [TAKER_A] })
+
+    const outcome = expectKind(await harness.bill(), 'partial')
+
+    expect(outcome.failed).toBe(1)
+    expect(outcome.invoices).toHaveLength(1)
   })
 
   test('todos falham: failed; repetir faturar tenta de novo com o mesmo vencimento', async () => {

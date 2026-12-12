@@ -559,3 +559,11 @@ O `catch` do despachante devolvia `reply: null` depois do `claimMessage`; a reen
 
 - Testes: `office-group-command-service.contract.ts` (erro inesperado) e `office-group-speech.contract.ts` (texto fixo).
 - Vermelho: sem a função e sem a mudança, os dois arquivos falham (0 pass, 2 fail: módulo sem o export). Verde: 64 pass, 0 fail.
+
+### Item 6 (D2) — `toInvoice` lançava depois de a fatura gravada e a oferta `accepted`
+
+Com `totalAmount` fora do padrão, `toInvoice` lançava `BILLING_INVOICE_AMOUNT_INVALID` depois de `billing.create` ter gravado a fatura: o grupo ficava sem resposta (e, com o item 5, receberia a falha genérica
+mesmo com a fatura criada). Agora a fatura ilegível é contada em `failed` (`partial` se outra saiu, `failed` se nenhuma), sem lançar e sem carregar o valor.
+
+- Testes: `office-group-billing.contract.ts` (2 casos novos: todos ruins vira `failed`; um ruim e um bom vira `partial`).
+- Vermelho: `error: BILLING_INVOICE_AMOUNT_INVALID` nos 2 (17 pass, 2 fail). Verde: 19 pass, 0 fail; typecheck limpo.

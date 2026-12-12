@@ -155,19 +155,22 @@ async function bill(
     request,
     snapshot,
   })
-  const invoices = created.map((invoice) => toInvoice(invoice, dueDate))
+  // A fatura já foi gravada e a oferta já está `accepted`: valor fora do padrão não lança, vira falha tipada (resposta ao grupo).
+  const parsed = created.map((invoice) => toInvoice(invoice, dueDate))
+  const invoices = parsed.filter((invoice) => invoice !== null)
+  const unreadable = parsed.length - invoices.length
   safeLogInfo({
     logger: deps.logger,
     message: 'whatsapp.command.office_billing',
     metadata: {
       companyId: request.companyId,
-      failed: String(result.failures.length),
+      failed: String(result.failures.length + unreadable),
       invoices: String(invoices.length),
       mode,
       requestId: request.id,
     },
   })
-  const failed = result.failures.length
+  const failed = result.failures.length + unreadable
   if (failed === 0 && invoices.length > 0) {
     return mode === 'first' ? { invoices, kind: 'billed' } : { invoices, kind: 'already_billed' }
   }
@@ -177,10 +180,13 @@ async function bill(
 const CENTS_PATTERN = /^(\d+)(?:\.(\d{1,2}))?$/
 
 /** O faturamento devolve `numeric(14,2)` como texto; a conta é em centavos `bigint`, sem float. */
-function toInvoice(invoice: Readonly<Record<string, unknown>>, dueDate: string): Invoices[number] {
+function toInvoice(
+  invoice: Readonly<Record<string, unknown>>,
+  dueDate: string,
+): Invoices[number] | null {
   const total = String(invoice['totalAmount'] ?? '')
   const match = CENTS_PATTERN.exec(total)
-  if (match === null) throw new Error('BILLING_INVOICE_AMOUNT_INVALID')
+  if (match === null) return null
   return {
     amountCents: BigInt(match[1] ?? '0') * 100n + BigInt((match[2] ?? '').padEnd(2, '0') || '0'),
     dueDate,
