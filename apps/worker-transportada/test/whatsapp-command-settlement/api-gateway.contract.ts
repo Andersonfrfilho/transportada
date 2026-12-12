@@ -100,4 +100,120 @@ describe('gateway da liquidação (spec 144 T014)', () => {
     expect((failure as Error).message).toBe('whatsapp_command_settlement_request_failed:403')
     expect((failure as Error).message).not.toContain(CONFIGURATION.clientSecret)
   })
+
+  test('spec 355: a entrega do grupo, a mensagem do grupo e a oferta chegam do corpo da resposta', async () => {
+    const { fetch } = fakeFetch({
+      body: {
+        data: {
+          billingOffer: { count: 2, shortCode: 'AB3K' },
+          delivery: { group: '120363025555555555@g.us' },
+          groupMessage: { mentionRequester: true, text: 'Pedido AB3K' },
+          outcome: 'settled',
+        },
+      },
+    })
+    const gateway = createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch,
+    })
+    expect(
+      await gateway.settle({ companyId: COMPANY_ID, hint: 'settle', requestId: REQUEST_ID }),
+    ).toEqual({
+      delivery: { group: '120363025555555555@g.us' },
+      groupMessage: { mentionRequester: true, text: 'Pedido AB3K' },
+      message: undefined,
+      outcome: 'settled',
+    })
+  })
+
+  test("spec 355: 'actor_meta' e 'none' passam como vieram; resposta de API antiga não traz delivery", async () => {
+    for (const delivery of ['actor_meta', 'none'] as const) {
+      const { fetch } = fakeFetch({
+        body: { data: { delivery, message: 'x', outcome: 'settled' } },
+      })
+      const gateway = createWhatsAppCommandSettlementApiGateway({
+        configuration: CONFIGURATION,
+        fetch,
+      })
+      const result = await gateway.settle({
+        companyId: COMPANY_ID,
+        hint: 'settle',
+        requestId: REQUEST_ID,
+      })
+      expect(result.delivery).toBe(delivery)
+    }
+  })
+
+  test('spec 355: delivery desconhecido ou malformado vira none, nunca Meta', async () => {
+    for (const delivery of ['whatsapp', 42, { group: '' }, { group: 7 }, {}]) {
+      const { fetch } = fakeFetch({
+        body: { data: { delivery, message: 'x', outcome: 'settled' } },
+      })
+      const gateway = createWhatsAppCommandSettlementApiGateway({
+        configuration: CONFIGURATION,
+        fetch,
+      })
+      expect(
+        (await gateway.settle({ companyId: COMPANY_ID, hint: 'settle', requestId: REQUEST_ID }))
+          .delivery,
+      ).toBe('none')
+    }
+  })
+
+  test('spec 355: groupMessage malformado é descartado', async () => {
+    const { fetch } = fakeFetch({
+      body: {
+        data: { delivery: { group: 'a@g.us' }, groupMessage: { text: 3 }, outcome: 'settled' },
+      },
+    })
+    const gateway = createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch,
+    })
+    expect(
+      (await gateway.settle({ companyId: COMPANY_ID, hint: 'settle', requestId: REQUEST_ID }))
+        .groupMessage,
+    ).toBeUndefined()
+  })
+
+  test('spec 355 T4.4: expirar ofertas é POST na rota própria, com bearer e a empresa no cabeçalho', async () => {
+    const { captured, fetch } = fakeFetch({ body: { data: { expired: 3 } } })
+    const gateway = createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch,
+    })
+
+    expect(await gateway.expireBillingOffers({ companyId: COMPANY_ID })).toEqual({ expired: 3 })
+
+    const call = captured.at(-1)
+    expect(call?.url).toBe(
+      'https://api.example.test/whatsapp-command-requests/billing-offers/expire',
+    )
+    expect(call?.init?.method).toBe('POST')
+    const headers = call?.init?.headers as Record<string, string>
+    expect(headers.authorization).toBe('Bearer token-de-maquina')
+    expect(headers['x-company-id']).toBe(COMPANY_ID)
+  })
+
+  test('spec 355 T4.4: resposta sem contagem vale zero; recusa vira erro só com o status', async () => {
+    const empty = fakeFetch({ body: { data: {} } })
+    expect(
+      await createWhatsAppCommandSettlementApiGateway({
+        configuration: CONFIGURATION,
+        fetch: empty.fetch,
+      }).expireBillingOffers({ companyId: COMPANY_ID }),
+    ).toEqual({ expired: 0 })
+
+    const refused = fakeFetch({ apiStatus: 403, body: { secret: CONFIGURATION.clientSecret } })
+    const failure = await createWhatsAppCommandSettlementApiGateway({
+      configuration: CONFIGURATION,
+      fetch: refused.fetch,
+    })
+      .expireBillingOffers({ companyId: COMPANY_ID })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      )
+    expect((failure as Error).message).toBe('whatsapp_command_offer_expiry_failed:403')
+  })
 })

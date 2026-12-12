@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton'
+import { WhatsappOriginNote } from '@/modules/shared/WhatsappOriginNote.component'
 import { CteIssuanceStatusPanel } from '@/modules/cte-issuance/components/CteIssuanceStatusPanel.component'
 
 import type { CteBatchInvoiceDownloadController } from '../hooks/useCteBatchInvoiceDownload.hook'
@@ -229,6 +230,12 @@ export function CteBatchItemsPanel({
           ) : null}
         </div>
       </div>
+
+      <WhatsappOriginNote
+        enabled={permissions.includes('cte.read')}
+        id={batch.id}
+        kind="cte_batch"
+      />
 
       <p className={styles.summaryLine}>
         {t('items.summary', {

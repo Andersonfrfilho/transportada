@@ -3,9 +3,9 @@
  */
 import { ApiError } from '../../shared/api.error.js'
 
-/** Spec 318 RF5: o grupo já é a identidade de um motorista ou o canal de outra contratante. */
+/** Spec 318 RF5 + 355: o grupo já é a identidade de um motorista, o canal de outra contratante ou o grupo do escritório. */
 export class ContractorOccurrenceGroupTakenError extends ApiError {
-  public constructor(owner: 'contractor' | 'driver') {
+  public constructor(owner: 'contractor' | 'driver' | 'office') {
     super({
       code: 'CONTRACTOR_OCCURRENCE_GROUP_TAKEN',
       details: [
@@ -14,7 +14,9 @@ export class ContractorOccurrenceGroupTakenError extends ApiError {
           message:
             owner === 'driver'
               ? 'already linked to a driver'
-              : 'already linked to another contractor',
+              : owner === 'office'
+                ? 'already linked to the office group'
+                : 'already linked to another contractor',
         },
       ],
       message: 'This WhatsApp group already has an owner',

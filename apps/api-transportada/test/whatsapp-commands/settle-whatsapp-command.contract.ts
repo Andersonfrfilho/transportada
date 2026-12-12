@@ -176,11 +176,15 @@ function actorContext(
 function createScenario(options: ScenarioOptions = {}) {
   const request: WhatsAppCommandRequest = {
     actorUserId: ACTOR_ID,
+    billingOfferExpiresAt: undefined,
+    billingOfferStatus: undefined,
+    channel: 'meta_direct',
     classification: CLASSIFICATION,
     companyId: COMPANY_ID,
     confirmedAt: new Date(NOW.getTime() - (options.confirmedMinutesAgo ?? 30) * MINUTE_MS),
     dueDate: DUE_DATE,
     expiresAt: new Date(NOW.getTime() - 60 * MINUTE_MS),
+    groupJid: undefined,
     groupingMode: undefined,
     id: REQUEST_ID,
     kind: 'document_issuance',
@@ -188,10 +192,12 @@ function createScenario(options: ScenarioOptions = {}) {
     membershipId: MEMBERSHIP_ID,
     period: 'setembro/2026',
     previewSha256: 'a'.repeat(64),
+    requesterPhone: undefined,
     selection: CLASSIFICATION.map((entry) => entry.documentId),
     settledAt: undefined,
     settlementAttempts: options.settlementAttempts ?? 0,
     settlementOutcome: undefined,
+    shortCode: undefined,
     status: options.status ?? 'dispatched',
   }
   const state = { request }

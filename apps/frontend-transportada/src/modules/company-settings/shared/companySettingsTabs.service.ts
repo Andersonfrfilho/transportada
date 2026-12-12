@@ -36,6 +36,7 @@ export const SETTINGS_PANELS = [
   'expenseAllocation',
   'portalProofExports',
   'contractorPortalSettings',
+  'officeWhatsappGroup',
 ] as const
 
 export type SettingsPanel = (typeof SETTINGS_PANELS)[number]
@@ -76,6 +77,7 @@ export type SettingsDataSource =
   | 'nfse'
   | 'occurrenceTypeCatalog'
   | 'occurrenceWatchers'
+  | 'officeWhatsappGroup'
   | 'portalProofExports'
   | 'contractorPortalSettings'
   | 'quickReplies'
@@ -282,6 +284,12 @@ export const SETTINGS_PANEL_PLACEMENT: Readonly<Record<SettingsPanel, SettingsPa
     source: 'contractorPortalSettings',
     tab: 'contractorPortal',
   },
+  /** Spec 355 T5.1: o grupo do escritório que pede CT-e pelo WhatsApp — painel autocontido, aba própria, `settings.manage`. */
+  officeWhatsappGroup: {
+    module: 'company-settings',
+    source: 'officeWhatsappGroup',
+    tab: 'officeWhatsappGroup',
+  },
 }
 
 export function settingsPanelsOf(
@@ -342,6 +350,7 @@ export function resolveSettingsDataScope(
     nfse: sources.has('nfse'),
     occurrenceTypeCatalog: sources.has('occurrenceTypeCatalog'),
     occurrenceWatchers: sources.has('occurrenceWatchers'),
+    officeWhatsappGroup: sources.has('officeWhatsappGroup'),
     portalProofExports: sources.has('portalProofExports'),
     contractorPortalSettings: sources.has('contractorPortalSettings'),
     quickReplies: sources.has('quickReplies'),
@@ -373,6 +382,7 @@ export const COMPANY_SETTINGS_TAB_IDS = [
   'expenseAllocation',
   'proofExports',
   'contractorPortal',
+  'officeWhatsappGroup',
 ] as const
 
 export type CompanySettingsTabId = (typeof COMPANY_SETTINGS_TAB_IDS)[number]

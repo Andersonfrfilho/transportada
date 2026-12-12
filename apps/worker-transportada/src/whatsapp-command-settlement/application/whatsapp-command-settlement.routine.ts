@@ -16,10 +16,13 @@ import {
 import type {
   SettlementCandidate,
   SettlementCandidateSourcePort,
+  SettlementGroupSenderPort,
   SettlementRecipientPort,
   SettlementSummarySenderPort,
   WhatsAppCommandSettlementApiPort,
 } from './whatsapp-command-settlement.port.js'
+
+const GROUP_JID_SUFFIX = '@g.us'
 
 /** Teto por batida: o que sobrar volta na próxima, cinco minutos depois. */
 export const WHATSAPP_COMMAND_SETTLEMENT_CANDIDATE_LIMIT = 200
@@ -27,6 +30,7 @@ export const WHATSAPP_COMMAND_SETTLEMENT_CANDIDATE_LIMIT = 200
 export type WhatsAppCommandSettlementRoutineDependencies = {
   readonly api: WhatsAppCommandSettlementApiPort
   readonly candidates: SettlementCandidateSourcePort
+  readonly groupSender: SettlementGroupSenderPort
   readonly logger: WorkerLogger
   readonly now: () => Date
   readonly recipients: SettlementRecipientPort
@@ -36,6 +40,7 @@ export type WhatsAppCommandSettlementRoutineDependencies = {
 type Counters = {
   candidates: number
   failed: number
+  offersExpired: number
   requested: number
   summariesSent: number
   summariesUndelivered: number
@@ -71,6 +76,7 @@ async function runCycle(input: {
   const counters: Counters = {
     candidates: candidates.length,
     failed: 0,
+    offersExpired: 0,
     requested: 0,
     summariesSent: 0,
     summariesUndelivered: 0,
@@ -82,6 +88,7 @@ async function runCycle(input: {
     if (context.isStopRequested()) break
     await processCandidate({ candidate, context, counters, dependencies, now })
   }
+  if (!context.isStopRequested()) await expireOffers({ context, counters, dependencies, now })
 
   safeLogInfo({
     logger: dependencies.logger,
@@ -95,6 +102,41 @@ async function runCycle(input: {
   return {
     counters: { ...counters },
     outcome: counters.failed > 0 ? 'settlement_request_failed' : 'succeeded',
+  }
+}
+
+/**
+ * Spec 355 T4.4: a oferta de fatura do grupo vale 24 h; passado o prazo, vira `expired`. Sem mensagem a ninguém. A fonte lista as
+ * empresas (varredura da instalação) e a API expira por empresa, no contexto da máquina; uma falhando não segura as outras.
+ */
+async function expireOffers(input: {
+  readonly context: JobRoutineContext
+  readonly counters: Counters
+  readonly dependencies: WhatsAppCommandSettlementRoutineDependencies
+  readonly now: Date
+}): Promise<void> {
+  const { context, counters, dependencies } = input
+  const companyIds = await dependencies.candidates.listCompaniesWithExpiredOffers({
+    limit: WHATSAPP_COMMAND_SETTLEMENT_CANDIDATE_LIMIT,
+    now: input.now,
+  })
+  for (const companyId of companyIds) {
+    if (context.isStopRequested()) break
+    try {
+      const { expired } = await dependencies.api.expireBillingOffers({ companyId })
+      counters.offersExpired += expired
+    } catch (error) {
+      counters.failed += 1
+      safeLogError({
+        logger: dependencies.logger,
+        message: 'whatsapp_command_offer_expiry_failed',
+        metadata: {
+          companyId,
+          correlationId: context.correlationId,
+          reason: error instanceof Error ? error.message : 'UnknownError',
+        },
+      })
+    }
   }
 }
 
@@ -135,7 +177,56 @@ async function processCandidate(input: {
     })
     return
   }
+  const delivery = result.delivery ?? 'actor_meta'
+  // Spec 355 T4.2b: o canal do grupo nunca cai para a Meta, e `none` não manda nada a ninguém.
+  if (delivery === 'none') return
+  if (delivery !== 'actor_meta') {
+    if (result.groupMessage !== undefined) {
+      await deliverGroupSummary({
+        ...input,
+        groupJid: delivery.group,
+        text: result.groupMessage.text,
+      })
+    }
+    return
+  }
   if (result.message !== undefined) await deliverSummary({ ...input, message: result.message })
+}
+
+/**
+ * Spec 355 T4.2b: o resumo do pedido do grupo do escritório vai ao `@g.us` pelo sender Evolution (pacer da 289). Mesma política do
+ * envio Meta: conveniência, a liquidação já está gravada, falha é contada e registrada, sem nova tentativa. Uma mensagem só; o
+ * worker não conhece o telefone do solicitante, então `mentionRequester` não vira marcação.
+ */
+async function deliverGroupSummary(input: {
+  readonly candidate: SettlementCandidate
+  readonly context: JobRoutineContext
+  readonly counters: Counters
+  readonly dependencies: WhatsAppCommandSettlementRoutineDependencies
+  readonly groupJid: string
+  readonly text: string
+}): Promise<void> {
+  const { candidate, counters, dependencies } = input
+  try {
+    if (!input.groupJid.endsWith(GROUP_JID_SUFFIX)) throw new TypeError('NotAGroup')
+    await dependencies.groupSender.sendText({
+      body: input.text,
+      companyId: candidate.companyId,
+      number: input.groupJid,
+    })
+    counters.summariesSent += 1
+  } catch (error) {
+    counters.summariesUndelivered += 1
+    // Só o nome do erro: a mensagem do Evolution pode ecoar o jid, o número ou o corpo.
+    safeLogError({
+      logger: dependencies.logger,
+      message: 'whatsapp_command_settlement_group_summary_undelivered',
+      metadata: {
+        ...candidateMetadata(input),
+        reason: error instanceof Error ? error.name : 'UnknownError',
+      },
+    })
+  }
 }
 
 /**

@@ -44,6 +44,8 @@ import appUpdateLocale from '@/modules/shared/locales/appUpdate.locale.json'
 import appUpdateEnglishLocale from '@/modules/shared/locales/appUpdate.en.locale.json'
 import keyReaderLocale from '@/modules/shared/locales/keyReader.locale.json'
 import keyReaderEnglishLocale from '@/modules/shared/locales/keyReader.en.locale.json'
+import whatsappOriginLocale from '@/modules/shared/locales/whatsappOrigin.locale.json'
+import whatsappOriginEnglishLocale from '@/modules/shared/locales/whatsappOrigin.en.locale.json'
 import spreadsheetLocale from '@/modules/shared/spreadsheet/locales/spreadsheet.locale.json'
 import spreadsheetEnglishLocale from '@/modules/shared/spreadsheet/locales/spreadsheet.en.locale.json'
 import fleetLocale from '@/modules/fleet/locales/fleet.locale.json'
@@ -103,6 +105,7 @@ void i18n.use(initReactI18next).init({
       identity: identityEnglishLocale,
       appUpdate: appUpdateEnglishLocale,
       keyReader: keyReaderEnglishLocale,
+      whatsappOrigin: whatsappOriginEnglishLocale,
       mdfeManifest: mdfeManifestEnglishLocale,
       nfeWorkspace: nfeWorkspaceEnglishLocale,
       nfseInvoice: nfseInvoiceEnglishLocale,
@@ -140,6 +143,7 @@ void i18n.use(initReactI18next).init({
       identity: identityLocale,
       appUpdate: appUpdateLocale,
       keyReader: keyReaderLocale,
+      whatsappOrigin: whatsappOriginLocale,
       mdfeManifest: mdfeManifestLocale,
       nfeWorkspace: nfeWorkspaceLocale,
       nfseInvoice: nfseInvoiceLocale,

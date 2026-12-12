@@ -48,7 +48,7 @@ const RECENT_TRIP_LIMIT = 50
 const UNNAMED_EMITTER = 'Emitente sem nome'
 
 /** `number` é texto no banco: só o que é dígito puro vira inteiro, o resto fica fora da faixa. */
-const NUMERIC_DOCUMENT_NUMBER = sql`(case when ${nfeDocuments.number} ~ '^[0-9]{1,18}$' then ${nfeDocuments.number}::bigint end)`
+export const NUMERIC_DOCUMENT_NUMBER = sql`(case when ${nfeDocuments.number} ~ '^[0-9]{1,18}$' then ${nfeDocuments.number}::bigint end)`
 
 /**
  * "Nota pendente de documento": autorizada e sem vínculo ativo — o mesmo recorte de lote não

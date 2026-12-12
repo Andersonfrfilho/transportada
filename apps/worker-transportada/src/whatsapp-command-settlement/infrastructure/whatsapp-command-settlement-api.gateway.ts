@@ -2,7 +2,11 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 import type { MdfeAutoIssueEnvironment } from '../../shared/worker.types.js'
-import type { WhatsAppCommandSettlementApiPort } from '../application/whatsapp-command-settlement.port.js'
+import type {
+  SettlementApiResult,
+  SettlementDelivery,
+  WhatsAppCommandSettlementApiPort,
+} from '../application/whatsapp-command-settlement.port.js'
 
 /** Renova antes de expirar: relógio de máquina anda, e um token na borda vira 401 esporádico. */
 const TOKEN_EXPIRY_MARGIN_SECONDS = 30
@@ -55,6 +59,25 @@ export function createWhatsAppCommandSettlementApiGateway(
   }
 
   return {
+    async expireBillingOffers({ companyId }) {
+      const response = await httpFetch(
+        `${input.configuration.apiBaseUrl.replace(/\/$/, '')}/whatsapp-command-requests/billing-offers/expire`,
+        {
+          headers: {
+            authorization: `Bearer ${await accessToken()}`,
+            // ADR-0047 §3: o tenant do serviço viaja aqui, e a API o valida contra a membership.
+            'x-company-id': companyId,
+          },
+          method: 'POST',
+        },
+      )
+      if (!response.ok) {
+        throw new Error(`whatsapp_command_offer_expiry_failed:${response.status}`)
+      }
+      const body = (await response.json()) as { data?: { expired?: unknown } }
+      return { expired: typeof body.data?.expired === 'number' ? body.data.expired : 0 }
+    },
+
     async settle({ companyId, hint, requestId }) {
       const response = await httpFetch(
         `${input.configuration.apiBaseUrl.replace(/\/$/, '')}/whatsapp-command-requests/${requestId}/settlement`,
@@ -73,11 +96,30 @@ export function createWhatsAppCommandSettlementApiGateway(
         throw new Error(`whatsapp_command_settlement_request_failed:${response.status}`)
       }
 
-      const body = (await response.json()) as { data?: { message?: unknown; outcome?: unknown } }
+      const body = (await response.json()) as { data?: Record<string, unknown> }
+      const delivery = parseDelivery(body.data?.delivery)
+      const groupMessage = parseGroupMessage(body.data?.groupMessage)
       return {
+        ...(delivery === undefined ? {} : { delivery }),
+        ...(groupMessage === undefined ? {} : { groupMessage }),
         message: typeof body.data?.message === 'string' ? body.data.message : undefined,
         outcome: typeof body.data?.outcome === 'string' ? body.data.outcome : 'unknown',
       }
     },
   }
+}
+
+/** Ausente é API antiga (`undefined`, vale Meta); presente e irreconhecível vira `none`: na dúvida, ninguém recebe. */
+function parseDelivery(value: unknown): SettlementDelivery | undefined {
+  if (value === undefined) return undefined
+  if (value === 'actor_meta' || value === 'none') return value
+  const group = (value as { group?: unknown } | null)?.group
+  if (typeof group === 'string' && group !== '') return { group }
+  return 'none'
+}
+
+function parseGroupMessage(value: unknown): SettlementApiResult['groupMessage'] {
+  const record = value as { mentionRequester?: unknown; text?: unknown } | null
+  if (typeof record?.text !== 'string' || record.text === '') return undefined
+  return { mentionRequester: record.mentionRequester === true, text: record.text }
 }

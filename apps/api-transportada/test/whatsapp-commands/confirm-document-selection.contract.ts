@@ -132,11 +132,15 @@ function buildCommandStore() {
     createPreview: async (input) => {
       const request: WhatsAppCommandRequest = {
         actorUserId: input.actorUserId,
+        billingOfferExpiresAt: undefined,
+        billingOfferStatus: undefined,
+        channel: 'meta_direct',
         classification: input.classification,
         companyId: input.companyId,
         confirmedAt: undefined,
         dueDate: input.dueDate,
         expiresAt: input.expiresAt,
+        groupJid: undefined,
         groupingMode: input.groupingMode,
         id: input.id,
         kind: input.kind,
@@ -144,10 +148,12 @@ function buildCommandStore() {
         membershipId: 'membership',
         period: input.period,
         previewSha256: input.previewSha256,
+        requesterPhone: undefined,
         selection: input.selection,
         settledAt: undefined,
         settlementAttempts: 0,
         settlementOutcome: undefined,
+        shortCode: undefined,
         status: 'previewed',
       }
       requests.set(input.id, request)
@@ -689,5 +695,107 @@ describe('confirmar é emitir o que foi visto (spec 144 T013)', () => {
     expect(harness.issuers.calls.create[0]?.name).toBe(
       `WhatsApp ${requestId.slice(0, 8)} · Perfil A`,
     )
+  })
+})
+
+describe('o pedido é de quem o congelou, e do canal certo (spec 355 T3.6)', () => {
+  const GROUP_JID = '120363000000000001@g.us'
+  const PHONE = '5511987654321'
+
+  /** Pedido do grupo do escritório: o mesmo congelado da 144, com canal, grupo e telefone. */
+  async function freezeGroupRequest(harness: Harness): Promise<string> {
+    const requestId = await freeze(harness)
+    const frozen = harness.store.requests.get(requestId)
+    if (frozen === undefined) throw new Error('pedido não congelou')
+    harness.store.requests.set(requestId, {
+      ...frozen,
+      channel: 'evolution_group',
+      groupJid: GROUP_JID,
+      requesterPhone: PHONE,
+      shortCode: 'K7M2',
+    })
+    return requestId
+  }
+
+  test('pedido Meta com requester: não achado, e nada emite', async () => {
+    const harness = buildHarness()
+    const requestId = await freeze(harness)
+    const input = {
+      actor: buildActor(),
+      requestId,
+      requester: { groupJid: GROUP_JID, phone: PHONE },
+    }
+    expect(await useCase(harness).confirm(input)).toEqual({ kind: 'not_found' })
+    expect(await useCase(harness).resume(input)).toEqual({ kind: 'not_found' })
+    expect(harness.store.requests.get(requestId)?.status).toBe('previewed')
+    expect(harness.issuers.calls.create).toHaveLength(0)
+  })
+
+  test('pedido do grupo sem requester (o chat Meta do responsável): não achado, e nada emite', async () => {
+    const harness = buildHarness()
+    const requestId = await freezeGroupRequest(harness)
+    expect(await useCase(harness).confirm({ actor: buildActor(), requestId })).toEqual({
+      kind: 'not_found',
+    })
+    expect(await useCase(harness).resume({ actor: buildActor(), requestId })).toEqual({
+      kind: 'not_found',
+    })
+    expect(harness.store.requests.get(requestId)?.status).toBe('previewed')
+    expect(harness.issuers.calls.create).toHaveLength(0)
+  })
+
+  test('pedido do grupo com outro grupo ou outro telefone: não achado', async () => {
+    const harness = buildHarness()
+    const requestId = await freezeGroupRequest(harness)
+    for (const requester of [
+      { groupJid: '120363000000000002@g.us', phone: PHONE },
+      { groupJid: GROUP_JID, phone: '5511911110002' },
+    ]) {
+      expect(await useCase(harness).confirm({ actor: buildActor(), requestId, requester })).toEqual(
+        { kind: 'not_found' },
+      )
+    }
+    expect(harness.issuers.calls.create).toHaveLength(0)
+  })
+
+  test('pedido do grupo com o requester certo e o responsável certo: confirma', async () => {
+    const harness = buildHarness()
+    const requestId = await freezeGroupRequest(harness)
+    const outcome = await useCase(harness).confirm({
+      actor: buildActor(),
+      requestId,
+      requester: { groupJid: GROUP_JID, phone: PHONE },
+    })
+    expect(outcome.kind).toBe('dispatched')
+  })
+
+  test('pedido do grupo de outro usuário da empresa: não achado mesmo com o requester certo', async () => {
+    const harness = buildHarness()
+    const requestId = await freezeGroupRequest(harness)
+    const outcome = await useCase(harness).confirm({
+      actor: buildActor(ALL_PERMISSIONS, '00000000-0000-4000-8000-0000000016ff'),
+      requestId,
+      requester: { groupJid: GROUP_JID, phone: PHONE },
+    })
+    expect(outcome).toEqual({ kind: 'not_found' })
+  })
+
+  test('a nota muda de perfil entre a prévia e o sim: o grupo recomeça, nunca abre prévia meta_direct', async () => {
+    const harness = buildHarness()
+    const requestId = await freezeGroupRequest(harness)
+    // DOC_A passa a NFS-e: no canal Meta isso congelaria uma prévia nova; no grupo é `restart`.
+    harness.descriptions.current = new Map(harness.descriptions.current).set(
+      DOC_A,
+      NFSE_DESCRIPTION,
+    )
+    const outcome = await useCase(harness).confirm({
+      actor: buildActor(),
+      requestId,
+      requester: { groupJid: GROUP_JID, phone: PHONE },
+    })
+    expect(outcome).toEqual({ kind: 'superseded', next: { kind: 'restart' } })
+    expect(harness.store.requests.get(requestId)?.status).toBe('superseded')
+    expect(harness.store.requests.size).toBe(1)
+    expect(harness.issuers.calls.create).toHaveLength(0)
   })
 })
