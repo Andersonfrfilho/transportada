@@ -84,7 +84,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 - [x] T5.1 Configurações → "Grupo do escritório no WhatsApp" com componentes `shadcn/ui` existentes: lista, seletor de
       grupo, responsável, ligar/desligar e remover. Inclui o aviso do D1 no próprio bloco ("quem estiver no grupo emite
       CT-e").
-- [ ] T5.2 Rota de origem `GET /whatsapp-command-origins` (contrato primeiro) e a linha "Pedido pelo WhatsApp…" no
+- [x] T5.2 Rota de origem `GET /whatsapp-command-origins` (contrato primeiro) e a linha "Pedido pelo WhatsApp…" no
       detalhe do lote e da fatura.
 - [ ] T5.3 Locales e testes de tela na lista do `package.json`; prints claro/escuro e desktop/celular.
 

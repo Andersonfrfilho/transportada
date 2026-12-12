@@ -1026,6 +1026,9 @@ import { createOfficeWhatsappGroupUseCase } from './office-whatsapp-groups/appli
 import { createDrizzleOfficeWhatsappGroupAudit } from './office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group-audit.gateway.js'
 import { DrizzleOfficeWhatsappGroupRepository } from './office-whatsapp-groups/infrastructure/drizzle-office-whatsapp-group.repository.js'
 import { createOfficeWhatsappGroupRoutes } from './office-whatsapp-groups/presentation/office-whatsapp-group.routes.js'
+import { createReadWhatsAppCommandOriginUseCase } from './whatsapp-commands/application/whatsapp-command-origin.use-case.js'
+import { createDrizzleWhatsAppCommandOriginRepository } from './whatsapp-commands/infrastructure/drizzle-whatsapp-command-origin.repository.js'
+import { createWhatsAppCommandOriginRoutes } from './whatsapp-commands/presentation/whatsapp-command-origin.routes.js'
 import {
   createDrizzleOccurrenceConversationUnassignedDismisser,
   createDrizzleOccurrenceConversationUnassignedReader,
@@ -5893,6 +5896,12 @@ function createApplicationRoutes({
         audit: createDrizzleOfficeWhatsappGroupAudit(database),
         listEvolutionGroups: (input) => whatsappEvolution.listGroups(input),
         repository: new DrizzleOfficeWhatsappGroupRepository(database),
+      }),
+    }),
+    /** Spec 355 T5.2: a linha "Pedido pelo WhatsApp…" no detalhe do lote de CT-e e da fatura. */
+    ...createWhatsAppCommandOriginRoutes({
+      readOrigin: createReadWhatsAppCommandOriginUseCase({
+        repository: createDrizzleWhatsAppCommandOriginRepository(database),
       }),
     }),
     ...createFleetDriverAttachmentRoutes({

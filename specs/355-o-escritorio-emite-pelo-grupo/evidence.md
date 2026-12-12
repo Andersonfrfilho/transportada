@@ -461,3 +461,29 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   o texto. Lista de `/company-users` exige `users.manage`, por isso não foi usada. (2) O design system não tem `Switch`; o
   liga/desliga usa o `Checkbox` do DS (como a transcrição de áudios). (3) Trocar o responsável de um grupo já cadastrado (PATCH
   `responsibleUserId`) não tem UI: remover e cadastrar de novo. (4) Sem prints (decisão do dono); prova visual fica para o fim.
+
+## T5.2 — Rota de origem e linha "Pedido pelo WhatsApp…"
+
+- Vermelho (commit `test(355): T5.2 …`): `bun test ./test/whatsapp-command-origin.contract.test.ts` (api) caía em
+  `Cannot find module '…/whatsapp-command-origin.use-case.js'` (1 fail, 1 error). Só a API teve vermelho registrado antes do código; os testes
+  do painel (`test/trip-hooks/whatsapp-origin-note.contract.ts`) foram escritos junto da implementação do painel, sem vermelho próprio.
+- Verde, API: `GET /whatsapp-command-origins?kind=cte_batch|billing_invoice&id=<uuid>` (sem `/v1`). Política `anyPermission [cte.read, billing.read]`
+  - o `handle` exige a do `kind` (`cte_batch` → `cte.read`, `billing_invoice` → `billing.read`, senão 403). `companyId` só do contexto; query `.strict()`
+    (400 para `kind` inválido, `id` não-uuid, faltando, extra, repetido). Devolve `{ channel, groupName, requesterPhone, requestedAt }` ou 404
+    (`WHATSAPP_COMMAND_ORIGIN_NOT_FOUND`, igual para pedido da Meta, documento sem pedido e documento de outra empresa). Mais de um pedido para o
+    mesmo documento: vale o de `created_at` mais recente. `groupName` vem de `office_whatsapp_groups` pelo jid da empresa (left join); sem cadastro
+    é "grupo do WhatsApp"; o jid nunca sai. O telefone só está na resposta (nenhum log/auditoria novo).
+    Arquivos: `whatsapp-command-origin.use-case.ts`, `drizzle-whatsapp-command-origin.repository.ts`, `whatsapp-command-origin.routes.ts`
+    (em `src/whatsapp-commands/`), `API_WHATSAPP_COMMAND_ORIGINS_PATH`, registro em `main.ts` ao lado das rotas do grupo.
+    Contrato: `whatsapp-command-origin.contract.test.ts` (8 casos) e integração `test/integration/whatsapp-command-origin.integration.ts`
+    (Postgres local, `--env-file=../../.env`: 2 pass, 0 skip: lote e fatura do grupo, Meta, sem pedido, outra empresa, fatura x lote trocados, pedido
+    mais recente, cadastro removido). Ambos na lista explícita do `package.json` da API.
+- Verde, painel: cliente `whatsappCommandOriginClient.service.ts` (404 → `null`, não é erro), hook `useWhatsappCommandOrigin.hook.ts`,
+  `WhatsappOriginNote.component.tsx` (`role="note"`, locales pt/en `whatsappOrigin`) em `src/modules/shared/`; encaixado em
+  `CteBatchItemsPanel` (lote) e `BillingInvoiceDetail` (fatura). Telefone `+55 (11) 91111-0001`; sem origem, carregando, erro ou sem permissão
+  não renderiza nada nem alerta. 8 testes (cliente + componente) em `test/trip-hooks/whatsapp-origin-note.contract.ts` (importado por
+  `trip-hooks.contract.test.ts`, que já está no script `test`).
+- Gates: `bun run typecheck` (raiz) 0 erros; api `bun run lint` limpo, `prettier --check` limpo, `bun run test` 17101 pass / 35 skip / 0 fail;
+  integrações da T5.2 (2 pass) rodadas com `--timeout 120000`. Painel: `bun run lint` 0 erros (17 avisos antigos), `bun run test` 9145 pass / 2 skip /
+  0 fail + hooks 1518 pass / 0 fail, `bun run build` ok. As integrações da T3.x/T4.x não foram rodadas de novo: esta task não toca nada delas.
+- Limites: sem prints (decisão do dono; T5.3). A linha não cobre o lote aberto fora do painel de itens (não há outra tela de detalhe do lote).

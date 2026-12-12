@@ -128,6 +128,8 @@ export const API_CONTRACTOR_OCCURRENCE_CHANNEL_TEST_PATH =
   '/contractors/:id/occurrence-channel/test'
 export const API_CONTRACTOR_OCCURRENCE_CHANNEL_GROUPS_PATH =
   '/contractor-occurrence-channels/whatsapp-groups'
+/** Spec 355 T5.2: de onde veio o lote de CT-e ou a fatura (pedido pelo grupo do WhatsApp). */
+export const API_WHATSAPP_COMMAND_ORIGINS_PATH = '/whatsapp-command-origins'
 /** Spec 355 T2: o grupo de WhatsApp do escritório (cadastro em Configurações, `settings.manage`). */
 export const API_OFFICE_WHATSAPP_GROUPS_PATH = '/office-whatsapp-groups'
 export const API_OFFICE_WHATSAPP_GROUPS_AVAILABLE_PATH = '/office-whatsapp-groups/available'

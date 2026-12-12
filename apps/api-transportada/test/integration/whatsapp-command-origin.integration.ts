@@ -104,7 +104,7 @@ async function seedRequest(
     membershipId: membership?.id ?? '',
     previewSha256: 'a'.repeat(64),
     selection: [],
-    status: 'settled',
+    status: 'previewed',
     ...(input.channel === 'evolution_group'
       ? { groupJid: GROUP_JID, requesterPhone: input.phone ?? PHONE_ANA }
       : {}),
