@@ -167,6 +167,20 @@ async function registerUserPictureMock(page: Page): Promise<void> {
   })
 }
 
+/**
+ * O detalhe da fatura pergunta se ela nasceu de pedido pelo WhatsApp (spec 355). 404 é a resposta de
+ * "sem origem": a tela não desenha nada.
+ */
+async function registerWhatsappOriginMock(page: Page): Promise<void> {
+  await page.route(/\/whatsapp-command-origins(?:\?.*)?$/, async (route) => {
+    if (route.request().method() === 'OPTIONS') {
+      await route.fulfill({ headers: CORS_HEADERS, status: 204 })
+      return
+    }
+    await route.fulfill({ headers: CORS_HEADERS, status: 404 })
+  })
+}
+
 async function registerIdentityMock(
   input: Readonly<{ page: Page; permissions: readonly BillingPermission[] }>,
 ): Promise<void> {
@@ -339,6 +353,7 @@ export async function mockBillingWorkspaceApi(
   await Promise.all([
     registerIdentityMock(input),
     registerUserPictureMock(input.page),
+    registerWhatsappOriginMock(input.page),
     registerBillingMocks({
       eligibleMode: input.eligibleMode ?? 'items',
       initialInvoiceStatus: input.initialInvoiceStatus ?? 'issued',
