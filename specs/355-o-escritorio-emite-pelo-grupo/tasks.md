@@ -94,6 +94,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
 
 - [ ] T6.1 Roteiro em `specs/355-o-escritorio-emite-pelo-grupo/t61-roteiro.md`: grupo de teste, os 10 critérios de
       aceite e nota em **homologação**. Executado pelo Anderson.
+      Roteiro escrito; execução pendente do Anderson.
 - [ ] T6.2 Runbook (`docs/runbooks/evolution-staging.md`): cadastrar, desligar e ler o rastro; `bunx prettier --write`.
 - [ ] T6.3 Revisão final: `code-reviewer` + `security-reviewer` (foco em procuração, telefone e tenant).
 
