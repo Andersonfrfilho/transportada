@@ -542,3 +542,12 @@ Agora o caso de uso recebe `actorPermissions` e aceita só se o ator é o própr
 
 - Teste novo: `test/office-whatsapp-groups/office-whatsapp-group.delegation.contract.ts` (entrypoint `office-whatsapp-groups.contract.test.ts`). O fixture ganhou `MANAGE_ONLY`; `MANAGE` passou a incluir as permissões de CT-e.
 - Vermelho: 4 fail (POST outro responsável, uma só permissão de CT-e, PATCH troca, PATCH religa), 39 pass. Verde: 43 pass, 0 fail; `bun run typecheck` limpo.
+
+### Item 4 — `receiveOffice` sem try/catch em `findOpenOfficeRequestByRequester` e `claimMessage`
+
+Erro do Drizzle carrega o telefone e o jid nos parâmetros e chegaria ao Sentry. Agora os dois ficam em try/catch: o outcome é `identity_unavailable` (sem comando, sem resposta) e o log
+`office_group_inbound.admission_failed` leva só `companyId` e `errorName` (porta nova opcional `logger` em `EvolutionGroupOfficePorts`, ligada em `composeOfficeGroup`).
+Sem o claim, a reentrega do Evolution tenta de novo.
+
+- Teste: `test/whatsapp/evolution-group-inbound-office.contract.ts`, bloco "falha de banco na admissão" (2 casos: consulta e claim).
+- Vermelho: 18 pass, 2 fail (a exceção subia). Verde: 20 pass, 0 fail; `bun run typecheck` limpo.

@@ -52,6 +52,13 @@ function message(overrides: Partial<EvolutionMessageEvent> = {}): EvolutionMessa
   }
 }
 
+/** O erro do Drizzle carrega os parâmetros da consulta: aqui, o telefone de quem escreveu. */
+function boom(): Error {
+  const error = new Error(`Failed query: select ... params: ${ANA},${OFFICE_GROUP}`)
+  error.name = 'DrizzleQueryError'
+  return error
+}
+
 function setup(
   options: {
     enabled?: boolean
@@ -59,6 +66,7 @@ function setup(
     withoutOpenLookup?: boolean
     withoutOffice?: boolean
     claimed?: boolean
+    failWith?: 'claim' | 'lookup'
     reply?: null | { readonly mentionRequester: boolean; readonly text: string }
   } = {},
 ) {
@@ -72,6 +80,7 @@ function setup(
     connections: 0,
     driverHandled: [] as AdmittedGroupMessage[],
     driverLookups: 0,
+    logs: [] as { readonly fields: unknown; readonly message: string }[],
     order: [] as string[],
     replies: [] as { readonly mentionNumber?: string; readonly texts: readonly string[] }[],
     seen: new Set<string>(),
@@ -91,6 +100,7 @@ function setup(
   }
   const officeGroups: EvolutionGroupOfficePorts = {
     async claimMessage(input) {
+      if (options.failWith === 'claim') throw boom()
       state.order.push('claim')
       state.claims.push({
         providerMessageId: input.providerMessageId,
@@ -123,9 +133,15 @@ function setup(
       ? {}
       : {
           async findOpenOfficeRequestByRequester({ phone }: { readonly phone: string }) {
+            if (options.failWith === 'lookup') throw boom()
             return options.openRequestFor?.includes(phone) === true ? {} : undefined
           },
         }),
+    logger: {
+      warn(message, fields) {
+        state.logs.push({ fields, message })
+      },
+    },
     reply(input) {
       state.order.push('reply')
       state.replies.push({
@@ -330,6 +346,33 @@ describe('grupo do escritório: identidade recusada antes de qualquer efeito', (
     expect(state.claims).toHaveLength(0)
     expect(state.commands).toHaveLength(0)
   })
+})
+
+describe('grupo do escritório: falha de banco na admissão (revisão final item 4)', () => {
+  test.each([
+    ['a consulta do pedido aberto', 'lookup'],
+    ['o claim da mensagem', 'claim'],
+  ] as const)(
+    'erro em %s: identity_unavailable, sem comando nem resposta e o log leva só o nome',
+    async (_, failWith) => {
+      const { receive, state } = setup({ failWith, openRequestFor: [ANA] })
+
+      const outcome = await receive(message())
+
+      expect(outcome).toBe('identity_unavailable')
+      expect(state.commands).toHaveLength(0)
+      expect(state.replies).toHaveLength(0)
+      expect(state.logs).toHaveLength(1)
+      expect(state.logs[0]?.fields).toEqual({
+        companyId: COMPANY_ID,
+        errorName: 'DrizzleQueryError',
+      })
+      const serialized = JSON.stringify(state.logs)
+      expect(serialized).not.toContain(ANA)
+      expect(serialized).not.toContain(OFFICE_GROUP)
+      expect(serialized).not.toContain('Failed query')
+    },
+  )
 })
 
 describe('grupo do escritório: dono do pedido aberto', () => {

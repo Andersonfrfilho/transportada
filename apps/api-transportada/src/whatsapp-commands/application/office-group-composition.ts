@@ -57,6 +57,7 @@ export type OfficeGroupComposition = Readonly<{
   findOpenOfficeRequestByRequester: NonNullable<
     EvolutionGroupOfficePorts['findOpenOfficeRequestByRequester']
   >
+  logger: ApiLogger
 }>
 
 export function composeOfficeGroup(
@@ -94,6 +95,7 @@ export function composeOfficeGroup(
   return {
     command,
     findOfficeGroup,
+    logger: deps.logger,
     findOpenOfficeRequestByRequester: (input) =>
       deps.commands.findOpenOfficeRequestByRequester(input),
   }
@@ -112,6 +114,7 @@ export function createOfficeGroupInboundPorts(
     command: office.command,
     findOfficeGroup: office.findOfficeGroup,
     findOpenOfficeRequestByRequester: office.findOpenOfficeRequestByRequester,
+    logger: office.logger,
     reply: webhook.reply,
   }
 }

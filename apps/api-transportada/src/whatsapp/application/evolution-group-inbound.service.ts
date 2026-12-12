@@ -181,6 +181,10 @@ export type EvolutionGroupOfficePorts = {
     readonly via: 'mention' | 'owner_reply'
   }): Promise<boolean>
   readonly command: OfficeGroupCommandService
+  /** Só o nome do erro vai ao log: a mensagem do Drizzle carrega os parâmetros da consulta (telefone, jid). */
+  readonly logger?: {
+    warn(message: string, fields?: Record<string, unknown>): void
+  }
   /** O grupo cadastrado como do escritório desta empresa, ou `null`. */
   findOfficeGroup(input: {
     readonly companyId: string
@@ -822,6 +826,22 @@ export function createEvolutionGroupInbound(
   }
 
   /**
+   * Erro de banco na admissão: sem efeito (nem pedido nem resposta) e o log leva só o nome do erro, nunca a mensagem
+   * (o telefone e o jid vêm nos parâmetros da consulta). Sem o claim, a reentrega do Evolution tenta de novo.
+   */
+  function officeAdmissionFailed(
+    ports: EvolutionGroupOfficePorts,
+    companyId: string,
+    error: unknown,
+  ): EvolutionGroupInboundOutcome {
+    ports.logger?.warn('office_group_inbound.admission_failed', {
+      companyId,
+      errorName: error instanceof Error ? error.name : typeof error,
+    })
+    return 'identity_unavailable'
+  }
+
+  /**
    * Spec 355 T3.8: a mensagem do grupo cadastrado como do escritório. Nunca passa pelo motorista. A ordem é a do desenho:
    * texto -> identidade (10 a 15 dígitos) -> decisão da 292 (sem alterá-la) -> claim da mensagem admitida -> despachante -> resposta.
    * Mídia, áudio, edição e protocolo chegam sem texto e viram `no_text` antes de qualquer chamada ao Evolution.
@@ -851,15 +871,20 @@ export function createEvolutionGroupInbound(
       return 'identity_unavailable'
     const { botLids, botNumber, sender } = identified
 
-    const hasOpenRequest =
-      group.enabled &&
-      ports.findOpenOfficeRequestByRequester !== undefined &&
-      (await ports.findOpenOfficeRequestByRequester({
-        companyId,
-        groupJid,
-        now: new Date(now()),
-        phone: sender,
-      })) !== undefined
+    let hasOpenRequest: boolean
+    try {
+      hasOpenRequest =
+        group.enabled &&
+        ports.findOpenOfficeRequestByRequester !== undefined &&
+        (await ports.findOpenOfficeRequestByRequester({
+          companyId,
+          groupJid,
+          now: new Date(now()),
+          phone: sender,
+        })) !== undefined
+    } catch (error) {
+      return officeAdmissionFailed(ports, companyId, error)
+    }
     const decision = decideGroupMessage({
       botLids,
       botNumber,
@@ -872,12 +897,17 @@ export function createEvolutionGroupInbound(
     })
     if (!decision.admitted) return decision.reason
 
-    const claimed = await ports.claimMessage({
-      companyId,
-      providerMessageId: event.externalMessageId,
-      senderNumber: decision.sender,
-      via: decision.via,
-    })
+    let claimed: boolean
+    try {
+      claimed = await ports.claimMessage({
+        companyId,
+        providerMessageId: event.externalMessageId,
+        senderNumber: decision.sender,
+        via: decision.via,
+      })
+    } catch (error) {
+      return officeAdmissionFailed(ports, companyId, error)
+    }
     if (!claimed) return 'duplicate'
 
     const { reply } = await ports.command.handle({
