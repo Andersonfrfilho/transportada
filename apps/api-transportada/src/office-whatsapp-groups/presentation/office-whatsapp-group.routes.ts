@@ -55,6 +55,7 @@ export function createOfficeWhatsappGroupRoutes(dependencies: {
     defineRoute<CreateInput>({
       async handle({ context, input }) {
         const group = await useCase.create({
+          actorPermissions: context.scope.permissions,
           actorUserId: context.scope.userId,
           companyId: context.scope.companyId,
           correlationId: input.correlationId,
@@ -80,6 +81,7 @@ export function createOfficeWhatsappGroupRoutes(dependencies: {
     >({
       async handle({ context, input }) {
         const group = await useCase.update({
+          actorPermissions: context.scope.permissions,
           actorUserId: context.scope.userId,
           companyId: context.scope.companyId,
           correlationId: input.correlationId,

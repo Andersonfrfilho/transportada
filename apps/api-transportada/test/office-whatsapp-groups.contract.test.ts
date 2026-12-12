@@ -6,3 +6,4 @@
 import './office-whatsapp-groups/office-whatsapp-group.routes.contract.js'
 import './office-whatsapp-groups/office-whatsapp-group.use-case.contract.js'
 import './office-whatsapp-groups/office-responsible.policy.contract.js'
+import './office-whatsapp-groups/office-whatsapp-group.delegation.contract.js'

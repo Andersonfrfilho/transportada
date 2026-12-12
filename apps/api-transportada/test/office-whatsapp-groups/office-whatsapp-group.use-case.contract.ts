@@ -96,6 +96,7 @@ describe('o caso de uso do grupo do escritório (spec 355 T2.1)', () => {
 
     await expect(
       fixture.useCase.create({
+        actorPermissions: new Set(['cte.manage', 'cte.submit', 'settings.manage']),
         actorUserId: ACTOR_USER_ID,
         companyId: COMPANY_ID,
         correlationId: 'c',

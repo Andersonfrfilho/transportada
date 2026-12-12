@@ -5,6 +5,10 @@
  * a membership dele com `cte.manage` e `cte.submit` é conferida antes de gravar (a trava do repositório confere de novo, na mesma
  * transação do insert). Toda escrita audita `office_whatsapp_group.*` sem telefone.
  */
+import type { CompanyPermission } from '../../identity/domain/authorization.policy.js'
+import { ApiError } from '../../shared/api.error.js'
+import { HTTP_ERROR } from '../../shared/api.constant.js'
+import { CTE_ISSUANCE_PERMISSIONS } from '../../shared/cte-issuance-permissions.constant.js'
 import type { EvolutionGroup } from '../../whatsapp/application/whatsapp-evolution.port.js'
 import {
   OfficeWhatsappGroupNotFoundError,
@@ -72,6 +76,11 @@ export type OfficeWhatsappGroupActor = {
   readonly correlationId: string
 }
 
+/** As permissões do ator: só `settings.manage` não delega o que ele mesmo não pode (D2). */
+type OfficeWhatsappGroupDelegator = OfficeWhatsappGroupActor & {
+  readonly actorPermissions: ReadonlySet<CompanyPermission>
+}
+
 export function createOfficeWhatsappGroupUseCase(dependencies: {
   readonly audit: { readonly record: (event: OfficeWhatsappGroupAuditEvent) => Promise<void> }
   readonly listEvolutionGroups: (input: {
@@ -85,6 +94,18 @@ export function createOfficeWhatsappGroupUseCase(dependencies: {
     if (!(await repository.isEligibleResponsible({ companyId, userId }))) {
       throw new OfficeWhatsappGroupResponsibleInvalidError()
     }
+  }
+
+  /** O grupo age por procuração: nomear (ou religar) um responsável que não é o próprio ator exige o que ele delega. */
+  function assertCanDelegateTo(
+    actor: OfficeWhatsappGroupDelegator,
+    responsibleUserId: string,
+  ): void {
+    if (actor.actorUserId === responsibleUserId) return
+    if (CTE_ISSUANCE_PERMISSIONS.every((permission) => actor.actorPermissions.has(permission))) {
+      return
+    }
+    throw new ApiError(HTTP_ERROR.forbidden)
   }
 
   return {
@@ -109,7 +130,7 @@ export function createOfficeWhatsappGroupUseCase(dependencies: {
     },
 
     async create(
-      input: OfficeWhatsappGroupActor & {
+      input: OfficeWhatsappGroupDelegator & {
         readonly groupJid: string
         readonly groupName: string
         readonly responsibleUserId: string
@@ -120,6 +141,7 @@ export function createOfficeWhatsappGroupUseCase(dependencies: {
         groupJid: input.groupJid,
       })
       if (owner !== null) throw new OfficeWhatsappGroupTakenError(owner)
+      assertCanDelegateTo(input, input.responsibleUserId)
       await assertResponsibleEligible(input.companyId, input.responsibleUserId)
       const view = await repository.create({
         companyId: input.companyId,
@@ -139,14 +161,21 @@ export function createOfficeWhatsappGroupUseCase(dependencies: {
     },
 
     async update(
-      input: OfficeWhatsappGroupActor & {
+      input: OfficeWhatsappGroupDelegator & {
         readonly enabled: boolean | undefined
         readonly id: string
         readonly responsibleUserId: string | undefined
       },
     ): Promise<OfficeWhatsappGroupView> {
       if (input.responsibleUserId !== undefined) {
+        assertCanDelegateTo(input, input.responsibleUserId)
         await assertResponsibleEligible(input.companyId, input.responsibleUserId)
+      } else if (input.enabled === true) {
+        // Religar põe de volta a procuração do responsável atual a funcionar: vale a mesma regra.
+        const current = (await repository.list({ companyId: input.companyId })).find(
+          (group) => group.id === input.id,
+        )
+        if (current !== undefined) assertCanDelegateTo(input, current.responsibleUserId)
       }
       const view = await repository.update({
         companyId: input.companyId,

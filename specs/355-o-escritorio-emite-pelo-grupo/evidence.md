@@ -534,3 +534,11 @@ pedido do grupo parado em `confirming` virava `not_found` para sempre. Agora o `
 
 - Teste: `settle-office-group.contract.ts`, bloco "falha de liquidação do pedido do grupo".
 - Vermelho: `Expected: "none"  Received: undefined` (14 pass, 1 fail). Verde: 15 pass, 0 fail (o `meta_direct` segue com a mensagem).
+
+### Item 2 — `settings.manage` sozinho delegava `cte.manage` + `cte.submit`
+
+Quem só tinha `settings.manage` podia nomear (POST, PATCH) ou religar (PATCH `enabled: true`) um responsável com as permissões de CT-e, delegando o que ele mesmo não podia.
+Agora o caso de uso recebe `actorPermissions` e aceita só se o ator é o próprio responsável ou tem todas as `CTE_ISSUANCE_PERMISSIONS`; senão `403 FORBIDDEN`. Desligar segue livre. Religar confere o responsável atual da linha.
+
+- Teste novo: `test/office-whatsapp-groups/office-whatsapp-group.delegation.contract.ts` (entrypoint `office-whatsapp-groups.contract.test.ts`). O fixture ganhou `MANAGE_ONLY`; `MANAGE` passou a incluir as permissões de CT-e.
+- Vermelho: 4 fail (POST outro responsável, uma só permissão de CT-e, PATCH troca, PATCH religa), 39 pass. Verde: 43 pass, 0 fail; `bun run typecheck` limpo.

@@ -33,7 +33,14 @@ export const OTHER_COMPANY_GROUP_ID = '00000000-0000-4000-8000-0000000355b2'
 export const MISSING_GROUP_ID = '00000000-0000-4000-8000-0000000355b3'
 export const GROUP_JID = '120363000000000355@g.us'
 export const OTHER_GROUP_JID = '120363000000000356@g.us'
-export const MANAGE: CompanyContext['permissions'] = new Set(['settings.manage'] as const)
+/** Quem cadastra e já pode emitir CT-e: pode nomear qualquer responsável elegível. */
+export const MANAGE: CompanyContext['permissions'] = new Set([
+  'cte.manage',
+  'cte.submit',
+  'settings.manage',
+] as const)
+/** Só `settings.manage`: pode nomear a si mesmo, nunca delegar o que não tem (revisão final, item 2). */
+export const MANAGE_ONLY: CompanyContext['permissions'] = new Set(['settings.manage'] as const)
 export const NO_MANAGE: CompanyContext['permissions'] = new Set([
   'cte.submit',
   'fleet.manage',
