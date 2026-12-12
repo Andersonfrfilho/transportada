@@ -572,3 +572,14 @@ mesmo com a fatura criada). Agora a fatura ilegível é contada em `failed` (`pa
 
 O cabeçalho de `office-whatsapp-group.use-case.ts` dizia que a trava do repositório reconfere o responsável na mesma transação. Não reconfere: `create` trava e reconfere só o dono do grupo (jid), e `update` não
 confere nada. Corrigido o COMENTÁRIO para dizer isso e apontar a revalidação em tempo de uso como a proteção real. Comportamento inalterado (sem teste novo; `bun run typecheck` limpo).
+
+### Item 8 (D4) — decisão aberta, não implementada
+
+**Open Assumption:** com o grupo desligado (`enabled = false`, ainda cadastrado) DEPOIS da confirmação, a liquidação devolve `delivery: 'none'` e ninguém é avisado do resultado (o pedido liquida e grava, mas o grupo
+não recebe o resumo). Assumido por ora porque desligar o grupo é um ato do escritório que cala o bot de propósito; falta decidir com o dono se o resumo de um pedido já confirmado deve sair mesmo assim (ou ir ao
+painel/e-mail). Nenhum código mudou. Cobertura atual do comportamento: `settle-office-group.contract.ts` ("grupo desligado: liquida e grava, sem oferta e sem enviar").
+
+### Nits — ressalvas, sem alteração
+
+- **N1:** `normalizeOfficeShortCode` só é usado em teste. Mantido: remover é limpeza sem efeito no produto e fora do escopo desta correção.
+- **N2:** o valor `'declined'` no CHECK de `billing_offer_status` não é gravado por nenhum caminho. Mantido: tirar o valor exige migration (CHECK), que pede plano de rollback e aprovação; registrado como ressalva.
