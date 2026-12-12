@@ -317,6 +317,16 @@ async function recordSettlementFailure(
     now,
   })
   if (!abandoned) return { kind: 'already_settled' }
+  // Pedido do grupo nunca cai no chat Meta pessoal do responsável: sem mensagem e sem entrega (spec 355).
+  if (request.channel === 'evolution_group') {
+    return {
+      delivery: 'none',
+      kind: 'settled',
+      message: undefined,
+      settlementOutcome: 'settlement_failed',
+      status: 'settled_partial',
+    }
+  }
   return {
     kind: 'settled',
     message: SETTLEMENT_FAILED_MESSAGE(request.id),

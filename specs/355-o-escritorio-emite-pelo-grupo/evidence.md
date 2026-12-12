@@ -527,3 +527,10 @@ pedido do grupo parado em `confirming` virava `not_found` para sempre. Agora o `
 - Teste: `test/whatsapp-commands/settle-office-group.contract.ts` (entrypoint `whatsapp-commands.contract.test.ts`), com o `resume` REAL do caso de uso de confirmação.
 - Vermelho: `expect(...).toEqual({ kind: 'resumed', result: 'dispatched' })` recebeu `result: "not_found"` (12 pass, 1 fail).
 - Verde: `13 pass, 0 fail`.
+
+### Item 3 — falha de liquidação do grupo caía no chat Meta do responsável
+
+`recordSettlementFailure` devolvia `SETTLEMENT_FAILED_MESSAGE` também para `evolution_group`. Agora o pedido do grupo encerra com `delivery: 'none'` e sem `message`.
+
+- Teste: `settle-office-group.contract.ts`, bloco "falha de liquidação do pedido do grupo".
+- Vermelho: `Expected: "none"  Received: undefined` (14 pass, 1 fail). Verde: 15 pass, 0 fail (o `meta_direct` segue com a mensagem).

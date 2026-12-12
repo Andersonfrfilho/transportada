@@ -84,6 +84,8 @@ type ScenarioOptions = {
   readonly group?: 'disabled' | 'enabled' | 'missing'
   /** Usa o `resume` real do caso de uso de confirmação (com a regra de `requester` do canal), não o dublê. */
   readonly realResume?: boolean
+  /** A leitura dos CT-e falha e o pedido já gastou as tentativas: a liquidação encerra por falha. */
+  readonly exhaustedFailure?: boolean
   readonly status?: 'confirming' | 'dispatched'
   readonly withoutGroupPort?: boolean
 }
@@ -134,7 +136,7 @@ function createScenario(options: ScenarioOptions = {}) {
     requesterPhone: group ? undefined : PHONE,
     selection: classification.map((entry) => entry.documentId),
     settledAt: undefined,
-    settlementAttempts: 0,
+    settlementAttempts: options.exhaustedFailure === true ? 4 : 0,
     settlementOutcome: undefined,
     shortCode: group ? undefined : SHORT_CODE,
     status: options.status ?? 'dispatched',
@@ -188,6 +190,7 @@ function createScenario(options: ScenarioOptions = {}) {
     },
     documents: {
       async readCteDocuments() {
+        if (options.exhaustedFailure === true) throw new Error('boom')
         return options.ctes ?? AUTHORIZED_AND_REJECTED
       },
       async readNfseInvoices() {
@@ -389,6 +392,27 @@ describe('retomada do pedido do grupo parado em confirming (spec 355, revisão f
     const outcome = await scenario.settle(settleInput)
 
     expect(outcome).toEqual({ kind: 'resumed', result: 'dispatched' })
+  })
+})
+
+describe('falha de liquidação do pedido do grupo (spec 355, revisão final item 3)', () => {
+  test('esgotadas as tentativas, o pedido do grupo encerra sem mensagem e sem entrega (nunca no chat Meta do responsável)', async () => {
+    const scenario = createScenario({ exhaustedFailure: true })
+
+    const outcome = await settleSettled(scenario)
+
+    expect(outcome.settlementOutcome).toBe('settlement_failed')
+    expect(outcome.delivery).toBe('none')
+    expect(outcome.message).toBeUndefined()
+  })
+
+  test('o pedido meta_direct segue com a mensagem de falha', async () => {
+    const scenario = createScenario({ channel: 'meta_direct', exhaustedFailure: true })
+
+    const outcome = await settleSettled(scenario)
+
+    expect(outcome.settlementOutcome).toBe('settlement_failed')
+    expect(outcome.message).toBeDefined()
   })
 })
 
