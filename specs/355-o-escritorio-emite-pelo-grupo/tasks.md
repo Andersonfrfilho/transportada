@@ -86,7 +86,7 @@ evidência em `evidence.md`. Teste novo entra na lista explícita do `package.js
       CT-e").
 - [x] T5.2 Rota de origem `GET /whatsapp-command-origins` (contrato primeiro) e a linha "Pedido pelo WhatsApp…" no
       detalhe do lote e da fatura.
-- [ ] T5.3 Locales e testes de tela na lista do `package.json`; prints claro/escuro e desktop/celular.
+- [x] T5.3 Locales e testes de tela na lista do `package.json`; prints claro/escuro e desktop/celular.
 
 ## Fase 6 — Staging
 

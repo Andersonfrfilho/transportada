@@ -487,3 +487,14 @@ AND group_jid = ? AND requester_phone = ? AND status = 'previewed'` → INSERT c
   integrações da T5.2 (2 pass) rodadas com `--timeout 120000`. Painel: `bun run lint` 0 erros (17 avisos antigos), `bun run test` 9145 pass / 2 skip /
   0 fail + hooks 1518 pass / 0 fail, `bun run build` ok. As integrações da T3.x/T4.x não foram rodadas de novo: esta task não toca nada delas.
 - Limites: sem prints (decisão do dono; T5.3). A linha não cobre o lote aberto fora do painel de itens (não há outra tela de detalhe do lote).
+
+## T5.3 — Locales e testes de tela (conferido pela sessão principal, 11/12/2026)
+
+Nada a executar à parte: os locales pt e en do bloco de Configurações (`companySettings.*.locale.json`) e da nota de origem
+(`whatsappOrigin.locale.json` e `whatsappOrigin.en.locale.json`, registrados em `i18n.service.ts`) e os testes de tela
+(`test/company-settings/office-whatsapp-group-panel.contract.ts` via `company-settings.contract.test.ts`;
+`test/trip-hooks/office-whatsapp-group-panel.contract.ts` e `whatsapp-origin-note.contract.ts` via `trip-hooks.contract.test.ts`)
+já entraram nas listas que o script `test` do painel roda, nas T5.1 e T5.2. **Prints claro/escuro e desktop/celular:**
+não feitos (regra do dono: um print só, ao fim); ficam para a prova da T6.1.
+
+- `bun run typecheck` na raiz: 0 erros. Integração `whatsapp-command-origin.integration.ts` (Postgres local, `.env`): 2 pass.
