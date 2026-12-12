@@ -135,6 +135,99 @@ O passo a passo completo está no projeto Claude (`grupo-whatsapp/roteiro-teste-
   direto existirem.
 - **Entreguei com provas** (T15) só entra neste roteiro depois do deploy do PR #508 em staging.
 
+## Grupo do escritório no WhatsApp (spec 355)
+
+Um grupo cadastrado emite CT-e e oferece a fatura por comando (`@bot emitir 1520-1525, 1601`, `sim 4F7K`,
+`faturar 4F7K 15`). Fica neste runbook porque depende do Evolution e só foi desenhado para staging; produção segue o
+mesmo caminho só depois da prova (`specs/355-*/t61-roteiro.md`) e da aprovação do dono.
+
+**Aviso (D1): quem está no grupo emite.** A credencial é o grupo, não a pessoa. Quem um administrador do grupo adicionar,
+mesmo por engano, passa a pedir CT-e em nome do responsável. CT-e autorizado só se cancela dentro do prazo legal, e o
+cancelamento é pelo painel. O painel mostra esse aviso no próprio bloco.
+
+**Cadastrar** (`settings.manage`): Configurações → "Grupo do escritório no WhatsApp" → "Cadastrar grupo" → escolher o
+grupo da lista da instância → escolher o **responsável** → salvar.
+
+- O responsável precisa estar ativo e ter `cte.manage` e `cte.submit` (e `billing.create` para a fatura). Sem isso o
+  cadastro é recusado (422) e, depois, o grupo responde "sem responsável ativo". Tudo o que o grupo emite ou fatura sai
+  **em nome dele**; ele é o autor do lote e da fatura.
+- Um grupo que já é de motorista ou de contratante não pode ser do escritório (409).
+- Trocar o responsável: remover e cadastrar de novo (o painel não edita).
+- Rotas, sem `/v1`: `GET`/`POST /office-whatsapp-groups`, `GET /office-whatsapp-groups/available` (lista da instância),
+  `PATCH`/`DELETE /office-whatsapp-groups/:id`. A auditoria grava `office_whatsapp_group.*`.
+
+**Desligar na hora:** desmarcar "Ligado" no painel. O grupo passa a responder "A emissão por este grupo está desligada" e
+não abre pedido; prévia já aberta não confirma. Para tirar de vez, "Remover": o grupo volta a ser ignorado em silêncio.
+Para parar tudo de uma vez (grupo comprometido), desligar e depois suspender ou tirar `cte.submit` do responsável.
+
+**Ler o rastro (quem pediu).** O pedido guarda canal `evolution_group`, o grupo, o telefone de quem pediu e um código
+curto (`whatsapp_command_requests`). No detalhe do lote de CT-e e da fatura o painel mostra "Pedido pelo WhatsApp, grupo X,
+por +55 …". A rota é `GET /whatsapp-command-origins?kind=cte_batch|billing_invoice&id=<uuid>` (`cte.read` para o lote,
+`billing.read` para a fatura; 404 se o documento não veio do grupo ou é de outra empresa). O telefone é dado pessoal:
+aparece só para quem já vê o documento e nunca em log, planilha ou chat.
+
+Consulta de leitura para acompanhar (sem imprimir o telefone inteiro):
+
+```sql
+select short_code, status, billing_offer_status, billing_offer_expires_at, right(requester_phone, 4) as fim_telefone
+  from whatsapp_command_requests
+ where channel = 'evolution_group'
+ order by created_at desc limit 10;
+```
+
+**O que os logs mostram.** Só ids e contagens, nunca telefone, jid ou texto: `whatsapp_evolution.webhook.received`
+(`groupIgnored` por motivo), `office_group_command.failed` (com `companyId` e `errorName`, nunca a mensagem do erro) e
+`whatsapp.command.office_billing` (pedido e contagem de faturas). Se aparecer telefone ou texto de mensagem, é bug: parar
+e avisar.
+
+**"O bot não respondeu no grupo."** Conferir nesta ordem:
+
+1. O grupo está **cadastrado**? Grupo fora do cadastro é ignorado em silêncio (`groupIgnored.unknown_group` nos logs).
+2. Está **ligado**? Desligado responde "desligada"; se nem isso veio, ver o item 4.
+3. O **responsável** segue ativo e com `cte.manage`, `cte.submit` (e `billing.create`)? Se não, o bot responde "grupo sem
+   responsável ativo, avise o administrador" e nada é emitido.
+4. O **Evolution está conectado**? `GET /company-settings/whatsapp-evolution/connection` deve dar `open`. `close`: pedir o
+   QR (passo 3 e 4b de "Passos de rotina"). O que chegou com o aparelho desvinculado não se recupera.
+5. O bot foi **marcado**? Sem marcação só vale `sim`/`faturar` de quem tem pedido aberto. Marcar escolhendo o contato na
+   lista, não digitando o nome.
+6. A mensagem era **mídia, edição ou apagamento**? São ignoradas (`no_text`); o comando é só texto novo. Edição não
+   reemite: vale o pedido congelado.
+7. `identity_unavailable` em sequência: o Evolution não traduziu o `@lid` em número; sem número não há rastro, então não há
+   pedido. Ver "Mensagens do grupo do motorista" acima.
+8. "Calma, muitos pedidos seguidos": o limite de prévias por pessoa; esperar 1 minuto.
+
+**O que o bot responde** (todas em texto simples, uma mensagem por vez):
+
+| Resposta                                     | Significa                                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 📋 Prévia da emissão, pedido `XXXX`          | prévia aberta por 15 minutos; só quem pediu confirma com `sim XXXX`                         |
+| ✅ Enviado                                   | confirmado; lotes criados e em emissão; o resumo vem quando a SEFAZ responder (até 2 horas) |
+| ⏳ Já está sendo enviado / 👍 Já foi enviado | confirmação repetida; não emite de novo                                                     |
+| 🔒 Só quem pediu a emissão pode confirmar    | outra pessoa respondeu; o pedido segue aberto para o dono                                   |
+| ⌛ Esse pedido venceu                        | passaram os 15 minutos; mandar `emitir` de novo                                             |
+| ⚠️ As notas mudaram desde a prévia           | uma nota foi vinculada ou emitida depois da prévia; nada saiu; mandar `emitir` de novo      |
+| 🔒 Grupo sem responsável ativo               | o responsável foi suspenso ou perdeu permissão; nada saiu                                   |
+| ⚠️ O responsável do grupo mudou              | trocaram o responsável entre a prévia e o `sim`; nada saiu                                  |
+| 🔒 A emissão por este grupo está desligada   | o interruptor está desligado                                                                |
+| 🤔 Faltou o código / Não achei esse código   | `sim` sem código ou com código que não existe ou já fechou                                  |
+| 📊 Resumo da emissão + 💰 Faturar os N CT-e? | CT-e chegaram a estado final; a fatura **não** sai sozinha; `faturar XXXX 7`, `15` ou `30`  |
+| 🧾 Faturado                                  | uma fatura por tomador, só com os CT-e autorizados                                          |
+| ⌛ A oferta de fatura venceu                 | passaram 24 horas; fatura pelo painel                                                       |
+| 👍 Esses CT-e já foram faturados             | `faturar` repetido; nada novo                                                               |
+
+**Expirar à mão uma oferta de fatura** (só em staging, em pedido de teste, com a conferência antes). É escrita no banco,
+então só com o `short_code` e a empresa certos:
+
+```sql
+update whatsapp_command_requests
+   set billing_offer_status = 'expired'
+ where company_id = '<companyId>' and short_code = '<código>'
+   and channel = 'evolution_group' and billing_offer_status = 'offered';
+```
+
+Esperado: 1 linha afetada. Depois disso o `faturar` responde "A oferta de fatura venceu" e a fatura sai pelo painel. A
+rotina que liquida pedidos já expira sozinha as ofertas passadas de 24 horas, sem mensagem no grupo.
+
 ## O que nunca fazer
 
 - Não copiar o valor da chave global para variável da API: só a referência `${{evolution-api.AUTHENTICATION_API_KEY}}`, e só em staging.
@@ -142,6 +235,7 @@ O passo a passo completo está no projeto Claude (`grupo-whatsapp/roteiro-teste-
 - Não compartilhar o Postgres ou o Redis com outro ambiente.
 - Não ligar o Evolution em produção sem aprovação do dono.
 - Não colar número, texto ou chave em chat, log ou PR.
+- Não cadastrar grupo de cliente ou de motorista como grupo do escritório, nem emitir em produção por ele sem a prova da spec 355 e a aprovação do dono.
 
 ## Resposta do cliente ao boleto no WhatsApp (08/11/2026)
 

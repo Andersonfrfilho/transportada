@@ -498,3 +498,21 @@ já entraram nas listas que o script `test` do painel roda, nas T5.1 e T5.2. **P
 não feitos (regra do dono: um print só, ao fim); ficam para a prova da T6.1.
 
 - `bun run typecheck` na raiz: 0 erros. Integração `whatsapp-command-origin.integration.ts` (Postgres local, `.env`): 2 pass.
+
+## T6.1 — roteiro escrito (11/12/2026)
+
+`specs/355-o-escritorio-emite-pelo-grupo/t61-roteiro.md`: roteiro de staging com grupo de teste e homologação, cobrindo os 10 critérios de
+aceite, as recusas, o rastro, edição/apagamento de mensagem (única parte não confirmada em payload real), custo de `findOfficeGroup`,
+queda do Evolution (346) e a prova visual final. **Execução pendente do Anderson**; T6.1 segue `[ ]`.
+
+## T6.2 — runbook do grupo do escritório (11/12/2026)
+
+Seção "Grupo do escritório no WhatsApp (spec 355)" em `docs/runbooks/evolution-staging.md` (o runbook do Evolution é o lar certo: depende
+do Evolution e foi desenhado para staging). Sem segredo nem dado real.
+
+- `bunx prettier --check` nos .md tocados:
+
+```text
+Checking formatting...
+All matched files use Prettier code style!
+```
