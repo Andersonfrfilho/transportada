@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Ada Technology. MIT License.
  */
 
+import type { CteSimplesTaxEnvironment } from '../../shared/worker.types.js'
 import { describeCteUnknownError } from '../domain/cte-unknown-error.policy.js'
 
 type FiscalEnvironment = 'homologation' | 'production'
@@ -36,6 +37,7 @@ export type CteFiscalProviderConfig = {
   readonly numeroCte: number
   readonly razaoSocial: string
   readonly responsavelTecnico?: CteResponsavelTecnico
+  readonly ibsCbsSimples?: CteSimplesTaxEnvironment
   readonly rntrc: string
   readonly serie: string
   readonly telefone?: string
@@ -62,6 +64,7 @@ export type CteProviderConfig = {
   numeroCte: number
   razaoSocial: string
   responsavelTecnico?: CteResponsavelTecnico
+  ibsCbsSimples?: CteSimplesTaxEnvironment
   rntrc: string
   serie: string
   telefone?: string
@@ -187,6 +190,7 @@ function toProviderConfig(input: CteFiscalProviderConfig): CteProviderConfig {
     ...(input.responsavelTecnico === undefined
       ? {}
       : { responsavelTecnico: input.responsavelTecnico }),
+    ...(input.ibsCbsSimples === undefined ? {} : { ibsCbsSimples: input.ibsCbsSimples }),
     rntrc: input.rntrc,
     serie: input.serie,
     ...(input.telefone === undefined ? {} : { telefone: input.telefone }),

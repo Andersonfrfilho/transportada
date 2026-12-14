@@ -3,6 +3,7 @@
  */
 import { z } from 'zod'
 
+import type { CteSimplesTaxEnvironment } from '../../shared/worker.types.js'
 import type { CteProcessingEnvelopeV1 } from '../../messaging/cte-processing-envelope.schema.js'
 import type {
   CteFiscalProviderConfig,
@@ -69,6 +70,8 @@ export function createCteIssuanceExecutionInputResolver(input: {
   }
   /** Ausente quando a instalação não declarou o responsável técnico: o grupo simplesmente não sai. */
   readonly technicalResponsible?: CteTechnicalResponsible
+  /** NT 2026.005: ausente, o pacote fiscal usa os padrões (zerado). */
+  readonly simplesTax?: CteSimplesTaxEnvironment
 }): (params: { readonly envelope: CteProcessingEnvelopeV1 }) => Promise<CteIssuanceExecutionInput> {
   return async ({ envelope }) => {
     const companyId = envelope.companyId
@@ -105,6 +108,7 @@ export function createCteIssuanceExecutionInputResolver(input: {
         ...(input.technicalResponsible === undefined
           ? {}
           : { responsavelTecnico: input.technicalResponsible }),
+        ...(input.simplesTax === undefined ? {} : { ibsCbsSimples: input.simplesTax }),
         ...(telefone === undefined ? {} : { telefone }),
       },
       cteData: persisted.payload,
