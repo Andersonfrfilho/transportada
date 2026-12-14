@@ -2232,3 +2232,16 @@ Pedido: a planilha `ARF.xls` (90 NFs série 01, 21985 a 22952, emitidas em 25/11
 - Resultado de 10/12/2026: 88 NFs com CT-e `authorized` em `production` (CT-es 18841 a 18928, autorizados em 04/12 e 07/12; um CT-e por NF; valor igual ao da planilha). 2 NFs (21985 e 21986, carga 14738) não existem em `nfe_documents`: nunca foram importadas, logo sem CT-e. Nenhum cancelado nem rejeitado.
 - Armadilha: `companies` não tem coluna `name` (a primeira versão do helper quebrou com `column c.name does not exist`); use `company_id`.
 - Nota que não aparece em `nfe_documents` é caso de importar o XML (ver § 5.22 e § 5.72), não de emissão.
+
+## CT-e recusada em massa pela SEFAZ (14/12/2026, NT 2026.004)
+
+- **Sintoma**: lote em "Erro" com "2 de 2 CT-e(s) com resposta da SEFAZ". O "0 com erro" da tela é da
+  fila de envio, não da resposta da SEFAZ.
+- **Onde olhar**: `cte_issuance_attempts.last_error_code` do lote e, no `worker`, a linha
+  `CT-e rejeitado pela SEFAZ` (tem o `errorMessage`, que o banco não guarda).
+- **Causa**: a NT 2026.004 entrou em produção e passou a exigir `imp/vTotDFe`. Sem o campo vem **531**
+  ("Valor a receber deve ser menor ou igual Valor da Prestação"); nas primeiras horas veio 999.
+- **Correção**: `@adatechnology/fiscal-provider` 0.9.1 no worker. Depois do deploy, reprocessar o lote; o
+  reprocesso reusa o número da CT-e recusada.
+- ⚠️ **Em 2027** o `vTotDFe` passa a somar IBS e CBS (hoje é só o valor da prestação).
+- Antes de procurar bug nosso em recusa nova, confira o calendário de notas técnicas no portal do CT-e.
