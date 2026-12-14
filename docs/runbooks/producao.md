@@ -2214,3 +2214,16 @@ O portal da contratante baixa os PDFs prontos de uma vez, em ZIP, por `POST /cli
 
 - Mais de 12 PDFs: o portal baixa vários ZIPs (`comprovantes-AAAAMMDD-parte-N-de-M.zip`). O navegador guarda cada ZIP em memória (blob) até salvar.
 - Sintoma de "Baixar todos" falhando: ver na API o status de `POST .../archive` (404 = algum PDF expirou ou não está pronto; 429 = limite). Nada novo a configurar em produção, sem variável nem migration.
+
+## CT-e recusada em massa pela SEFAZ (14/12/2026, NT 2026.004)
+
+- **Sintoma**: lote em "Erro" com "2 de 2 CT-e(s) com resposta da SEFAZ". O "0 com erro" da tela é da
+  fila de envio, não da resposta da SEFAZ.
+- **Onde olhar**: `cte_issuance_attempts.last_error_code` do lote e, no `worker`, a linha
+  `CT-e rejeitado pela SEFAZ` (tem o `errorMessage`, que o banco não guarda).
+- **Causa**: a NT 2026.004 entrou em produção e passou a exigir `imp/vTotDFe`. Sem o campo vem **531**
+  ("Valor a receber deve ser menor ou igual Valor da Prestação"); nas primeiras horas veio 999.
+- **Correção**: `@adatechnology/fiscal-provider` 0.9.1 no worker. Depois do deploy, reprocessar o lote; o
+  reprocesso reusa o número da CT-e recusada.
+- ⚠️ **Em 2027** o `vTotDFe` passa a somar IBS e CBS (hoje é só o valor da prestação).
+- Antes de procurar bug nosso em recusa nova, confira o calendário de notas técnicas no portal do CT-e.
