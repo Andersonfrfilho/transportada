@@ -1164,6 +1164,7 @@ export async function startWorkerRuntime(
           ...(config.cteTechnicalResponsible === undefined
             ? {}
             : { technicalResponsible: config.cteTechnicalResponsible }),
+          ...(config.cteSimplesTax === undefined ? {} : { simplesTax: config.cteSimplesTax }),
         }),
         writeBack: cteIssuanceWriteBack,
       }),

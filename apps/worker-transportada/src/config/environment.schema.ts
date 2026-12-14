@@ -8,6 +8,7 @@ import {
   toAudioTranscriptionEnvironment,
 } from './audio-transcription-environment.schema.js'
 import type {
+  CteSimplesTaxEnvironment,
   CteTechnicalResponsibleEnvironment,
   CnhPictureEnvironment,
   MdfeAutoIssueEnvironment,
@@ -79,6 +80,11 @@ const workerEnvironmentSchema = z
     CTE_TECHNICAL_RESPONSIBLE_CONTACT: z.string().trim().min(1).optional(),
     CTE_TECHNICAL_RESPONSIBLE_EMAIL: z.string().trim().email().optional(),
     CTE_TECHNICAL_RESPONSIBLE_PHONE: z.string().trim().min(1).optional(),
+    /** NT 2026.005: IBS/CBS do Simples no CT-e. Alíquotas em percentual; ausentes, saem 0, CST 000 e cClassTrib 000001. */
+    CTE_SN_IBS_RATE: cteSimplesRate(),
+    CTE_SN_CBS_RATE: cteSimplesRate(),
+    CTE_SN_CST: cteSimplesCode('CTE_SN_CST', /^\d{3}$/),
+    CTE_SN_CLASS_TRIB: cteSimplesCode('CTE_SN_CLASS_TRIB', /^\d{6}$/),
     DATABASE_URL: protocolUrl(POSTGRESQL_PROTOCOLS),
     // Produção é o padrão: a NFS-e é trilho de produção (ADR-0035), e instalação de homologação
     // declara o ambiente explicitamente, como o cron sempre fez.
@@ -402,6 +408,7 @@ export function parseWorkerEnvironment(
   }
 
   const technicalResponsible = toTechnicalResponsible(result.data)
+  const cteSimplesTax = toCteSimplesTax(result.data)
   const identityDocumentBackfill = toIdentityDocumentBackfill(result.data)
   const mdfeAutoIssue = toMdfeAutoIssue(result.data)
   const cnhPicture = toCnhPicture(result.data)
@@ -421,6 +428,7 @@ export function parseWorkerEnvironment(
     ...(technicalResponsible === undefined
       ? {}
       : { cteTechnicalResponsible: technicalResponsible }),
+    ...(cteSimplesTax === undefined ? {} : { cteSimplesTax }),
     databaseUrl: result.data.DATABASE_URL,
     fiscalEnvironment: result.data.FISCAL_ENVIRONMENT,
     fuelPricePull: toFuelPricePull(result.data),
@@ -626,6 +634,38 @@ function optionalUrl(): z.ZodType<string | undefined, string | undefined> {
       message: 'Invalid URL',
     })
     .optional()
+}
+
+/** Percentual com até duas casas, como o XML do CT-e o escreve. Vazio é ausente. */
+function cteSimplesRate() {
+  return optionalText().refine(
+    (value) => value === undefined || /^\d{1,2}(\.\d{1,2})?$/.test(value),
+    'Simples Nacional rate must be a percentage such as 0.10',
+  )
+}
+
+function cteSimplesCode(name: string, pattern: RegExp) {
+  return optionalText().refine(
+    (value) => value === undefined || pattern.test(value),
+    `${name} has an invalid format`,
+  )
+}
+
+function toCteSimplesTax(
+  data: Readonly<{
+    CTE_SN_CBS_RATE?: string | undefined
+    CTE_SN_CLASS_TRIB?: string | undefined
+    CTE_SN_CST?: string | undefined
+    CTE_SN_IBS_RATE?: string | undefined
+  }>,
+): CteSimplesTaxEnvironment | undefined {
+  const tax = {
+    ...(data.CTE_SN_CST === undefined ? {} : { cst: data.CTE_SN_CST }),
+    ...(data.CTE_SN_CLASS_TRIB === undefined ? {} : { cClassTrib: data.CTE_SN_CLASS_TRIB }),
+    ...(data.CTE_SN_IBS_RATE === undefined ? {} : { pIbs: Number(data.CTE_SN_IBS_RATE) }),
+    ...(data.CTE_SN_CBS_RATE === undefined ? {} : { pCbs: Number(data.CTE_SN_CBS_RATE) }),
+  }
+  return Object.keys(tax).length === 0 ? undefined : tax
 }
 
 function toTechnicalResponsible(

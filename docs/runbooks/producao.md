@@ -2223,7 +2223,10 @@ O portal da contratante baixa os PDFs prontos de uma vez, em ZIP, por `POST /cli
   `CT-e rejeitado pela SEFAZ` (tem o `errorMessage`, que o banco não guarda).
 - **Causa**: a NT 2026.004 entrou em produção e passou a exigir `imp/vTotDFe`. Sem o campo vem **531**
   ("Valor a receber deve ser menor ou igual Valor da Prestação"); nas primeiras horas veio 999.
-- **Correção**: `@adatechnology/fiscal-provider` 0.9.1 no worker. Depois do deploy, reprocessar o lote; o
+- **Depois do 531 veio 1101** (NT 2026.005): o Simples sem regime regular (CRT 1) precisa do `gTribSN`.
+  Valores configuráveis no `worker`: `CTE_SN_IBS_RATE`, `CTE_SN_CBS_RATE`, `CTE_SN_CST`,
+  `CTE_SN_CLASS_TRIB` (padrão: zerado, 000 e 000001). Trocar a variável vale para as próximas emissões.
+- **Correção**: `@adatechnology/fiscal-provider` 0.9.2 no worker. Depois do deploy, reprocessar o lote; o
   reprocesso reusa o número da CT-e recusada.
 - ⚠️ **Em 2027** o `vTotDFe` passa a somar IBS e CBS (hoje é só o valor da prestação).
 - Antes de procurar bug nosso em recusa nova, confira o calendário de notas técnicas no portal do CT-e.
