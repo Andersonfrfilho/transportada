@@ -27,7 +27,7 @@ describe('worker environment contract', () => {
       readonly dependencies?: Readonly<Record<string, string>>
     }
 
-    expect(packageManifest.dependencies?.['@adatechnology/fiscal-provider']).toBe('0.9.1')
+    expect(packageManifest.dependencies?.['@adatechnology/fiscal-provider']).toBe('0.9.2')
     expect(packageManifest.dependencies?.['@adatechnology/object-storage-provider']).toBe(
       '0.2.0-rc.0',
     )
@@ -46,6 +46,20 @@ describe('worker environment contract', () => {
     expect(nacional({ APP_ENV: 'staging', NFSE_NACIONAL_ENVIRONMENT: 'production' })).toBe(
       'production',
     )
+  })
+
+  test('reads the Simples Nacional IBS and CBS values of the CT-e (NT 2026.005)', () => {
+    expect(parseWorkerEnvironment(validEnvironment).cteSimplesTax).toBeUndefined()
+    expect(
+      parseWorkerEnvironment({
+        ...validEnvironment,
+        CTE_SN_IBS_RATE: '0.10',
+        CTE_SN_CBS_RATE: '0.9',
+        CTE_SN_CST: '000',
+        CTE_SN_CLASS_TRIB: '000001',
+      }).cteSimplesTax,
+    ).toEqual({ pIbs: 0.1, pCbs: 0.9, cst: '000', cClassTrib: '000001' })
+    expect(() => parseWorkerEnvironment({ ...validEnvironment, CTE_SN_IBS_RATE: '0,10' })).toThrow()
   })
 
   test('parses the autonomous Bun worker configuration', () => {
