@@ -4,6 +4,13 @@
 import type { LogLevel } from '@adatechnology/logger'
 
 /** infRespTec — quem desenvolveu o sistema emissor, declarado por instalação. */
+export type CteSimplesTaxEnvironment = {
+  readonly cst?: string
+  readonly cClassTrib?: string
+  readonly pIbs?: number
+  readonly pCbs?: number
+}
+
 export type CteTechnicalResponsibleEnvironment = {
   readonly cnpj: string
   readonly email: string
@@ -110,6 +117,7 @@ export type WorkerEnvironment = {
    */
   readonly contractorMailSandbox?: { readonly from: string; readonly smtpUrl: string }
   readonly cteTechnicalResponsible?: CteTechnicalResponsibleEnvironment
+  readonly cteSimplesTax?: CteSimplesTaxEnvironment
   readonly databaseUrl: string
   /** Ausente desliga a entrega por e-mail: o convite é criado, mas o código não sai daqui. */
   readonly emailDelivery?: EmailDeliveryEnvironment
