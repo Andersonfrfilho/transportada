@@ -36,6 +36,7 @@ type DocumentParties = {
 /** Participante sem endereço no join vira endereço todo nulo, que a política recusa como incompleto. */
 const EMPTY_ADDRESS: NfsePartyAddress = {
   city: null,
+  cityCode: null,
   complement: null,
   district: null,
   number: null,
@@ -163,6 +164,7 @@ async function loadParties(
     const party: PartyLocation = {
       address: {
         city: row.city,
+        cityCode: row.cityCode,
         complement: row.complement,
         district: row.district,
         number: row.number,
