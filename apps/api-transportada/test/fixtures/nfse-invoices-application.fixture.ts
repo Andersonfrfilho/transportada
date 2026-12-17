@@ -100,6 +100,7 @@ export const CREDENTIAL: NfseInvoiceCredential = {
 
 export const RECIPIENT_ADDRESS: NfsePartyAddress = {
   city: 'Ribeirão Preto',
+  cityCode: '3543402',
   complement: 'Sala 12',
   district: 'Centro',
   number: '1500',

@@ -8,6 +8,8 @@
  */
 export type NfsePartyAddress = {
   readonly city: string | null
+  /** cMun da NF-e (IBGE, 7 dígitos): a DPS nacional pede o código, não o nome da cidade. */
+  readonly cityCode?: string | null
   readonly complement: string | null
   readonly district: string | null
   readonly number: string | null
@@ -23,6 +25,8 @@ export type NfsePartyAddress = {
  */
 export type NfseTakerAddress = {
   readonly city: string
+  /** IBGE de 7 dígitos; vazio quando a NF-e não traz um código válido (a v2 não precisa dele). */
+  readonly cityIbgeCode: string
   readonly complement: string
   readonly district: string
   readonly number: string
@@ -33,6 +37,7 @@ export type NfseTakerAddress = {
 }
 
 const POSTAL_CODE_LENGTH = 8
+const CITY_IBGE_CODE_PATTERN = /^\d{7}$/u
 const STATE_PATTERN = /^[A-Z]{2}$/u
 
 /**
@@ -44,6 +49,7 @@ export function resolveNfseTakerAddress(address: NfsePartyAddress | null): NfseT
   if (address === null) return null
 
   const city = trim(address.city)
+  const cityCode = trim(address.cityCode ?? null).replace(/\D/gu, '')
   const district = trim(address.district)
   const number = trim(address.number)
   // O CEP chega mascarado de importação antiga; a UF, em caixa baixa de digitação manual.
@@ -58,6 +64,7 @@ export function resolveNfseTakerAddress(address: NfsePartyAddress | null): NfseT
 
   return {
     city,
+    cityIbgeCode: CITY_IBGE_CODE_PATTERN.test(cityCode) ? cityCode : '',
     complement: trim(address.complement),
     district,
     number,
