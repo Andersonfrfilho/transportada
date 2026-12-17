@@ -10,6 +10,7 @@ import {
 
 const COMPLETE: NfsePartyAddress = {
   city: 'Ribeirão Preto',
+  cityCode: '3543402',
   complement: 'Sala 12',
   district: 'Centro',
   number: '1500',
@@ -28,6 +29,7 @@ describe('nfse taker address contract', () => {
   test('canonicalizes a complete address', () => {
     expect(resolveNfseTakerAddress(COMPLETE)).toEqual({
       city: 'Ribeirão Preto',
+      cityIbgeCode: '3543402',
       complement: 'Sala 12',
       district: 'Centro',
       number: '1500',
@@ -50,10 +52,20 @@ describe('nfse taker address contract', () => {
     expect(resolved?.state).toBe('SP')
   })
 
+  /** A DPS nacional pede o IBGE, não o nome: sem código válido ele viaja vazio e o worker recusa. */
+  test('carries the IBGE city code and blanks one that is not seven digits', () => {
+    expect(resolveNfseTakerAddress({ ...COMPLETE, cityCode: ' 3554102 ' })?.cityIbgeCode).toBe(
+      '3554102',
+    )
+    expect(resolveNfseTakerAddress({ ...COMPLETE, cityCode: '35541' })?.cityIbgeCode).toBe('')
+    expect(resolveNfseTakerAddress({ ...COMPLETE, cityCode: null })?.cityIbgeCode).toBe('')
+  })
+
   /** Complemento e telefone são opcionais no contrato da v2: ausentes, viajam vazios. */
   test('accepts an address without complement and without phone', () => {
     expect(resolveNfseTakerAddress({ ...COMPLETE, complement: null, phone: null })).toEqual({
       city: 'Ribeirão Preto',
+      cityIbgeCode: '3543402',
       complement: '',
       district: 'Centro',
       number: '1500',

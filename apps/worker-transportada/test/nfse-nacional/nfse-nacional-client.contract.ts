@@ -19,7 +19,21 @@ const PAYLOAD = {
   nbsCode: '105011900',
   serviceAmount: '1234.50',
   simplesNationalRate: '4.500000',
-  taker: { legalName: 'Tomadora LTDA', taxId: '12345678000199' },
+  taker: {
+    address: {
+      city: 'Taubaté',
+      cityIbgeCode: '3554102',
+      complement: '',
+      district: 'Jardim Baronesa',
+      number: '6707',
+      phone: '',
+      postalCode: '12091000',
+      state: 'SP',
+      street: 'Avenida Dom Pedro I',
+    },
+    legalName: 'Tomadora LTDA',
+    taxId: '12345678000199',
+  },
 } as const
 
 const NFSE_XML =
@@ -124,9 +138,61 @@ describe('cliente da NFS-e nacional — emissão', () => {
           descricao: PAYLOAD.description,
           valor: '1234.50',
         },
-        tomador: { documento: '12345678000199', nome: 'Tomadora LTDA' },
+        tomador: {
+          documento: '12345678000199',
+          endereco: {
+            bairro: 'Jardim Baronesa',
+            cep: '12091000',
+            codigoMunicipio: '3554102',
+            logradouro: 'Avenida Dom Pedro I',
+            numero: '6707',
+          },
+          nome: 'Tomadora LTDA',
+        },
       },
     })
+  })
+
+  /** 17/12/2026: a DPS saiu só com CNPJ e nome, a nota nasceu com endereço "-" e a fiscal a recusou. */
+  test('a DPS leva o endereço do tomador e o complemento só quando existe', async () => {
+    const { client, emitted } = setup()
+
+    await client.issue({
+      payload: {
+        ...PAYLOAD,
+        taker: { ...PAYLOAD.taker, address: { ...PAYLOAD.taker.address, complement: 'Sala 3' } },
+      },
+      providerRequestKey: KEY,
+    })
+
+    expect(emitted[0]).toMatchObject({
+      nfseNacionalData: { tomador: { endereco: { complemento: 'Sala 3' } } },
+    })
+    const withoutComplement = setup()
+    await withoutComplement.client.issue({ payload: PAYLOAD, providerRequestKey: KEY })
+    expect(JSON.stringify(withoutComplement.emitted[0])).not.toContain('complemento')
+  })
+
+  test.each([
+    ['sem endereço', { ...PAYLOAD.taker, address: undefined }],
+    [
+      'sem o código IBGE do município',
+      { ...PAYLOAD.taker, address: { ...PAYLOAD.taker.address, cityIbgeCode: '' } },
+    ],
+    [
+      'com CEP que não tem oito dígitos',
+      { ...PAYLOAD.taker, address: { ...PAYLOAD.taker.address, postalCode: '1209' } },
+    ],
+  ])('tomador %s vira recusa nomeada e nada é transmitido', async (_label, taker) => {
+    const { client, emitted } = setup()
+
+    const outcome = await client.issue({ payload: { ...PAYLOAD, taker }, providerRequestKey: KEY })
+
+    expect(outcome).toMatchObject({
+      rejection: { code: 'NFSE_NACIONAL_INVALID_PAYLOAD' },
+      status: 'rejected',
+    })
+    expect(emitted).toHaveLength(0)
   })
 
   test('o número da DPS é determinístico pela chave do provedor (idempotência)', async () => {

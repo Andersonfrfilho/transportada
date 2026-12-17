@@ -100,14 +100,16 @@ const payloadSchema = z.object({
   serviceAmount: z.string().min(1),
   simplesNationalRate: z.string().min(1),
   taker: z.object({
-    address: z
-      .object({
-        cityIbgeCode: z
-          .string()
-          .regex(/^\d{7}$/u)
-          .optional(),
-      })
-      .optional(),
+    // Sem endereço completo a DPS nasce com "-" e a nota é recusada na conferência fiscal (17/12/2026).
+    address: z.object({
+      city: z.string().optional(),
+      cityIbgeCode: z.string().regex(/^\d{7}$/u),
+      complement: z.string().optional(),
+      district: z.string().trim().min(1),
+      number: z.string().trim().min(1),
+      postalCode: z.string().regex(/^\d{8}$/u),
+      street: z.string().trim().min(1),
+    }),
     legalName: z.string().min(1),
     taxId: z.string().min(1),
   }),
@@ -292,6 +294,17 @@ export function createNfseNacionalClient(
             },
             tomador: {
               documento: payload.taker.taxId,
+              endereco: {
+                bairro: payload.taker.address.district,
+                cep: payload.taker.address.postalCode,
+                codigoMunicipio: payload.taker.address.cityIbgeCode,
+                logradouro: payload.taker.address.street,
+                numero: payload.taker.address.number,
+                ...(payload.taker.address.complement === undefined ||
+                payload.taker.address.complement === ''
+                  ? {}
+                  : { complemento: payload.taker.address.complement }),
+              },
               nome: payload.taker.legalName,
             },
           },
