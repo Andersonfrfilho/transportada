@@ -176,6 +176,7 @@ describe('nfse invoice creation', () => {
     expect(payload.taker).toEqual({
       address: {
         city: 'Ribeirão Preto',
+        cityIbgeCode: '3543402',
         complement: 'Sala 12',
         district: 'Centro',
         number: '1500',

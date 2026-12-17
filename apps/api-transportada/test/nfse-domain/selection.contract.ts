@@ -67,6 +67,7 @@ const PROFILE: NfseSelectionProfile = {
 
 const RECIPIENT_ADDRESS: NfsePartyAddress = {
   city: 'Ribeirão Preto',
+  cityCode: '3543402',
   complement: 'Sala 12',
   district: 'Centro',
   number: '1500',
@@ -78,6 +79,7 @@ const RECIPIENT_ADDRESS: NfsePartyAddress = {
 
 const SENDER_ADDRESS: NfsePartyAddress = {
   city: 'São Paulo',
+  cityCode: '3550308',
   complement: null,
   district: 'Brás',
   number: '210',
@@ -299,6 +301,7 @@ describe('NFS-e selection contract', () => {
     const recipientTaker = selectAll(documents)
     expect(recipientTaker.candidates[0]?.document.takerAddress).toEqual({
       city: 'Ribeirão Preto',
+      cityIbgeCode: '3543402',
       complement: 'Sala 12',
       district: 'Centro',
       number: '1500',
@@ -311,6 +314,7 @@ describe('NFS-e selection contract', () => {
     const senderTaker = selectAll(documents, { profile: { ...PROFILE, taker: '0' } })
     expect(senderTaker.candidates[0]?.document.takerAddress).toEqual({
       city: 'São Paulo',
+      cityIbgeCode: '3550308',
       complement: '',
       district: 'Brás',
       number: '210',

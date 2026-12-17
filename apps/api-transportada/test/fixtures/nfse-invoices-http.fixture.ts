@@ -83,6 +83,7 @@ export const PREVIEW: NfseInvoicePreview = {
       serviceAmount: '850.00',
       takerAddress: {
         city: 'Ribeirão Preto',
+        cityIbgeCode: '3543402',
         complement: 'Sala 12',
         district: 'Centro',
         number: '1500',
