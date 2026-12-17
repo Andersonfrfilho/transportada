@@ -56,6 +56,8 @@ export type ConfirmDocumentSelectionDependencies = PreviewDocumentSelectionDepen
 export type ConfirmDocumentSelectionInput = Readonly<{
   actor: AuthenticatedContext<CompanyContext>
   requestId: string
+  /** Spec 355: só o pedido do grupo do escritório carrega (e exige) quem confirma e de onde; a Meta nunca passa. */
+  requester?: Readonly<{ groupJid: string; phone: string }>
 }>
 
 /** A prévia nova quando a base mudou; `restart` quando falta uma pergunta que a antiga não fez. */
@@ -171,14 +173,24 @@ async function dispatch(
   return { failures: result.failures, issued: result.issued, kind: 'dispatched' }
 }
 
-/** O pedido é de quem o congelou: id de outro usuário da mesma empresa não é achado. */
+/**
+ * O pedido é de quem o congelou: id de outro usuário da mesma empresa não é achado. O canal fecha a porta nos dois
+ * sentidos (spec 355): o pedido do grupo só abre com o mesmo grupo e o mesmo telefone, e o da Meta nunca com `requester`.
+ */
 async function findOwnRequest(
   deps: Deps,
   input: ConfirmDocumentSelectionInput,
 ): Promise<WhatsAppCommandRequest | undefined> {
   const { companyId, userId } = input.actor.scope
   const request = await deps.commands.findById({ companyId, id: input.requestId })
-  return request?.actorUserId === userId ? request : undefined
+  if (request?.actorUserId !== userId) return undefined
+  if (request.channel !== 'evolution_group')
+    return input.requester === undefined ? request : undefined
+  const { requester } = input
+  if (requester === undefined) return undefined
+  return requester.groupJid === request.groupJid && requester.phone === request.requesterPhone
+    ? request
+    : undefined
 }
 
 /** Todas as permissões dos documentos do pedido, pelo mesmo `authorize` do router (D2). */
@@ -235,6 +247,9 @@ async function supersede(
   const context = input.actor.scope
   const reference = { companyId: request.companyId, id: request.id }
   if (!(await deps.commands.markSuperseded(reference))) return describeCurrentState(deps, input)
+  // O grupo nunca abre prévia nova daqui: `freezeIssuancePreview` sem `origin` nasceria `meta_direct` (spec 355).
+  if (request.channel === 'evolution_group')
+    return { kind: 'superseded', next: { kind: 'restart' } }
 
   const hasCte = entries.some((entry) => entry.classification.output === 'cte')
   const hasNfse = entries.some((entry) => entry.classification.output === 'nfse')

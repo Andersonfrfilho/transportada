@@ -21,7 +21,8 @@
     "expenseCategories": "Categorias de contas",
     "expenseAllocation": "Rateio das contas",
     "proofExports": "PDFs do portal",
-    "contractorPortal": "Portal do contratante"
+    "contractorPortal": "Portal do contratante",
+    "officeWhatsappGroup": "Grupo do escritório"
   },
   "entryKinds": {
     "title": "Espécies de lançamento",
@@ -1245,5 +1246,57 @@
     "save": "Salvar",
     "saved": "Configuração salva.",
     "error": "Não foi possível concluir agora (código {{code}})."
+  },
+  "officeWhatsappGroup": {
+    "title": "Grupo do escritório no WhatsApp",
+    "subtitle": "O grupo do escritório pede CT-e, aprova a prévia e confirma a emissão pelo WhatsApp, sem abrir o painel.",
+    "warningTitle": "Atenção: o grupo é a credencial",
+    "warning": "Quem estiver neste grupo pode pedir a emissão de CT-e. Adicione ao grupo só quem pode emitir. Tudo o que o grupo emitir sai em nome do responsável escolhido.",
+    "loading": "Carregando o grupo do escritório…",
+    "loadError": "Não foi possível carregar o grupo do escritório.",
+    "retry": "Tentar de novo",
+    "empty": "Nenhum grupo do escritório cadastrado.",
+    "responsible": "Responsável: {{name}}",
+    "responsibleUnknown": "responsável sem acesso",
+    "enabled": "Ligado",
+    "toggleAria": "Grupo {{name}} ligado",
+    "removeAction": "Remover",
+    "new": "Cadastrar grupo",
+    "groupLabel": "Grupo do WhatsApp",
+    "groupPlaceholder": "Escolha o grupo",
+    "groupSearch": "Buscar grupo",
+    "loadingGroups": "Carregando os grupos do WhatsApp…",
+    "noGroups": "Nenhum grupo encontrado na instância do WhatsApp.",
+    "groupsError": "Não foi possível listar os grupos do WhatsApp. Confira a conexão em WhatsApp.",
+    "takenOption": {
+      "driver": "Já é de um motorista",
+      "contractor": "Já é de uma contratante",
+      "office": "Já é do escritório"
+    },
+    "taken": {
+      "driver": "Este grupo já é de um motorista e não pode ser do escritório.",
+      "contractor": "Este grupo já é de uma contratante e não pode ser do escritório.",
+      "office": "Este grupo já está cadastrado como grupo do escritório."
+    },
+    "responsibleLabel": "Responsável",
+    "responsiblePlaceholder": "Escolha o responsável",
+    "noCandidates": "Nenhum usuário disponível.",
+    "responsibleHint": "Precisa estar ativo e ter permissão de emitir CT-e. Se não tiver, o cadastro é recusado.",
+    "save": "Cadastrar grupo",
+    "saving": "Cadastrando…",
+    "errors": {
+      "default": "Não foi possível concluir. Tente de novo.",
+      "OFFICE_WHATSAPP_GROUP_TAKEN": "Este grupo já está em uso por um motorista, uma contratante ou outro grupo do escritório. Escolha outro grupo.",
+      "OFFICE_GROUP_RESPONSIBLE_INVALID": "O responsável precisa estar ativo e poder emitir CT-e (criar e enviar). Escolha outra pessoa ou ajuste as permissões dele.",
+      "OFFICE_WHATSAPP_GROUP_NOT_FOUND": "Este grupo não existe mais. Atualize a página."
+    },
+    "remove": {
+      "title": "Remover o grupo {{name}}?",
+      "body": "O grupo deixa de poder pedir CT-e na hora. Para voltar, é preciso cadastrá-lo de novo.",
+      "close": "Fechar",
+      "cancel": "Cancelar",
+      "confirm": "Remover grupo",
+      "removing": "Removendo…"
+    }
   }
 }

@@ -21,7 +21,8 @@
     "expenseCategories": "Expense categories",
     "expenseAllocation": "Expense allocation",
     "proofExports": "Portal PDFs",
-    "contractorPortal": "Contractor portal"
+    "contractorPortal": "Contractor portal",
+    "officeWhatsappGroup": "Office group"
   },
   "entryKinds": {
     "title": "Entry kinds",
@@ -1245,5 +1246,57 @@
     "save": "Save",
     "saved": "Settings saved.",
     "error": "Could not complete now (code {{code}})."
+  },
+  "officeWhatsappGroup": {
+    "title": "Office WhatsApp group",
+    "subtitle": "The office group requests CT-e, approves the preview and confirms issuance over WhatsApp, without opening the dashboard.",
+    "warningTitle": "Warning: the group is the credential",
+    "warning": "Anyone in this group can request CT-e issuance. Add to the group only people who may issue. Everything the group issues goes out in the name of the chosen responsible user.",
+    "loading": "Loading the office group…",
+    "loadError": "The office group could not be loaded.",
+    "retry": "Try again",
+    "empty": "No office group registered.",
+    "responsible": "Responsible: {{name}}",
+    "responsibleUnknown": "user without access",
+    "enabled": "Enabled",
+    "toggleAria": "Group {{name}} enabled",
+    "removeAction": "Remove",
+    "new": "Register group",
+    "groupLabel": "WhatsApp group",
+    "groupPlaceholder": "Choose the group",
+    "groupSearch": "Search group",
+    "loadingGroups": "Loading the WhatsApp groups…",
+    "noGroups": "No group found on the WhatsApp instance.",
+    "groupsError": "The WhatsApp groups could not be listed. Check the connection in WhatsApp.",
+    "takenOption": {
+      "driver": "Already a driver's",
+      "contractor": "Already a contractor's",
+      "office": "Already the office's"
+    },
+    "taken": {
+      "driver": "This group already belongs to a driver and cannot be the office group.",
+      "contractor": "This group already belongs to a contractor and cannot be the office group.",
+      "office": "This group is already registered as the office group."
+    },
+    "responsibleLabel": "Responsible user",
+    "responsiblePlaceholder": "Choose the responsible user",
+    "noCandidates": "No user available.",
+    "responsibleHint": "Must be active and allowed to issue CT-e. Otherwise the registration is refused.",
+    "save": "Register group",
+    "saving": "Registering…",
+    "errors": {
+      "default": "Could not complete. Try again.",
+      "OFFICE_WHATSAPP_GROUP_TAKEN": "This group is already used by a driver, a contractor or another office group. Choose another group.",
+      "OFFICE_GROUP_RESPONSIBLE_INVALID": "The responsible user must be active and able to issue CT-e (create and submit). Choose someone else or adjust their permissions.",
+      "OFFICE_WHATSAPP_GROUP_NOT_FOUND": "This group no longer exists. Reload the page."
+    },
+    "remove": {
+      "title": "Remove the group {{name}}?",
+      "body": "The group stops being able to request CT-e immediately. To restore it, register it again.",
+      "close": "Close",
+      "cancel": "Cancel",
+      "confirm": "Remove group",
+      "removing": "Removing…"
+    }
   }
 }

@@ -130,6 +130,24 @@ export class DrizzleSettlementCandidateRepository
     }))
   }
 
+  async listCompaniesWithExpiredOffers(input: {
+    readonly limit: number
+    readonly now: Date
+  }): Promise<readonly string[]> {
+    const rows = await this.#database
+      .selectDistinct({ companyId: requests.companyId })
+      .from(requests)
+      .where(
+        and(
+          eq(requests.billingOfferStatus, 'offered'),
+          lt(requests.billingOfferExpiresAt, input.now),
+        ),
+      )
+      .orderBy(asc(requests.companyId))
+      .limit(input.limit)
+    return rows.map((row) => row.companyId)
+  }
+
   async findVerifiedPhone(input: {
     readonly userId: string
     readonly verifiedSince: Date

@@ -375,6 +375,8 @@ function serializeBatch(batch: CteBatchSummary): object {
     correlationId: batch['correlationId'],
     createdAt: batch['createdAt'],
     id: batch['id'],
+    hasUnbilledCtes: batch['hasUnbilledCtes'] ?? false,
+    invoices: batch['invoices'] ?? [],
     itemCount: batch['itemCount'],
     name: batch['name'],
     status: batch['status'],

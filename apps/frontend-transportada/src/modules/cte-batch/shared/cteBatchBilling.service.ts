@@ -72,6 +72,13 @@ export function canBillBatch(
   )
 }
 
+/** Gerar o PDF da fatura exige a mesma permissão de faturamento da tela de Faturas. */
+export function canDownloadBatchInvoice(
+  input: Readonly<{ permissions: readonly string[] }>,
+): boolean {
+  return input.permissions.includes(BILLING_CREATE_PERMISSION)
+}
+
 export function collectBillableBatches(
   input: Readonly<{ batches: readonly CteBatchSummary[]; permissions: readonly string[] }>,
 ): readonly CteBatchSummary[] {

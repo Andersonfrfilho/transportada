@@ -17,6 +17,9 @@ export const whatsAppCommandRequests = pgTable('whatsapp_command_requests', {
   confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   /** T020 (B2): a API marca o recuo depois de um erro fora do domínio; a varredura o respeita. */
   nextSettlementAt: timestamp('next_settlement_at', { withTimezone: true }),
+  /** Spec 355 T4.4: a oferta de fatura do grupo (`offered` → `expired` quando o prazo passa). */
+  billingOfferStatus: text('billing_offer_status'),
+  billingOfferExpiresAt: timestamp('billing_offer_expires_at', { withTimezone: true }),
 })
 
 export const whatsAppCommandDocuments = pgTable('whatsapp_command_documents', {

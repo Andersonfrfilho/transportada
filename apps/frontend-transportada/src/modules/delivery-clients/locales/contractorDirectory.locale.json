@@ -178,7 +178,7 @@
     "saveBeforeTest": "Salve as alterações para poder enviar o teste.",
     "errors": {
       "default": "Não foi possível concluir. Tente de novo.",
-      "CONTRACTOR_OCCURRENCE_GROUP_TAKEN": "Este grupo já pertence a um motorista ou a outra contratante. Escolha outro.",
+      "CONTRACTOR_OCCURRENCE_GROUP_TAKEN": "Este grupo já pertence a um motorista, a outra contratante ou ao escritório. Escolha outro.",
       "CONTRACTOR_OCCURRENCE_GROUP_TEMPLATE_MISSING": "Falta o modelo de WhatsApp do aviso de ocorrência em Notificações.",
       "CONTRACTOR_OCCURRENCE_GROUP_NOT_CONFIGURED": "Salve o canal como grupo de WhatsApp antes de testar.",
       "CONTRACTOR_OCCURRENCE_GROUP_TEST_FAILED": "A mensagem de teste não chegou ao grupo. Confira se o WhatsApp está conectado e se o bot está no grupo.",

@@ -19,6 +19,7 @@ import { violatedUniqueConstraint } from '../../database/postgres-error.support.
 import {
   findWhatsappGroupContractorOwner,
   findWhatsappGroupDriverOwner,
+  findWhatsappGroupOfficeOwner,
   lockWhatsappGroupIdentity,
 } from '../../database/whatsapp-group-identity.support.js'
 import { ContractorNotFoundError } from '../../delivery-clients/domain/delivery-client.error.js'
@@ -196,6 +197,9 @@ export class DrizzleContractorOccurrenceChannelRepository
           await lockWhatsappGroupIdentity(transaction, identity)
           if ((await findWhatsappGroupDriverOwner(transaction, identity)) !== null) {
             throw new ContractorOccurrenceGroupTakenError('driver')
+          }
+          if ((await findWhatsappGroupOfficeOwner(transaction, identity)) !== null) {
+            throw new ContractorOccurrenceGroupTakenError('office')
           }
           const owner = await findWhatsappGroupContractorOwner(transaction, identity)
           if (owner !== null && owner.contractorId !== input.contractorId) {

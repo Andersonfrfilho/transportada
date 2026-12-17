@@ -7,6 +7,7 @@
  */
 import type { WhatsAppCommandClassificationEntry } from '../../database/whatsapp-command.schema.js'
 import type { CompanyPermission } from '../../identity/domain/authorization.policy.js'
+import { CTE_ISSUANCE_PERMISSIONS } from '../../shared/cte-issuance-permissions.constant.js'
 import { normalizeTaxId } from '../../shared/tax-id.service.js'
 import {
   buildCteBatchIdempotencyKey,
@@ -36,8 +37,7 @@ export type NfseIssuanceGroup = Readonly<{
 
 export type IssuanceGroup = CteIssuanceGroup | NfseIssuanceGroup
 
-/** Criar o lote é `cte.manage`, transmiti-lo é `cte.submit`: a confirmação faz as duas coisas. */
-export const CTE_ISSUANCE_PERMISSIONS = ['cte.manage', 'cte.submit'] as const
+export { CTE_ISSUANCE_PERMISSIONS }
 export const NFSE_ISSUANCE_PERMISSIONS = ['nfse.issue'] as const
 
 /** O teto do `name` em `POST /cte-batches` (`cte-batch.schema.ts`). */

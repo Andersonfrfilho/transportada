@@ -8,6 +8,7 @@ import { assertBusinessCalendar } from './business-calendar.assertion.js'
 import { assertCanhotoOcrQueue, assertCanhotoReadQueue } from './canhoto-read-queue.assertion.js'
 import { assertCteProfileOutputConstraints } from './cte-profile-output-constraints.assertion.js'
 import { assertDeliveryProofCargoSumsAndGuardsRollback } from './delivery-proof-cargo.assertion.js'
+import { assertOfficeWhatsappGroups } from './office-whatsapp-groups.assertion.js'
 import { assertContractorPortalPickupsBackfill } from './contractor-portal-pickups.assertion.js'
 import { assertDeliveryProofContractorOverridesBackfill } from './delivery-proof-contractor-overrides.assertion.js'
 import { assertDeliveryProofProcessing } from './delivery-proof-processing.assertion.js'
@@ -104,6 +105,7 @@ import {
   WHATSAPP_FLOW_GRAPH_TABLES,
   WHATSAPP_COMMAND_TABLES,
   CONVERSATION_AUDIO_TRANSCRIPTION_TABLES,
+  OFFICE_WHATSAPP_GROUP_TABLES,
   PICKUP_REQUEST_TABLES,
   TRIP_FINANCIAL_TABLES,
   OCCURRENCE_CONTRACTOR_REPLY_TABLES,
@@ -160,6 +162,7 @@ describe('Drizzle migration integration', () => {
             ...WHATSAPP_COMMAND_TABLES,
             ...CONVERSATION_AUDIO_TRANSCRIPTION_TABLES,
             ...PICKUP_REQUEST_TABLES,
+            ...OFFICE_WHATSAPP_GROUP_TABLES,
           ].toSorted(),
         )
         expect(await readMigrationNames(database)).toEqual(migrationDirectories)
@@ -362,6 +365,14 @@ describe('Drizzle migration integration', () => {
           directories: migrationDirectories,
           driverId: fleetFixture.driverId,
           tripId: rollbackProbeTripId,
+          userId: identityFixture.userId,
+        })
+
+        await assertOfficeWhatsappGroups({
+          companyId: identityFixture.companyId,
+          connectionString,
+          database,
+          directories: migrationDirectories,
           userId: identityFixture.userId,
         })
 
@@ -697,6 +708,7 @@ describe('Drizzle migration integration', () => {
             ...WHATSAPP_COMMAND_TABLES,
             ...CONVERSATION_AUDIO_TRANSCRIPTION_TABLES,
             ...PICKUP_REQUEST_TABLES,
+            ...OFFICE_WHATSAPP_GROUP_TABLES,
           ].toSorted(),
         )
         expect(await readMigrationNames(database)).toEqual(migrationDirectories)

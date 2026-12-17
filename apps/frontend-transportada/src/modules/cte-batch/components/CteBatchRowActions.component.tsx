@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 
-import { canBillBatch } from '../shared/cteBatchBilling.service'
+import type { CteBatchInvoiceDownloadController } from '../hooks/useCteBatchInvoiceDownload.hook'
 import type { CteBatchSummary } from '../shared/cteBatchClient.service'
 import { canCancelBatch } from '../shared/cteBatchItemActions.service'
 import styles from '../styles/cteBatch.module.css'
+import { CteBatchInvoiceAction } from './CteBatchInvoiceAction.component'
 
 type CteBatchRowActionsProps = Readonly<{
   batch: CteBatchSummary
+  invoiceDownload: CteBatchInvoiceDownloadController
   isOpen: boolean
   onBill: (batches: readonly CteBatchSummary[]) => void
   onCancel: (batch: CteBatchSummary) => void
@@ -20,6 +22,7 @@ type CteBatchRowActionsProps = Readonly<{
 
 export function CteBatchRowActions({
   batch,
+  invoiceDownload,
   isOpen,
   onBill,
   onCancel,
@@ -34,12 +37,12 @@ export function CteBatchRowActions({
         <Icon name={isOpen ? 'chevron-up' : 'chevron-down'} />
         {isOpen ? t('actions.closeItems') : t('actions.openItems')}
       </Button>
-      {canBillBatch({ batch, permissions }) ? (
-        <Button onClick={() => onBill([batch])} size="sm" type="button" variant="secondary">
-          <Icon name="invoice" />
-          {t('actions.bill')}
-        </Button>
-      ) : null}
+      <CteBatchInvoiceAction
+        batch={batch}
+        invoiceDownload={invoiceDownload}
+        onBill={onBill}
+        permissions={permissions}
+      />
       {canCancelBatch({ batch, permissions }) ? (
         <Button onClick={() => onCancel(batch)} size="sm" type="button" variant="secondary">
           <Icon name="alert" />

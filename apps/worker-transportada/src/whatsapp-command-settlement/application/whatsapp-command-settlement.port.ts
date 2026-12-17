@@ -27,11 +27,30 @@ export type SettlementCandidateSourcePort = Readonly<{
     readonly now: Date
     readonly stuckConfirmingBefore: Date
   }): Promise<readonly SettlementCandidate[]>
+  /** Spec 355 T4.4: empresas com ao menos uma oferta de fatura `offered` já vencida em `now`. */
+  listCompaniesWithExpiredOffers(input: {
+    readonly limit: number
+    readonly now: Date
+  }): Promise<readonly string[]>
 }>
 
-export type SettlementApiResult = Readonly<{ message: string | undefined; outcome: string }>
+/**
+ * Spec 355 T4.2b: para onde vai o resumo. `actor_meta` é o canal de sempre (chat Meta de quem confirmou); `{ group }` é o
+ * `@g.us` do escritório (Evolution); `none` é nada. Ausente (API antiga) vale `actor_meta`.
+ */
+export type SettlementDelivery = 'actor_meta' | 'none' | Readonly<{ group: string }>
+
+export type SettlementApiResult = Readonly<{
+  delivery?: SettlementDelivery
+  /** O texto do grupo; a marcação do solicitante (`mentionRequester`) o worker ainda não sabe fazer. */
+  groupMessage?: Readonly<{ mentionRequester: boolean; text: string }> | undefined
+  message: string | undefined
+  outcome: string
+}>
 
 export type WhatsAppCommandSettlementApiPort = Readonly<{
+  /** Spec 355 T4.4: a API expira as ofertas vencidas da empresa (UPDATE condicional, repetível) e devolve quantas. */
+  expireBillingOffers(input: { readonly companyId: string }): Promise<{ readonly expired: number }>
   settle(input: {
     readonly companyId: string
     readonly hint: WhatsAppCommandSettlementVerdict
@@ -57,4 +76,13 @@ export type SettlementSummarySenderPort = Readonly<{
     readonly companyId: string
     readonly to: string
   }): Promise<void>
+}>
+
+/** Spec 355 T4.2b: o sender Evolution do grupo, com o pacer da 289; `number` é o `@g.us`. */
+export type SettlementGroupSenderPort = Readonly<{
+  sendText(input: {
+    readonly body: string
+    readonly companyId: string
+    readonly number: string
+  }): Promise<unknown>
 }>

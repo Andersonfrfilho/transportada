@@ -11,7 +11,9 @@ export const SYNTHETIC_SUBMIT_KEY = 'cte-submit-contract-key-0001'
 export type CteBatchSummaryContract = Readonly<{
   correlationId: string
   createdAt: string
+  hasUnbilledCtes: boolean
   id: string
+  invoices: readonly Readonly<{ id: string; number: string }>[]
   itemCount: number
   name: string
   status: 'cancelled' | 'done' | 'draft' | 'error' | 'in_flight' | 'submitted'
@@ -55,6 +57,8 @@ export const CTE_BATCH = {
   correlationId: 'cte-batch-http-correlation',
   createdAt: '2026-07-22T20:00:00.000Z',
   id: CTE_BATCH_ID,
+  hasUnbilledCtes: false,
+  invoices: [],
   itemCount: 1,
   name: 'Lote CT-e julho',
   status: 'draft',
@@ -72,6 +76,8 @@ export const CTE_DONE_BATCH = {
   correlationId: 'cte-batch-http-correlation-done',
   createdAt: '2026-08-02T11:00:00.000Z',
   id: CTE_DONE_BATCH_ID,
+  hasUnbilledCtes: false,
+  invoices: [],
   itemCount: 4,
   name: 'Lote CT-e agosto',
   status: 'done',

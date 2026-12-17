@@ -266,6 +266,9 @@ export const WHATSAPP_COMMAND_TABLES = [
   'whatsapp_command_documents',
 ] as const
 
+/** Spec 355 T1: o grupo de WhatsApp do escritório que emite pelo grupo. */
+export const OFFICE_WHATSAPP_GROUP_TABLES = ['office_whatsapp_groups'] as const
+
 /** Spec 063: o vínculo do contratante com o documento e o rastro de posição da viagem. */
 export const CONTRACTOR_PORTAL_TABLES = [
   'contractor_portal_bindings',
@@ -348,6 +351,7 @@ export async function readBusinessTables(database: SQL): Promise<readonly string
     ...OCCURRENCE_CONTRACTOR_REPLY_TABLES,
     ...CONVERSATION_AUDIO_TRANSCRIPTION_TABLES,
     ...PICKUP_REQUEST_TABLES,
+    ...OFFICE_WHATSAPP_GROUP_TABLES,
   ]
   const tables = await database<Array<{ readonly table_name: string }>>`
     select table_name

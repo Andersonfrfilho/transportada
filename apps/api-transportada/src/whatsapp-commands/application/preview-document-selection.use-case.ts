@@ -38,7 +38,10 @@ import {
   type PreviewEntry,
   type PreviewNfseDependencies,
 } from './preview-nfse-blocks.service.js'
-import type { WhatsAppCommandRepositoryPort } from './whatsapp-command.port.js'
+import type {
+  WhatsAppCommandOrigin,
+  WhatsAppCommandRepositoryPort,
+} from './whatsapp-command.port.js'
 
 const MINUTE_MS = 60_000
 
@@ -74,6 +77,8 @@ export type PreviewDocumentSelectionOutcome =
       expiresAt: Date
       kind: 'previewed'
       requestId: string
+      /** Só no pedido do grupo do escritório (spec 355). */
+      shortCode?: string
       volumetry: IssuanceVolumetry
     }>
 
@@ -87,6 +92,8 @@ export type FreezeIssuancePreviewInput = Readonly<{
   deps: PreviewDocumentSelectionDependencies
   dueDate: string | undefined
   entries: readonly PreviewEntry[]
+  /** Spec 355: pedido do grupo do escritório; a Meta não passa e segue `meta_direct`. */
+  origin?: WhatsAppCommandOrigin | undefined
   period: string | undefined
 }>
 
@@ -116,6 +123,19 @@ export function createPreviewDocumentSelectionUseCase(
   }
 }
 
+/** Classificação da listagem, sem os bloqueios de NFS-e (o grupo do escritório não emite NFS-e). */
+export async function describeSelectedDocuments(input: {
+  readonly context: CompanyContext
+  readonly deps: Pick<PreviewDocumentSelectionDependencies, 'classifier'>
+  readonly documentIds: readonly string[]
+}): Promise<PreviewEntry[]> {
+  const described = await input.deps.classifier.describeDocumentOutputs({
+    companyId: input.context.companyId,
+    documentIds: input.documentIds,
+  })
+  return toEntries(input.documentIds, described)
+}
+
 /** Classificação da listagem mais os bloqueios que derrubariam a NFS-e depois (D3, D5). */
 export async function classifySelectedDocuments(input: {
   readonly context: CompanyContext
@@ -127,11 +147,7 @@ export async function classifySelectedDocuments(input: {
   readonly period: string | undefined
 }): Promise<readonly PreviewEntry[]> {
   const { companyId, userId } = input.context
-  const described = await input.deps.classifier.describeDocumentOutputs({
-    companyId: input.context.companyId,
-    documentIds: input.documentIds,
-  })
-  const entries = toEntries(input.documentIds, described)
+  const entries = await describeSelectedDocuments(input)
   const scope = { companyId, period: input.period, userId }
   return applyNfseBlocks({ deps: input.deps, entries, scope })
 }
@@ -230,13 +246,20 @@ export async function freezeIssuancePreview(
     expiresAt,
     id: requestId,
     kind: 'document_issuance',
+    origin: input.origin,
     period,
     previewSha256,
     selection: entries.map((entry) => entry.documentId),
   })
   if (request === undefined) return { kind: 'no_membership' }
   const volumetry = summarizeIssuanceVolumetry(entries)
-  return { expiresAt, kind: 'previewed', requestId, volumetry }
+  return {
+    expiresAt,
+    kind: 'previewed',
+    requestId,
+    ...(request.shortCode === undefined ? {} : { shortCode: request.shortCode }),
+    volumetry,
+  }
 }
 
 async function freezeClassification(

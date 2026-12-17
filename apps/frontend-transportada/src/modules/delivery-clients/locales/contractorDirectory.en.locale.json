@@ -178,7 +178,7 @@
     "saveBeforeTest": "Save the changes to be able to send the test.",
     "errors": {
       "default": "Could not complete. Try again.",
-      "CONTRACTOR_OCCURRENCE_GROUP_TAKEN": "This group already belongs to a driver or another contractor. Choose another.",
+      "CONTRACTOR_OCCURRENCE_GROUP_TAKEN": "This group already belongs to a driver, another contractor or the office. Choose another.",
       "CONTRACTOR_OCCURRENCE_GROUP_TEMPLATE_MISSING": "The WhatsApp template for the occurrence notice is missing in Notifications.",
       "CONTRACTOR_OCCURRENCE_GROUP_NOT_CONFIGURED": "Save the channel as a WhatsApp group before testing.",
       "CONTRACTOR_OCCURRENCE_GROUP_TEST_FAILED": "The test message did not reach the group. Check that WhatsApp is connected and the bot is in the group.",

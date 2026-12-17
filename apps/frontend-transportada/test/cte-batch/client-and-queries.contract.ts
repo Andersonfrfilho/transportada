@@ -319,6 +319,12 @@ describe('CT-e batch client and queries contract', () => {
     expect(() => adapters.batchFromApi({ ...CTE_BATCH, companyId: 'forbidden-company' })).toThrow(
       'CTE_BATCH_INVALID_RESPONSE',
     )
+    expect(() => adapters.batchFromApi({ ...CTE_BATCH, invoices: [{ id: 1 }] })).toThrow(
+      'CTE_BATCH_INVALID_RESPONSE',
+    )
+    expect(
+      adapters.batchFromApi({ ...CTE_BATCH, invoices: [{ id: 'inv-1', number: '17' }] }),
+    ).toEqual({ ...CTE_BATCH, invoices: [{ id: 'inv-1', number: '17' }] })
     expect(() => adapters.batchFromApi({ ...CTE_BATCH, itemCount: '1' })).toThrow(
       'CTE_BATCH_INVALID_RESPONSE',
     )

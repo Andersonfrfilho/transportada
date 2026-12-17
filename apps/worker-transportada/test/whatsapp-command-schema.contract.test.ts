@@ -28,6 +28,9 @@ describe('whatsapp command schema copy', () => {
       'confirmed_at',
       // T020 (B2): a varredura pula o pedido que a API pôs em recuo depois de um erro.
       'next_settlement_at',
+      // Spec 355 T4.4: a oferta de fatura do grupo que a varredura expira quando o prazo passa.
+      'billing_offer_status',
+      'billing_offer_expires_at',
     ])
   })
 

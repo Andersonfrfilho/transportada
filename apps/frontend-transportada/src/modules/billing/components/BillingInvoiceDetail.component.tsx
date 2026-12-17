@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Icon } from '@/components/ui/icon'
 import { formatCalendarDate } from '@/modules/shared/calendarDate.service'
 import { formatAmount } from '@/modules/shared/decimalAmount.service'
+import { WhatsappOriginNote } from '@/modules/shared/WhatsappOriginNote.component'
 import { useMomentFormatter } from '@/modules/shared/useMomentFormatter.hook'
 
 import type { useBillingWorkspace } from '../hooks/useBillingWorkspace.hook'
@@ -150,6 +151,11 @@ export function BillingInvoiceDetail({ onClose, workspace }: BillingInvoiceDetai
               </span>
             </span>
           </div>
+          <WhatsappOriginNote
+            enabled={workspace.controller.canReadBilling}
+            id={invoice.id}
+            kind="billing_invoice"
+          />
           <div className={styles.section}>
             <h3 className={styles.sectionTitle}>{t('invoiceDetail.itemsTitle')}</h3>
             {invoice.items.length === 0 ? (

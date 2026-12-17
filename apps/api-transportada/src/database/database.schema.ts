@@ -196,6 +196,7 @@ import {
   contractorMailThreads,
 } from './contractor-mail.schema.js'
 import { contractorOccurrenceChannels } from './contractor-occurrence-channel.schema.js'
+import { officeWhatsappGroups } from './office-whatsapp-group.schema.js'
 import { whatsappChannels } from './whatsapp-channel.schema.js'
 import { whatsappEvolutionSettings } from './whatsapp-evolution.schema.js'
 import { whatsappChatMessages, whatsappChats } from './whatsapp-chat.schema.js'
@@ -321,6 +322,7 @@ export * from './contractor-address-change.schema.js'
 export * from './contractor-proof-export.schema.js'
 export * from './contractor-mail.schema.js'
 export * from './contractor-occurrence-channel.schema.js'
+export * from './office-whatsapp-group.schema.js'
 export * from './whatsapp-channel.schema.js'
 export * from './whatsapp-evolution.schema.js'
 export * from './whatsapp-chat.schema.js'
@@ -491,6 +493,7 @@ export const databaseSchema = {
   companyTaxSettings,
   contractorContacts,
   contractorOccurrenceChannels,
+  officeWhatsappGroups,
   contractorInboundEmailOutbox,
   contractorMailMessages,
   contractorMailOutbox,

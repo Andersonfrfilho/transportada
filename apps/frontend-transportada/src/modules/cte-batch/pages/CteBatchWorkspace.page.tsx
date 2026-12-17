@@ -15,6 +15,7 @@ import { CteBatchTable } from '../components/CteBatchTable.component'
 import { CteBillingDialog } from '../components/CteBillingDialog.component'
 import { CteItemTable } from '../components/CteItemTable.component'
 import { RefreshCountdown } from '../components/RefreshCountdown.component'
+import { useCteBatchInvoiceDownload } from '../hooks/useCteBatchInvoiceDownload.hook'
 import { useCteBatchItems } from '../hooks/useCteBatchItems.hook'
 import { useCteBatchSubmission } from '../hooks/useCteBatchSubmission.hook'
 import { useCteBatchTable } from '../hooks/useCteBatchTable.hook'
@@ -65,6 +66,7 @@ export function CteBatchWorkspacePage() {
         permissions,
       }).issueBatch({ batchId, idempotencyKey: crypto.randomUUID() }),
   })
+  const invoiceDownload = useCteBatchInvoiceDownload()
   const billingDialog = useCteBillingDialog({
     batchIds: billingBatchIds,
     onClose: () => setBillingBatchIds(null),
@@ -158,6 +160,11 @@ export function CteBatchWorkspacePage() {
               {t('error')}
             </p>
           ) : null}
+          {invoiceDownload.errorKey === null ? null : (
+            <p className={styles.hint} role="alert">
+              {t(invoiceDownload.errorKey, { ns: 'billingWorkspace' })}
+            </p>
+          )}
           {workspace.batchesQuery.isLoading ? null : (
             <RefreshCountdown
               intervalMs={resolveCteBatchProgressInterval(workspace.batchesQuery.data)}
@@ -171,6 +178,7 @@ export function CteBatchWorkspacePage() {
                 onCancel: handleCancel,
                 onOpenItems: handleOpenItems,
               }}
+              invoiceDownload={invoiceDownload}
               {...(openBatchId === undefined ? {} : { openBatchId })}
               permissions={permissions}
               submission={submission}
@@ -181,6 +189,7 @@ export function CteBatchWorkspacePage() {
             <CteBatchItemsPanel
               batch={openBatch}
               controller={items}
+              invoiceDownload={invoiceDownload}
               onBill={() => handleBill([openBatch])}
               permissions={permissions}
             />

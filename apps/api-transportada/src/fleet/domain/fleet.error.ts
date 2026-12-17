@@ -167,6 +167,18 @@ export class FleetDriverWhatsappGroupTakenByContractorError extends ApiError {
   }
 }
 
+/** Spec 355 T1.3: o grupo já é o grupo do escritório que emite e fatura por mensagem. */
+export class FleetDriverWhatsappGroupTakenByOfficeError extends ApiError {
+  public constructor() {
+    super({
+      code: 'FLEET_DRIVER_WHATSAPP_GROUP_TAKEN_BY_OFFICE',
+      details: [{ field: 'groupJid', message: 'already linked to the office group' }],
+      message: 'This WhatsApp group is already linked to the office',
+      status: 409,
+    })
+  }
+}
+
 export class FleetDriverVersionConflictError extends ApiError {
   public constructor() {
     super({

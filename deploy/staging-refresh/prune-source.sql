@@ -256,6 +256,7 @@ insert into refresh_work.policy (table_key, mode, date_column) values
   ('occurrence_conversation_unassigned', 'empty', null),
   ('occurrence_conversation_uploads', 'empty', null),
   ('occurrence_conversations', 'empty', null),
+  ('office_whatsapp_groups', 'empty', null),
   ('password_reset_delivery_outbox', 'empty', null),
   ('password_reset_requests', 'empty', null),
   ('pickup_request_notifications', 'empty', null),
